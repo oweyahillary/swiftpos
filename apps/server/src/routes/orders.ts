@@ -1,7 +1,6 @@
 import { Router, type Request, type Response } from 'express';
-import { cashierHistoryView } from '@zaptill/core/cashierHistory';   // 0.6.37 (A387)
-import { getHistoryMethods } from '../lib/historyMethods';
-import { cashierHistoryTotals, historyTotal } from '../lib/cashierShiftSales';   // A418
+import { cashierHistoryView } from '@zaptill/core/cashierHistory';   // A387 / A627 (sales.history_all_payments right)
+import { historyTotal } from '../lib/cashierShiftSales';   // A418 (A627: cashierHistoryTotals switch retired → sales.history_total right)
 import { classifyOrderCreateError } from '../lib/orderErrors';
 import { pickCashier, claimNeedsValidation } from '../lib/cashier';
 import { sendError } from '../lib/sendError';
@@ -47,6 +46,7 @@ import { withoutCosts } from '../lib/costAccess';   // A494
 import { pinKey, pinLocked, notePinFailure, notePinSuccess, PIN_LOCKED_BODY } from '../lib/pinAttempts';   // A494
 import { isTillOwnSalePush } from '../lib/tillScope';   // A545
 import { webSaleStockRefusal } from '../lib/stockGateStore';   // A563
+import { branchMenuRefusal } from '../lib/branchMenu';   // A625: per-branch menu
 import { recordCreditSale } from '../lib/creditConfirm';   // A545
 import { isSoldByWeight, weighedAmountAccepted } from '@zaptill/core/scaleBarcode';   // A577
 import { loadCreditRule, onApproverList, type CreditApprovalRule } from '../lib/creditApprovers';   // A585
@@ -895,6 +895,9 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
   if (!deviceIdFromRequest(req) && !(req.body?.created_at || req.body?.client_created_at)) {
     const soldOut = await webSaleStockRefusal(req.businessId, branch_id, items);
     if (soldOut) { res.status(409).json(soldOut); return; }
+    // A625: a live web sale of a product that is off this branch's menu is refused (a till's offline sale is never refused).
+    const offMenu = await branchMenuRefusal(req.businessId, branch_id, items);
+    if (offMenu) { res.status(409).json(offMenu); return; }
   }
 
   try {
@@ -1508,12 +1511,12 @@ router.get('/', async (req, res) => {
 
   // Owner: may filter by any branch_id or get all. Staff: locked to their branch.
   const bf = branchFilter(req);   // A582: one branch, all, or a partner's set
-  const scopedBranch = bf.kind === 'one' ? bf.id : bf.kind === 'set' ? null : branchScope(req);
-  // 0.6.37 (A387): a cashier sees only the payment methods the manager chose ([] = every; a manager always every). The
-  // filter is in the query, so the count and the pages are right; the split sales are trimmed below.
+  // A387 / A627: which payment methods a cashier sees in History is a RIGHT now (sales.history_all_payments), not the
+  // business-wide 'cashier_history_methods' picker (retired as the control; the setting + its plumbing stay dead). With the
+  // right (or as a manager) History shows every method ([]); without it, only cash. The filter is in the query, so the
+  // count and the pages are right; the split sales are trimmed below.
   const manager = callerMayConfirm(req);
-  // A490: History's methods narrowing is the cashier's view — anyone who sees every cashier's sales sees every method.
-  const historyMethods = manager ? [] : await getHistoryMethods(req.businessId, scopedBranch ?? (bf.kind === 'set' ? null : (req as any).branchId ?? null));
+  const historyMethods = (manager || can(req, 'sales.history_all_payments')) ? [] : ['cash'];
   const joinPm = !!method || historyMethods.length > 0;
 
   let query = supabase
@@ -1553,11 +1556,10 @@ router.get('/', async (req, res) => {
   let orders = (data ?? []).map(({ pm, ...o }: any) => o);
   // 0.6.37 (A387): a split sale shows a cashier only its allowed part (shared/cashierHistory.ts).
   if (historyMethods.length) orders = cashierHistoryView(orders, historyMethods);
-  // A418: the total of EVERY page the filters show (not the page on screen) — asked for (with_totals=1, the web POS's
-  // History), for a manager, or a cashier while the owner's two switches are on ("one should be on for the other").
+  // A418/A627: the total of EVERY page the filters show (not the page on screen) — asked for (with_totals=1, the web POS's
+  // History), for a manager, or anyone holding the sales.history_total RIGHT (the 'cashier_history_totals' switch is retired).
   let totals: { orders: number; sales: number } | undefined;
-  if (req.query.with_totals === '1'
-      && (manager || await cashierHistoryTotals(req.businessId!, scopedBranch ?? (bf.kind === 'set' ? null : (req as any).branchId ?? null)))) {
+  if (req.query.with_totals === '1' && (manager || can(req, 'sales.history_total'))) {
     const rows: any[] = [];
     for (let at = 0; ; at += 500) {
       const { data: page, error: tErr } = await filtered(supabase.from('orders')
@@ -1628,7 +1630,8 @@ router.get('/:id', async (req, res, next) => {
   }
   let shown: any = data;
   if (!callerMayConfirm(req)) {
-    const methods = await getHistoryMethods(req.businessId, (data as any).branch_id ?? scopedBranch ?? null);
+    // A627: which methods a cashier sees in History is the sales.history_all_payments RIGHT — all of them, or cash only.
+    const methods = can(req, 'sales.history_all_payments') ? [] : ['cash'];
     if (methods.length) {
       const view = cashierHistoryView([data as any], methods);
       if (!view.length) { res.status(404).json({ error: 'Order not found' }); return; }

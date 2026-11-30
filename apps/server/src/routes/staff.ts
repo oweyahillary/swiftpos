@@ -11,8 +11,10 @@ import { validate } from '../middleware/validate';
 import { CreateStaffSchema, UpdateStaffSchema } from '../lib/schemas';
 import { callerHeld, canAssignRole, roleEditRefusal, overridesBeyondCaller } from '../lib/roleCeiling';
 import { isOwnerRoleName } from '../lib/ownerRole';
-import { PERMISSIONS, PERMISSION_GROUPS, expandKeys, isPermissionKey, parentOf, permissionKind, partsOf } from '@zaptill/core/permissions';
+import { PERMISSIONS, expandKeys, isPermissionKey, parentOf, permissionKind, partsOf, permissionsForType, permissionGroupsForType, keysForType } from '@zaptill/core/permissions';
 import { permissionIds, roleKeyMap, loadRole, personKeys, fineKeysOf, withNewParentParts, overridePartsOf } from '../lib/roleKeys';
+import { alertsForKeys, alertAppliesTo, isNotificationAlert } from '@zaptill/core/notificationPrefs';   // A627 W3
+import { prefsFor, setPref } from '../lib/notificationPrefsStore';   // A627 W3
 import { useEmailCodes } from '../lib/loginOtp';   // A391
 import { keysBeyond } from '@zaptill/core/permissions';   // A494
 import { webAccessGiverKind, webAccessTargetRefusal, isPartnerRoleName, PARTNER_OWNER_ONLY, makesPartnerRefusal } from '../lib/webAccessGivers';   // A608
@@ -27,7 +29,9 @@ import { signInAddress } from '../lib/tenant';   // A550
 import { businessPosFeatures } from '../lib/posFeatureFlags';   // A562
 import { approvalPinOn } from '@zaptill/core/posFeatures';   // A562
 import { splitsPending } from '../lib/permissionsState';   // A595
-import { attendanceEnabled, attendanceStaffChanged } from '../lib/attendanceStore';   // A599
+import { attendanceStaffChanged } from '../lib/attendanceStore';   // A599
+import { featureBranches } from '../lib/branchBilling';   // A624: premium per branch
+import { cloudFactsFor } from '../lib/cloudPlan';
 import { CLOCK_BY_DEVICE_MESSAGE } from '../lib/attendanceRules';   // A599
 
 const router = safeRouter();
@@ -1192,19 +1196,75 @@ router.get('/roles', requireAnyPermission('staff.view', 'staff.edit', 'staff.rol
   }));
 });
 
+// A627: the establishment type, so the catalogue and grants are gated by it (a shop never gets the fuel keys).
+async function businessTypeOf(businessId: string | undefined): Promise<string | null> {
+  const { data } = await supabase.from('businesses').select('type').eq('id', businessId).maybeSingle();
+  return (data as { type: string | null } | null)?.type ?? null;
+}
+
 // GET /api/staff/permissions — the catalogue: fine keys only, in catalogue order, with the words the owner reads.
 router.get('/permissions', async (req, res) => {
   let ids: Map<string, string>;
   try { ids = await permissionIds(PERMISSIONS.map((p) => p.key)); } catch (e) { sendError(res, e as Error); return; }
+  // A627: the catalogue is gated by establishment — a shop never sees the fuel keys, a restaurant the parking keys.
+  const catalogue = permissionsForType(await businessTypeOf(req.businessId));
   // A595: and how the Roles screen nests them — a part names its parent; See / Do / Approve; the personal-data badge.
-  res.json(PERMISSIONS.map((p) => ({
+  res.json(catalogue.map((p) => ({
     id: ids.get(p.key) ?? null, key: p.key, label: p.label, description: p.description, group: p.group, surface: p.surface,
     view: p.view === true, personal: p.personal === true, parent: parentOf(p.key), parts: [...partsOf(p.key)], kind: permissionKind(p.key),
   })));
 });
 
 // GET /api/staff/permission-groups — the groups the catalogue is listed under, in order.
-router.get('/permission-groups', (_req, res) => { res.json(PERMISSION_GROUPS); });
+router.get('/permission-groups', async (req, res) => { res.json(permissionGroupsForType(await businessTypeOf((req as any).businessId))); });
+
+// ── A627 W3: per-person EMAIL alert preferences ──────────────────────────────────────────────────────────────────────
+// A person is only offered (and the jobs only send) an alert whose permission they hold; a toggle OFF stores an opt-out
+// that overrides the automatic include. The /me routes let a person (the owner too) silence their OWN alerts.
+const PREFS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const alertsWithState = (held: ReadonlySet<string> | readonly string[], prefs: Record<string, boolean>) =>
+  alertsForKeys(held).map((a) => ({ key: a.key, label: a.label, description: a.description, enabled: prefs[a.key] !== false }));
+
+router.get('/me/notification-prefs', async (req: any, res) => {
+  const prefs = req.userId ? await prefsFor(req.businessId, req.userId) : {};
+  res.json({ alerts: alertsWithState(callerHeld(req), prefs) });
+});
+
+router.put('/me/notification-prefs', async (req: any, res) => {
+  if (!req.userId) { res.status(400).json({ error: 'No signed-in user.' }); return; }
+  const alert = String(req.body?.alert_type ?? '');
+  if (!isNotificationAlert(alert)) { res.status(400).json({ error: 'Unknown alert.', code: 'BAD_ALERT' }); return; }
+  if (!alertAppliesTo(alert, callerHeld(req))) { res.status(403).json({ error: 'You do not receive that alert.', code: 'NOT_YOURS' }); return; }
+  try { await setPref(req.businessId, req.userId, alert, req.body?.enabled !== false, req.userId); }
+  catch { res.status(503).json({ error: 'Could not save that change — please try again.' }); return; }
+  res.json({ ok: true });
+});
+
+router.get('/:userId/notification-prefs', requirePermission('staff.view'), async (req: any, res) => {
+  const userId = String(req.params.userId);
+  if (!PREFS_UUID.test(userId)) { res.status(400).json({ error: 'bad user id' }); return; }
+  let target: Awaited<ReturnType<typeof personKeys>>;
+  try { target = await personKeys(req.businessId, userId); } catch { res.status(503).json({ error: 'Could not read this staff member.' }); return; }
+  if (!target) { res.status(404).json({ error: 'No such staff member.' }); return; }
+  res.json({ alerts: alertsWithState(target.keys, await prefsFor(req.businessId, userId)) });
+});
+
+router.put('/:userId/notification-prefs', requirePermission('staff.edit'), async (req: any, res) => {
+  const userId = String(req.params.userId);
+  if (!PREFS_UUID.test(userId)) { res.status(400).json({ error: 'bad user id' }); return; }
+  let target: Awaited<ReturnType<typeof personKeys>>;
+  try { target = await personKeys(req.businessId, userId); } catch { res.status(503).json({ error: 'Could not read this staff member.' }); return; }
+  if (!target) { res.status(404).json({ error: 'No such staff member.' }); return; }
+  if (!req.isOwner && overridesBeyondCaller(callerHeld(req), target.keys).length) {
+    res.status(403).json({ error: 'You are not allowed to manage this staff member.', code: 'BEYOND_CALLER' }); return;
+  }
+  const alert = String(req.body?.alert_type ?? '');
+  if (!isNotificationAlert(alert)) { res.status(400).json({ error: 'Unknown alert.', code: 'BAD_ALERT' }); return; }
+  if (!alertAppliesTo(alert, target.keys)) { res.status(400).json({ error: 'That person does not receive that alert.', code: 'NOT_THEIRS' }); return; }
+  try { await setPref(req.businessId, userId, alert, req.body?.enabled !== false, req.userId ?? null); }
+  catch { res.status(503).json({ error: 'Could not save that change — please try again.' }); return; }
+  res.json({ ok: true });
+});
 
 // PUT /api/staff/roles/:roleId/permissions — replace a role's keys. { keys: string[] } (or the old { permission_ids }).
 // Stores FINE keys only. Never the owner's role; never beyond the caller's own keys (lib/roleCeiling.ts).
@@ -1231,6 +1291,9 @@ router.put('/roles/:roleId/permissions', requirePermission('staff.roles'), async
   // A595: a parent ticked for the first time by a client that does not know the split rights (no `parts: true`) brings
   // its parts, as before the split — only those the caller may give.
   if (req.body?.parts !== true) wanted = withNewParentParts(wanted, role.keys, callerHeld(req));
+  // A627: a typed key (fuel, parking, tables…) can't be granted to the wrong establishment — drop it, keeping any the role
+  // already holds by its type. Defence behind the Roles screen, which already hides the keys another establishment uses.
+  wanted = keysForType(wanted, await businessTypeOf(req.businessId));
   const refusal = roleEditRefusal(callerHeld(req), role, wanted);
   if (refusal) { res.status(403).json(refusal); return; }
 
@@ -1257,6 +1320,7 @@ router.post('/roles', requirePermission('staff.roles'), async (req, res) => {
     wanted = [...new Set([...srcKeys, ...wanted])];
   }
   if (req.body?.parts !== true && !copy_from) wanted = withNewParentParts(wanted, new Set(), callerHeld(req));   // A595
+  wanted = keysForType(wanted, await businessTypeOf(req.businessId));   // A627: no fuel keys on a shop's role, even by copy
   const refusal = roleEditRefusal(callerHeld(req), { name: clean, keys: [] }, wanted);
   if (refusal) { res.status(403).json(refusal); return; }
 
@@ -1332,9 +1396,10 @@ router.delete('/roles/:roleId', requirePermission('staff.roles'), async (req, re
 router.post('/clock', async (req, res) => {
   const { pin, type, branch_id, staff_id } = req.body ?? {};
 
-  // A599: with Attendance on (premium), every punch comes from the attendance device — the PIN clock-in is refused, before
-  // any PIN is looked at (so it is no PIN oracle either). Without the flag it works exactly as before.
-  if (await attendanceEnabled(req.businessId)) {
+  // A599/A624: with Attendance on for the clocking branch (premium per branch), every punch comes from the device — the
+  // PIN clock-in is refused, before any PIN is looked at (so it is no PIN oracle either). A branch without it clocks by PIN.
+  const clockBranch = allBranchAccess(req) ? (branch_id ?? req.branchId ?? null) : (req.branchId ?? null);
+  if (clockBranch && featureBranches(await cloudFactsFor(req.businessId).catch(() => null), 'attendance').includes(String(clockBranch))) {
     res.status(403).json({ error: CLOCK_BY_DEVICE_MESSAGE, code: 'CLOCK_BY_DEVICE' });
     return;
   }

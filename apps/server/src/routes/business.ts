@@ -9,15 +9,15 @@ import { BRANCH_BRANDING_COLUMNS, type BranchBrandingRow, servedBranchBranding }
 import { effectiveThemeId } from '../lib/themeRules';   // A547
 import { encryptSecret } from '../lib/crypto';
 import { supabase } from '../lib/supabase';
-import { themesEnabled, themeWriteError, brandColourWriteError, BRAND_COLOUR_FIELDS, selectBusinessBranding,
+import { themeWriteError, brandColourWriteError, BRAND_COLOUR_FIELDS, selectBusinessBranding,
   isMissingBrandColourColumn, withoutBrandColourColumns } from '../lib/themeAccess';   // A597: brand colours
+import { anyBranchHasFeature } from '../lib/branchBilling';   // A624: Themes is premium per branch
+import { cloudFactsFor } from '../lib/cloudPlan';
 import { isReversalSettingKey, reversalSettingValue } from '@zaptill/core/reversalRules';
 import { BUSINESS_DAY_CUTOFF_KEY, cutoffSettingValue } from '@zaptill/core/businessDay';   // 0.6.34
 import { invalidateDayCutoff } from '../lib/dayCutoff';
-import { CASHIER_HISTORY_METHODS_KEY, historyMethodsSettingValue } from '@zaptill/core/cashierHistory';   // 0.6.37 (A387)
 import { PAYMENT_METHODS_ENABLED_KEY, enabledSettingValue } from '@zaptill/core/paymentCatalogue';   // A429
 import { PLATFORM_PRICES_KEY, PLATFORM_ROUNDING_KEY, rulesSettingValue, roundingSettingValue } from '@zaptill/core/platformPrices';   // A619
-import { invalidateHistoryMethods } from '../lib/historyMethods';
 import { getSupportContact } from '../lib/supportContact';   // 0.6.35 (A384)
 import { STOCK_COUNT_FREEZE_KEY, freezeSetting } from '../lib/stockTakeRules';   // A394
 import { cleanReportSchedule } from '../jobs/ownerAlertsDecision';   // A476
@@ -54,7 +54,7 @@ const SETTING_WRITE_KEYS = ['receipt.manage', 'settings.business', 'settings.pay
  * A595 (docs/PERMISSIONS-AUDIT.md F20): the selling rules are their own part of settings.business (settings.sales_rules —
  * migration 176 gave it to every holder): continuous operation and what a cashier's History shows.
  */
-const SALES_RULE_KEYS: ReadonlySet<string> = new Set(['continuous_operation', CASHIER_HISTORY_METHODS_KEY, 'cashier_sees_shift_sales', 'cashier_history_totals']);
+const SALES_RULE_KEYS: ReadonlySet<string> = new Set(['continuous_operation']);   // A627: the cashier-history switches are rights now
 const LOYALTY_SETTING_KEYS = new Set(['loyalty_enabled', 'loyalty_earn_rate']);
 
 /**
@@ -72,8 +72,7 @@ export const BUSINESS_SETTING_KEYS: ReadonlySet<string> = new Set([
   'hold_requires_pin', 'minimart_catalogue_default', 'scanner_beep',   // A580: 'weight_unit' gone (read by nothing; per-item kg / g, A577)
   'default_parking_rate', 'parking_min_hours', 'parking_billing_mode',
   'parking_overstay_hours', 'parking_grace_minutes', 'parking_print_ticket', 'parking_receipt_plate',
-  'continuous_operation', BUSINESS_DAY_CUTOFF_KEY, CASHIER_HISTORY_METHODS_KEY,
-  'cashier_sees_shift_sales', 'cashier_history_totals', 'kitchen_exclusions', 'order_note_picks',
+  'continuous_operation', BUSINESS_DAY_CUTOFF_KEY, 'kitchen_exclusions', 'order_note_picks',   // A627: cashier-history switches removed (rights now)
   SCALE_SETTINGS_KEY,   // A577: how the business's weighing scales print their labels
 ]);
 /** Families of settings.business keys whose suffix is the tenant's own (a vehicle type, a delivery platform). */
@@ -173,16 +172,11 @@ const READABLE_SETTING_KEYS = new Set([
   'continuous_operation',
   // 0.6.34: when the business day ends ("HH:MM", 00:00–06:00) — a bar trading past midnight (lib/businessDay.ts).
   'business_day_cutoff',
-  // 0.6.37 (A387): the payment methods a cashier's History shows (a JSON list; [] = every method).
-  'cashier_history_methods',
   // A429: the payment methods switched on (a JSON list of catalogue codes; absent = the defaults).
   'payment_methods_enabled',
   // A619: the delivery platforms' price rules (JSON by platform) and the business's rounding of their prices.
   'delivery_platform_prices', 'delivery_platform_rounding',
-  // A416: a cashier closing a shift sees their sales ("true"); off by default (lib/cashierShiftSales.ts).
-  'cashier_sees_shift_sales',
-  // A418: a cashier's History shows the total of what is filtered ("true"); only while cashier_sees_shift_sales is on.
-  'cashier_history_totals',
+  // A627: the cashier-history switches (sees-sales, History total, History methods) are rights now, not settings.
   // A394: is an item being counted frozen (not sold until counted)? The owner's choice — "true" / "false".
   'stock_count_freeze',
   // Names that must never reach a kitchen ticket — drinks, sauces, packaged
@@ -317,12 +311,17 @@ router.get('/cloud-trial', requireAuth, async (req, res) => {
 const BRANDING_COLUMNS = 'accent_hex, logo_png, logo_receipt, receipt_logo_enabled, theme_id, primary_hex, secondary_hex, updated_at';
 
 // GET /api/business/branding
+// A624: can the business configure Themes? Yes when at least one branch pays for it (premium or the package).
+async function businessHasThemes(businessId: string | undefined): Promise<boolean> {
+  return anyBranchHasFeature(businessId ? await cloudFactsFor(businessId).catch(() => null) : null, 'themes');
+}
+
 // The client branding row (accent + logo) for this business, or null when unset (A303).
 // Any authenticated member may read it — the till reads it via /pos/init; this is the portal's read.
 router.get('/branding', requireAuth, async (req, res) => {
   const [{ data, error }, enabled, { data: bizLogo }] = await Promise.all([
     selectBusinessBranding(req.businessId, BRANDING_COLUMNS),   // A597: falls back before migration 179
-    themesEnabled(req.businessId),   // A325: the web shows the theme picker only when the business has themes
+    businessHasThemes(req.businessId),   // A325: the web shows the theme picker only when the business has themes
     supabase.from('businesses').select('logo_url').eq('id', req.businessId).maybeSingle(),   // the unified Cloudinary logo
   ]);
   if (error) { sendError(res, error); return; }
@@ -404,7 +403,7 @@ router.put('/branding', requireAuth, requireAnyPermission('receipt.manage', 'set
   if (has('theme_id')) {
     // A325: a curated id (shared/themes.ts) or null; choosing one needs the business's 'themes' flag — A617: except a
     // free theme (FREE_THEME_IDS: Ocean, Teal, Sky), which every business may choose.
-    const err = themeWriteError(req.body.theme_id, await themesEnabled(req.businessId));
+    const err = themeWriteError(req.body.theme_id, await businessHasThemes(req.businessId));
     if (err) { res.status(400).json({ error: err }); return; }
     row.theme_id = req.body.theme_id;
   }
@@ -414,7 +413,7 @@ router.put('/branding', requireAuth, requireAnyPermission('receipt.manage', 'set
   // a manager's or a POS's branding save never touches them.
   const colourFields = BRAND_COLOUR_FIELDS.filter((f) => has(f));
   if (colourFields.length) {
-    const who = { owner: req.isOwner === true && !req.isTill && req.webPartner !== true, enabled: await themesEnabled(req.businessId) };
+    const who = { owner: req.isOwner === true && !req.isTill && req.webPartner !== true, enabled: await businessHasThemes(req.businessId) };
     for (const f of colourFields) {
       const refusal = brandColourWriteError(f, req.body[f], who);
       if (refusal) { res.status(refusal.status).json({ error: refusal.error, code: refusal.code }); return; }
@@ -488,7 +487,7 @@ router.get('/branding/branches', requireAuth, requireAnyPermission('receipt.mana
   if (!branchBrandingCaller(req, res)) return;
   const [{ data: branches, error }, enabled] = await Promise.all([
     supabase.from('branches').select('id, name, is_main').eq('business_id', req.businessId).order('name'),
-    themesEnabled(req.businessId),
+    businessHasThemes(req.businessId),
   ]);
   if (error) { sendError(res, error); return; }
   const mine = ((branches ?? []) as Array<{ id: string; name: string; is_main?: boolean }>).filter((b) => assertBranchAccess(req, b.id));
@@ -520,7 +519,7 @@ router.get('/branding/branches/:branchId/served', requireAuth, async (req, res) 
   if (!branch) { res.status(404).json({ error: 'Branch not found' }); return; }
   if (!assertBranchAccess(req, branch.id)) { res.status(403).json({ error: 'You can see your own branch only.' }); return; }
   const [enabled, { data: biz }] = await Promise.all([
-    themesEnabled(req.businessId),
+    businessHasThemes(req.businessId),
     supabase.from('business_branding').select('theme_id').eq('business_id', req.businessId).maybeSingle(),
   ]);
   res.json({
@@ -536,7 +535,7 @@ router.patch('/branding/branches/:branchId', requireAuth, requireAnyPermission('
   const branch = await businessBranch(req.businessId, req.params.branchId);
   if (!branch) { res.status(404).json({ error: 'Branch not found' }); return; }
   if (!assertBranchAccess(req, branch.id)) { res.status(403).json({ error: 'You can change the branding of your own branch only.' }); return; }
-  if (!(await themesEnabled(req.businessId))) {
+  if (!(await businessHasThemes(req.businessId))) {
     res.status(403).json({ error: 'Per-branch branding is part of Themes — ask ZapTill to turn it on.', code: 'THEMES_OFF' }); return;
   }
   const body = req.body ?? {};
@@ -874,23 +873,8 @@ router.post('/settings', requireAuth, (req, res, next) => {
     return;
   }
 
-  // ── 0.6.37 (A387): the methods a cashier's History shows — a manager's choice (settings.manage, checked above) ──
-  if (key === CASHIER_HISTORY_METHODS_KEY) {
-    const clean = historyMethodsSettingValue(value);
-    if (clean === null) {
-      res.status(400).json({ error: 'Choose payment methods from the list.', code: 'INVALID_VALUE' });
-      return;
-    }
-    const { data: existingHm } = await supabase
-      .from('business_settings').select('id').eq('business_id', req.businessId).eq('key', key).maybeSingle();
-    const { error: hmErr } = existingHm
-      ? await supabase.from('business_settings').update({ value: clean, updated_at: new Date().toISOString() }).eq('id', existingHm.id)
-      : await supabase.from('business_settings').insert({ business_id: req.businessId, key, value: clean });
-    if (hmErr) { sendError(res, hmErr); return; }
-    invalidateHistoryMethods(req.businessId);
-    res.json({ key, value: clean });
-    return;
-  }
+  // A627: the 'cashier_history_methods' setting is retired — which payments a cashier sees in History is the
+  // sales.history_all_payments right now (orders.ts). The business/branch/till picker is gone.
 
   // ── A577: the scale label layout — only a layout that adds up to an EAN-13 is stored, as clean JSON ──
   if (key === SCALE_SETTINGS_KEY) {

@@ -13,7 +13,8 @@
 import { emitEvent } from './nodeIngest';
 import { getLocalDb } from './localDb';
 import { getOpenShift } from './syncEngine';
-import { getDeviceConfig, canSell, getPosFeatures, getCashierHistoryMethods, getCashierSeesShiftSales, getCashierHistoryTotals } from './deviceConfig';
+import { getDeviceConfig, canSell, getPosFeatures } from './deviceConfig';
+import { signedInCan } from './tillAccess';   // A627: the shift-sales right (per person) — the switch is retired
 import { checkStaleDay, ensureDayOpen, businessDateNow } from './dayService';
 import { v4 as uuid } from 'uuid';
 import { refundedSql, vatKeptSql, ctlKeptSql, money2 } from './orderMoney';
@@ -667,9 +668,13 @@ export function historyScope(): HistoryScope {
     canReprint: !!st && personCan(st, 'sales.reprint'),
     canVoid: !!st && personCan(st, 'sales.void'),
     canRefund: !!st && personCan(st, 'sales.refund'),
-    methods: manager ? [] : getCashierHistoryMethods(),
-    // A418: the total of what the filters show — a manager always; a cashier only while the owner's switches are on.
-    showTotal: manager || getCashierHistoryTotals(),
+    // A387/A627: every payment method with the sales.history_all_payments RIGHT (or a manager), else only cash — the
+    // 'cashier_history_methods' picker is retired as the control (its device flag stays dead); migration 201 granted the
+    // right wherever the picker showed more than cash.
+    methods: (manager || (!!st && personCan(st, 'sales.history_all_payments'))) ? [] : ['cash'],
+    // A418/A627: the total of what the filters show — a manager always, else the sales.history_total RIGHT (the
+    // 'cashier_history_totals' switch is retired; migration 199 granted the right wherever the switch was on).
+    showTotal: manager || (!!st && personCan(st, 'sales.history_total')),
   };
 }
 
@@ -686,11 +691,15 @@ export function blindClose(): boolean {
  * The report a blind close may show: who, when, which methods to count, the cashier's own expenses and the manager's
  * confirmation status — every sales and cash figure taken out (not merely hidden on the screen).
  */
-export function blindReport(z: ZReport, seesSales: boolean = getCashierSeesShiftSales()): ZReport & { blind: true; declareMethods: string[] } {
+// A627: the signed-in person's RIGHT (shifts.see_shift_sales) is the sole control — the business-wide 'cashier_sees_shift_sales'
+// switch is retired (migration 199 granted the right wherever the switch was on). A locked cashier (no right) only keys in cash.
+export function blindReport(z: ZReport, seesSales: boolean = signedInCan('shifts.see_shift_sales')): ZReport & { blind: true; declareMethods: string[] } {
   const declareMethods = [...new Set(z.byMethod
     .filter((m) => String(m.method).toLowerCase() !== 'cash' && Math.round(Number(m.amount) * 100) !== 0)
     .map((m) => String(m.method).toLowerCase()))].sort((a, b) => a.localeCompare(b));
   const zero = (n: unknown) => (n == null ? n : 0);
+  // "See own shift sales" (owner, 2026-11-27): the SIGNED-IN cashier's OWN part of this drawer, not the whole shift's.
+  const mine = seesSales ? (z.byCashier ?? []).find((c) => c.cashier_id === sessionPerson()?.staffId) : undefined;
   return {
     ...z,
     blind: true,
@@ -709,11 +718,10 @@ export function blindReport(z: ZReport, seesSales: boolean = getCashierSeesShift
     },
     confirmation: z.confirmation ? { ...z.confirmation, lines: z.confirmation.lines.map((l) => ({ ...l, expected: null, variance: null })) } : z.confirmation,
     // A416 (owner: "waiter seeing total sales on the shift while closing … toggled on and off, by default off"): the
-    // cashier's sales kept after refunds, and the orders — never expected cash, a method's figure or the difference.
-    // A442: who sold what — each person's sales only (no method figures), and only with the A416 switch.
+    // cashier's OWN sales kept after refunds, and their orders — never expected cash, a method's figure or the difference.
+    // A442: who sold what (top-level byCashier) stays; 2026-11-27 the headline is the SIGNED-IN cashier's own part (mine).
     byCashier: seesSales ? (z.byCashier ?? []).map((c) => ({ ...c, byMethod: [] })) : [],
-    ...(seesSales ? { cashierSales: { total: money2(z.totals.netSales ?? z.totals.grossSales), orders: z.totals.orderCount,
-      byCashier: (z.byCashier ?? []).map((c) => ({ name: c.name, orders: c.orders, sales: c.sales })) } } : {}),
+    ...(seesSales ? { cashierSales: { total: money2(mine?.sales ?? 0), orders: mine?.orders ?? 0 } } : {}),
   };
 }
 

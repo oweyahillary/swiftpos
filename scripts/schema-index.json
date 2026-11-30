@@ -294,6 +294,12 @@
     "primary_hex": "\"text\"",
     "secondary_hex": "\"text\""
   },
+  "business_cloud_credit": {
+    "business_id": "\"uuid\" NOT NULL",
+    "balance": "\"numeric\" NOT NULL",
+    "currency": "\"text\" NOT NULL",
+    "updated_at": "\"timestamp with time zone\" NOT NULL"
+  },
   "business_days": {
     "id": "\"uuid\" NOT NULL",
     "business_id": "\"uuid\" NOT NULL",
@@ -344,7 +350,11 @@
     "suspended_at": "\"timestamp with time zone\"",
     "desktop_approved_version": "\"text\"",
     "subdomain": "\"text\"",
-    "support_admin_id": "\"uuid\""
+    "support_admin_id": "\"uuid\"",
+    "android_till_approved_version": "\"text\"",
+    "mobile_approved_version": "\"text\"",
+    "billing_code": "\"text\"",
+    "billing_code_norm": "\"text\""
   },
   "categories": {
     "id": "\"uuid\" NOT NULL",
@@ -410,6 +420,30 @@
     "voided_at": "\"timestamp with time zone\"",
     "voided_by": "\"uuid\"",
     "void_reason": "\"text\""
+  },
+  "cloud_billing_receipts": {
+    "id": "\"uuid\" NOT NULL",
+    "trans_id": "\"text\" NOT NULL",
+    "shortcode": "\"text\" NOT NULL",
+    "trans_type": "\"text\"",
+    "amount": "\"numeric\" NOT NULL",
+    "trans_time": "\"timestamp with time zone\"",
+    "bill_ref": "\"text\"",
+    "bill_ref_norm": "\"text\"",
+    "first_name": "\"text\"",
+    "phone_masked": "\"text\"",
+    "status": "\"text\" NOT NULL",
+    "business_id": "\"uuid\"",
+    "created_at": "\"timestamp with time zone\" NOT NULL"
+  },
+  "cloud_credit_entries": {
+    "id": "\"uuid\" NOT NULL",
+    "business_id": "\"uuid\" NOT NULL",
+    "delta": "\"numeric\" NOT NULL",
+    "reason": "\"text\"",
+    "receipt_id": "\"uuid\"",
+    "created_by": "\"text\"",
+    "created_at": "\"timestamp with time zone\" NOT NULL"
   },
   "cloud_payments": {
     "id": "\"uuid\" NOT NULL",
@@ -944,7 +978,8 @@
     "paid_amount": "\"numeric\"",
     "mpesa_result_desc": "\"text\"",
     "mpesa_requested_at": "\"timestamp with time zone\" NOT NULL",
-    "created_at": "\"timestamp with time zone\" NOT NULL"
+    "created_at": "\"timestamp with time zone\" NOT NULL",
+    "mpesa_queried_at": "\"timestamp with time zone\""
   },
   "notifications": {
     "id": "\"uuid\" NOT NULL",
@@ -1217,7 +1252,8 @@
     "mpesa_checkout_id": "\"text\"",
     "mpesa_phone": "\"text\"",
     "mpesa_result_desc": "\"text\"",
-    "mpesa_requested_at": "\"timestamp with time zone\""
+    "mpesa_requested_at": "\"timestamp with time zone\"",
+    "mpesa_queried_at": "\"timestamp with time zone\""
   },
   "permissions": {
     "id": "\"uuid\" NOT NULL",
@@ -1268,6 +1304,13 @@
   "product_attributes": {
     "product_id": "\"uuid\" NOT NULL",
     "group_id": "\"uuid\" NOT NULL"
+  },
+  "product_branches_hidden": {
+    "product_id": "\"uuid\" NOT NULL",
+    "branch_id": "\"uuid\" NOT NULL",
+    "business_id": "\"uuid\" NOT NULL",
+    "created_at": "\"timestamp with time zone\" NOT NULL",
+    "created_by": "\"text\""
   },
   "product_packaging": {
     "id": "\"uuid\" NOT NULL",
@@ -1931,6 +1974,14 @@
     "away_last_at": "\"timestamp with time zone\"",
     "away_seen": "\"jsonb\""
   },
+  "user_notification_prefs": {
+    "business_id": "\"uuid\" NOT NULL",
+    "user_id": "\"uuid\" NOT NULL",
+    "alert_type": "\"text\" NOT NULL",
+    "email_enabled": "\"boolean\" NOT NULL",
+    "updated_at": "\"timestamp with time zone\" NOT NULL",
+    "updated_by": "\"uuid\""
+  },
   "user_permissions": {
     "id": "\"uuid\" NOT NULL",
     "user_id": "\"uuid\" NOT NULL",
@@ -2073,5 +2124,15 @@
     "provider_id": "\"text\"",
     "error": "\"text\"",
     "created_at": "\"timestamp with time zone\" NOT NULL"
+  },
+  "zaptill_billing_c2b": {
+    "singleton": "\"boolean\" NOT NULL",
+    "token_hash": "\"text\"",
+    "registered_at": "\"timestamp with time zone\"",
+    "registered_shortcode": "\"text\"",
+    "registered_environment": "\"text\"",
+    "last_error": "\"text\"",
+    "updated_at": "\"timestamp with time zone\" NOT NULL",
+    "updated_by": "\"uuid\""
   }
 }

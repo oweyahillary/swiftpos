@@ -164,7 +164,7 @@ await ok('36 new rights, every part a catalogue key with exactly one entry, no p
     assert.ok(P.isPermissionKey(parent), parent);
     for (const c of parts) { assert.ok(P.isPermissionKey(c), c); assert.ok(!P.SPLITS[c], `${c} is also a parent`); }
   }
-  assert.equal(P.PERMISSION_KEYS.length, 110);   // A599: + attendance.view / edit / devices; 8n: + settings.pos_layout
+  assert.equal(P.PERMISSION_KEYS.length, 113);   // A599: + attendance.view / edit / devices; 8n: + settings.pos_layout; A627: + shifts.see_shift_sales + sales.history_total + sales.history_all_payments
 });
 await ok('personal data: the badge keys; the built-in Auditor (VIEW_KEYS) holds none of them, and no write key', () => {
   assert.deepEqual([...P.PERSONAL_KEYS].sort(), ['attendance.view', 'customers.contacts', 'customers.history', 'staff.contacts', 'staff.pay', 'staff.pins']);   // A599: attendance is personal data
@@ -340,9 +340,9 @@ await ok('masked: credit accounts, a credit account, Analytics, M-Pesa status �
 });
 await ok('masked: an order\'s customer number and its M-Pesa payer for a person without customers.contacts; the POS\'s own session as it is', async () => {
   reset();
-  const r = await call('GET', `/api/orders/${X}`, holding(['orders.create', 'sales.history_all']));
+  const r = await call('GET', `/api/orders/${X}`, holding(['orders.create', 'sales.history_all', 'sales.history_all_payments']));   // A627: see the M-Pesa order
   assert.equal(r.body.customer_phone, MASKED); assert.equal(r.body.payments[0].mpesa_phone, '25•• ••• 678');
-  const full = await call('GET', `/api/orders/${X}`, holding(['orders.create', 'sales.history_all', 'customers.contacts']));
+  const full = await call('GET', `/api/orders/${X}`, holding(['orders.create', 'sales.history_all', 'sales.history_all_payments', 'customers.contacts']));
   assert.equal(full.body.customer_phone, PHONE);
 });
 await ok('masked: a customer edit by someone without customers.contacts never writes the phone or e-mail (a masked value from the form included)', async () => {
