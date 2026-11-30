@@ -1085,11 +1085,11 @@ router.post('/clients/:id/reset-owner-password', requireAdmin, requireSuperAdmin
   if (!biz)           { res.status(404).json({ error: 'Not found' }); return; }
   if (!biz.owner_id)  { res.status(400).json({ error: 'This client has no owner login account to reset' }); return; }
 
-  const setErr = await setOwnerPassword(biz.owner_id, String(new_password), null);
+  // The admin chose this password, so setOwnerPassword(forceChange) stamps must_change_password on the owner's own
+  // row(s) — the ones sign-in reads — so they MUST replace it at next sign-in. One atomic write; the old second
+  // resolveOwnerUserId pass could resolve a different row (or none) and silently drop the force. [forced-password-change]
+  const setErr = await setOwnerPassword(biz.owner_id, String(new_password), null, { forceChange: true });
   if (setErr) { res.status(500).json({ error: 'Failed to reset owner password' }); return; }
-  // The admin chose this password: the owner replaces it at the next sign-in.
-  const ownerUserId = await resolveOwnerUserId(req.params.id);
-  if (ownerUserId) await supabase.from('users').update({ must_change_password: true }).eq('id', ownerUserId);
 
   await writeAdminAudit({
     adminId: req.adminId, adminEmail: req.adminEmail,
