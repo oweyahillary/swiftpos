@@ -703,9 +703,14 @@ router.get('/clients/:id', requireAdmin, async (req, res) => {
   const { count: licensedBranches } = await supabase.from('branches').select('id', { count: 'exact', head: true })
     .eq('business_id', id).eq('desktop_licensed', true);
   const webHostingOn = ((flags ?? []) as Array<{ key: string; enabled: boolean }>).some((f) => f.key === 'web_hosting' && f.enabled);
+  // branch-billing-clock-drift: a client with any SEPARATELY-billed branch (its own paid_until) is billed per branch, so the
+  // per-branch web gate ignores this business "Web access expiry" date for those branches — the portal flags it there.
+  const { data: bcp } = await supabase.from('branch_cloud_plans').select('paid_until').eq('business_id', id);
+  const billedPerBranch = ((bcp ?? []) as Array<{ paid_until: string | null }>).some((r) => r.paid_until != null);
 
   res.json({
     ...biz,
+    billed_per_branch: billedPerBranch,
     cloud_trial:   cloudTrial ? { ...cloudTrial, phase: trialPhase(cloudTrial) } : null,
     plan_label:    planLabel({ trial: cloudTrial, webHosting: webHostingOn, licensedBranches: licensedBranches ?? 0 }),
     branches:      branches ?? [],

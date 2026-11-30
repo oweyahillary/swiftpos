@@ -364,11 +364,26 @@ export interface BranchPause {
   allPaused: boolean;
 }
 
-/** A branch's facts: its business's (trial, web access, the flags) with the branch's own plan and paid-until. Pure. */
+/**
+ * A branch's facts: its business's (trial, web access, the flags) with the branch's own plan and paid-until. Pure.
+ *
+ * A612 + branch-billing-clock-drift (2026-11-30): a branch is billed SEPARATELY only when it has its OWN paid-until. A row
+ * with `paid_until` NULL INHERITS its business's cloud clock (expires_at, billing_from, plan) — the common case:
+ * single-branch clients, and multi-branch clients billed as one. `web_off` still disables THIS branch alone. Before this,
+ * a null-paid_until row read as a dated branch with no date → 'no_date' limbo; and migration 182's one-time SNAPSHOT of the
+ * business date into every branch row drifted the moment the business was renewed at the business level (Set expiry /
+ * Record payment move the business date only) — the branch stayed stale, the per-branch gate ignored the business date,
+ * and the whole dashboard showed "paused" (TJS, 2026-11-30). An inheriting branch holds no date of its own to drift from.
+ */
 export function branchFactsFor(f: CloudFacts, row: Pick<BranchPlanRow, 'paid_until' | 'billing_from' | 'created_at' | 'web_off'>): CloudFacts {
+  const ownDate = row.paid_until != null;   // separately billed ⇔ the branch carries its own paid-until
   return {
-    ...f, onPlan: true, planCreatedAt: row.created_at ?? null, billingFrom: row.billing_from ?? null, expiresAt: row.paid_until ?? null,
-    webHosting: row.web_off ? false : f.webHosting,
+    ...f,
+    onPlan:        ownDate ? true : f.onPlan,
+    planCreatedAt: ownDate ? (row.created_at ?? null) : f.planCreatedAt,
+    billingFrom:   ownDate ? (row.billing_from ?? null) : f.billingFrom,
+    expiresAt:     ownDate ? row.paid_until : f.expiresAt,
+    webHosting:    row.web_off ? false : f.webHosting,
   };
 }
 

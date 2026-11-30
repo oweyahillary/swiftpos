@@ -1592,7 +1592,9 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
               "web-access")}
             {/* A147: the date the renewal ladder is measured against */}
             {settingRow("Web access expiry (the cloud plan's paid-until)",
-              detail?.web_access_expires_at
+              detail?.billed_per_branch
+                ? `⚠ Billed per branch: one or more branches have their own paid-until, and THIS date does not control those — renew them on the Cloud-per-branch card below (or use "Bill with the business" there to put a branch back on this clock). It still governs any branch billed with the business.`
+                : detail?.web_access_expires_at
                 ? `Billing is measured against ${fmtDate(detail.web_access_expires_at)}: the invoice goes out that day, and unpaid 7 days after it locks. Record payment (below) moves it on; set it here only to correct it (audited).`
                 : "No expiry set — nothing is billed and nothing locks. Record a payment (or a complimentary paid-until) below to put the client on the plan.",
               superOnly(<>

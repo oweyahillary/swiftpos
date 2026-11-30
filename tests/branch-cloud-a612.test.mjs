@@ -13,6 +13,7 @@
  *
  * MUTATIONS TO CONFIRM BITE (each made, seen to fail, reverted):
  *   - branchFactsFor without the row's paid_until (the business's date)   → "a lapsed branch is paused" fails
+ *   - branchFactsFor NOT inheriting on a null paid_until (keeps 'no_date')→ "TJS regression … locked → paused" fails
  *   - accessRefusal's A612 block only for writes (lapseGateApplies)       → "a paused branch's POS reads nothing" fails
  *   - branchScope without the pausedBranches guard                        → "?branch_id= naming a paused branch" fails
  */
@@ -86,6 +87,14 @@ await ok('a branch with no row follows its business (paid business: open; locked
   const ids = [PAID, NOROW];
   assert.equal(CP.branchPause(facts({ branchIds: ids }), NOW).paused.has(NOROW), false);
   assert.equal(CP.branchPause(facts({ branchIds: ids, expiresAt: iso(NOW - 40 * DAY) }), NOW).paused.has(NOROW), true);
+});
+await ok('a branch row with NO paid-until of its own INHERITS its business (drift-proof, like no row): open when the business is, paused when not, never \'no_date\'', () => {
+  const ids = [PAID, NOROW];
+  const inherit = [row(PAID, iso(NOW + 20 * DAY)), row(NOROW, null)];   // NOROW now HAS a row, but no date of its own
+  const openBiz = CP.branchPause(facts({ branchIds: ids, branchPlans: inherit }), NOW);
+  assert.equal(openBiz.paused.has(NOROW), false);
+  assert.equal(openBiz.standings.get(NOROW).state, 'active');           // mirrors the business, not 'no_date' limbo
+  assert.equal(CP.branchPause(facts({ branchIds: ids, branchPlans: inherit, expiresAt: iso(NOW - 40 * DAY) }), NOW).paused.has(NOROW), true);
 });
 await ok('every branch paused: allPaused (the whole web paused)', () => {
   const p = CP.branchPause(facts({ branchPlans: [row(PAID, iso(NOW - 20 * DAY)), row(LAPSED, iso(NOW - 20 * DAY))] }), NOW);
@@ -194,6 +203,17 @@ await ok('the web: open while one branch is (that branch hidden by middleware/au
   const r = await CP.accessRefusal(B, 'web', 'GET', '/api/orders', null);
   assert.equal(r?.status, 403);
   assert.equal(r.body.code, 'CLOUD_ACCESS_PAUSED');
+});
+await ok('TJS regression: a single INHERITING branch tracks the business — grace → web open; locked → paused (its clock can never drift)', async () => {
+  seed([row(PAID, null)]);                                            // one branch, no paid-until of its own → inherits
+  mem.db.branches = [{ id: PAID, business_id: B }];
+  mem.db.businesses[0].web_access_expires_at = iso(NOW - 3 * DAY);    // 3 days past = within the 7 unpaid days (grace)
+  CP._resetStanding();
+  assert.equal(await CP.accessRefusal(B, 'web', 'GET', '/api/orders', null), null, 'business in grace → web open');
+  mem.db.businesses[0].web_access_expires_at = iso(NOW - 40 * DAY);   // past the lock
+  CP._resetStanding();
+  const locked = await CP.accessRefusal(B, 'web', 'GET', '/api/orders', null);
+  assert.equal(locked?.body.code, 'CLOUD_ACCESS_PAUSED', 'business locked → paused');
 });
 await ok('a POS joins an open branch only', async () => {
   seed([row(PAID, iso(NOW + 20 * DAY)), row(LAPSED, iso(NOW - 20 * DAY))]);
