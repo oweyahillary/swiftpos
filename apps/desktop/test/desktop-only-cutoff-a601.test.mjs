@@ -57,7 +57,10 @@ const db = L.getLocalDb();
 db.prepare(`INSERT INTO session (id, token, user_id, business_id, business_name, logged_in_at) VALUES (1, 't', 'u-owner', 'biz-1', 'Fries', '2026-10-28T00:00:00Z')`).run();
 DC.saveDeviceConfig({ deploy_mode: 'cloud', server_url: 'http://cloud', branch_id: 'br-1', device_id: 'dev-T1', device_role: 'till', terminal_code: 'T1', device_name: 'Front' });
 
-const CUT = '2026-11-30T21:00:00.000Z';   // 1 December 2026, Nairobi
+// ~90 days ahead of the run, so the notice-phase tests always sit BEFORE the cut by this POS's real clock. A fixed
+// near-future date (was 2026-11-30T21:00Z) silently broke CI the moment the clock rolled past it (1 Dec 2026 Nairobi):
+// 'notice' became 'cut' (cloudBackupWire reduceByClock), so the sale was held and the before-the-date asserts failed.
+const CUT = new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString();
 let cloudBackup = { on: true, phase: 'notice', cutoffAt: CUT };
 let refuseBackup = false;   // the cloud answers backup writes 503 CLOUD_BACKUP_OFF
 const calls = [];
@@ -110,7 +113,7 @@ console.log('\nA601 — the notice phase: told by the pull, everything still goe
   const n = SN.syncNotice(st);
   ok('the manager\'s notice: the date in plain words, sales safe on this PC, who to ask — and only an OK button',
     n?.action === 'dismiss' && n.tone === 'quiet'
-    && n.text === 'From 1 December 2026, this POS no longer backs up to the ZapTill cloud. Your sales stay on this PC and are backed up on it every night. To keep online backup and the web dashboard, ask ZapTill about the online licence.',
+    && n.text === `From ${SN.cutoffDateLabel(CUT)}, this POS no longer backs up to the ZapTill cloud. Your sales stay on this PC and are backed up on it every night. To keep online backup and the web dashboard, ask ZapTill about the online licence.`,
     JSON.stringify(n));
   ok('…no "till", no pressure words', !/\btill\b|urgent|hurry|last chance|!/i.test(n?.text ?? ''));
   ok('closed by the manager: the usual notices again (nothing waits → none)', SN.syncNotice(st, new Date(), { backupNoticeClosed: true }) === null);
