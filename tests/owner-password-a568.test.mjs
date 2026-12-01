@@ -184,6 +184,23 @@ try {
     assert.equal(first.status, 200); assert.equal(first.body.mustChangePassword, true);
     assert.equal((await login('reset-by-zaptill')).body.mustChangePassword, true, 'still at the second');
   });
+  await ok('the reset still forces a change when a DUPLICATE owner-email row made the old second query ambiguous (the prod bug)', async () => {
+    // The owner was NOT forced on a real admin reset: a second users row carried the owner's email (a staff re-add),
+    // so the old flow's second, differently-resolved write (resolveOwnerUserId: exactly-one-email-match else the lone
+    // owner-role) returned null, the first query's clear won, and must_change_password was never set. setOwnerPassword
+    // now stamps EVERY email-matched row in one atomic write, so whichever row sign-in resolves is forced.
+    ownerRow().must_change_password = false;                 // an existing client already using their OWN password
+    const DUP = u(3);
+    mem.db.users.push(person(DUP, 'Owner (dup)', OWNER_MAIL, R_OWNER, 'Admin', { must_change_password: false }));
+    mem.db.user_branches.push({ user_id: DUP, branch_id: BR });
+    const r = await call('POST', `/api/admin/clients/${B}/reset-owner-password`, SUPER_T, { new_password: 'dup-reset-1' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(ownerRow().must_change_password, true, 'the row sign-in reads is stamped');
+    assert.equal(mem.db.users.find((x) => x.id === DUP).must_change_password, true, 'and the duplicate, so any resolution forces');
+    assert.equal((await login('dup-reset-1')).body.mustChangePassword, true);
+    mem.db.users = mem.db.users.filter((x) => x.id !== DUP);  // leave the shared state as the next cases expect
+    mem.db.user_branches = mem.db.user_branches.filter((x) => x.user_id !== DUP);
+  });
   await ok('a "Forgot password" reset (emailed code) clears it — they chose that password themselves', async () => {
     assert.equal((await call('POST', '/api/auth/password/forgot', null, { email: OWNER_MAIL })).status, 200);
     const code = codeFrom(OWNER_MAIL, /password reset code/i);

@@ -278,9 +278,17 @@ export default function BranchBillingCard({ clientId, req, isSuper, onChanged }:
           </div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>Leave a price blank for ZapTill's price; 0 gives it free. The invoice shows the price that applies.</div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>Premium is per branch — there is no business-wide switch; a branch needs an active cloud subscription for its add-ons to take effect. Disable cuts the branch off at once: its POS stop syncing and nobody sees its data.</div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
             <button data-testid="branch-save" disabled={busy || !edit.amount} onClick={saveBranch} style={{ ...S.btn, ...S.btnPrimary, opacity: busy ? 0.5 : 1 }}>Save</button>
             <button onClick={() => setEdit(null)} style={{ ...S.btn, ...S.btnGhost }}>Cancel</button>
+            {/* branch-billing-clock-drift: put a separately-billed branch back on the business clock (clears its own paid-until → inherits). */}
+            {editBranch?.plan?.paid_until != null && (
+              <button data-testid="branch-inherit" disabled={busy}
+                title="Clear this branch's own paid-until so its cloud access follows the business's Web access expiry (renew it there, not here)."
+                onClick={() => run(() => req("POST", `/clients/${clientId}/cloud-plan/branches/${edit.branch_id}/inherit`),
+                  () => { setEdit(null); return "This branch now bills with the business — its cloud access follows the business clock."; })}
+                style={{ ...S.btn, ...S.btnGhost, opacity: busy ? 0.5 : 1 }}>Bill with the business</button>
+            )}
           </div>
         </div>
       )}

@@ -458,6 +458,51 @@ try {
     const a = read('apps/admin/src/AdminPortal.tsx');
     for (const v of ['due', 'unpaid', 'locked', 'no_expiry']) assert.match(a, new RegExp(`<option value="${v}">`));
   });
+
+  console.log('\n9. Drift detector: web fully paused but the subscription current (branch-billing-clock-drift)\n');
+  const bcpRow = (over) => ({ branch_id: MR, business_id: M, period: 'monthly', amount: 3000, currency: 'KES', custom_until: null,
+    paid_until: null, billing_from: null, web_off: false, premium: [], package: false, created_at: LONG_AGO, ...over });
+  await ok('allPaused + business CURRENT → ZapTill warned once (and out.drift lists the client)', async () => {
+    reset();
+    const now = Date.now();
+    biz(M).web_access_expires_at = iso(now + 20 * DAY);                       // the business subscription is CURRENT
+    mem.db.branch_cloud_plans = [bcpRow({ paid_until: iso(now - 40 * DAY) })]; // its only branch is lapsed → whole web paused
+    CP.forgetStanding();
+    const out = await run(new Date(now));
+    assert.ok((out.drift ?? []).includes(M), `out.drift: ${JSON.stringify(out.drift)}`);
+    const note = (mem.db.admin_notifications ?? []).find((n) => n.category === 'billing' && n.business_id === M && n.data?.milestone === 'branch_clock_drift');
+    assert.ok(note, JSON.stringify(mem.db.admin_notifications));
+    assert.match(note.title, /paused but the subscription is current/i);
+  });
+  await ok('an INHERIT branch (paid_until null) tracks the business → never flagged', async () => {
+    reset();
+    const now = Date.now();
+    biz(M).web_access_expires_at = iso(now + 20 * DAY);
+    mem.db.branch_cloud_plans = [bcpRow({ paid_until: null })];               // inherits → active, not paused
+    CP.forgetStanding();
+    assert.ok(!((await run(new Date(now))).drift ?? []).includes(M));
+  });
+  await ok('a lapsed BUSINESS with lapsed branches is correctly paused, not drift', async () => {
+    reset();
+    const now = Date.now();
+    biz(M).web_access_expires_at = iso(now - 40 * DAY);                       // the business itself is lapsed
+    mem.db.branch_cloud_plans = [bcpRow({ paid_until: iso(now - 40 * DAY) })];
+    CP.forgetStanding();
+    assert.ok(!((await run(new Date(now))).drift ?? []).includes(M));
+  });
+  await ok('POST …/branches/:id/inherit clears the branch paid_until → it bills with the business (web opens)', async () => {
+    reset();
+    const now = Date.now();
+    biz(M).web_access_expires_at = iso(now + 20 * DAY);                       // the business is current
+    mem.db.branch_cloud_plans = [bcpRow({ paid_until: iso(now - 40 * DAY) })]; // its branch is stale → web paused
+    CP.forgetStanding();
+    assert.ok((await CP.accessRefusal(M, 'web', 'GET', '/api/orders', null))?.body.code === 'CLOUD_ACCESS_PAUSED', 'paused before');
+    const r = await call('POST', `/api/admin/clients/${M}/cloud-plan/branches/${MR}/inherit`, ADMIN);
+    assert.equal(r.status, 200);
+    assert.equal(mem.db.branch_cloud_plans.find((p) => p.branch_id === MR).paid_until, null, 'paid_until cleared');
+    CP.forgetStanding();
+    assert.equal(await CP.accessRefusal(M, 'web', 'GET', '/api/orders', null), null, 'web open after it inherits the current business');
+  });
 } finally {
   server.close();
 }

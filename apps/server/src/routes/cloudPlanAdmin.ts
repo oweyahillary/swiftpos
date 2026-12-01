@@ -436,6 +436,25 @@ router.put('/:businessId/cloud-plan/branches/:branchId', requireAdmin, requireSu
     ...(ownPricesDropped ? { notice: 'Saved without the own prices: the database needs migration 185 first.' } : {}) });
 });
 
+// branch-billing-clock-drift (2026-11-30): bill a branch WITH the business — clear its own paid-until so it INHERITS the
+// business cloud clock (lib/cloudPlan.ts branchFactsFor). The branch keeps its premium / package / web_off; only its own
+// cloud CLOCK is cleared, so a business-level renewal governs it again and it can never drift stale. Super admin, audited.
+router.post('/:businessId/cloud-plan/branches/:branchId/inherit', requireAdmin, requireSuperAdmin, async (req, res) => {
+  const client = await clientOf(req, res); if (!client) return;
+  const branchId = String(req.params.branchId);
+  if (!UUID.test(branchId)) { res.status(400).json({ error: 'branchId must be an id', code: 'BAD_BRANCH' }); return; }
+  const { data: before } = await supabase.from('branch_cloud_plans').select('branch_id, paid_until, billing_from')
+    .eq('business_id', client.id).eq('branch_id', branchId).maybeSingle();
+  if (!before) { res.json(await planView(client.id)); return; }   // no row of its own → it already inherits
+  const { error } = await supabase.from('branch_cloud_plans')
+    .update({ paid_until: null, billing_from: null, updated_by: req.adminEmail ?? null, updated_at: new Date().toISOString() })
+    .eq('business_id', client.id).eq('branch_id', branchId);
+  if (error) { sendError(res, error); return; }
+  forgetStanding(client.id);
+  await audit(req, client, 'cloud_plan.branch_inherit', before as object | null, { branch_id: branchId, paid_until: null });
+  res.json(await planView(client.id));
+});
+
 router.post('/:businessId/cloud-plan/branches/start', requireAdmin, requireSuperAdmin, async (req, res) => {
   const client = await clientOf(req, res); if (!client) return;
   const { facts, rowBy } = await branchRowsOf(client.id);

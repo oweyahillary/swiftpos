@@ -703,9 +703,14 @@ router.get('/clients/:id', requireAdmin, async (req, res) => {
   const { count: licensedBranches } = await supabase.from('branches').select('id', { count: 'exact', head: true })
     .eq('business_id', id).eq('desktop_licensed', true);
   const webHostingOn = ((flags ?? []) as Array<{ key: string; enabled: boolean }>).some((f) => f.key === 'web_hosting' && f.enabled);
+  // branch-billing-clock-drift: a client with any SEPARATELY-billed branch (its own paid_until) is billed per branch, so the
+  // per-branch web gate ignores this business "Web access expiry" date for those branches — the portal flags it there.
+  const { data: bcp } = await supabase.from('branch_cloud_plans').select('paid_until').eq('business_id', id);
+  const billedPerBranch = ((bcp ?? []) as Array<{ paid_until: string | null }>).some((r) => r.paid_until != null);
 
   res.json({
     ...biz,
+    billed_per_branch: billedPerBranch,
     cloud_trial:   cloudTrial ? { ...cloudTrial, phase: trialPhase(cloudTrial) } : null,
     plan_label:    planLabel({ trial: cloudTrial, webHosting: webHostingOn, licensedBranches: licensedBranches ?? 0 }),
     branches:      branches ?? [],
@@ -1085,11 +1090,11 @@ router.post('/clients/:id/reset-owner-password', requireAdmin, requireSuperAdmin
   if (!biz)           { res.status(404).json({ error: 'Not found' }); return; }
   if (!biz.owner_id)  { res.status(400).json({ error: 'This client has no owner login account to reset' }); return; }
 
-  const setErr = await setOwnerPassword(biz.owner_id, String(new_password), null);
+  // The admin chose this password, so setOwnerPassword(forceChange) stamps must_change_password on the owner's own
+  // row(s) — the ones sign-in reads — so they MUST replace it at next sign-in. One atomic write; the old second
+  // resolveOwnerUserId pass could resolve a different row (or none) and silently drop the force. [forced-password-change]
+  const setErr = await setOwnerPassword(biz.owner_id, String(new_password), null, { forceChange: true });
   if (setErr) { res.status(500).json({ error: 'Failed to reset owner password' }); return; }
-  // The admin chose this password: the owner replaces it at the next sign-in.
-  const ownerUserId = await resolveOwnerUserId(req.params.id);
-  if (ownerUserId) await supabase.from('users').update({ must_change_password: true }).eq('id', ownerUserId);
 
   await writeAdminAudit({
     adminId: req.adminId, adminEmail: req.adminEmail,

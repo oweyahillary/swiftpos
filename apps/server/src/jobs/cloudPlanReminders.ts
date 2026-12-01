@@ -66,6 +66,8 @@ export interface BillingRun {
   bridged: string[];
   sent: Array<{ business_id: string; milestone: AdminMilestone; owner: boolean; admin: boolean; invoice?: string | null; period_start?: string; branches?: string[] }>;
   skipped: number;
+  /** branch-billing-clock-drift: clients flagged — the whole web dashboard paused while the subscription is still current. */
+  drift?: string[];
 }
 
 /** 1. The bridge: a plan row for a dated business that has none. Returns the row, or null (not written). */
@@ -117,7 +119,7 @@ export async function runCloudBilling(now: Date = new Date(), opts: { force?: bo
       if (f.suspended) { out.skipped++; continue; }
       // A612: billed per branch — each branch's own ladder, the branches due together on one invoice.
       const pause = branchPause(f, t);
-      if (pause) { await branchBilling(businessId, f, pause, now, out); continue; }
+      if (pause) { await flagBranchClockDrift(businessId, f, pause, now, out); await branchBilling(businessId, f, pause, now, out); continue; }
       let s = cloudStanding(f, t);
       if (s.bridgePending) {
         const plan = await bridge(businessId, f, now);
@@ -265,6 +267,30 @@ export function branchGroups(f: Pick<CloudFactsRow, 'branchPlans'>, pause: Branc
     }
   }
   return [...groups.values()];
+}
+
+/**
+ * Drift detector (branch-billing-clock-drift, 2026-11-30): a per-branch client whose web dashboard is FULLY paused (every
+ * branch locked) while its BUSINESS subscription is still current — the shape of a branch paid-until left stale by a
+ * business-level renewal (the web gate reads the branch clock, not the business date — lib/cloudPlan.ts accessRefusal).
+ * ZapTill hears once a day on the admin bell so it can renew the branch(es), or clear a branch's date to bill it with the
+ * business, before the client calls. Inherit branches (paid_until NULL) track the business, so they never trip this.
+ */
+async function flagBranchClockDrift(businessId: string, f: CloudFactsRow, pause: BranchPause, now: Date, out: BillingRun): Promise<void> {
+  if (!pause.allPaused) return;
+  const bs = cloudStanding(f, now.getTime());
+  if (bs.webLocked) return;   // the business itself is lapsed — correctly paused, not drift
+  (out.drift ??= []).push(businessId);
+  const day = now.toISOString().slice(0, 10);
+  const paidUntil = bs.paidUntil ? String(bs.paidUntil).slice(0, 10) : 'the current period';
+  try {
+    await addAdminNotifications([{
+      category: 'billing', business_id: businessId, alert_key: `billing:branch-drift:${businessId}:${day}`,
+      title: `${f.name ?? 'A client'}: web dashboard paused but the subscription is current`,
+      detail: `Every branch's cloud clock is lapsed, so the whole web dashboard shows "paused" — but the business subscription is current (paid until ${paidUntil}). A branch paid-until is likely stale from a business-level renewal. Renew the branches on the Cloud-per-branch card, or clear a branch's date to bill it with the business.`,
+      data: { milestone: 'branch_clock_drift', client: f.name ?? 'a client', paid_until: bs.paidUntil ?? null, branches: [...pause.paused] },
+    }], now);
+  } catch (e: any) { console.warn(`[cloudPlan] drift notice not stored for ${businessId}:`, e?.message ?? e); }
 }
 
 async function branchBilling(businessId: string, f: CloudFactsRow, pause: BranchPause, now: Date, out: BillingRun): Promise<void> {

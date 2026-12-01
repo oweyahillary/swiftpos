@@ -129,9 +129,21 @@ export async function checkResetCode(authId: string, code: string): Promise<'ok'
 /**
  * Set the new password on the sign-in account; sign the owner out of every browser (their refresh tokens — the users
  * rows of the businesses they own, and the account id itself — revoked) unless `keepSession` names the one to keep;
- * never a till's session (A406); clear "must change password".
+ * never a till's session (A406).
+ *
+ * must_change_password: by default CLEARED — the owner is setting their OWN password (Forgot-password or the change
+ * page), so there is nothing to force. With `opts.forceChange` it is SET instead: a super-admin reset chose the
+ * password, so the owner must replace it at next sign-in. Either way the flag is written on the owner's own users
+ * row(s), matched by email — the SAME rows sign-in reads (resolveOwnerUserRow) — in ONE atomic write. The admin reset
+ * used to clear the flag here and then re-set it via a second, differently-resolved query (resolveOwnerUserId); when
+ * the two disagreed (or it resolved nothing) the clear won and the force was silently lost. [forced-password-change]
  */
-export async function setOwnerPassword(authId: string, password: string, keepSession?: string | null): Promise<string | null> {
+export async function setOwnerPassword(
+  authId: string,
+  password: string,
+  keepSession?: string | null,
+  opts?: { forceChange?: boolean },
+): Promise<string | null> {
   const { error } = await supabase.auth.admin.updateUserById(authId, { password });
   if (error) return error.message || 'Could not set the password.';
   const { data: biz } = await supabase.from('businesses').select('id').eq('owner_id', authId);
@@ -141,8 +153,11 @@ export async function setOwnerPassword(authId: string, password: string, keepSes
   let userIds: string[] = [authId];
   if (bizIds.length && email) {
     const { data: rows } = await supabase.from('users').select('id').in('business_id', bizIds).ilike('email', email);
-    userIds = [...userIds, ...((rows ?? []) as Array<{ id: string }>).map((r) => r.id)];
-    await supabase.from('users').update({ must_change_password: false }).in('id', userIds.slice(1));
+    const ownerRowIds = ((rows ?? []) as Array<{ id: string }>).map((r) => r.id);
+    userIds = [...userIds, ...ownerRowIds];
+    if (ownerRowIds.length) {
+      await supabase.from('users').update({ must_change_password: opts?.forceChange === true }).in('id', ownerRowIds);
+    }
   }
   // A550: a partner's account — the people its app_metadata links (lib/webPartners.ts) are signed out of every browser too.
   const links = metaLinks(acct?.user?.app_metadata);
