@@ -19,7 +19,7 @@ import SupportLogsCard from "./SupportLogsCard";   // A519
 import TillsDaysCard from "./TillsDaysCard";   // A523
 import DownloadZapTill from "./DownloadZapTill";   // A570: the installer, through our own server
 import AndroidAppCard from "./AndroidAppCard";   // Android Stage 0
-import { webPortalTile, planTile, trialBillingLine, unpaidTrial, planTone, expiryText, desktopOnlyText, cutoffLine, desktopUpdatesLine } from "./cloudPlan";   // A569; A581 expiryText; A601
+import { webPortalTile, planTile, trialBillingLine, unpaidTrial, planTone, expiryText, desktopOnlyText, cutoffLine, desktopUpdatesLine, billingStrip } from "./cloudPlan";   // A569; A581 expiryText; A601; billingStrip = the Plan & billing status strip
 import CloudPlanCard from "./CloudPlanCard";   // A581: the cloud payment plan
 import BranchBillingCard from "./BranchBillingCard";   // A612: the cloud per branch
 import BillingDetailsCard from "./BillingDetailsCard";   // A612: ZapTill's billing details and prices
@@ -769,10 +769,9 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
   const [tab, setTab]     = useState(initialTab);   // A592: an alert's button can open a tab (POS & days)
   const [detail, setDetail] = useState(null);
   const [features, setFeatures] = useState([]);
-  const [subs, setSubs]   = useState([]);
+  const [cloudPlan, setCloudPlan] = useState(null);   // redesign: the Plan & billing status strip reads GET /clients/:id/cloud-plan
   const [invoices, setInvoices] = useState([]);
   const [notes, setNotes] = useState([]);
-  const [plans, setPlans] = useState([]);
   const [branches, setBranches] = useState([]);
   const [licencingBranch, setLicencingBranch] = useState(null);
   const [enrolBranch, setEnrolBranch] = useState(null);   // A69: branch currently minting a code
@@ -810,16 +809,16 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
     Promise.all([
       req("GET", `/clients/${client.id}`),
       req("GET", `/clients/${client.id}/features`),
-      req("GET", `/clients/${client.id}/subscription`),
       req("GET", `/clients/${client.id}/billing`),
       req("GET", `/clients/${client.id}/notes`),
-      req("GET", "/plans"),
       req("GET", `/clients/${client.id}/branches`).catch(() => []),
       req("GET", `/clients/${client.id}/devices`).catch(() => ({ devices: [] })),
-    ]).then(([d, f, s, inv, n, p, br, dev]) => {
-      setDetail(d); setFeatures(f); setSubs(s); setInvoices(inv); setNotes(n); setPlans(p);
+      req("GET", `/clients/${client.id}/cloud-plan`).catch(() => null),
+    ]).then(([d, f, inv, n, br, dev, cp]) => {
+      setDetail(d); setFeatures(f); setInvoices(inv); setNotes(n);
       setBranches(br || []);
       setDevices((dev && dev.devices) || []);
+      setCloudPlan(cp);
     }).catch(e => setError(e.message))
       .finally(() => setLoading(false));
     req("GET", "/desktop-releases?meta=1")
@@ -934,8 +933,12 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
   // A569: the client's detail again (the cloud trial and the plan in words change with web access and licences).
   async function reloadDetail() {
     try {
-      const [d2, f2] = await Promise.all([req("GET", `/clients/${client.id}`), req("GET", `/clients/${client.id}/features`)]);
-      setDetail(d2); setFeatures(f2);
+      const [d2, f2, cp2] = await Promise.all([
+        req("GET", `/clients/${client.id}`),
+        req("GET", `/clients/${client.id}/features`),
+        req("GET", `/clients/${client.id}/cloud-plan`).catch(() => cloudPlan),
+      ]);
+      setDetail(d2); setFeatures(f2); setCloudPlan(cp2);
     } catch { /* the page keeps what it shows */ }
   }
 
@@ -1157,10 +1160,10 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
   if (loading) return <div style={{ padding: 24, color: C.muted }}>Loading client…</div>;
 
   const d = detail || client;
-  const activeSub = subs.find(s => s.status === "active");
   const TYPE = TYPE_META[d.type] || TYPE_META.other;
   const licensedCount = branches.filter(b => b.desktop_licensed).length;
   const outstanding = invoices.filter(i => i.status !== "paid").reduce((s, i) => s + Number(i.amount), 0);
+  const strip = billingStrip(d, cloudPlan, outstanding);   // redesign: the Plan & billing status strip (mode · standing · next invoice · outstanding)
 
   // A393 (owner, 2026-10-04: "make admin portal ui user friendly i feel we have thrown things randomly everywhere"):
   // one header with the facts that matter, then one tab per job — nothing above the tabs but what needs attention.
@@ -1268,7 +1271,7 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginTop: 16 }}>
           {/* A569: a cloud trial shows its end; "Plan" reads Desktop / Cloud trial / Cloud, never "None" for a desktop client */}
           {(() => { const w = webPortalTile(d.cloud_trial, hasWebHosting); return fact("Web portal", w.text, TONE[w.tone], () => setTab("billing")); })()}
-          {(() => { const p = planTile(activeSub, d.plan_label); return fact("Plan", p.text, p.tone === "ok" ? C.text : TONE[p.tone], () => setTab("billing")); })()}
+          {(() => { const p = planTile(null, d.plan_label); return fact("Plan", p.text, p.tone === "ok" ? C.text : TONE[p.tone], () => setTab("billing")); })()}
           {fact("Branches", `${branches.length} · ${licensedCount} licensed`, C.text, () => setTab("branches"))}
           {fact("POS", `${devices.length} enrolled`, C.text, () => setTab("branches"))}
           {fact("Desktop version", d.desktop_approved_version ? `v${d.desktop_approved_version}` : "Held", d.desktop_approved_version ? C.text : "#f59e0b", () => setTab("updates"))}
@@ -1546,9 +1549,29 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
         </>
       )}
 
-      {/* PLAN & BILLING — web access, the plan, invoices */}
+      {/* PLAN & BILLING — status strip, web access, the mode-aware payment surface, invoices */}
       {tab === "billing" && (
         <>
+          {/* redesign: the status strip — billing mode · standing · next invoice · outstanding, in one glance */}
+          {(() => {
+            const modeColour = ({ business: C.accent, branch: C.violet, trial: "#f59e0b", desktop: C.muted, none: C.muted } as Record<string, string>)[strip.mode.key] || C.muted;
+            const cell = { padding: "2px 18px", display: "flex", flexDirection: "column" as const, gap: 3, borderLeft: `1px solid ${C.border}` };
+            const kStyle = { fontSize: 10, letterSpacing: "0.07em", textTransform: "uppercase" as const, color: C.muted };
+            return (
+              <div data-testid="billing-strip" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", background: "linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.025))", border: `1px solid ${C.border}`, borderRadius: 16, padding: "14px 18px", marginBottom: 16, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)" }}>
+                <div style={{ padding: "2px 18px 2px 0", display: "flex", flexDirection: "column", gap: 3 }}>
+                  <span data-testid="billing-mode" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, borderRadius: 999, padding: "4px 12px", color: modeColour, border: `1px solid ${modeColour}55`, background: `${modeColour}1a` }}>
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: "currentColor" }} />{strip.mode.label}
+                  </span>
+                </div>
+                <div style={cell}><span style={kStyle}>Standing</span><span style={{ fontSize: 14, fontWeight: 700, color: TONE[strip.standing.tone] }}>{strip.standing.text}</span></div>
+                {strip.next && <div style={cell}><span style={kStyle}>{strip.next.label}</span><span style={{ fontSize: 14, fontWeight: 700 }}>{strip.next.value}</span></div>}
+                <div style={cell}><span style={kStyle}>Outstanding</span><span style={{ fontSize: 14, fontWeight: 700, color: TONE[strip.outstanding.tone] }}>{strip.outstanding.text}</span></div>
+                <div style={{ flex: 1, minWidth: 20 }} />
+                <div style={{ fontSize: 11, color: C.muted, maxWidth: 160, textAlign: "right" }}>All actions are in the card below ↓</div>
+              </div>
+            );
+          })()}
           <div style={S.card}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Web portal access</div>
             {/* A569: a cloud trial (started with the first desktop licence) — its end, and Convert to paid (A581: Record payment below) */}
@@ -1590,53 +1613,39 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
                       style={{ ...S.btn, ...S.btnPrimary, fontSize: 12 }}>Record payment</button>
                   </>),
               "web-access")}
-            {/* A147: the date the renewal ladder is measured against */}
-            {settingRow("Web access expiry (the cloud plan's paid-until)",
-              detail?.billed_per_branch
-                ? `⚠ Billed per branch: one or more branches have their own paid-until, and THIS date does not control those — renew them on the Cloud-per-branch card below (or use "Bill with the business" there to put a branch back on this clock). It still governs any branch billed with the business.`
-                : detail?.web_access_expires_at
-                ? `Billing is measured against ${fmtDate(detail.web_access_expires_at)}: the invoice goes out that day, and unpaid 7 days after it locks. Record payment (below) moves it on; set it here only to correct it (audited).`
-                : "No expiry set — nothing is billed and nothing locks. Record a payment (or a complimentary paid-until) below to put the client on the plan.",
-              superOnly(<>
-                <input type="date" value={expiryDraft} onChange={e => setExpiryDraft(e.target.value)} style={{ ...S.input, width: "auto" }} />
-                <button disabled={savingExpiry || !expiryDraft} onClick={() => setWebAccessExpiry(expiryDraft)}
-                  style={{ ...S.btn, ...S.btnPrimary, fontSize: 12, opacity: (savingExpiry || !expiryDraft) ? 0.4 : 1 }}>
-                  {savingExpiry ? "Saving…" : "Set expiry"}
-                </button>
-                {detail?.web_access_expires_at && (
-                  <button disabled={savingExpiry} onClick={() => setWebAccessExpiry(null)} style={{ ...S.btn, ...S.btnGhost, fontSize: 12, opacity: savingExpiry ? 0.4 : 1 }}>Clear</button>
-                )}
-              </>))}
+            {/* redesign: the manual paid-until date is DEMOTED into a collapsed "correct" control (audited), and hidden
+                entirely for a per-branch client (its paid-until is corrected per branch). This closes the drift trap that
+                wrongly locked out a per-branch client whose business-level date had been renewed instead of the branch. */}
+            {detail?.billed_per_branch ? (
+              <div style={{ fontSize: 12, color: C.muted, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
+                Billed per branch — each branch's paid-until is corrected in <b>Cloud per branch</b> below (or "Bill with the business" there). There is no business-wide expiry date for this client.
+              </div>
+            ) : isSuper ? (
+              <details data-testid="correct-expiry" style={{ marginTop: 10, borderTop: `1px solid ${C.border}`, paddingTop: 8 }}>
+                <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, color: C.muted }}>Correct the paid-until date (audited)</summary>
+                <div style={{ fontSize: 12, color: C.muted, margin: "8px 0" }}>
+                  {detail?.web_access_expires_at
+                    ? `Billing is measured against ${fmtDate(detail.web_access_expires_at)}. Recording a payment below is the normal way to move it — use this only to fix a wrong date (audited; no invoice is raised).`
+                    : "No expiry set — nothing is billed and nothing locks. Record a payment (or a complimentary paid-until) below to put the client on the plan. Use this only to set the date by hand (audited)."}
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <input type="date" value={expiryDraft} onChange={e => setExpiryDraft(e.target.value)} style={{ ...S.input, width: "auto" }} />
+                  <button disabled={savingExpiry || !expiryDraft} onClick={() => setWebAccessExpiry(expiryDraft)}
+                    style={{ ...S.btn, ...S.btnGhost, fontSize: 12, opacity: (savingExpiry || !expiryDraft) ? 0.4 : 1 }}>{savingExpiry ? "Saving…" : "Set date"}</button>
+                  {detail?.web_access_expires_at && (
+                    <button disabled={savingExpiry} onClick={() => setWebAccessExpiry(null)} style={{ ...S.btn, ...S.btnGhost, fontSize: 12, opacity: savingExpiry ? 0.4 : 1 }}>Clear</button>
+                  )}
+                </div>
+              </details>
+            ) : null}
           </div>
 
           {/* A581: the cloud payment plan — period, amount, Record payment, the payments and the reminders */}
           <CloudPlanCard clientId={client.id} clientName={d.name} req={req} isSuper={isSuper} onChanged={reloadDetail} />
           <BranchBillingCard clientId={client.id} req={req} isSuper={isSuper} onChanged={reloadDetail} />
 
-          <div className="sp-two-col" style={{ alignItems: "start" }}>
-            <div style={S.card}>
-              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 14 }}>Current plan</div>
-              {activeSub ? [
-                ["Plan", activeSub.plans?.name || "—"],
-                ["Status", <StatusBadge status={activeSub.status} />],
-                ["Started", fmtDate(activeSub.starts_at)],
-                ["Expires", fmtDate(activeSub.expires_at)],
-                ["Price", fmt(activeSub.plans?.price)],
-                ["Billing", activeSub.plans?.billing_cycle],
-              ].map(([k, v]) => (
-                <div key={k} style={{ display: "flex", gap: 10, padding: "7px 0", borderBottom: `1px solid ${C.border}` }}>
-                  <span style={{ fontSize: 12, color: C.muted, width: 80 }}>{k}</span>
-                  <span style={{ fontSize: 13 }}>{v}</span>
-                </div>
-              )) : <div style={{ fontSize: 12, color: C.muted }}>No active plan.</div>}
-            </div>
-            <div style={S.card}>
-              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 16 }}>Renew or change plan</div>
-              {isSuper
-                ? <RenewForm plans={plans} clientId={client.id} req={req} onRenewed={() => req("GET", `/clients/${client.id}/subscription`).then(setSubs)} />
-                : <div style={{ fontSize: 12, color: C.muted }}>Only a super admin can renew or change a plan.</div>}
-            </div>
-          </div>
+          {/* redesign: the legacy subscriptions block (Current plan / Renew or change plan / Plan history) is removed — it
+              was dead weight (new clients get no subscription row; the cloud plan above is the live billing). */}
 
           <div className="sp-kpi-grid sp-kpi-3" style={{ marginBottom: 16 }}>
             {[
@@ -1674,25 +1683,6 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
             </div>
             )}
           </div>
-          {subs.length > 0 && (
-            <div style={S.card}>
-              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Plan history</div>
-              <div className="sp-table-wrap"><table style={S.table}>
-                <thead><tr>{["Plan","Status","Started","Expires"].map(h => <th key={h} style={S.th}>{h}</th>)}</tr></thead>
-                <tbody>
-                  {subs.map(s => (
-                    <tr key={s.id}>
-                      <td style={S.td}>{s.plans?.name || s.plan_id}</td>
-                      <td style={S.td}><StatusBadge status={s.status} /></td>
-                      <td style={{ ...S.td, color: C.muted, fontSize: 12 }}>{fmtDate(s.starts_at)}</td>
-                      <td style={{ ...S.td, color: C.muted, fontSize: 12 }}>{fmtDate(s.expires_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </div>
-          )}
         </>
       )}
 
@@ -1937,53 +1927,6 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function RenewForm({ plans, clientId, req, onRenewed }) {
-  const [planId, setPlanId] = useState(plans[0]?.id || "");
-  const [years, setYears]   = useState("1");
-  const [ref, setRef]       = useState("");
-  const [loading, setLoading] = useState(false);
-  const [done, setDone]     = useState(false);
-  const [error, setError]   = useState("");
-
-  async function submit() {
-    setLoading(true); setError("");
-    try {
-      await req("POST", `/clients/${clientId}/subscription/renew`, { plan_id: planId, years: parseInt(years), payment_ref: ref || null });
-      setDone(true); onRenewed();
-    } catch(e) { setError(e.message); }
-    finally { setLoading(false); }
-  }
-
-  if (done) return <p style={{ color: "#22c55e", fontSize: 13 }}>✓ Subscription renewed successfully.</p>;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", gap: 12 }}>
-        <div style={{ flex: 2 }}>
-          <label style={S.label}>Plan</label>
-          <select style={{ ...S.input }} value={planId} onChange={e => setPlanId(e.target.value)}>
-            {plans.map(p => <option key={p.id} value={p.id}>{p.name} — {fmt(p.price)}/{p.billing_cycle}</option>)}
-          </select>
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={S.label}>Years</label>
-          <select style={{ ...S.input }} value={years} onChange={e => setYears(e.target.value)}>
-            <option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label style={S.label}>Payment Reference (optional)</label>
-        <input style={S.input} value={ref} onChange={e => setRef(e.target.value)} placeholder="MPESA ref or bank ref" />
-      </div>
-      {error && <p style={{ color: "#ef4444", fontSize: 12, margin: 0 }}>{error}</p>}
-      <button onClick={submit} disabled={!planId || loading} style={{ ...S.btn, ...S.btnPrimary }}>
-        {loading ? "Processing…" : "Renew Subscription"}
-      </button>
     </div>
   );
 }

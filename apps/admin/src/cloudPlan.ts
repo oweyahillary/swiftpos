@@ -147,6 +147,78 @@ export function standingLine(s: CloudStandingView | null | undefined): { title: 
     text: `On ${due} an invoice goes to the client by email (the next period). Unpaid 7 days after that, it locks at the end of ${lastOpen}. You get the invoice copy, a note on day 5, and the lock.` };
 }
 
+// ── The Plan & billing status strip (mode · standing · next invoice · outstanding) ────────────────────────────────────
+export interface BranchSummaryRow { plan: { paid_until: string | null; web_off?: boolean | null } | null; standing: CloudStandingView | null }
+export interface CloudPlanSummary { per_branch?: boolean; standing?: CloudStandingView | null; branches?: BranchSummaryRow[] | null }
+export interface ClientBilling { cloud_trial?: CloudTrialView | null; desktop_only?: DesktopOnlyView | null; web_access_expires_at?: string | null }
+export interface BillingStrip {
+  mode: { key: "trial" | "branch" | "business" | "desktop" | "none"; label: string };
+  standing: { text: string; tone: Tone };
+  next: { label: string; value: string } | null;
+  outstanding: { text: string; tone: Tone };
+}
+const STRIP_INACTIVE = new Set(["off", "locked", "not_interested"]);
+
+/**
+ * The four facts the redesigned Plan & billing status strip shows at the top of the tab, from GET /clients/:id (trial,
+ * desktop-only, web_access_expires_at), GET /clients/:id/cloud-plan (per_branch, standing, branches) and the open invoices.
+ * Mode order: an unconverted cloud trial first, then billed-per-branch, then billed-as-one-business, then desktop-only,
+ * then no cloud plan. Pure, so the test runs it.
+ */
+export function billingStrip(c: ClientBilling, cp: CloudPlanSummary | null | undefined, outstanding: number): BillingStrip {
+  const out: { text: string; tone: Tone } = { text: `KES ${Number(outstanding || 0).toLocaleString("en-KE")}`, tone: outstanding > 0 ? "warn" : "ok" };
+
+  if (unpaidTrial(c.cloud_trial)) {
+    return {
+      mode: { key: "trial", label: "Cloud trial" },
+      standing: expiryText(cp?.standing) ?? { text: `Ends ${trialDate(c.cloud_trial.ends_at)}`, tone: "warn" },
+      next: { label: "First invoice", value: trialDate(c.cloud_trial.ends_at) },
+      outstanding: out,
+    };
+  }
+
+  if (cp?.per_branch) {
+    const brs = cp.branches ?? [];
+    const onCloud = brs.filter((b) => b.plan && !b.plan.web_off && !STRIP_INACTIVE.has(b.standing?.state ?? "")).length;
+    const locked = brs.filter((b) => STRIP_INACTIVE.has(b.standing?.state ?? "")).length;
+    const unpaid = brs.filter((b) => b.standing?.state === "unpaid").length;
+    const tone: Tone = locked ? "bad" : unpaid ? "warn" : "ok";
+    const bits = [`${onCloud} of ${brs.length} on cloud`];
+    if (locked) bits.push(`${locked} locked`);
+    else if (unpaid) bits.push(`${unpaid} due`);
+    const dates = brs.map((b) => b.plan?.paid_until).filter((d): d is string => !!d).sort();
+    return {
+      mode: { key: "branch", label: "Per branch" },
+      standing: { text: bits.join(" · "), tone },
+      next: dates.length ? { label: "Next invoice", value: trialDate(dates[0]) } : null,
+      outstanding: out,
+    };
+  }
+
+  const s = cp?.standing;
+  if (s && (s.gated || s.paid_until || c.web_access_expires_at)) {
+    return {
+      mode: { key: "business", label: "Per business" },
+      standing: expiryText(s) ?? { text: "On a plan", tone: "ok" },
+      next: s.due_at || s.paid_until ? { label: "Next invoice", value: trialDate(s.due_at ?? s.paid_until) } : null,
+      outstanding: out,
+    };
+  }
+
+  const dk = desktopOnlyText(c.desktop_only);
+  if (dk) {
+    const d = c.desktop_only;
+    return {
+      mode: { key: "desktop", label: "Desktop only" },
+      standing: dk,
+      next: d && d.phase !== "none" && d.cutoff_at ? { label: "Backup stops", value: trialDate(d.cutoff_at) } : null,
+      outstanding: out,
+    };
+  }
+
+  return { mode: { key: "none", label: "No cloud plan" }, standing: { text: "Not on a cloud plan", tone: "muted" }, next: null, outstanding: out };
+}
+
 /** The notice milestone in words (A584's admin notices; A581's client reminders as history). */
 export function milestoneText(m: string): string {
   if (m === "invoice") return "invoice sent";

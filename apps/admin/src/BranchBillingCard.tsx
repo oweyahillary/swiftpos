@@ -125,16 +125,18 @@ export default function BranchBillingCard({ clientId, req, isSuper, onChanged }:
   if (!view.per_branch) {
     return (
       <div style={S.card} data-testid="branch-billing">
-        <div style={{ fontSize: 13, fontWeight: 600 }}>Cloud per branch</div>
+        <div style={{ fontSize: 13, fontWeight: 600 }}>Per-branch features &amp; billing</div>
         <div style={{ fontSize: 12, color: C.muted, margin: "8px 0" }}>
-          This client is billed as one business. Billed per branch, each branch has its own plan, premium and paid-until; a branch that
-          does not pay is cut off on its own (its POS stop syncing, nobody sees its data) and the owner gets one invoice for the branches due.
+          This client pays for Cloud / web access as one business. <b style={{ color: C.text }}>Analytics, Attendance and Themes</b> are
+          chosen and priced <b style={{ color: C.text }}>per branch</b> — switch this client to per-branch billing to set them. Each branch
+          then has its own plan, add-ons and paid-until; a branch that does not pay is cut off on its own (its POS stop syncing, nobody sees
+          its data) and the owner gets one invoice for the branches due. A single-location client is simply one row.
         </div>
         {themesDeal}
         {isSuper && (
-          <button data-testid="branches-start" disabled={busy || !view.plan} title={view.plan ? undefined : "Set the plan first"}
-            onClick={() => run(() => req("POST", `/clients/${clientId}/cloud-plan/branches/start`), () => "Billed per branch from now: every branch has the business's plan and paid-until.")}
-            style={{ ...S.btn, ...S.btnGhost, opacity: busy || !view.plan ? 0.5 : 1 }}>Bill per branch</button>
+          <button data-testid="branches-start" disabled={busy || !view.plan} title={view.plan ? undefined : "Set the cloud plan first (Record payment above)"}
+            onClick={() => run(() => req("POST", `/clients/${clientId}/cloud-plan/branches/start`), () => "Set up per-branch: every branch starts on the business's plan and paid-until; now pick each branch's add-ons and prices.")}
+            style={{ ...S.btn, ...S.btnPrimary, opacity: busy || !view.plan ? 0.5 : 1 }}>Set up per-branch features</button>
         )}
         {notice && <div style={{ fontSize: 12, color: "#34e5a0", marginTop: 8 }}>{notice}</div>}
         {error && <div style={{ fontSize: 12, color: C.danger, marginTop: 8 }}>{error}</div>}
