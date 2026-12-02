@@ -41,20 +41,29 @@ async function darajaPost(cfg: Pick<MpesaConfig, 'consumerKey' | 'consumerSecret
     });
     const text = await r.text();
     if (!r.ok) return { ok: false, error: darajaErrorText(r.status, text) };
-    return acceptedByDaraja(text);
+    const out = acceptedByDaraja(text);
+    // A200 body we read as a refusal is worth seeing raw — this is where a Daraja response-shape change would surface.
+    if (!out.ok) console.warn(`[daraja] ${path} returned 200 but was read as a refusal: ${text.slice(0, 300)}`);
+    return out;
   } catch (e: any) {
     if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return { ok: false, error: `Safaricom did not answer within ${DARAJA_TIMEOUT_MS / 1000} seconds.` };
     return { ok: false, error: String(e?.message ?? e).slice(0, 300) };
   }
 }
 
-/** Daraja answers 200 with ResponseCode "0" when it took the request (an older answer names no code: taken). */
+/**
+ * Daraja's "we took the request" reply. The success code is "0" on STK and the older C2B, but C2B v2's RegisterURL answers
+ * an ALL-ZEROS code like "00000000" with ResponseDescription "Success" — so a strict `code === "0"` check wrongly read that
+ * as a refusal and stored `last_error: "Success"` without saving the registration. Accept: no code (an older shape), an
+ * all-zeros code of any length, or a description that says success. Anything else is a genuine refusal, in Safaricom's words.
+ */
 export function acceptedByDaraja(body: string): Outcome {
   let j: Record<string, unknown> = {};
   try { j = JSON.parse(body) as Record<string, unknown>; } catch { return { ok: false, error: 'Safaricom\'s answer could not be read.' }; }
   const code = j.ResponseCode ?? j.responseCode;
-  if (code === undefined || String(code) === '0') return { ok: true };
-  return { ok: false, error: String(j.ResponseDescription ?? j.errorMessage ?? `Safaricom answered code ${code}.`).slice(0, 300) };
+  const desc = String(j.ResponseDescription ?? j.ResponseDesc ?? j.errorMessage ?? '');
+  if (code === undefined || /^0+$/.test(String(code).trim()) || /success/i.test(desc)) return { ok: true };
+  return { ok: false, error: (desc || `Safaricom answered code ${code}.`).slice(0, 300) };
 }
 
 export function registerC2bUrls(

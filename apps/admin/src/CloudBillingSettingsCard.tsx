@@ -70,7 +70,7 @@ export default function CloudBillingSettingsCard({ req, isSuper }: { req: Req; i
 
       {isSuper ? (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <button data-testid="cloud-billing-register" disabled={busy || !s.configured} onClick={() => run(() => req("POST", "/cloud-billing/register"), (v) => `Registered ${v.shortcode} with Safaricom (${v.environment}).`)}
+          <button data-testid="cloud-billing-register" disabled={busy || !s.configured} onClick={() => run(() => req("POST", "/cloud-billing/register"), (v) => v.already ? `Already registered with Safaricom (${v.shortcode}, ${v.environment}) — kept the existing registration.` : `Registered ${v.shortcode} with Safaricom (${v.environment}).`)}
             style={{ ...S.btn, ...S.btnPrimary, opacity: busy || !s.configured ? 0.5 : 1 }}>Register with Safaricom</button>
           {sandboxReady && (
             <>
