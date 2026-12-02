@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { C, S } from "./theme";
 
 type Req = (method: string, path: string, body?: unknown) => Promise<any>;
-interface Settings { configured: boolean; server_environment: string; table: boolean;
+interface Settings { configured: boolean; server_environment: string; table: boolean; callback_base?: string;
   registered: { at: string | null; shortcode: string | null; environment: string | null; last_error: string | null } | null }
 interface Receipt { id: string; trans_id: string; amount: number; bill_ref: string | null; first_name: string | null; created_at: string; status: string; business_id: string | null; business_name?: string | null }
 
@@ -48,6 +48,10 @@ export default function CloudBillingSettingsCard({ req, isSuper }: { req: Req; i
 
   const reg = s.registered;
   const sandboxReady = !!reg?.shortcode && reg.environment === "sandbox";
+  // Safaricom calls back to callback_base; a sandbox server left on the prod default (MPESA_CALLBACK_BASE_URL unset) sends
+  // every callback to production, which ignores the token — the commonest "the test never lands" cause. Flag it plainly.
+  const callbackBase = s.callback_base ?? "";
+  const prodCallbackInSandbox = s.server_environment === "sandbox" && /api\.zaptill\.co\.ke/i.test(callbackBase);
 
   return (
     <div style={S.card} data-testid="cloud-billing-card">
@@ -66,6 +70,8 @@ export default function CloudBillingSettingsCard({ req, isSuper }: { req: Req; i
           ? <b style={{ color: "#34e5a0" }}>{reg.shortcode} ({reg.environment}) · {when(reg.at)}</b>
           : <b style={{ color: C.muted }}>not registered</b>}</div>
         {reg?.last_error && <div style={{ color: C.danger }}>Last error: {reg.last_error}</div>}
+        <div data-testid="cloud-billing-callback">Safaricom calls back to: <b style={{ fontFamily: "monospace", color: prodCallbackInSandbox ? C.danger : C.text }}>{callbackBase || "—"}</b>
+          {prodCallbackInSandbox && <span style={{ color: C.danger }}> ⚠ that's the production URL — set <b style={{ fontFamily: "monospace" }}>MPESA_CALLBACK_BASE_URL</b> to this server's own address, then Register again (the current registration points Safaricom at prod, so callbacks never reach here).</span>}</div>
       </div>
 
       {isSuper ? (

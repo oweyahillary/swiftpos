@@ -132,6 +132,7 @@ try {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.configured, true); assert.equal(r.body.server_environment, 'sandbox');
     assert.equal(r.body.table, true); assert.equal(r.body.registered, null);
+    assert.match(String(r.body.callback_base), /^https:\/\//, 'settings expose the callback base so a prod-URL misconfig is visible');
   });
 
   await ok('register is super-admin only (an agent is refused)', async () => {

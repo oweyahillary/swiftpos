@@ -37,6 +37,9 @@ router.get('/settings', requireAdmin, async (_req, res) => {
     configured: !!cfg,
     server_environment: serverEnvironment(),
     table,
+    // The base Safaricom is told to call back to (MPESA_CALLBACK_BASE_URL, else the prod default). Shown on the card so a
+    // dev server pointing at the prod URL — the commonest "the test never lands" cause — is visible, not a guess.
+    callback_base: callbackBase(),
     registered: row ? { at: row.registered_at, shortcode: row.registered_shortcode, environment: row.registered_environment, last_error: row.last_error } : null,
   });
 });
