@@ -14,6 +14,32 @@ existing billing engine, so most client payments reconcile themselves and the ad
 > code. A626 **reuses A621's Daraja C2B plumbing** (the confirm-URL + secret token, `c2bDaraja.ts`, register/test) but is a
 > separate, admin-side system with its own table and screens.
 
+## ▶ Activation runbook — turn it on (operational; no deploy)
+
+**Status (2026-12-02):** every phase in this spec — the pipe, code→client matching, the credit wallet, allocation, receipts, reversal, the admin screens, and the invoice's "Pay to Paybill … · Account {code}" — is **BUILT and already shipped to prod (dormant)** with the A627 batch (migrations 195–197 applied to dev + prod). **Nothing is left to build; activation is config only.** Do it on **dev sandbox first**, then production.
+
+### Dev sandbox
+1. **Env vars** on the **dev** `swiftpos-server` Render service → *Environment* (secrets — the owner sets these; Claude cannot):
+   - `ZAPTILL_MPESA_CONSUMER_KEY` = Daraja **sandbox** consumer key
+   - `ZAPTILL_MPESA_CONSUMER_SECRET` = Daraja **sandbox** consumer secret
+   - `ZAPTILL_MPESA_SHORTCODE` = sandbox shortcode (Daraja's default is `174379`)
+   - *(optional)* `ZAPTILL_MPESA_TYPE` = `paybill` (the default; set `buygoods` only for a Till)
+   - Confirm `MPESA_ENVIRONMENT=sandbox` and `MPESA_CALLBACK_BASE_URL` = the dev server's https URL (already set for A621). Save → it redeploys.
+2. **Check the DB:** admin → **Billing** → *Cloud billing — M-Pesa Paybill*. If it says "migration 195 has not run yet," apply **195–197** to dev (`node scripts/migrate.mjs`). (Usually already applied with A627 — just confirming.)
+3. **Register with Safaricom:** once the card reads **"Daraja keys: set,"** click **Register with Safaricom** (it registers the auto-built Confirmation URL under the sandbox shortcode — no URL to wire by hand).
+4. **Send sandbox test payment — KES 1 only.** ⚠ Daraja sandbox moves *real* money; keep the amount at 1 ([[stk-sandbox-tests]]). Put a real client's billing code in "Account code" to watch it **match + allocate**; leave it blank to see the **unmatched** flow.
+5. **Verify:** Refresh the Receipts feed — the payment lands within seconds, shows the matched **Client** (green) or **unmatched**, and if matched it credits the wallet / allocates to an open invoice and emails a receipt.
+
+### Before real clients are billed
+Fill the **Billing details** card (admin → Billing) with ZapTill's real Paybill + legal/KRA details and set **Paybill account = "business"**, so each client's invoice reads "Pay to Paybill … · Account {their code}." (Not required for the pipe test above.)
+
+### Production
+Same steps on the **prod** server with **live** `ZAPTILL_MPESA_*` + the real Paybill shortcode and `MPESA_ENVIRONMENT=production`, plus Safaricom's **C2B go-live approval** for the Confirmation URL. Register → one tiny real-money sanity check → watch Receipts.
+
+### Who does what
+- **Owner:** the env secrets (Step 1) and the go/no-go on each outward step.
+- **Claude** (super-admin in the admin portal, with browser access on the dev admin tab): can drive Steps 3–5 (Register, Send sandbox test, verify Receipts) and fill the Billing details card.
+
 ## 0. Phase 1 — the pipe ✅ BUILT (2026-11-25), proven offline; live sandbox pending
 Scope built: register ZapTill's Paybill C2B callback with Daraja, receive a confirmation, record it raw (deduped on the
 M-Pesa code), a sandbox test-payment, and an admin card to see it. **No matching / wallet / allocation yet** (that is the
