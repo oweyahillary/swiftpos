@@ -1,7 +1,6 @@
-// Print bill and Transfer table on the desktop POS (owner, 2026-11-04: "1-5 yes only if the web licence is active").
-//
-// A restaurant with the online licence gets the web POS's two table extras on the desktop: Print bill (the open order's
-// bill before payment) and Transfer (the open dine-in order to a free table).
+// Print bill and Transfer table on the desktop POS (owner, 2026-11-04). Print bill was made a CORE restaurant feature on
+// 2026-12-04 — it no longer needs the online licence (a client must be able to hand a customer a pre-payment bill; the web
+// POS shows it to anyone too). Transfer (the open dine-in order to a free table) stays an online-licence extra.
 //
 // Drives the REAL compiled dist/main for the bill: ipc/sale.ts's escpos:printBill → ipc/shared.ts's queueThermal →
 // escposBridge.printSale → shared/printing's render, on a REAL SQLite file, electron shimmed; only the spool is stood in
@@ -10,21 +9,22 @@
 //   cd apps/desktop && npx tsc -b tsconfig.main.json && node test/print-bill-transfer.test.mjs
 //
 //   B  the bill: "BILL - NOT A RECEIPT", no bill number, no payments or change, the lines, the offers and the total; the
-//      receipt station only (never a kitchen ticket); refused without the online licence; refused with printing off.
+//      receipt station only (never a kitchen ticket); prints WITHOUT the online licence (core now); refused with printing off.
 //   R  a sale's receipt is byte-identical: its ticket carries no proforma key, and its bytes equal the receipt rendered
 //      from the same order without the new code's field.
 //   T  Transfer: only a free table (no held tab, not the order's own); the sale screen moves the order's table.
 //   M  the kitchen told (owner, 2026-11-05): kitchen:move gives the order's kitchen lines the new table and queues what the
 //      kitchen still has (sent − voided) to the stations it went to, under MOVED with "From table <old>"; an order the
 //      kitchen never had prints nothing; the sale screen calls it only for an order with something sent.
-//   W  the sale screen: both buttons only for a restaurant with the online licence (Transfer: a dine-in order with a table).
+//   W  the sale screen: Print bill for any restaurant (no licence gate); Transfer only with the online licence (a dine-in
+//      order with a table); both inside the restaurant's row.
 //
 // MUTATIONS TO CONFIRM BITE (each made, seen to fail, reverted):
-//   - printBill handler without requireOnlineLicence()                   → B "refused without the online licence"
+//   - printBill handler re-adding requireOnlineLicence()                 → B "printed WITHOUT the online licence"
 //   - queueThermal passing proforma for every ticket (proforma = true)   → R "a sale's receipt"
 //   - printBill queueing ['kitchen', 'receipt']                          → B "the receipt station only"
 //   - freeTables keeping the tables a held tab is on                     → T "only a free table"
-//   - POSPage showing Print bill without onlineLicence                   → W
+//   - POSPage wrapping Print bill in {onlineLicence && (}                → W "Print bill shows for any restaurant"
 //   - moveKitchenOrder not updating table_number                         → M "the ledger's table"
 //   - kitchen:move queueing without kitchen_moved                        → M "under MOVED"
 //   - kitchen:move printing the sent count, not sent − voided            → M "what the kitchen still has"
@@ -89,16 +89,10 @@ const renderAt = (entry, kind) => {
 
 console.log('\nB. the bill\n');
 B.setEscposEnabled(true);
-licence(false);
-{
-  let threw = '';
-  try { handlers['escpos:printBill'](null, billPayload); } catch (e) { threw = e.message; }
-  ok('refused without the online licence (nothing queued)', /online licence/.test(threw) && queued.length === 0, threw);
-}
-licence(true);
+licence(false);   // CORE 2026-12-04: Print bill prints without the online licence
 {
   const r = handlers['escpos:printBill'](null, billPayload);
-  ok('printed with the online licence', r?.ok === true && queued.length === 1, JSON.stringify(r));
+  ok('printed WITHOUT the online licence (Print bill is core now)', r?.ok === true && queued.length === 1, JSON.stringify(r));
   const entry = queued[0];
   ok('the receipt station only (never a kitchen ticket)', entry.stations.every((s) => s.kind === 'receipt'), JSON.stringify(entry.stations.map((s) => s.kind)));
   const t = P.toPreview(renderAt(entry, 'receipt'));
@@ -111,10 +105,16 @@ licence(true);
   ok('the table', r2.some((x) => x.trim() === 'Table: 4'), t);
   ok('the bill\'s ticket says proforma; a sale\'s never does', entry.contexts[0].proforma === true);
 }
+licence(true);
+queued.length = 0;
+{
+  const r = handlers['escpos:printBill'](null, billPayload);
+  ok('still prints with the online licence on', r?.ok === true && queued.length === 1, JSON.stringify(r));
+}
 B.setEscposEnabled(false);
 {
   const r = handlers['escpos:printBill'](null, billPayload);
-  ok('printing off on this POS: refused in words, nothing queued', r?.ok === false && /Printing is off/.test(r.error) && queued.length === 1, JSON.stringify(r));
+  ok('printing off on this POS: refused in words, nothing new queued', r?.ok === false && /Printing is off/.test(r.error) && queued.length === 1, JSON.stringify(r));
 }
 B.setEscposEnabled(true);
 
@@ -184,7 +184,9 @@ console.log('\nW. the sale screen\n');
 {
   const p = src('renderer/pages/POSPage.tsx');
   const row = p.slice(p.indexOf('data-testid="cart-split-bill"') - 400, p.indexOf('data-testid="bill-msg"'));
-  ok('Print bill only with the online licence', /\{onlineLicence && \(\s+<button type="button" onClick=\{\(\) => void printBill\(\)\} data-testid="cart-print-bill"/.test(row), row);
+  ok('Print bill shows for any restaurant now (no online-licence gate)',
+    /<button type="button" onClick=\{\(\) => void printBill\(\)\} data-testid="cart-print-bill"/.test(row)
+      && !/\{onlineLicence && \(\s*<button type="button" onClick=\{\(\) => void printBill/.test(row), row);
   ok('Transfer only with the online licence, for a dine-in order with a table',
     /\{onlineLicence && orderType === 'dine_in' && tableNumber && \(\s+<button type="button" onClick=\{\(\) => setShowTransfer\(true\)\} data-testid="cart-transfer"/.test(row), row);
   ok('both inside the restaurant\'s row (one line of extra buttons)', /\{flags\.isRestaurant && cart\.length > 0 && \(\s+<div className="flex gap-2">/.test(row), row);
