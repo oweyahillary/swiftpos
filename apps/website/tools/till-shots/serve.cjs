@@ -1,6 +1,7 @@
-// Serves the built till renderer (apps/desktop/dist/renderer, read only) on :5180.
+// Serves the built till renderer (apps/desktop/dist/renderer, read only) on :5180. DESKTOP=<apps/desktop of another
+// checkout> serves that build instead (e.g. a worktree of origin/main, so the screens are today's).
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const root = path.resolve(__dirname, '../../../desktop/dist/renderer');
+const root = path.resolve(process.env.DESKTOP || path.resolve(__dirname, '../../../desktop'), 'dist/renderer');
 // The demo brands' logos and the demo products' photos come from the website's own public folder.
 const site = path.resolve(__dirname, '../../public');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg' };

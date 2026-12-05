@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZapTill training stage</title>
+<!--
+  The stage the training videos are drawn on (1920 x 1080), one frame at a time: render.cjs sets window.LESSON (lesson.json
+  plus a timeline) and calls window.render(t). The real till's screens (capture.cjs) sit in a large frame on the right;
+  the step in hand is spotlit (the rest dimmed), a pointer taps it, and the camera leans in on small targets so the video
+  reads on a phone. The subtitle is under the screen; a left panel holds the lesson, the step count and what comes next.
+-->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #061a1d; font-family: 'Segoe UI', Arial, sans-serif; color: #e4efee; }
+  .bg { position: absolute; inset: 0; background: radial-gradient(1100px 700px at 85% 0%, rgba(20,184,166,0.16), transparent 60%), radial-gradient(900px 700px at 0% 100%, rgba(20,184,166,0.10), transparent 60%), #061a1d; }
+  /* Left panel */
+  .rail { position: absolute; left: 56px; top: 56px; width: 300px; bottom: 56px; display: flex; flex-direction: column; }
+  .zt { font-weight: 800; font-size: 26px; letter-spacing: -0.02em; color: #fff; }
+  .zt i { display: inline-block; width: 30px; height: 30px; border-radius: 8px; border: 3px solid #5eead4; background: #050d12; margin-right: 10px; vertical-align: -6px; font-style: normal; color: #14b8a6; font-size: 19px; text-align: center; line-height: 30px; }
+  .zt small { display: block; font-weight: 600; font-size: 17px; color: #9fb7b5; margin-top: 6px; letter-spacing: 0; }
+  .series { margin-top: 64px; display: inline-block; align-self: flex-start; padding: 6px 14px; border-radius: 999px; background: #14b8a6; color: #04201d; font-weight: 800; font-size: 18px; }
+  .title { margin-top: 18px; font-size: 40px; line-height: 1.12; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+  .count { margin-top: 44px; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #9fb7b5; }
+  .dots { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .dots span { width: 22px; height: 8px; border-radius: 4px; background: #1d3c40; }
+  .dots span.done { background: #0f766e; }
+  .dots span.now { background: #5eead4; }
+  .next { margin-top: auto; font-size: 19px; color: #9fb7b5; line-height: 1.35; }
+  .next b { display: block; color: #e4efee; font-size: 22px; margin-top: 4px; }
+  /* The screen */
+  .frame { position: absolute; left: 420px; top: 30px; width: 1440px; height: 900px; border-radius: 18px; overflow: hidden; background: #050b0d;
+    box-shadow: 0 0 0 10px #121c1f, 0 0 0 11px #2a3a3e, 0 40px 80px -30px rgba(0,0,0,.8); }
+  .cam { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+  .cam img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .spot { position: absolute; z-index: 3; border-radius: 12px; opacity: 0; box-shadow: 0 0 0 4px #facc15, 0 0 0 9999px rgba(2, 8, 10, 0.55); }
+  .ptr { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; opacity: 0; z-index: 5;
+    background: rgba(255,255,255,.95); box-shadow: 0 0 0 4px rgba(20,184,166,.9), 0 6px 18px rgba(0,0,0,.5); }
+  .ring { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 4px solid #facc15; opacity: 0; z-index: 4; }
+  /* Subtitle */
+  .sub { position: absolute; left: 420px; width: 1440px; top: 948px; height: 124px; display: flex; align-items: center; justify-content: center; }
+  .sub p { margin: 0; max-width: 1360px; text-align: center; font-size: 36px; line-height: 1.22; font-weight: 600; color: #fff;
+    background: rgba(0, 0, 0, 0.72); padding: 8px 22px; border-radius: 12px; -webkit-box-decoration-break: clone; box-decoration-break: clone; text-wrap: balance; }
+  /* Title and end cards */
+  .card { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; opacity: 0;
+    background: radial-gradient(1000px 700px at 50% 40%, rgba(20,184,166,0.25), transparent 65%), #041417; }
+  .card .k { font-size: 30px; font-weight: 700; color: #5eead4; letter-spacing: 0.04em; text-transform: uppercase; }
+  .card h1 { margin: 22px 0 0; font-size: 92px; line-height: 1.05; font-weight: 800; color: #fff; letter-spacing: -0.03em; max-width: 1500px; }
+  .card p { margin: 30px 0 0; font-size: 34px; color: #9fb7b5; }
+  .card .zt { position: absolute; bottom: 70px; font-size: 34px; }
+  .card .zt i { width: 40px; height: 40px; line-height: 40px; font-size: 25px; vertical-align: -9px; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="rail">
+  <div class="zt"><i>Z</i>ZapTill<small>Training</small></div>
+  <div class="series" id="series"></div>
+  <div class="title" id="title"></div>
+  <div class="count" id="count"></div>
+  <div class="dots" id="dots"></div>
+  <div class="next" id="next"></div>
+</div>
+<div class="frame"><div class="cam" id="cam"><div class="spot" id="spot"></div><div class="ring" id="ring"></div><div class="ptr" id="ptr"></div></div></div>
+<div class="sub"><p id="sub"></p></div>
+<div class="card" id="open"><div class="k" id="openK"></div><h1 id="openT"></h1><p>Every screen is the real ZapTill point of sale, on demo data.</p><div class="zt"><i>Z</i>ZapTill</div></div>
+<div class="card" id="end"><div class="k" id="endK">Up next</div><h1 id="endT"></h1><p id="endP"></p><div class="zt"><i>Z</i>ZapTill</div></div>
+<script>
+  // window.LESSON = { series, n, title, next, steps: [{ src, say, act, box, t0, t1, tap }], open: [t0, t1], end: [t0, t1] }
+  // Times in seconds. Boxes in the till's 1280 x 800 screen.
+  const FW = 1440, FH = 900, K = FW / 1280;
+  const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const lerp = (a, b, k) => a + (b - a) * k;
+  let imgs = [];
+  window.ready = async () => {
+    const L = window.LESSON, cam = document.getElementById('cam');
+    imgs = L.steps.map((s) => { const i = new Image(); i.src = s.src; cam.insertBefore(i, cam.firstChild); return i; });
+    document.getElementById('series').textContent = `${L.series} · ${L.n}`;
+    document.getElementById('title').textContent = L.title;
+    document.getElementById('next').innerHTML = L.next ? `Next lesson<b></b>` : '';
+    if (L.next) document.querySelector('#next b').textContent = L.next;
+    document.getElementById('openK').textContent = `${L.series} training · ${L.n}`;
+    document.getElementById('openT').textContent = L.title;
+    // The last lesson of a series has no next one: the card closes the series instead.
+    document.getElementById('endK').textContent = L.next ? 'Up next' : `${L.series} training`;
+    document.getElementById('endT').textContent = L.next || `That’s all ${L.n} ${L.series.toLowerCase()} lessons`;
+    document.getElementById('endP').textContent = L.next ? `${L.series} training · ${L.n + 1}` : 'Watch any lesson again whenever you need it.';
+    document.getElementById('dots').innerHTML = L.steps.map(() => '<span></span>').join('');
+    await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+    await document.fonts.ready;
+  };
+  // The camera for a step: lean in on a small target (up to 1.6x), keeping the screen's edges inside the frame.
+  function camFor(s) {
+    if (!s || !s.box) return { z: 1, x: 0, y: 0 };
+    const b = s.box, area = (b.w * b.h) / (1280 * 800);
+    const z = area > 0.12 ? 1 : area > 0.04 ? 1.25 : area > 0.01 ? 1.45 : 1.6;
+    const cx = (b.x + b.w / 2) * K, cy = (b.y + b.h / 2) * K;
+    const x = Math.min(0, Math.max(FW - FW * z, FW / 2 - cx * z)), y = Math.min(0, Math.max(FH - FH * z, FH / 2 - cy * z));
+    return { z, x, y };
+  }
+  window.render = (t) => {
+    const L = window.LESSON;
+    const open = document.getElementById('open'), end = document.getElementById('end');
+    open.style.opacity = t < L.open[1] ? 1 - ease((t - (L.open[1] - 0.5)) / 0.5) : 0;
+    end.style.opacity = ease((t - L.end[0]) / 0.5);
+    let k = L.steps.findIndex((s) => t < s.t1); if (k < 0) k = L.steps.length - 1;
+    const s = L.steps[k], prev = L.steps[k - 1];
+    const into = t - s.t0;
+    // Frames: the step's screen crossfades in over the last one.
+    imgs.forEach((im, i) => { im.style.opacity = i === k ? Math.min(1, ease(into / 0.25) + (i === 0 ? 1 : 0)) : i === k - 1 ? 1 : 0; im.style.zIndex = i === k ? 2 : 1; });
+    // Camera: eases from the last step's to this one's over 0.7 s.
+    const a = camFor(prev), b = camFor(s), e = ease(into / 0.7);
+    const z = lerp(a.z, b.z, e), x = lerp(a.x, b.x, e), y = lerp(a.y, b.y, e);
+    document.getElementById('cam').style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    // Spotlight on the target, after the camera settles.
+    const spot = document.getElementById('spot'), ptr = document.getElementById('ptr'), ring = document.getElementById('ring');
+    spot.style.opacity = 0; ptr.style.opacity = 0; ring.style.opacity = 0;
+    if (s.box) {
+      const pad = 8 / z;
+      spot.style.left = (s.box.x * K - pad) + 'px'; spot.style.top = (s.box.y * K - pad) + 'px';
+      spot.style.width = (s.box.w * K + 2 * pad) + 'px'; spot.style.height = (s.box.h * K + 2 * pad) + 'px';
+      spot.style.boxShadow = `0 0 0 ${4 / z}px #facc15, 0 0 0 9999px rgba(2, 8, 10, 0.55)`;
+      spot.style.opacity = ease((into - 0.6) / 0.35) * (1 - ease((t - (s.t1 - 0.25)) / 0.25));
+      // The pointer (tap and type): glides in, taps at s.tap, the ring spreads.
+      if (s.act !== 'show') {
+        const cx = (s.box.x + s.box.w / 2) * K, cy = (s.box.y + s.box.h / 2) * K;
+        const arrive = s.tap - 0.25, leave = arrive - 0.6, m = ease((t - leave) / 0.6);
+        ptr.style.left = lerp(cx + 160, cx, m) + 'px'; ptr.style.top = lerp(cy + 120, cy, m) + 'px';
+        ptr.style.opacity = Math.min(ease((t - leave) / 0.3), 1 - ease((t - (s.t1 - 0.2)) / 0.2));
+        ptr.style.transform = `scale(${(1 / z) * (t >= s.tap - 0.08 && t < s.tap + 0.1 ? 0.8 : 1)})`;
+        const since = t - s.tap;
+        if (since >= 0 && since < 0.5) { ring.style.left = cx + 'px'; ring.style.top = cy + 'px'; ring.style.opacity = 1 - since / 0.5; ring.style.transform = `scale(${(1 + since * 3) / z})`; }
+      }
+    }
+    // Subtitle and the left panel.
+    const sub = document.getElementById('sub');
+    sub.textContent = s.say;
+    sub.style.opacity = t < L.open[1] || t >= L.end[0] ? 0 : Math.min(ease((into) / 0.25), 1);
+    document.getElementById('count').textContent = `Step ${k + 1} of ${L.steps.length}`;
+    document.querySelectorAll('#dots span').forEach((d, i) => { d.className = i < k ? 'done' : i === k ? 'now' : ''; });
+  };
+</script>
+</body>
+</html>
