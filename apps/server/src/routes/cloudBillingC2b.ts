@@ -24,29 +24,39 @@ async function receiveBillingReversal(rev: { originalTransId: string | null; tra
   await reverseReceipt(rc, `Reversed (M-Pesa ${rev.transId ?? rev.originalTransId})`, 'cloud-billing');
 }
 
-async function receiveBillingPayment(token: string, body: unknown): Promise<void> {
-  if (!looksLikeToken(token)) return;
-  if (!(await billingTokenMatches(hashC2bToken(token)))) return;   // not our token — ignore (still answer Accepted)
+// Returns a short, PII-free outcome word for the log (no MSISDN; the M-Pesa code + amount are a receipt, not personal data)
+// so the server's logs say plainly what became of each callback — the only window on whether Safaricom reaches this pipe.
+async function receiveBillingPayment(token: string, body: unknown): Promise<string> {
+  if (!looksLikeToken(token)) return 'ignored: token not a valid shape';
+  if (!(await billingTokenMatches(hashC2bToken(token)))) return 'ignored: token is not ours';   // still answer Accepted
   const reversal = reversalOf(body);
-  if (reversal) { await receiveBillingReversal(reversal); return; }   // a reversal, never recorded as income
+  if (reversal) { await receiveBillingReversal(reversal); return `reversal of ${reversal.originalTransId ?? '?'}`; }   // never income
   const payment = parseConfirmation(body);
-  if (!payment) return;
-  if ((await keepReceipt(payment)) !== 'new') return;   // once per M-Pesa code
+  if (!payment) return 'ignored: body is not a payment';
+  if ((await keepReceipt(payment)) !== 'new') return `duplicate ${payment.transId} (already recorded)`;   // once per M-Pesa code
   // A626 Phase 2b: a matched payment is applied to the client's bill at once — web access, the open invoice(s), a trial —
   // and the remainder goes to the wallet. An unmatched one is left for the admin to assign.
   const rc = await receiptByTransId(payment.transId);
-  if (!rc?.business_id) return;
+  if (!rc?.business_id) return `kept ${payment.transId} KES ${payment.amount} ref ${payment.billRef ?? '-'} — unmatched`;
   const result = await allocate(rc.business_id, { amount: Number(rc.amount), reference: payment.transId, paidAt: new Date().toISOString(), receiptId: rc.id, by: 'cloud-billing' });
   await setReceiptStatus(rc.id, result.openedAccess ? 'allocated' : 'matched');
   void emailBillingReceipt(rc.business_id, Number(rc.amount), payment.transId, result);   // fire-and-forget: Safaricom must not wait on the email
+  return `kept ${payment.transId} KES ${payment.amount} ref ${payment.billRef ?? '-'} — matched ${rc.business_id}`;
 }
 
-// Safaricom's validation — accept everything (External Validation is a later application; A626 §5).
-router.post('/validate/:token', async (_req, res) => { res.json(ACCEPTED); });
+// Safaricom's validation — accept everything (External Validation is a later application; A626 §5). Logged so an external-
+// validation call (one that would mean Safaricom is reaching this pipe but on the other URL) is visible, not a silent guess.
+router.post('/validate/:token', async (_req, res) => { console.log('[cloud-billing] A626: validate callback reached the server'); res.json(ACCEPTED); });
 
-// Safaricom's confirmation — record the payment, then always answer Accepted (even if anything above threw).
+// Safaricom's confirmation — record the payment, then always answer Accepted (even if anything above threw). The one line
+// it logs is the only proof the callback reached us: no line after a test means Safaricom never called this URL.
 router.post('/confirm/:token', async (req, res) => {
-  try { await receiveBillingPayment(String(req.params.token), req.body); } catch { /* never let a failure change the answer */ }
+  try {
+    const outcome = await receiveBillingPayment(String(req.params.token), req.body);
+    console.log(`[cloud-billing] A626: confirm callback → ${outcome}`);
+  } catch (e: any) {
+    console.warn(`[cloud-billing] A626: confirm callback threw: ${String(e?.message ?? e).slice(0, 200)}`);   // answer stays Accepted
+  }
   res.json(ACCEPTED);
 });
 

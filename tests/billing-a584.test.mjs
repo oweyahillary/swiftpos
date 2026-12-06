@@ -304,6 +304,24 @@ try {
     assert.equal(mem.db.cloud_plans.some((p) => p.business_id === OFF), false);
     assert.equal(mem.db.invoices.some((i) => i.business_id === OFF), false);
   });
+  // Redesign: the admin Plan & billing status strip (apps/admin/src/cloudPlan.ts billingStrip) — mode · standing · next · outstanding.
+  await ok('admin billingStrip: picks the mode and facts for each billing shape', () => {
+    const bs = P.billingStrip;
+    const tr = bs({ cloud_trial: { started_at: iso(Date.now() - 5 * DAY), ends_at: iso(Date.now() + 5 * DAY), converted_at: null, phase: 'active' } }, null, 0);
+    assert.equal(tr.mode.key, 'trial'); assert.equal(tr.next.label, 'First invoice');
+    const bz = bs({}, { standing: { state: 'active', gated: true, paid_until: iso(Date.now() + 40 * DAY), due_at: iso(Date.now() + 40 * DAY), days_left: 40, trial: false, sync_refused: false } }, 0);
+    assert.equal(bz.mode.key, 'business'); assert.match(bz.standing.text, /Paid to/); assert.equal(bz.next.label, 'Next invoice');
+    const br = bs({}, { per_branch: true, branches: [
+      { plan: { paid_until: iso(Date.now() + 20 * DAY), web_off: false }, standing: { state: 'active' } },
+      { plan: { paid_until: iso(Date.now() - 2 * DAY), web_off: false }, standing: { state: 'locked' } },
+    ] }, 1500);
+    assert.equal(br.mode.key, 'branch'); assert.equal(br.standing.tone, 'bad');
+    assert.match(br.standing.text, /1 of 2 on cloud · 1 locked/); assert.equal(br.outstanding.tone, 'warn'); assert.match(br.outstanding.text, /1,500/);
+    const dk = bs({ desktop_only: { phase: 'notice', cutoff_at: iso(Date.now() + 10 * DAY), exempt: false, updates_released: false, backup_off: false, updates_held: false, notice: true } }, null, 0);
+    assert.equal(dk.mode.key, 'desktop'); assert.equal(dk.next.label, 'Backup stops');
+    const none = bs({}, null, 0);
+    assert.equal(none.mode.key, 'none'); assert.equal(none.next, null); assert.equal(none.outstanding.tone, 'ok');
+  });
 
   console.log('\n4. ZapTill only\n');
   await ok('day 5 unpaid: ZapTill hears "locks in 2 days" — the client hears nothing', async () => {

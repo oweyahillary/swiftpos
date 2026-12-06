@@ -183,7 +183,7 @@ export const IPC_SCHEMAS: Record<string, ChannelSpec> = {
   'escpos:setKitchenExclusions':   { kind: 'stringArray' },
   'escpos:clearKitchenExclusions': NO_PAYLOAD,
   'escpos:printProduction':        { kind: 'object' },   // production bag
-  'escpos:printBill':              { kind: 'object' },   // owner 2026-11-04: the open order's bill (online licence)
+  'escpos:printBill':              { kind: 'object' },   // owner 2026-11-04: the open order's bill (core, 2026-12-04)
   'escpos:reprintReceipt':         NO_PAYLOAD,
   'escpos:reprintReceiptForOrder': { kind: 'string' },
   'escpos:printShiftReport':       { kind: 'object' },   // shift payload

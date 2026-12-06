@@ -37,6 +37,9 @@ router.get('/settings', requireAdmin, async (_req, res) => {
     configured: !!cfg,
     server_environment: serverEnvironment(),
     table,
+    // The base Safaricom is told to call back to (MPESA_CALLBACK_BASE_URL, else the prod default). Shown on the card so a
+    // dev server pointing at the prod URL — the commonest "the test never lands" cause — is visible, not a guess.
+    callback_base: callbackBase(),
     registered: row ? { at: row.registered_at, shortcode: row.registered_shortcode, environment: row.registered_environment, last_error: row.last_error } : null,
   });
 });
@@ -53,6 +56,20 @@ router.post('/register', requireAdmin, requireSuperAdmin, async (req, res) => {
 
   const r = await registerC2bUrls({ consumerKey: cfg.consumerKey, consumerSecret: cfg.consumerSecret }, env, { shortcode: cfg.shortcode, confirm: urls.confirm, validate: urls.validate });
   if ('error' in r) {
+    // Safaricom's RegisterURL answers "Duplicate notification info" when the shortcode already has C2B URLs on file.
+    // If WE already hold a working registration for this same shortcode + environment, that duplicate is our own earlier
+    // registration (Daraja won't overwrite it): keep the token we have and report "already registered" instead of a scary
+    // error — never re-mint, or the stored hash would stop matching the URL Safaricom actually has on file. A duplicate
+    // with NO prior registration of ours means the URLs belong to someone else (a shared sandbox shortcode): that stays a
+    // refusal — we must not fake ownership of URLs a payment would never reach.
+    const prior = (await readBillingC2bSettings()).row;
+    const oursAlready = !!prior?.registered_at && prior.registered_shortcode === cfg.shortcode && prior.registered_environment === env;
+    if (/duplicate/i.test(r.error) && oursAlready) {
+      await writeBillingC2bSettings({ last_error: null }, req.adminId ?? null);
+      await audit(req, 'cloud_billing.register', { shortcode: cfg.shortcode, environment: env, note: 'already registered (duplicate ignored)' });
+      res.json({ ok: true, already: true, shortcode: cfg.shortcode, environment: env });
+      return;
+    }
     await writeBillingC2bSettings({ last_error: r.error }, req.adminId ?? null);
     res.status(502).json({ error: r.error, code: 'REGISTER_REFUSED' });
     return;

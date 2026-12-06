@@ -41,7 +41,7 @@ process.env.SUPABASE_JWT_SECRET ??= crypto.randomBytes(24).toString('hex');
 delete process.env.TELEGRAM_BOT_TOKEN;
 
 // ── The stand-in Safaricom ───────────────────────────────────────────────────────────────────────────────────────────
-const daraja = { registered: [], simulated: [], refuse: null };
+const daraja = { registered: [], simulated: [], refuse: null, okBody: null };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
@@ -51,6 +51,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.endsWith('/mpesa/c2b/v2/registerurl')) {
     daraja.registered.push({ body });
     if (daraja.refuse) return new Response(JSON.stringify({ errorCode: '500.003.1001', errorMessage: daraja.refuse }), { status: 400 });
+    if (daraja.okBody) return new Response(daraja.okBody, { status: 200 });
     return new Response(JSON.stringify({ ResponseCode: '0', ResponseDescription: 'Success' }), { status: 200 });
   }
   if (u.endsWith('/mpesa/c2b/v2/simulate')) {
@@ -65,6 +66,7 @@ const jwt = require('jsonwebtoken');
 const { supabase } = require(path.join(DIST, 'lib/supabase.js'));
 const adminAuth = require(path.join(DIST, 'middleware/adminAuth.js'));
 const ALLOC = require(path.join(DIST, 'lib/cloudBillingAllocate.js'));
+const DARAJA = require(path.join(DIST, 'lib/c2bDaraja.js'));
 console.warn = () => {}; console.error = () => {};
 const mem = installMemDb(supabase);
 
@@ -72,7 +74,7 @@ const SUPER = 'cccccccc-0000-4000-8000-000000000001', AGENT = 'cccccccc-0000-400
 const BIZ = 'dddddddd-0000-4000-8000-000000000001', BIZ2 = 'dddddddd-0000-4000-8000-000000000002';
 const reset = () => {
   mem.fail = () => null; mem.calls = [];
-  daraja.registered = []; daraja.simulated = []; daraja.refuse = null;
+  daraja.registered = []; daraja.simulated = []; daraja.refuse = null; daraja.okBody = null;
   mem.db = {
     admin_users: [
       { id: SUPER, email: 'boss@zaptill.test', name: 'Boss', role: 'super_admin', is_active: true },
@@ -130,6 +132,7 @@ try {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.configured, true); assert.equal(r.body.server_environment, 'sandbox');
     assert.equal(r.body.table, true); assert.equal(r.body.registered, null);
+    assert.match(String(r.body.callback_base), /^https:\/\//, 'settings expose the callback base so a prod-URL misconfig is visible');
   });
 
   await ok('register is super-admin only (an agent is refused)', async () => {
@@ -274,6 +277,48 @@ try {
     assert.deepEqual(r.body, { ResultCode: 0, ResultDesc: 'Accepted' });
     assert.equal(receipts().length, 1);
     assert.match(mem.db.zaptill_billing_c2b[0].last_error, /Invalid Access Token/);
+  });
+
+  await ok('a duplicate on re-register, when we already hold that registration, is treated as already-registered (token kept)', async () => {
+    reset();
+    const { token: good } = await register();
+    const hashBefore = mem.db.zaptill_billing_c2b[0].token_hash;
+    daraja.refuse = 'Duplicate notification info';
+    const again = await register();
+    assert.equal(again.r.status, 200, JSON.stringify(again.r.body)); assert.equal(again.r.body.already, true);
+    // we did NOT re-mint — the stored token is unchanged and the error is cleared
+    assert.equal(mem.db.zaptill_billing_c2b[0].token_hash, hashBefore);
+    assert.equal(mem.db.zaptill_billing_c2b[0].last_error, null);
+    // the original token still receives a payment
+    const r = await pay(good, { TransID: 'DUPOK123' });
+    assert.deepEqual(r.body, { ResultCode: 0, ResultDesc: 'Accepted' });
+  });
+  await ok('a duplicate with NO prior registration of ours stays a refusal (shared URLs are not faked as registered)', async () => {
+    reset();
+    daraja.refuse = 'Duplicate notification info';
+    const r = await register();
+    assert.equal(r.r.status, 502); assert.equal(r.r.body.code, 'REGISTER_REFUSED');
+    assert.ok(!mem.db.zaptill_billing_c2b[0]?.registered_at, 'no faked registration');
+  });
+
+  await ok('acceptedByDaraja: an all-zeros code or a "Success" description is taken; a real error is a refusal', () => {
+    assert.deepEqual(DARAJA.acceptedByDaraja('{"ResponseCode":"00000000","ResponseDescription":"Success"}'), { ok: true });
+    assert.deepEqual(DARAJA.acceptedByDaraja('{"ResponseCode":"0"}'), { ok: true });
+    assert.deepEqual(DARAJA.acceptedByDaraja('{"ResponseDescription":"Success"}'), { ok: true });
+    const bad = DARAJA.acceptedByDaraja('{"ResponseCode":"500.003.1001","errorMessage":"Duplicate notification info"}');
+    assert.equal(bad.ok, false); assert.match(bad.error, /Duplicate/);
+  });
+  await ok('register SAVES when Daraja answers C2B v2 success (ResponseCode 00000000, description Success) — not "Last error: Success"', async () => {
+    reset();
+    const C = require(path.join(DIST, 'lib/c2b.js'));
+    daraja.okBody = JSON.stringify({ ResponseCode: '00000000', ResponseDescription: 'Success' });
+    const { r, token } = await register();
+    assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.ok, true);
+    assert.equal(mem.db.zaptill_billing_c2b[0].registered_shortcode, '174379');
+    assert.equal(mem.db.zaptill_billing_c2b[0].token_hash, C.hashC2bToken(token));
+    assert.equal(mem.db.zaptill_billing_c2b[0].last_error, null);
+    // and the saved token receives a payment
+    assert.deepEqual((await pay(token)).body, { ResultCode: 0, ResultDesc: 'Accepted' });
   });
 
   await ok('no env keys → not configured, register refused NO_CREDS', async () => {

@@ -22,7 +22,7 @@ import { roomChargeRefusal } from '@zaptill/core/paymentCatalogue';
 
 /** A sale and its tickets: kitchen exclusions, reprints and order:create. */
 export function registerSaleHandlers(ctx: IpcShared) {
-  const { handle, queueThermal, STATIONS_REFUSED, readOrderDetail, requireOnlineLicence } = ctx;
+  const { handle, queueThermal, STATIONS_REFUSED, readOrderDetail } = ctx;
 
   // ── Orders ──────────────────────────────────────────────
 
@@ -100,12 +100,12 @@ export function registerSaleHandlers(ctx: IpcShared) {
   });
 
   /**
-   * Owner, 2026-11-04 (online licence, restaurants): Print bill — the open order's bill before payment, on this POS's
-   * receipt printer: the receipt's layout under "BILL - NOT A RECEIPT", no bill number, no payments (shared/printing's
-   * proforma, as the web POS's Print bill). Nothing is saved; a sale's receipt is unchanged.
+   * Owner, 2026-11-04 (restaurants); CORE 2026-12-04 (no online licence needed): Print bill — the open order's bill before
+   * payment, on this POS's receipt printer: the receipt's layout under "BILL - NOT A RECEIPT", no bill number, no payments
+   * (shared/printing's proforma, as the web POS's Print bill). Nothing is saved; a sale's receipt is unchanged. Handing a
+   * customer a pre-payment bill is core till work, not a premium feature — the web POS shows it to anyone too.
    */
   handle('escpos:printBill', (_e, payload: any) => {
-    requireOnlineLicence();
     if (!escposEnabled()) return { ok: false, error: 'Printing is off on this POS — turn it on under 🖨 Printer settings.' };
     const bill = { ...payload, order_number: '', payments: [], change_given: 0, tip_amount: 0, kitchen_void: undefined };
     const r = queueThermal(bill, ['receipt'], undefined, true);

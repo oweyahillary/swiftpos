@@ -1411,8 +1411,9 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
     ...(item.course ? { course: item.course } : {}),   // owner 2026-11-04: a course's heading on a ticket printed at payment
   });
 
-  // Owner, 2026-11-04 (online licence, restaurants): Print bill — the open order's bill before payment on this POS's
-  // receipt printer (main prints it under "BILL - NOT A RECEIPT", no bill number, no payments). Nothing is saved.
+  // Owner, 2026-11-04 (restaurants); CORE 2026-12-04 (no online licence needed): Print bill — the open order's bill before
+  // payment on this POS's receipt printer (main prints it under "BILL - NOT A RECEIPT", no bill number, no payments).
+  // Nothing is saved.
   const printBill = async () => {
     setBillMsg('');
     const r = await posApi.escpos.printBill({
@@ -2363,20 +2364,19 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
             </button>
             {/* 2026-11-04 (one design for both POS, as the web POS): a restaurant's bill split between the guests — the
                 payment screen opens on "Split the bill" (evenly or by item). */}
-            {/* Owner, 2026-11-04 (online licence): Print bill (before payment) and Transfer (a dine-in order to another
-                table) beside it, as the web POS — one row, so a small screen keeps one line of extra buttons. */}
+            {/* Owner, 2026-11-04: Print bill (before payment) — made a CORE restaurant feature 2026-12-04, no online licence
+                needed (the web POS shows it unconditionally too). Transfer (a dine-in order to another table) stays online-
+                licence. One row, so a small screen keeps one line of extra buttons. */}
             {flags.isRestaurant && cart.length > 0 && (
               <div className="flex gap-2">
                 <button type="button" onClick={() => openPayment(true)} disabled={blocked} data-testid="cart-split-bill"
                   className="flex-1 border border-gray-700 hover:border-gray-600 disabled:opacity-40 text-gray-300 text-sm font-medium rounded-xl py-2 transition-colors">
                   Split bill
                 </button>
-                {onlineLicence && (
-                  <button type="button" onClick={() => void printBill()} data-testid="cart-print-bill"
-                    className="flex-1 border border-gray-700 hover:border-gray-600 text-gray-300 text-sm font-medium rounded-xl py-2 transition-colors">
-                    Print bill
-                  </button>
-                )}
+                <button type="button" onClick={() => void printBill()} data-testid="cart-print-bill"
+                  className="flex-1 border border-gray-700 hover:border-gray-600 text-gray-300 text-sm font-medium rounded-xl py-2 transition-colors">
+                  Print bill
+                </button>
                 {onlineLicence && orderType === 'dine_in' && tableNumber && (
                   <button type="button" onClick={() => setShowTransfer(true)} data-testid="cart-transfer"
                     className="flex-1 border border-gray-700 hover:border-gray-600 text-gray-300 text-sm font-medium rounded-xl py-2 transition-colors">
