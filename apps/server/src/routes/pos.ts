@@ -9,7 +9,6 @@ import { sendError } from '../lib/sendError';
 import { parseNotePicks } from '@zaptill/core/orderNotes';
 import { parseReversalRules, REVERSAL_SETTING_KEYS } from '@zaptill/core/reversalRules';
 import { parsePosFeatures, POS_FEATURE_KEYS } from '@zaptill/core/posFeatures';
-import { ATTENDANCE_FLAG } from '../lib/attendanceRules';   // A599
 import { safeRouter } from '../middleware/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { supabase } from '../lib/supabase';
@@ -760,14 +759,14 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
     customerScreen: slidesFromWire(receiptTextRows?.find((r: any) => r.key === CUSTOMER_SCREEN_KEY)?.value ?? null),
     // 0.6.27: the per-client switches the admin portal sets (feature_flags). Always every key, true or false — an unset
     // switch is off. Older tills ignore it.
-    // A599: the same read carries the 'attendance' flag (premium) — on, the web POS hides its PIN clock-in (the device
-    // records every punch) and the cloud refuses it. Older tills ignore attendanceDevice.
+    // A624: attendanceDevice (this till's branch has Attendance, premium) is per branch now — when on, the web POS hides
+    // its PIN clock-in (the device records every punch) and the cloud refuses it. Older tills ignore attendanceDevice.
     ...(await (async () => {
       const { data } = await supabase.from('feature_flags').select('key, enabled')
-        .eq('business_id', req.businessId).in('key', [...POS_FEATURE_KEYS, ATTENDANCE_FLAG, 'etims_enabled']);
+        .eq('business_id', req.businessId).in('key', [...POS_FEATURE_KEYS, 'etims_enabled']);
       const rows = (data ?? []) as Array<{ key: string; enabled: boolean }>;
       return {
-        posFeatures: parsePosFeatures(rows.filter((r) => r.key !== ATTENDANCE_FLAG && r.key !== 'etims_enabled')),
+        posFeatures: parsePosFeatures(rows.filter((r) => r.key !== 'etims_enabled')),
         attendanceDevice: attendanceHere,   // A624: premium per branch — this till's branch
         // A607: KRA eTIMS is on for the business — the POS then asks for the buyer's KRA PIN (customer details at the
         // counter) and sends it with the sale. Older POSs ignore it.
