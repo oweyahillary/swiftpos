@@ -3,7 +3,7 @@ import { API_URL } from '../lib/config';
 import { expandMap, hasPermission as holds } from '@zaptill/core/permissions';   // A490
 import { getCoveredTerminal } from '../lib/posTerminal';
 import { posError } from '../lib/posError';   // A506
-import { refreshSession, type RefreshAnswer } from '../lib/api';   // A506: one renewal
+import { refreshSession, RefreshFailed, type RefreshAnswer } from '../lib/api';   // A506: one renewal
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -242,8 +242,15 @@ export function POSAuthProvider({ children }: { children: ReactNode }) {
               // try below, so a wrong clock-in PIN fell through to "Session expired" and signed the cashier out.
               retryError = posError(retryJson, retryRes.status);
             }
-          } catch {
-            // fall through to clean expiry
+          } catch (e) {
+            // A transient renewal failure (no connection, 503 — the Android webview waking on a flaky link) is NOT
+            // the end of the shift: the refresh token is untouched. Keep the cashier signed in and surface a retryable
+            // error; the next tap renews once the cloud is back. Only a definitive 401 (the token is genuinely dead)
+            // falls through to the PIN lock. Before this, a blip dropped the cashier to the PIN pad mid-shift.
+            if (e instanceof RefreshFailed && !e.definitive) {
+              throw new Error('Could not reach the cloud — please try again');
+            }
+            // definitive refusal — fall through to clean expiry
           }
           if (retryError) throw retryError;
         }

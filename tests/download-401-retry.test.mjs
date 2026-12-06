@@ -37,9 +37,11 @@ ok('downloadFile refreshes + retries once on a 401 with a stored token', () => {
     'on 401 it must refresh then retry once (isRetry=true)');
 });
 
-ok('downloadFile signals session-expiry if refresh fails (no infinite retry / crash)', () => {
-  assert.match(dl, /catch \{\s*signalSessionExpired\(\);/,
-    'a failed refresh must sign out cleanly, not loop');
+ok('downloadFile keeps the session on a transient refresh failure, signs out only on a definitive one', () => {
+  assert.match(dl, /if \(e instanceof RefreshFailed && !e\.definitive\)/,
+    'a transient refresh failure (no connection, 503) must NOT sign out');
+  assert.match(dl, /signalSessionExpired\(\);/,
+    'a definitive refresh failure still signs out cleanly, not loops');
 });
 
 console.log(`\n${fail ? '== ' + fail + ' FAILED ==' : 'all green'}  (${pass} passed)`);
