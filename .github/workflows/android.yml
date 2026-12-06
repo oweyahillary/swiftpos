@@ -112,11 +112,20 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           rm -f "$ZAPTILL_KEYSTORE_FILE"
           VERSION=$(node -p "require('../package.json').version")
+          # The signed APK must exist — if signing did not apply, Gradle leaves an -unsigned.apk, which we must NOT ship.
+          SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$SRC" ]; then
+            echo "::error::signed release APK not found at $SRC"; ls -l app/build/outputs/apk/release/ || true; exit 1
+          fi
           APK="../../../out/ZapTill-${VERSION}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$APK"
-          # The signature must verify, and its certificate is printed so the owner can compare it with their key's.
+          cp "$SRC" "$APK"
+          # The signature must verify (fail the build if not). The certificate is printed so the owner can compare it
+          # with their key's — printing is informational and a format quirk in that output must never fail the build,
+          # so the cert print is separate from the pass/fail check (the old `verify | grep` failed the build when grep
+          # found no line, even though the APK was correctly signed).
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+          "$APKSIGNER" verify "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)' || true
           (cd ../../../out && sha256sum "ZapTill-${VERSION}.apk" > "ZapTill-${VERSION}.apk.sha256" && cat "ZapTill-${VERSION}.apk.sha256")
 
       - name: Remove the key file, whatever happened
