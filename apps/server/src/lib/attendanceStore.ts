@@ -1,42 +1,21 @@
 /**
  * attendanceStore.ts — A599 (Attendance, premium): the database side the routes and the staff hooks share.
  *
- *   attendanceEnabled   the business's 'attendance' feature flag (ZapTill sets it in the admin portal; the client cannot —
- *                       PUT /api/flags refuses every key not in CLIENT_SETTABLE_FLAGS). Kept 60 s per business while the
- *                       catalogue generation stands (an admin write moves it for every business, lib/forgetOnWrite.ts),
- *                       so the branch server's beat and the report do not read it on every ask. A failed read is OFF.
+ * Attendance is a PER-BRANCH entitlement now (branch_cloud_plans.premium 'attendance', A624): the routes and the staff
+ * hooks below read featureBranches(…, 'attendance'). The retired per-business master switch (feature_flags key
+ * 'attendance') was dropped by migration 207, as analytics (205) and themes (206) were.
+ *
  *   queuePersonOnDevices  a person added, renamed, renumbered, moved or (de)activated → one action per device of their
  *                       branch for the branch server (write_user / delete_user); an opposite action still pending for the
  *                       same number on the same device is cancelled (the newest wins).
  *   attendanceStaffChanged  routes/staff.ts calls it when a member of staff is created, renamed, moved or deactivated —
- *                       with the flag on, their device user follows (created with the next free number; removed when
- *                       deactivated). Best effort: a failure is logged, never fails the staff change.
+ *                       with Attendance on for their branch, their device user follows (created with the next free
+ *                       number; removed when deactivated). Best effort: a failure is logged, never fails the staff change.
  */
 import { supabase } from './supabase';
-import { catalogueGen } from './writeActivity';
-import { ATTENDANCE_FLAG, nextFreeNumber, deviceName, cleanAttendanceNo, slotClaims } from './attendanceRules';
+import { nextFreeNumber, deviceName, cleanAttendanceNo, slotClaims } from './attendanceRules';
 import { featureBranches } from './branchBilling';   // A624: premium per branch
 import { cloudFactsFor } from './cloudPlan';
-
-const FLAG_TTL_MS = 60_000;
-const flagMemo = new Map<string, { at: number; on: boolean; gen: string }>();
-
-export async function attendanceEnabled(businessId: string | null | undefined): Promise<boolean> {
-  if (!businessId) return false;
-  const hit = flagMemo.get(businessId);
-  const gen = catalogueGen(businessId);
-  if (hit && hit.gen === gen && Date.now() - hit.at < FLAG_TTL_MS) return hit.on;
-  const { data, error } = await supabase.from('feature_flags').select('enabled')
-    .eq('business_id', businessId).eq('key', ATTENDANCE_FLAG).maybeSingle();
-  if (error) return false;
-  const on = (data as { enabled?: boolean } | null)?.enabled === true;
-  flagMemo.set(businessId, { at: Date.now(), on, gen });
-  return on;
-}
-/** Tests, and an admin write on this instance: read the flag afresh. */
-export function forgetAttendanceFlag(businessId?: string): void {
-  if (businessId) flagMemo.delete(businessId); else flagMemo.clear();
-}
 
 export interface PersonRow {
   id: string; business_id: string; branch_id: string | null; user_id: string | null; name: string;

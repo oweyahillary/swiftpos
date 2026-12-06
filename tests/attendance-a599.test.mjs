@@ -81,7 +81,7 @@ const MGR_KEYS = ['attendance.view', 'attendance.edit', 'staff.view'];
 
 const reset = (flag = true) => {
   mem.fail = () => null; mem.calls = []; mem.realOr = false; mem.rowCap = Infinity;
-  AC._resetAuthCache(); ST.forgetAttendanceFlag();
+  AC._resetAuthCache();
   const user = (id, name, extra = {}) => ({ id, name, status: 'active', business_id: B, permissions_version: 0, pin_hash: PIN_HASH, hourly_rate: null, roles: { name: 'Staff' }, user_branches: [{ branch_id: BR }], user_permissions: [], ...extra });
   mem.db = {
     businesses: [{ id: B, owner_id: OWNER, name: 'Krunch & Co', type: 'restaurant', currency: 'KES', status: 'active' },
@@ -287,7 +287,7 @@ try {
     const staff = await call('GET', '/api/staff', T.owner);
     assert.equal(staff.status, 200, staff.text.slice(0, 200));
     assert.ok(!JSON.stringify(staff.body).includes('Mama Njeri'));
-    ST.forgetAttendanceFlag(); mem.db.feature_flags = []; mem.db.branch_cloud_plans = []; CLOUD._resetStanding();   // A624: Attendance is per branch now
+    mem.db.feature_flags = []; mem.db.branch_cloud_plans = []; CLOUD._resetStanding();   // A624: Attendance is per branch now
     const c = await call('POST', '/api/staff/clock', T.posCashier, { pin: '4321', type: 'in', staff_id: cook.id, branch_id: BR });
     assert.equal(c.status, 401, 'no users row to clock');
     const s = await call('POST', '/api/auth/pos-login', undefined, { email: 'Mama Njeri', pin: '4321', branch_id: BR });

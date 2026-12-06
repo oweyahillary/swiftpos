@@ -1,22 +1,15 @@
 /**
- * themeAccess.ts — A325 (client branding Phase 2, slice 2): is a business allowed to use themes?
- * A per-business feature flag, feature_flags key 'themes', OFF by default — the premium switch (A323). Same table
- * and shape as 'web_hosting' (lib/webAccess.ts); switched from the admin portal. The rules that use the answer are
- * pure functions in themeRules.ts.
+ * themeAccess.ts — theme-rules re-export + the brand-colour column fallback (A597).
+ *
+ * Themes are a PER-BRANCH entitlement now (branch_cloud_plans.premium 'themes', A624): pos.ts reads
+ * featureBranches(…, 'themes') and business.ts's businessHasThemes via anyBranchHasFeature. The old per-business master
+ * switch (feature_flags key 'themes', A323) is retired — migration 206 dropped its rows, as migration 205 did for the
+ * analytics switch. THEMES_FLAG still names the key (re-exported for the tests and the catalogue-version read). The theme
+ * rules themselves are the pure functions in themeRules.ts; this module only adds the brand-colour column fallback used
+ * while migration 179 rolls out.
  */
 import { supabase } from './supabase';
-import { THEMES_FLAG } from './themeRules';
 export { THEMES_FLAG, effectiveThemeId, themeWriteError, brandColourWriteError, effectiveBrandColours, BRAND_COLOUR_FIELDS } from './themeRules';
-
-export async function themesEnabled(businessId: string): Promise<boolean> {
-  const { data } = await supabase
-    .from('feature_flags')
-    .select('enabled')
-    .eq('business_id', businessId)
-    .eq('key', THEMES_FLAG)
-    .maybeSingle();
-  return data?.enabled === true;
-}
 
 /** A597: migration 179's columns. A read that names them on a database not yet migrated is retried without them, so the
  *  Branding page, the dashboard and every POS's pull keep working whatever order the deploy and the migration land in. */
