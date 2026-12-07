@@ -4,6 +4,7 @@ import type { Product, VariantGroup, VariantOption, ModifierGroup } from '../../
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
+import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the topmost overlay
 
 interface Props {
   product: Product;
@@ -249,6 +250,7 @@ function AddGroupModal({
   onSave: (state: AddGroupState) => Promise<void>;
   onClose: () => void;
 }) {
+  useBackDismiss(onClose, true);   // back closes this sub-modal first (it sits above the drawer on the LIFO stack)
   const [form, setForm] = useState<AddGroupState>(EMPTY_GROUP);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -405,6 +407,7 @@ function EditOptionModal({
   onSave: (patch: { name: string; price_adjustment: number } & ReturnType<typeof stockPayload>) => Promise<void>;
   onClose: () => void;
 }) {
+  useBackDismiss(onClose, true);   // back closes this sub-modal first (above the drawer on the LIFO stack)
   const [name, setName] = useState(option.name);
   const [price, setPrice] = useState(String(option.price_adjustment ?? 0));
   const [stock, setStock] = useState<StockForm>(stockFormFromOption(option));
@@ -469,6 +472,9 @@ function EditOptionModal({
 // ── Main drawer ─────────────────────────────────────────────
 
 export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
+  // Android hardware back closes the drawer. A sub-modal (add group / edit option) opened on top closes first — it
+  // registers later on the LIFO stack. Inert on web/desktop.
+  useBackDismiss(onClose, true);
   const [variantGroups, setVariantGroups] = useState<VariantGroup[]>([]);
   const [modifierGroups, setModifierGroups] = useState<ModifierGroup[]>([]);
   const [products, setProducts] = useState<Product[]>([]);

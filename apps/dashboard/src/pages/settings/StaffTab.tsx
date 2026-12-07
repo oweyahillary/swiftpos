@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import { useBackDismiss } from '../../hooks/useBackDismiss';
 import { useBranch } from '../../context/BranchContext';
 import { useBusiness } from '../../context/BusinessContext';   // A573
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
@@ -465,6 +466,8 @@ export function isPartnerAccess(w: { status?: string } | null | undefined): bool
 // A562: one column of plain steps — name and role, email, PIN, (approval PIN when switched on), branches, hourly rate,
 // permissions, web dashboard access.
 function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin, rights, web, onWebGive, onWebRevoke, partnerOption = false, onRefresh, invites: invitesProp = false, ownerView = false, onClose, onSaved }: ModalProps) {
+  // Android hardware back closes the card (like Cancel). Mounted only while open, so active is always true here. Inert on web/desktop.
+  useBackDismiss(onClose, true);
   // A595: staff.pay without staff.edit — the card opens to set the pay rate only.
   const payOnly = !!editing && !rights.edit && rights.pay;
   // A595: the cloud masked their e-mail and phone (no staff.contacts) — shown as sent, read-only, never sent back.

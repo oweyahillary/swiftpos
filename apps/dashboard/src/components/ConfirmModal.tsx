@@ -25,6 +25,7 @@
  */
 
 import { useState, useCallback } from 'react';
+import { useBackDismiss } from '../hooks/useBackDismiss';
 
 export type ConfirmIntent = 'destructive' | 'warning' | 'neutral';
 
@@ -72,6 +73,9 @@ interface Props {
 
 export default function ConfirmModal({ state, onClose }: Props) {
   const [busy, setBusy] = useState(false);
+
+  // Android hardware back cancels the dialog (same as the Cancel button / backdrop tap). Inert on web/desktop.
+  useBackDismiss(onClose, !!state);
 
   if (!state) return null;
 
