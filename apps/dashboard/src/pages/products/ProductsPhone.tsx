@@ -99,7 +99,7 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className={`font-semibold truncate ${off ? 'text-gray-500' : 'text-white'}`}>{p.name}</span>
-                    {p.has_variants && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-action-500/15 text-action-400">Variants</span>}
+                    {p.has_variants && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-swift/15 text-swift-text">Variants</span>}
                     {off && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-700 text-gray-400">Off</span>}
                   </span>
                   <span className="block text-[13px] text-gray-500 truncate">
@@ -118,7 +118,7 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
 
       {/* Add (floats above the bottom tabs) */}
       <button onClick={onAdd} aria-label={`Add ${termProducts.toLowerCase()}`}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 h-14 w-14 rounded-2xl bg-action-500 text-white grid place-items-center shadow-lg shadow-action-500/30 active:scale-95 transition-transform">
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 h-14 w-14 rounded-2xl bg-swift-strong text-white grid place-items-center shadow-lg shadow-swift-strong/30 active:scale-95 transition-transform">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
       </button>
 
