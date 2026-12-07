@@ -15,6 +15,8 @@ import { localDateStr } from '../lib/localDate';
 import { methodColour } from '@zaptill/core/paymentColours';   // A439
 import MonthlyPackTab from './reports/MonthlyPackTab';   // A455
 import MpesaUnmatchedTab from './reports/MpesaUnmatchedTab';   // A621
+import { isNativeApp } from '../lib/config';   // Android owner phone → the native Reports list → detail
+import ReportsPhone from './reports/ReportsPhone';
 // 2026-11-05: on demand — it brings SheetJS and pdf.js to read the statement.
 const MpesaStatementTab = lazy(() => import('./reports/MpesaStatementTab'));
 import DownloadExcelButton from '../components/DownloadExcelButton';   // A467
@@ -2567,6 +2569,56 @@ export default function ReportsPage() {
   const mayEmails = isOwner || isPartner || can('settings.report_emails');
   const [emailsOpen, setEmailsOpen] = useState(false);
 
+  // The selected report's body — the one implementation, shared by the desktop tabs and the phone's list → detail.
+  const renderBody = (tab: string) => (
+    <>
+      {tab === 'master' && <MasterTab  {...tabProps} />}
+      {tab === 'monthly' && <MonthlyPackTab branchId={branchId} currency={currency} branches={(branches ?? []) as any} />}
+      {tab === 'hourly' && <HourlyTab  {...tabProps} />}
+      {tab === 'items'     && <ItemMixTab   {...tabProps} />}
+      {tab === 'matrix'    && <MatrixTab    {...tabProps} />}
+      {tab === 'food_cost'  && <FoodCostTab    {...tabProps} />}
+      {tab === 'voids'  && <VoidsTab   {...tabProps} />}
+      {tab === 'refunds'   && <RefundsTab   {...tabProps} />}
+      {tab === 'mpesa_unmatched' && <MpesaUnmatchedTab range={tabProps.range} branchId={tabProps.branchId} currency={tabProps.currency} canRelease={isOwner} />}
+      {tab === 'mpesa_statement' && (
+        <Suspense fallback={<p className="text-sm text-gray-500">Loading…</p>}><MpesaStatementTab branchId={tabProps.branchId} currency={tabProps.currency} /></Suspense>
+      )}
+      {tab === 'inventory' && <InventoryTab {...tabProps} />}
+      {tab === 'exports'   && <ExportsTab   {...tabProps} />}
+      {tab === 'tax'    && <TaxTab     {...tabProps} />}
+      {tab === 'staff'  && <StaffTab   {...tabProps} />}
+      {tab === 'splh'      && <SplhTab      {...tabProps} />}
+      {tab === 'fuel_sales' && <FuelSalesTab  {...tabProps} />}
+      {tab === 'wet_stock'  && <WetStockTab   {...tabProps} />}
+    </>
+  );
+
+  // Android owner phone → a short Reports LIST that opens each report full-screen (list → detail), the #5 fix. Same
+  // report bodies (renderBody) and the same date / branch bar. The email schedule is NOT here on the phone (#4 — it moves
+  // to Settings). Web and desktop keep the tabbed page below.
+  if (isNativeApp()) {
+    return (
+      <ReportsPhone
+        visibleTabs={visibleTabs}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        initialTab={params.get('tab')}
+        dateBar={
+          <DateRangeBar range={range} onChange={setRange} branches={branches ?? []} branchId={branchId} onBranchChange={setBranchId}
+            allLabel={allLabel} showAll={allowAll || allMine} />
+        }
+        staffNote={staffId ? (
+          <div className="mt-3 flex items-center gap-3 text-sm text-gray-300" data-testid="reports-one-person">
+            <span>Showing one staff member's sales (from the Watch list).</span>
+            <button type="button" onClick={() => setStaffId('')} className="text-swift-text hover:underline">Show everyone</button>
+          </div>
+        ) : null}
+        renderBody={renderBody}
+      />
+    );
+  }
+
   return (
     <div className="p-4 sm:p-6 w-full">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -2609,25 +2661,7 @@ export default function ReportsPage() {
         ))}
       </div>
 
-      {activeTab === 'master' && <MasterTab  {...tabProps} />}
-      {activeTab === 'monthly' && <MonthlyPackTab branchId={branchId} currency={currency} branches={(branches ?? []) as any} />}
-      {activeTab === 'hourly' && <HourlyTab  {...tabProps} />}
-      {activeTab === 'items'     && <ItemMixTab   {...tabProps} />}
-      {activeTab === 'matrix'    && <MatrixTab    {...tabProps} />}
-      {activeTab === 'food_cost'  && <FoodCostTab    {...tabProps} />}
-      {activeTab === 'voids'  && <VoidsTab   {...tabProps} />}
-      {activeTab === 'refunds'   && <RefundsTab   {...tabProps} />}
-      {activeTab === 'mpesa_unmatched' && <MpesaUnmatchedTab range={tabProps.range} branchId={tabProps.branchId} currency={tabProps.currency} canRelease={isOwner} />}
-      {activeTab === 'mpesa_statement' && (
-        <Suspense fallback={<p className="text-sm text-gray-500">Loading…</p>}><MpesaStatementTab branchId={tabProps.branchId} currency={tabProps.currency} /></Suspense>
-      )}
-      {activeTab === 'inventory' && <InventoryTab {...tabProps} />}
-      {activeTab === 'exports'   && <ExportsTab   {...tabProps} />}
-      {activeTab === 'tax'    && <TaxTab     {...tabProps} />}
-      {activeTab === 'staff'  && <StaffTab   {...tabProps} />}
-      {activeTab === 'splh'      && <SplhTab      {...tabProps} />}
-      {activeTab === 'fuel_sales' && <FuelSalesTab  {...tabProps} />}
-      {activeTab === 'wet_stock'  && <WetStockTab   {...tabProps} />}
+      {renderBody(activeTab)}
     </div>
   );
 }
