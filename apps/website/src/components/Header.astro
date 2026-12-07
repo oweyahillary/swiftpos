@@ -4,6 +4,8 @@ import { NAV } from '../lib/site';
 
 const here = Astro.url.pathname;
 const current = (href: string) => (here.startsWith(href) ? 'page' : undefined);
+// The training videos (/learn), after the pages in NAV.
+const LEARN = { href: '/learn/', label: 'Learn' };
 ---
 <header class="site-header">
   <div class="wrap site-header__bar">
@@ -14,6 +16,7 @@ const current = (href: string) => (here.startsWith(href) ? 'page' : undefined);
         {NAV.map((item) => (
           <li><a href={item.href} aria-current={current(item.href)}>{item.label}</a></li>
         ))}
+        <li><a href={LEARN.href} aria-current={current(LEARN.href)}>{LEARN.label}</a></li>
       </ul>
     </nav>
 
@@ -29,6 +32,7 @@ const current = (href: string) => (here.startsWith(href) ? 'page' : undefined);
           {NAV.map((item) => (
             <li><a href={item.href} aria-current={current(item.href)}>{item.label}</a></li>
           ))}
+          <li><a href={LEARN.href} aria-current={current(LEARN.href)}>{LEARN.label}</a></li>
           <li><a href="/contact/" aria-current={current('/contact/')}>Contact</a></li>
         </ul>
         <a class="btn btn--go" href="/contact/">Get a demo</a>

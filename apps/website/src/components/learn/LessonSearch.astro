@@ -1,0 +1,88 @@
+---
+// Search the training lessons by their titles and the words of their steps, in the browser (the index is
+// /learn/search.json, fetched on the first search). scope: one library's key, to search only that library.
+// Hidden without JavaScript (it needs it); the libraries and their lists work without.
+interface Props { scope?: string; label?: string; placeholder?: string }
+const { scope = '', label = 'Search the lessons', placeholder = 'Try “void” or “M-Pesa”' } = Astro.props;
+const id = `learn-q${scope ? '-' + scope.replace(/\W+/g, '-') : ''}`;
+---
+<div class="learn-search" data-learn-search data-scope={scope} hidden>
+  <form role="search" action="#" onsubmit="return false">
+    <label for={id}>{label}</label>
+    <div class="learn-search__box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg>
+      <input id={id} type="search" autocomplete="off" spellcheck="false" placeholder={placeholder} aria-describedby={`${id}-status`} />
+    </div>
+  </form>
+  <p class="learn-search__status" id={`${id}-status`} role="status" aria-live="polite"></p>
+  <ul class="learn-results"></ul>
+</div>
+
+<script>
+  type Entry = { k: string; l: string; t: string; c: string; u: string; d: string; s: string[] };
+  let index: Promise<Entry[]> | null = null;
+  const load = () => (index ??= fetch('/learn/search.json').then((r) => r.json()));
+  const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+  const mark = (text: string, terms: string[]) => {
+    const f = fold(text); const hits: [number, number][] = [];
+    for (const t of terms) { let i = f.indexOf(t); while (i >= 0) { hits.push([i, i + t.length]); i = f.indexOf(t, i + t.length); } }
+    hits.sort((a, b) => a[0] - b[0]);
+    let out = ''; let at = 0;
+    for (const [a, b] of hits) { if (a < at) continue; out += esc(text.slice(at, a)) + '<mark>' + esc(text.slice(a, b)) + '</mark>'; at = b; }
+    return out + esc(text.slice(at));
+  };
+
+  for (const box of document.querySelectorAll<HTMLElement>('[data-learn-search]')) {
+    box.hidden = false;
+    const input = box.querySelector('input') as HTMLInputElement;
+    const status = box.querySelector('.learn-search__status') as HTMLElement;
+    const list = box.querySelector('.learn-results') as HTMLUListElement;
+    const scope = box.dataset.scope;
+    let timer = 0;
+
+    async function run() {
+      const q = fold(input.value.trim());
+      const terms = q.split(/\s+/).filter((t) => t.length > 1 || /\d/.test(t));
+      if (!terms.length) { list.replaceChildren(); status.textContent = ''; return; }
+      const all = (await load()).filter((e) => !scope || e.k === scope);
+      const scored = all.map((e) => {
+        const title = fold(e.t); const crumb = fold(e.c); const steps = e.s.map(fold);
+        let score = 0;
+        for (const t of terms) {
+          const inTitle = title.includes(t); const inCrumb = crumb.includes(t); const step = steps.findIndex((s) => s.includes(t));
+          if (!inTitle && !inCrumb && step < 0) return null;
+          score += (inTitle ? 6 : 0) + (inCrumb ? 3 : 0) + (step >= 0 ? 1 : 0);
+        }
+        if (title.startsWith(terms[0])) score += 2;
+        const snipStep = e.s.find((s) => terms.some((t) => fold(s).includes(t))) || e.s[0];
+        return { e, score, snipStep };
+      }).filter((x): x is { e: Entry; score: number; snipStep: string } => !!x).sort((a, b) => b.score - a.score);
+      const shown = scored.slice(0, 30);
+      const span = (cls: string, html: string) => { const s = document.createElement('span'); s.className = cls; s.innerHTML = html; return s; };
+      list.replaceChildren(...shown.map(({ e, snipStep }) => {
+        const li = document.createElement('li'); const a = document.createElement('a');
+        a.setAttribute('href', e.u);
+        a.append(span('learn-results__title', mark(e.t, terms)),
+          span('learn-results__where', `${scope ? '' : esc(e.l) + ' · '}${esc(e.c)} · ${e.d}`),
+          span('learn-results__snip', mark(snipStep, terms)));
+        li.append(a); return li;
+      }));
+      status.textContent = scored.length
+        ? `${scored.length} lesson${scored.length === 1 ? '' : 's'} found${scored.length > shown.length ? `, the first ${shown.length} shown` : ''}.`
+        : 'No lesson found. Try another word.';
+    }
+    input.addEventListener('focus', () => { load(); }, { once: true });
+    input.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 120); });
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { input.value = ''; run(); }
+      if (ev.key === 'ArrowDown') { const a = list.querySelector('a'); if (a) { ev.preventDefault(); a.focus(); } }
+    });
+    list.addEventListener('keydown', (ev) => {
+      const links = [...list.querySelectorAll('a')]; const i = links.indexOf(document.activeElement as HTMLAnchorElement);
+      if (i < 0) return;
+      if (ev.key === 'ArrowDown' && links[i + 1]) { ev.preventDefault(); links[i + 1].focus(); }
+      if (ev.key === 'ArrowUp') { ev.preventDefault(); (links[i - 1] || input).focus(); }
+    });
+  }
+</script>
