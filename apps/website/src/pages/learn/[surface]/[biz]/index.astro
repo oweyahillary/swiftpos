@@ -1,0 +1,107 @@
+---
+// /learn/<surface>/<biz>/: one training library. Its areas in the order of the app's own menu, each with its items and
+// their lessons (watching order). Data: src/data/learn.json.
+import Base from '../../../../layouts/Base.astro';
+import LessonSearch from '../../../../components/learn/LessonSearch.astro';
+import { LIBRARIES, lessonsOf, clock, minutes, type Library } from '../../../../lib/learn';
+import { breadcrumb } from '../../../../lib/schema';
+import '../../../../styles/learn.css';
+
+export function getStaticPaths() {
+  return LIBRARIES.map((lib) => ({ params: { surface: lib.surface, biz: lib.biz }, props: { lib } }));
+}
+const { lib } = Astro.props as { lib: Library };
+const first = lessonsOf(lib)[0];
+const bizShort = lib.biz === 'restaurants' ? 'restaurants' : 'minimarts';
+// What this library covers, in its own business's words (a restaurant keeps a menu, a shop its products).
+const blurb = lib.surface === 'desktop'
+  ? 'The point of sale on the counter computer: selling, shifts, the manager screens and the branch server.'
+  : `The owner’s dashboard and the web POS, in a web browser: sales, ${lib.biz === 'restaurants' ? 'the menu' : 'the products'}, stock, money, customers and settings.`;
+const where = lib.surface === 'desktop' ? 'the ZapTill desktop POS' : 'the ZapTill web dashboard and web POS';
+const others = LIBRARIES.filter((l) => l !== lib && (l.surface === lib.surface || l.biz === lib.biz));
+const areaTime = (a: Library['areas'][number]) => a.items.flatMap((i) => i.lessons).reduce((s, L) => s + L.duration, 0);
+const areaCount = (a: Library['areas'][number]) => a.items.reduce((s, i) => s + i.lessons.length, 0);
+const title = `${lib.surfaceLabel} training for ${bizShort} | ZapTill`;
+const description = `${lib.lessonCount} short videos with subtitles on ${where} for ${lib.bizLabel.toLowerCase()}: ${lib.areas.slice(0, 5).map((a) => a.label.toLowerCase()).join(', ')} and more.`;
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: `${lib.surfaceLabel} training: ${lib.bizLabel}`,
+  numberOfItems: lib.lessonCount,
+  itemListElement: lessonsOf(lib).map((L) => ({ '@type': 'ListItem', position: L.order, name: L.title, url: `https://www.zaptill.co.ke${L.path}` })),
+};
+---
+<Base title={title} description={description.length > 170 ? description.slice(0, 167).replace(/[,\s]+\S*$/, '') + '…' : description}
+  jsonLd={[breadcrumb([['Learn', '/learn/'], [`${lib.surfaceLabel}: ${lib.bizLabel}`, lib.path]]), itemList]}>
+  <section class="learn-hero">
+    <div class="wrap">
+      <ol class="learn-trail" aria-label="Breadcrumb">
+        <li><a href="/learn/">Learn</a></li>
+        <li>{lib.surfaceLabel}</li>
+        <li aria-current="page">{lib.bizLabel}</li>
+      </ol>
+      <p class="learn-hero__kicker">{lib.surfaceLabel}</p>
+      <h1 class="learn-hero__wide">Training for {lib.bizLabel.toLowerCase()}</h1>
+      <p class="learn-hero__sub">
+        {blurb} Every lesson is one task on the real screens, on demo data ({lib.demo}), with the steps in
+        subtitles.
+      </p>
+      <ul class="learn-hero__facts">
+        <li>{lib.lessonCount} lessons</li>
+        <li>{minutes(lib.duration)} in all</li>
+        <li>{lib.areas.length} areas, in the order of the menu</li>
+      </ul>
+      <div class="actions">
+        <a class="btn btn--primary" href={first.path}>Start with lesson 1: {first.title}</a>
+      </div>
+      <LessonSearch scope={lib.key} label={`Search these ${lib.lessonCount} lessons`} />
+    </div>
+  </section>
+
+  <nav class="learn-areas-nav" aria-label="Areas">
+    <div class="wrap">
+      <ul>
+        {lib.areas.map((a) => <li><a href={`#${a.slug}`}>{a.label}</a></li>)}
+      </ul>
+    </div>
+  </nav>
+
+  <div class="wrap">
+    {lib.areas.map((a) => (
+      <section class="learn-area" id={a.slug} aria-labelledby={`${a.slug}-h`}>
+        <div class="learn-area__head">
+          <h2 id={`${a.slug}-h`}><span class="learn-area__num">{a.n}.</span>{a.label}</h2>
+          <span class="learn-area__meta">{areaCount(a)} {areaCount(a) === 1 ? 'lesson' : 'lessons'} · {minutes(areaTime(a))}</span>
+        </div>
+        <div class="learn-items">
+          {a.items.map((it) => (
+            <div class="learn-item">
+              {it.label && <h3>{it.label}</h3>}
+              <ol class="learn-list">
+                {it.lessons.map((L) => (
+                  <li>
+                    <a href={L.path}>
+                      <span class="learn-list__n" aria-hidden="true">{L.n}</span>
+                      <span class="learn-list__title">{L.title}</span>
+                      <span class="learn-list__dur"><span class="visually-hidden">, </span>{clock(L.duration)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+
+  <section class="band" aria-labelledby="more-h">
+    <div class="wrap">
+      <h2 id="more-h">Other training</h2>
+      <div class="learn-others">
+        {others.map((l) => <a class="btn btn--visit" href={l.path}>{l.surfaceLabel}: {l.bizLabel}</a>)}
+        <a class="btn btn--visit" href="/learn/">All training</a>
+      </div>
+    </div>
+  </section>
+</Base>

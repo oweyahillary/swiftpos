@@ -1,0 +1,99 @@
+---
+// /learn: the training videos. Pick where you work (the desktop POS, or the web dashboard and web POS) and your
+// business, or search every lesson. Data: src/data/learn.json (tools/training/export-learn.cjs). Demo businesses are
+// FICTIONAL (Mama Lishe Grill, Kijani Basket).
+import Base from '../../layouts/Base.astro';
+import LessonSearch from '../../components/learn/LessonSearch.astro';
+import { SURFACES, LIBRARIES, minutes } from '../../lib/learn';
+import { breadcrumb } from '../../lib/schema';
+import '../../styles/learn.css';
+
+const total = LIBRARIES.reduce((a, l) => a + l.lessonCount, 0);
+const hours = LIBRARIES.reduce((a, l) => a + l.duration, 0);
+// Each card's picture: a real screen of that library's demo business, served by this site (not the media site), so it
+// is always there and always bright. Desktop: the point of sale screenshots; web: the dashboard's Overview
+// (scripts/make-learn-cards.mjs). If one ever fails to load, the card keeps its teal placeholder with a play mark.
+const CARD: Record<string, { src: string; alt: string }> = {
+  'desktop/hotels': { src: '/screens/till-pos-800.webp', alt: 'The ZapTill desktop point of sale at a demo restaurant: the menu items and the current order' },
+  'desktop/minimarts': { src: '/screens/till-shop-800.webp', alt: 'The ZapTill desktop point of sale at a demo minimart: departments as tabs and a bill being rung up' },
+  'web/hotels': { src: '/learn/web-restaurants.webp', alt: 'The ZapTill web dashboard’s Overview for a demo restaurant: revenue, orders and payment methods today' },
+  'web/minimarts': { src: '/learn/web-minimarts.webp', alt: 'The ZapTill web dashboard’s Overview for a demo minimart: revenue, orders and payment methods today' },
+};
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ZapTill training video libraries',
+  itemListElement: LIBRARIES.map((l, i) => ({ '@type': 'ListItem', position: i + 1, name: `${l.surfaceLabel}: ${l.bizLabel}`, url: `https://www.zaptill.co.ke${l.path}` })),
+};
+---
+<Base
+  title="Learn ZapTill: POS training videos, step by step"
+  description={`${total} short training videos with subtitles, step by step: the ZapTill desktop POS, the web dashboard and the web POS, for restaurants and for minimarts.`}
+  jsonLd={[breadcrumb([['Learn', '/learn/']]), itemList]}
+>
+  <section class="learn-hero">
+    <div class="wrap">
+      <p class="learn-hero__kicker">Training videos</p>
+      <h1>Learn ZapTill, one task at a time.</h1>
+      <p class="learn-hero__sub">
+        Short videos that show, step by step, how to sell, close a shift, keep the menu or the products, run stock and
+        read the reports. Pick where you work and your business, or search for the task you need.
+      </p>
+      <ul class="learn-hero__facts">
+        <li>{total} lessons</li>
+        <li>{minutes(hours)} in all</li>
+        <li>Subtitles on every step</li>
+        <li>The real ZapTill screens</li>
+      </ul>
+      <LessonSearch />
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="pick-h">
+    <div class="wrap">
+      <h2 id="pick-h" class="visually-hidden">Choose your training</h2>
+      <div class="learn-surfaces">
+        {SURFACES.map((s) => (
+          <section class="learn-surface" aria-labelledby={`s-${s.surface}`}>
+            <h2 id={`s-${s.surface}`}>{s.label}</h2>
+            <p>{s.blurb}</p>
+            <ul class="learn-libs">
+              {s.libraries.map((l) => {
+                const card = CARD[l.key];
+                return (
+                  <li>
+                    <a class="learn-lib" href={l.path}>
+                      <span class="learn-lib__pic">
+                        <img src={card.src} width="800" height="500" loading="lazy" decoding="async" alt={card.alt} onerror="this.remove()" />
+                      </span>
+                      <span class="learn-lib__body">
+                        <span class="learn-lib__name">{l.bizLabel}</span>
+                        <span class="learn-lib__meta">{l.lessonCount} lessons · {minutes(l.duration)}</span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--white" aria-labelledby="how-h">
+    <div class="wrap"><div class="learn-note">
+      <h2 id="how-h">How the videos work</h2>
+      <p>
+        Each lesson is one task, from start to finish, on the real ZapTill screens. The subtitles say what to do at each
+        step; there is no voice, only quiet background music, so they work in a busy restaurant or shop. Under every video
+        the same steps are written out: tap one to jump to it.
+      </p>
+      <p>
+        When a lesson ends, the next one starts by itself after five seconds, unless you switch Autoplay off. The
+        businesses in the videos (Mama Lishe Grill, a restaurant, and Kijani Basket, a minimart) are fictional demo
+        businesses.
+      </p>
+    </div></div>
+  </section>
+</Base>

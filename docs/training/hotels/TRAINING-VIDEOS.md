@@ -12,10 +12,30 @@ Short videos that show, step by step, how to use ZapTill in a hotel, restaurant 
 | Cashier | 2 | Make a sale and take cash | 1:00 | `videos/cashier-2-cash-sale.mp4` |
 | Cashier | 3 | Take M-Pesa and split a payment | 1:26 | `videos/cashier-3-mpesa-split.mp4` |
 | Cashier | 4 | Close your shift | 1:14 | `videos/cashier-4-close-shift.mp4` |
+| Cashier | 5 | Add a customer to a sale | 1:01 | `videos/cashier-5-customer.mp4` |
+| Cashier | 6 | Find an item by searching | 0:43 | `videos/cashier-6-search.mp4` |
+| Table service | 1 | Seat a table and send to the kitchen | 1:39 | `videos/tables-1-send-kitchen.mp4` |
+| Table service | 2 | Hold an order and open it again | 1:32 | `videos/tables-2-hold-resume.mp4` |
+| Table service | 3 | Notes and courses | 1:34 | `videos/tables-3-notes-courses.mp4` |
+| Table service | 4 | Print the bill and split it | 1:10 | `videos/tables-4-bill-split.mp4` |
+| Table service | 5 | Move a table | 0:40 | `videos/tables-5-transfer.mp4` |
+| Table service | 6 | A delivery order | 1:19 | `videos/tables-6-delivery.mp4` |
 | Manager | 1 | Confirm a cashier’s shift | 1:16 | `videos/manager-1-confirm-shift.mp4` |
 | Manager | 2 | Void or refund a sale | 1:08 | `videos/manager-2-void-refund.mp4` |
 | Manager | 3 | Close the day | 0:52 | `videos/manager-3-close-day.mp4` |
 | Manager | 4 | Read the shift report | 0:54 | `videos/manager-4-shift-report.mp4` |
+| Manager | 5 | Reprint a receipt | 0:46 | `videos/manager-5-reprint.mp4` |
+| Manager | 6 | Give a discount | 1:04 | `videos/manager-6-discount.mp4` |
+| Manager | 7 | The Overview | 1:12 | `videos/manager-7-overview.mp4` |
+| Manager | 8 | See the orders | 0:54 | `videos/manager-8-orders.mp4` |
+| Manager | 9 | Check the current shift | 0:42 | `videos/manager-9-current-shift.mp4` |
+| Manager | 10 | See what sells | 0:42 | `videos/manager-10-item-mix.mp4` |
+| Manager | 11 | Read the monthly pack | 1:02 | `videos/manager-11-monthly-pack.mp4` |
+| Manager | 12 | Confirm credit sales | 0:55 | `videos/manager-12-credit-sales.mp4` |
+| Manager | 13 | Record an expense | 0:56 | `videos/manager-13-expense.mp4` |
+| Manager | 14 | Record wastage | 0:46 | `videos/manager-14-wastage.mp4` |
+| Manager | 15 | Set up an offer | 1:15 | `videos/manager-15-offers.mp4` |
+| Manager | 16 | A tour of Settings | 1:10 | `videos/manager-16-settings.mp4` |
 | Menu | 1 | Change a price | 0:51 | `videos/menu-1-price.mp4` |
 | Menu | 2 | Edit an item’s details | 0:50 | `videos/menu-2-details.mp4` |
 | Menu | 3 | Choices, upgrades and extras | 1:12 | `videos/menu-3-choices.mp4` |
@@ -54,7 +74,7 @@ Next: **Make a sale and take cash**.
 Video: `videos/cashier-2-cash-sale.mp4` · Subtitles: `videos/cashier-2-cash-sale.srt` · Length: 1:00
 
 1. Your shift is open. For a customer taking food away, choose “Takeaway”.
-2. Tap each item the customer wants. Here, Chicken Wings.
+2. Tap each item the customer wants. Here, a Quarter Chicken.
 3. And a Passion Juice.
 4. Each item goes on the order on the right. The total is at the bottom.
 5. Press “Charge” to take payment.
@@ -105,6 +125,171 @@ Video: `videos/cashier-4-close-shift.mp4` · Subtitles: `videos/cashier-4-close-
 8. “Shift closed”. Your count is saved for a manager to check.
 9. Press “Done — sign out”. The next person signs in and opens their own shift.
 10. You are signed out: “Shift closed.” Well done, that is a full shift.
+
+Next: **Add a customer to a sale**.
+
+### Cashier 5: Add a customer to a sale
+
+![Add a customer to a sale](thumbs/cashier-5-customer.png)
+
+Video: `videos/cashier-5-customer.mp4` · Subtitles: `videos/cashier-5-customer.srt` · Length: 1:01
+
+1. For a takeaway, choose “Takeaway”.
+2. Add the items. Here, a Pilau.
+3. The customer wants their name on the receipt. Press “+ Customer” in the top bar.
+4. Type their name.
+5. And their phone number.
+6. Read them the line on the screen. Only if they agree, tick “Save my details for next time”.
+7. Busy counter? “Customer types it” turns the screen so the customer types the details themselves.
+8. Press “Use for this sale”.
+9. The top bar now shows the customer. Their name prints on the receipt, and an M-Pesa prompt can go to their phone.
+10. Press “Charge” and take payment as usual.
+
+Next: **Find an item by searching**.
+
+### Cashier 6: Find an item by searching
+
+![Find an item by searching](thumbs/cashier-6-search.png)
+
+Video: `videos/cashier-6-search.mp4` · Subtitles: `videos/cashier-6-search.srt` · Length: 0:43
+
+1. For a takeaway, choose “Takeaway”.
+2. With a long menu, searching is quicker than looking. Tap the search box above the items.
+3. Type a few letters of the dish: “chap”.
+4. Only the matching items are left. Tap the one the customer wants.
+5. It goes on the order.
+6. Tap “Clear ✕” to see every item again.
+7. All the items are back. Carry on with the sale.
+
+## Table service lessons
+
+### Table service 1: Seat a table and send to the kitchen
+
+![Seat a table and send to the kitchen](thumbs/tables-1-send-kitchen.png)
+
+Video: `videos/tables-1-send-kitchen.mp4` · Subtitles: `videos/tables-1-send-kitchen.srt` · Length: 1:39
+
+1. For guests eating in, the POS opens on the table map. An amber table already has an open order.
+2. Seat your guests, then tap their table. Here, T4.
+3. The order is now for table T4.
+4. Type how many guests are at the table under “Pax”: 2.
+5. Tap each dish they order. A Chicken Burger first.
+6. The burger asks how it should be made. Tap “Spicy”.
+7. Press “Add to order”.
+8. Next, Chicken Wings.
+9. Wings come with dips, KES 50 each. The guest wants garlic: tap “Garlic”.
+10. The item total now includes the dip: KES 700. Press “Add to order”.
+11. And a Passion Juice.
+12. Each dish shows its choices and extras on the order.
+13. Press “Send to kitchen”. The kitchen ticket prints with the table number.
+14. “Sent 3 items to kitchen”. A sent item shows the 🍳 mark, so nobody sends it twice.
+15. Press “Hold order”. The table stays open while the guests eat.
+16. T4 is amber now: its items, its total and how long it has been open. Tap it any time to add more.
+
+Next: **Hold an order and open it again**.
+
+### Table service 2: Hold an order and open it again
+
+![Hold an order and open it again](thumbs/tables-2-hold-resume.png)
+
+Video: `videos/tables-2-hold-resume.mp4` · Subtitles: `videos/tables-2-hold-resume.srt` · Length: 1:32
+
+1. Table T2 is eating. Their order stays on the table until they pay. Tap T2 to open it.
+2. Their order is back on the right, as it was. The 🍳 mark shows what the kitchen already has.
+3. They order another round of sodas. Tap “Soda 500ml”.
+4. Press “Send to kitchen”. Only the new item goes; the kitchen does not get the rest again.
+5. “Sent 1 item to kitchen”. Press “← Tables”. The order is held on T2 again.
+6. T2 now shows 6 items, KES 1,950.
+7. A takeaway can be held too. Press “Takeaway”.
+8. A customer orders two samosas…
+9. …and a Masala Tea.
+10. They step aside to take a call. Press “Hold order” and serve the next customer.
+11. The top bar counts the held orders. When the customer is back, tap “held”.
+12. Every held order: its name, number, items, how long it has waited and its total.
+13. Press “Recall” on the takeaway.
+14. The order is back. Add to it, or press “Charge” to take payment.
+
+Next: **Notes and courses**.
+
+### Table service 3: Notes and courses
+
+![Notes and courses](thumbs/tables-3-notes-courses.png)
+
+Video: `videos/tables-3-notes-courses.mp4` · Subtitles: `videos/tables-3-notes-courses.srt` · Length: 1:34
+
+1. Guests at T3. Tap the table.
+2. They order samosas to start…
+3. …and a Nyama Choma 1kg to follow.
+4. The meat must be well done. Press “+ Note” under it.
+5. Tap a quick note, “Well done”, or type your own.
+6. Press “Save note”. It prints on the kitchen ticket and the receipt. A note never changes the price.
+7. The note shows under the item.
+8. For the whole order, press “+ Note for the order”.
+9. Type it: one guest has a nut allergy.
+10. Press “Save note”.
+11. Now the courses. Choose “Starters” for the samosas.
+12. A course waits (“Held”) until you send it. Starters should go now: tap “Held” to make it “Fires now”.
+13. Choose “Mains” for the Nyama Choma. It stays held.
+14. Press “Send to kitchen”. Only the starters go, with the notes.
+15. “Sent 1 item to kitchen”. When the starters are eaten, press “Fire Mains”.
+16. The mains go to the kitchen now. Press “← Tables” to keep the table open.
+
+Next: **Print the bill and split it**.
+
+### Table service 4: Print the bill and split it
+
+![Print the bill and split it](thumbs/tables-4-bill-split.png)
+
+Video: `videos/tables-4-bill-split.mp4` · Subtitles: `videos/tables-4-bill-split.srt` · Length: 1:10
+
+1. Table T5 asks for the bill. Tap T5.
+2. Press “Print bill”. The bill prints for the table to check. It is not a receipt, and nothing is paid yet.
+3. “The bill is printing.” Take it to the table.
+4. The two guests pay half each. Press “Split bill”.
+5. “Evenly” shares the bill between the people. “By item” lets each guest pay for what they had.
+6. Two people: KES 1,050 each. Press “+” for more people.
+7. Press “Use these 2 parts”.
+8. One payment for each person, KES 1,050 each. The first guest pays cash.
+9. The second guest pays by card. Tap “Card” for Person 2.
+10. Take both payments, then press “Charge KES 2,100”.
+11. “Payment successful”. The receipt shows both payments, and table T5 is free again.
+
+Next: **Move a table**.
+
+### Table service 5: Move a table
+
+![Move a table](thumbs/tables-5-transfer.png)
+
+Video: `videos/tables-5-transfer.mp4` · Subtitles: `videos/tables-5-transfer.srt` · Length: 0:40
+
+1. The guests at T2 want to move outside, to T6. Tap T2.
+2. Press “Transfer”.
+3. Only the free tables are offered. Tap “T6”.
+4. The order is now on T6. The kitchen gets a “MOVED” ticket, so the food goes to the right table.
+5. Press “← Tables”.
+6. T6 has the order now, and T2 is free for the next guests.
+
+Next: **A delivery order**.
+
+### Table service 6: A delivery order
+
+![A delivery order](thumbs/tables-6-delivery.png)
+
+Video: `videos/tables-6-delivery.mp4` · Subtitles: `videos/tables-6-delivery.srt` · Length: 1:19
+
+1. A customer phones for a delivery. Press “Takeaway” on the table map to open the menu.
+2. Then choose “Delivery” in the order panel.
+3. Type the name of the rider taking it: Brian.
+4. Add what they ordered: a Pilau…
+5. …a Kachumbari…
+6. …and a Soda.
+7. Put the address in the order’s note. Press “+ Note for the order”.
+8. Type the address and the phone number.
+9. Press “Save note”. It prints on the kitchen ticket and the receipt.
+10. Press “Send to kitchen” so the cooking starts.
+11. Here the customer paid in cash when ordering. Press “Charge”.
+12. Cash is chosen and the amount is exact. Press “Charge KES 800”.
+13. “Payment successful”. The sale is saved as a delivery by Brian. The receipt, with the address, goes with him.
 
 ## Manager lessons
 
@@ -177,6 +362,227 @@ Video: `videos/manager-4-shift-report.mp4` · Subtitles: `videos/manager-4-shift
 5. “Sales by method”: how much came in as cash, M-Pesa and card, and how many sales of each.
 6. “Cash reconciliation”: the opening float plus cash sales, less cash out and expenses, gives the cash expected in the drawer.
 7. Press “Print report” for a paper copy. That is the end of the manager lessons.
+
+### Manager 5: Reprint a receipt
+
+![Reprint a receipt](thumbs/manager-5-reprint.png)
+
+Video: `videos/manager-5-reprint.mp4` · Subtitles: `videos/manager-5-reprint.srt` · Length: 0:46
+
+1. A customer asks for another copy of their receipt. From the manager screen, press “Open POS”.
+2. Press “History” in the top bar.
+3. Today’s orders. Tap the customer’s order, NG-0142, to open it.
+4. It shows the Nyama Choma, Kachumbari, Ugali and two Chapati.
+5. Press “Reprint receipt”.
+6. The copy prints, marked as a duplicate, so it cannot pass for a second sale.
+7. Only a manager can reprint. A cashier does not see this button.
+
+Next: **Give a discount**.
+
+### Manager 6: Give a discount
+
+![Give a discount](thumbs/manager-6-discount.png)
+
+Video: `videos/manager-6-discount.mp4` · Subtitles: `videos/manager-6-discount.srt` · Length: 1:04
+
+1. Only a manager can give a discount by hand. From the manager screen, press “Open POS”.
+2. Here it is a takeaway. Press “Takeaway”.
+3. Ring up the sale as usual: here, Nyama Choma 1kg.
+4. Press “Charge”.
+5. Press “▸ Discount”.
+6. Type the discount. Here, 10.
+7. It is in shillings now. Press “KES” to make it a percentage.
+8. 10% off: KES 145. The total due is now KES 1,305.
+9. The POS caps a discount at the business’s limit, here 20%.
+10. Take the payment as usual. Press “Charge KES 1,305”.
+11. “Payment successful”. The discount is on the receipt and in the reports.
+
+Next: **The Overview**.
+
+### Manager 7: The Overview
+
+![The Overview](thumbs/manager-7-overview.png)
+
+Video: `videos/manager-7-overview.mp4` · Subtitles: `videos/manager-7-overview.srt` · Length: 1:12
+
+1. The Overview is the first page a manager sees. It shows today for the whole branch: every POS, from the cloud.
+2. Today’s sales, the number of orders, the average order and the VAT, each compared with yesterday.
+3. Sales hour by hour. Point at a bar to see that hour.
+4. Who has a shift open, on which POS, and the float they started with.
+5. How customers paid today.
+6. What sold best today.
+7. Your tables, and how many seats each has.
+8. Each POS: its sales and orders today.
+9. Today’s shifts: the sales, the cash each drawer should hold, and whether it is counted yet.
+10. Each person’s sales. Press “Payment methods” to see how their customers paid.
+11. Wanjiru’s sales by M-Pesa, cash and card.
+12. To look at another day, pick its date at the top.
+
+Next: **See the orders**.
+
+### Manager 8: See the orders
+
+![See the orders](thumbs/manager-8-orders.png)
+
+Video: `videos/manager-8-orders.mp4` · Subtitles: `videos/manager-8-orders.srt` · Length: 0:54
+
+1. Press “Sales” on the left.
+2. “Orders” opens first: every order today, with its total and status.
+3. It covers every point of sale at this branch. “This POS” shows only the one you are on.
+4. Choose the period: today, yesterday, 7 or 30 days, this month, or your own dates.
+5. Tap an order to see inside it. Here, NG-0140.
+6. Its items, the bill, and how it was paid: part cash, part M-Pesa.
+7. Close it with ×.
+8. For your records, download the Daily Sales Report as an Excel file, or the list as a CSV.
+
+Next: **Check the current shift**.
+
+### Manager 9: Check the current shift
+
+![Check the current shift](thumbs/manager-9-current-shift.png)
+
+Video: `videos/manager-9-current-shift.mp4` · Subtitles: `videos/manager-9-current-shift.srt` · Length: 0:42
+
+1. Press “Sales” on the left.
+2. Then the “Current shift” tab.
+3. The shift open on this POS: Wanjiru’s, and how long it has been open.
+4. The sales so far. Beside it, the number of orders.
+5. The cash the drawer should hold now: the opening float plus the cash sales.
+6. The sales by each way of paying.
+7. Any void in the shift is counted here, so nothing goes unnoticed.
+
+Next: **See what sells**.
+
+### Manager 10: See what sells
+
+![See what sells](thumbs/manager-10-item-mix.png)
+
+Video: `videos/manager-10-item-mix.mp4` · Subtitles: `videos/manager-10-item-mix.srt` · Length: 0:42
+
+1. Press “Sales” on the left.
+2. Then the “Item Mix” tab.
+3. Every dish and drink sold today at this branch, best first.
+4. Nyama Choma 1kg: 11 sold, KES 15,950. The most money today.
+5. Chapati sold the most plates, 61, but brought in less.
+6. Choose a longer period, such as “This month”, to plan the menu and the buying.
+7. Press “CSV” to keep the list as a spreadsheet.
+
+Next: **Read the monthly pack**.
+
+### Manager 11: Read the monthly pack
+
+![Read the monthly pack](thumbs/manager-11-monthly-pack.png)
+
+Video: `videos/manager-11-monthly-pack.mp4` · Subtitles: `videos/manager-11-monthly-pack.srt` · Length: 1:02
+
+1. Press “Sales” on the left.
+2. Then the “Monthly pack” tab.
+3. This month so far, for the whole branch. Choose another month here.
+4. Each day: the sales by cash, M-Pesa and card, the cash expected and the cash counted.
+5. A day the drawer was short shows in red, with who was on and the remark.
+6. Press “Expenses” to see what was paid out this month.
+7. Each expense by day, with its type and how it was paid.
+8. Press “Cash & M-Pesa books”.
+9. A running balance for each way of paying, day by day, as an accountant keeps it.
+10. Press “Download Excel” to hand the whole month to your accountant.
+
+Next: **Confirm credit sales**.
+
+### Manager 12: Confirm credit sales
+
+![Confirm credit sales](thumbs/manager-12-credit-sales.png)
+
+Video: `videos/manager-12-credit-sales.mp4` · Subtitles: `videos/manager-12-credit-sales.srt` · Length: 0:55
+
+1. Press “Sales” on the left.
+2. Then the “Credit sales” tab.
+3. Sales put on a customer’s account wait here for a manager: the customer, the amount, the cashier and the time.
+4. Acme Offices took KES 4,850 on account, served by Wanjiru. It was done, so press “Confirm”.
+5. “Confirmed.” It leaves the list.
+6. If a sale on account was not right, press “Dispute”.
+7. Say why.
+8. Press “Dispute”.
+9. A disputed sale stays owed until it is voided or refunded, so check it with the cashier.
+
+Next: **Record an expense**.
+
+### Manager 13: Record an expense
+
+![Record an expense](thumbs/manager-13-expense.png)
+
+Video: `videos/manager-13-expense.mp4` · Subtitles: `videos/manager-13-expense.srt` · Length: 0:56
+
+1. Press “Expenses” on the left.
+2. Today’s money paid out: what, how it was paid and by whom.
+3. To add one, press “+ Record expense”.
+4. Choose the type: “Supplies”.
+5. Say what it was for.
+6. Type the amount: KES 2,500.
+7. How it was paid. Here, cash.
+8. Cash comes out of this POS’s drawer, so the shift’s expected cash goes down by the same amount.
+9. Press “Save expense”.
+10. It is saved with your name as the one who approved it.
+11. And it is on today’s list.
+
+Next: **Record wastage**.
+
+### Manager 14: Record wastage
+
+![Record wastage](thumbs/manager-14-wastage.png)
+
+Video: `videos/manager-14-wastage.mp4` · Subtitles: `videos/manager-14-wastage.srt` · Length: 0:46
+
+1. When something is thrown away, write it off. Press “Stock” on the left.
+2. Then the “Wastage” tab.
+3. Type a few letters of the item.
+4. Tap it: Tilapia Whole.
+5. Type how many.
+6. Choose why: “Spoiled / gone off”.
+7. Add a note if it helps.
+8. Press “Record wastage”.
+9. It is recorded, with its reference, and goes to the cloud.
+
+Next: **Set up an offer**.
+
+### Manager 15: Set up an offer
+
+![Set up an offer](thumbs/manager-15-offers.png)
+
+Video: `videos/manager-15-offers.mp4` · Subtitles: `videos/manager-15-offers.srt` · Length: 1:15
+
+1. Press “Menu” on the left.
+2. Then the “Offers” tab.
+3. Offers apply by themselves at the POS, on the days and hours you set. The cashier does nothing.
+4. “Happy Hour drinks”: 20% off the drinks, Monday to Friday, 17:00 to 19:00.
+5. “Burger lunch deal”: a burger, chips and a soda for KES 950 at lunchtime.
+6. To add one, press “+ New offer”.
+7. Give it a name. The cashier and the receipt show it.
+8. Type the % off: 10.
+9. Which items: press “Chosen items”.
+10. Tick Masala Tea.
+11. When it runs: from 06:00…
+12. …to 10:00. With no days chosen, it runs every day.
+13. Press “Save offer”.
+14. The new offer is on the list. “Switch off” pauses one; “Edit” changes it.
+
+Next: **A tour of Settings**.
+
+### Manager 16: A tour of Settings
+
+![A tour of Settings](thumbs/manager-16-settings.png)
+
+Video: `videos/manager-16-settings.mp4` · Subtitles: `videos/manager-16-settings.srt` · Length: 1:10
+
+1. Press “Settings” on the left.
+2. “General” holds the rules for every POS in the business.
+3. 24-hour operation: for a business that stays open past midnight. Off, the POS locks when the date changes, until the day is closed.
+4. The void window: how long after a sale a manager may still void it. After that, it is a refund.
+5. Which payments can be refunded while the POS is offline.
+6. The “Printing” tab: where each category prints.
+7. Kitchen gets the cooked food, Packing gets every order, and the customer’s receipt prints at the POS.
+8. The “Staff” tab: everyone who signs in.
+9. Each person, their role, and buttons to rename them, change their PIN, or stop their PIN working.
+10. To add someone, press “Add staff member”: their name, a PIN and a role. Staff are never deleted, so old sales keep the cashier’s name.
 
 ## Menu lessons
 

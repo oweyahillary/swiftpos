@@ -1,6 +1,7 @@
 // Records a training lesson on the real till (demo data): for each step, the screen as it stands, the box around what the
 // step points at, and the subtitle; then it does the step (a tap, or typing into a field) and moves on.
-//   BIZ=hotels|minimarts OUT=<dir> node capture.cjs <lesson id ...>   (lessons in ./lessons/<BIZ>/<id>.cjs; needs serve.cjs)
+//   [SURFACE=web] BIZ=hotels|minimarts OUT=<dir> node capture.cjs <lesson id ...>   (lessons in ./lessons/<KEY>/<id>.cjs; the till
+//   needs ../till-shots/serve.cjs, the web app ../web-shots/README.md)
 // Each business type has its own lessons, recordings and videos (biz.cjs). Writes <OUT>/<BIZ>/<id>/NN.png (1280 x 800 at
 // DPR 2) and <OUT>/<BIZ>/<id>/lesson.json:
 //   { id, series, n, title, next, steps: [{ file, say, box: {x,y,w,h} | null, act: 'tap'|'type'|'show', value? }] }
@@ -12,15 +13,20 @@
 const { chromium } = require('playwright-core');
 const path = require('path'); const fs = require('fs');
 const openTill = require('../till-shots/open.cjs');
+const openWeb = require('../web-shots/open-web.cjs');
 const exe = process.env.CHROME || path.join(process.env.LOCALAPPDATA, 'ms-playwright', 'chromium-1248', 'chrome-win64', 'chrome.exe');
-const { BIZ, B } = require('./biz.cjs');
-const OUT = process.env.OUT && path.join(path.resolve(process.env.OUT), BIZ); if (!OUT) { console.error('OUT=<dir> needed'); process.exit(1); }
+const { BIZ, B, SURFACE, KEY } = require('./biz.cjs');
+const OUT = process.env.OUT && path.join(path.resolve(process.env.OUT), KEY); if (!OUT) { console.error('OUT=<dir> needed'); process.exit(1); }
 
 async function record(b, lesson) {
   const dir = path.join(OUT, lesson.id); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   const steps = []; const errors = [];
   for (const seg of lesson.segments) {
-    const p = await openTill(b, { scenario: seg.scenario || {}, extra: seg.extra ?? B.extra, dpr: 2, errors });
+    // SURFACE=web: the web app at seg.path (default the dashboard), signed in unless seg.signedIn === false.
+    const unknown = new Set();
+    const p = SURFACE === 'web'
+      ? await openWeb(b, { biz: BIZ, path: seg.path || '/dashboard', signedIn: seg.signedIn !== false, scenario: seg.scenario || {}, dpr: 2, errors, unknown })
+      : await openTill(b, { scenario: seg.scenario || {}, extra: seg.extra ?? B.extra, at: seg.at || null, dpr: 2, errors });   // seg.at: the till's clock, fixed
     if (seg.setup) await seg.setup(p);
     for (const s of seg.steps) {
       await p.waitForTimeout(s.wait ?? 450);
@@ -45,18 +51,19 @@ async function record(b, lesson) {
       if (act === 'type') { await loc.click(); await loc.fill(''); await loc.pressSequentially(String(s.value), { delay: 20 }); }
       if (s.then) await s.then(p);
     }
-    await p.close();
+    if (unknown.size) errors.push('no demo route: ' + [...unknown].join(', '));
+    await (SURFACE === 'web' ? p.context().close() : p.close());
   }
   const { segments, ...meta } = lesson;
   fs.writeFileSync(path.join(dir, 'lesson.json'), JSON.stringify({ ...meta, steps }, null, 1));
-  return { steps: steps.length, errors: errors.filter((e) => !/404/.test(e)) };
+  return { steps: steps.length, errors: errors.filter((e) => !/404|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_REFUSED|WebSocket/.test(e)) };
 }
 
 (async () => {
   const ids = process.argv.slice(2);
   const b = await chromium.launch({ executablePath: exe });
   for (const id of ids) {
-    const lesson = require(path.join(__dirname, 'lessons', BIZ, id + '.cjs'));
+    const lesson = require(path.join(__dirname, 'lessons', KEY, id + '.cjs'));
     try { const r = await record(b, lesson); console.log(id, `${r.steps} steps`, r.errors.length ? r.errors.slice(0, 3).join(' | ') : ''); }
     catch (e) { console.log(id, 'FAILED', e.message.split('\n')[0]); }
   }

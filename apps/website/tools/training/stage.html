@@ -64,7 +64,7 @@
 <div class="card" id="open"><div class="k" id="openK"></div><h1 id="openT"></h1><p>Every screen is the real ZapTill point of sale, on demo data.</p><div class="zt"><i>Z</i>ZapTill</div></div>
 <div class="card" id="end"><div class="k" id="endK">Up next</div><h1 id="endT"></h1><p id="endP"></p><div class="zt"><i>Z</i>ZapTill</div></div>
 <script>
-  // window.LESSON = { series, n, title, next, steps: [{ src, say, act, box, t0, t1, tap }], open: [t0, t1], end: [t0, t1] }
+  // window.LESSON = { chip, crumb, title, next, nextChip, steps: [{ src, say, act, box, t0, t1, tap }], open: [t0, t1], end: [t0, t1] }
   // Times in seconds. Boxes in the till's 1280 x 800 screen.
   const FW = 1440, FH = 900, K = FW / 1280;
   const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -73,16 +73,17 @@
   window.ready = async () => {
     const L = window.LESSON, cam = document.getElementById('cam');
     imgs = L.steps.map((s) => { const i = new Image(); i.src = s.src; cam.insertBefore(i, cam.firstChild); return i; });
-    document.getElementById('series').textContent = `${L.series} · ${L.n}`;
+    // The chip is where the lesson sits in the app (catalogue.cjs): its menu area and its place there.
+    document.getElementById('series').textContent = L.chip;
     document.getElementById('title').textContent = L.title;
     document.getElementById('next').innerHTML = L.next ? `Next lesson<b></b>` : '';
     if (L.next) document.querySelector('#next b').textContent = L.next;
-    document.getElementById('openK').textContent = `${L.series} training · ${L.n}`;
+    document.getElementById('openK').textContent = L.crumb;
     document.getElementById('openT').textContent = L.title;
-    // The last lesson of a series has no next one: the card closes the series instead.
-    document.getElementById('endK').textContent = L.next ? 'Up next' : `${L.series} training`;
-    document.getElementById('endT').textContent = L.next || `That’s all ${L.n} ${L.series.toLowerCase()} lessons`;
-    document.getElementById('endP').textContent = L.next ? `${L.series} training · ${L.n + 1}` : 'Watch any lesson again whenever you need it.';
+    // The last lesson of the library has no next one: the card closes the library instead.
+    document.getElementById('endK').textContent = L.next ? 'Up next' : 'That’s the last lesson';
+    document.getElementById('endT').textContent = L.next || 'Watch any lesson again whenever you need it';
+    document.getElementById('endP').textContent = L.next ? L.nextChip : '';
     document.getElementById('dots').innerHTML = L.steps.map(() => '<span></span>').join('');
     await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
     await document.fonts.ready;

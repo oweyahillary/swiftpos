@@ -7,7 +7,7 @@ module.exports = {
     scenario: { shiftOpen: true }, setup: signIn,
     steps: [
       { say: 'Your shift is open. For a customer taking food away, choose “Takeaway”.', at: (p) => p.getByRole('button', { name: 'Takeaway', exact: true }).last() },
-      { say: 'Tap each item the customer wants. Here, Chicken Wings.', at: (p) => p.getByText('Chicken Wings', { exact: true }) },
+      { say: 'Tap each item the customer wants. Here, a Quarter Chicken.', at: (p) => p.getByText('Quarter Chicken', { exact: true }) },
       { say: 'And a Passion Juice.', at: (p) => p.getByText('Passion Juice', { exact: true }) },
       { say: 'Each item goes on the order on the right. The total is at the bottom.', at: (p) => p.getByText('Total', { exact: true }).last(), act: 'show' },
       { say: 'Press “Charge” to take payment.', at: (p) => p.getByRole('button', { name: /Charge KES/ }).last() },

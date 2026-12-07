@@ -18,6 +18,27 @@ const TYPES = {
     demo: 'The demo business is a minimart. A supermarket, hardware or any other shop works the same way; the departments and products are your own.',
   },
 };
+// SURFACE=web: the same business types on the ZapTill WEB app (the owner's dashboard and the web POS, in a browser),
+// filmed by ../web-shots (the real web app; its cloud answered by the demo business). Their own lessons
+// (lessons/web/<BIZ>/), recordings and videos and guide (docs/training/web/<BIZ>/).
+const WEB = {
+  hotels: {
+    title: 'ZapTill web training videos: hotels and restaurants',
+    intro: 'Short videos that show, step by step, every part of the ZapTill web app for a hotel, restaurant or café: the owner’s dashboard (sales, menu, stock, money, customers and settings, for every branch) and the web POS, both in a web browser. Every screen is the real ZapTill web app, on demo data (Mama Lishe Grill, a demo restaurant with two branches). The subtitles explain each step; there is no voice, only quiet background music.',
+    who: '**Owners and managers** start with the dashboard series, then watch the series for the parts they run: the menu, stock, money and reports, customers, and settings. **Cashiers** who sell in the browser watch the web POS series. Every lesson stands on its own: watch the one for the screen you need.',
+    demo: 'The demo business is a restaurant with two branches. A café or a hotel kitchen works the same way; what a restaurant calls the menu, a shop calls its products.',
+  },
+  minimarts: {
+    title: 'ZapTill web training videos: minimarts and shops',
+    intro: 'Short videos that show, step by step, every part of the ZapTill web app for a minimart, supermarket or shop: the owner’s dashboard (sales, products, stock, money, customers and settings, for every branch) and the web POS, both in a web browser. Every screen is the real ZapTill web app, on demo data (Kijani Basket, a demo minimart with two branches). The subtitles explain each step; there is no voice, only quiet background music.',
+    who: '**Owners and managers** start with the dashboard series, then watch the series for the parts they run: products, stock, money and reports, customers, and settings. **Cashiers** who sell in the browser watch the web POS series. Every lesson stands on its own: watch the one for the screen you need.',
+    demo: 'The demo business is a minimart with two branches. A supermarket, hardware or any other shop works the same way; the departments and products are your own.',
+  },
+};
+const SURFACE = process.env.SURFACE === 'web' ? 'web' : 'till';
 const BIZ = process.env.BIZ;
-if (!TYPES[BIZ]) { console.error(`BIZ=${Object.keys(TYPES).join('|')} needed`); process.exit(1); }
-module.exports = { BIZ, B: TYPES[BIZ], TYPES };
+const SET = SURFACE === 'web' ? WEB : TYPES;
+if (!SET[BIZ]) { console.error(`BIZ=${Object.keys(SET).join('|')} needed`); process.exit(1); }
+// KEY: the folder of this surface and business type — lessons/<KEY>, <OUT>/<KEY>, docs/training/<KEY>.
+const KEY = SURFACE === 'web' ? `web/${BIZ}` : BIZ;
+module.exports = { BIZ, B: SET[BIZ], TYPES, WEB, SURFACE, KEY };

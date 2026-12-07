@@ -1,12 +1,12 @@
 // Writes the training guide that goes with the videos: docs/training/<BIZ>/TRAINING-VIDEOS.md (then the manual builder makes the
 // .docx and the self-contained .html from it). Each lesson: a thumbnail, its video and subtitle files, its length, and
 // the full transcript (every subtitle, numbered), so a cashier can read along or revise without the video.
-//   BIZ=hotels|minimarts OUT=<recordings dir> node make-guide.cjs <lesson id ...>      (after render.cjs; needs ffprobe and sharp)
+//   [SURFACE=web] BIZ=hotels|minimarts OUT=<recordings dir> node make-guide.cjs <lesson id ...>      (after render.cjs; needs ffprobe and sharp)
 const path = require('path'); const fs = require('fs'); const { execFileSync } = require('child_process');
 const sharp = require('sharp');
-const { BIZ, B } = require('./biz.cjs');
-const REC = process.env.OUT && path.join(path.resolve(process.env.OUT), BIZ); if (!REC) { console.error('OUT=<recordings dir> needed'); process.exit(1); }
-const DOCS = path.resolve(__dirname, '../../../../docs/training', BIZ);
+const { KEY, B } = require('./biz.cjs');
+const REC = process.env.OUT && path.join(path.resolve(process.env.OUT), KEY); if (!REC) { console.error('OUT=<recordings dir> needed'); process.exit(1); }
+const DOCS = path.resolve(__dirname, '../../../../docs/training', KEY);
 const VID = path.join(DOCS, 'videos'), THUMBS = path.join(DOCS, 'thumbs');
 
 const length = (f) => {

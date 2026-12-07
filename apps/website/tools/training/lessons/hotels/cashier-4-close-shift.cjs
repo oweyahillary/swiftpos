@@ -3,7 +3,7 @@
 const { signIn } = require('../_common.cjs');
 const panel = (p) => p.locator('.fixed');
 module.exports = {
-  id: 'cashier-4-close-shift', series: 'Cashier', n: 4, title: 'Close your shift', next: null,
+  id: 'cashier-4-close-shift', series: 'Cashier', n: 4, title: 'Close your shift', next: 'Add a customer to a sale',
   segments: [{
     scenario: { shiftOpen: true }, setup: signIn,
     steps: [

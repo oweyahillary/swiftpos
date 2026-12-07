@@ -1,0 +1,414 @@
+---
+// /learn/<surface>/<biz>/<area>/<lesson>/: one training lesson. The video (from MEDIA_BASE, src/lib/learn.ts) in a
+// ZapTill player with subtitles on; the steps written out below it (tap one to jump there; the one on screen is lit);
+// the other lessons of the area below; the sample spreadsheet for an import lesson. When the video ends, "Up next"
+// counts five seconds down and opens the next lesson, which starts by itself (Autoplay, remembered in this browser).
+// Without JavaScript the video keeps the browser's own controls and everything else is plain links.
+import Base from '../../../../../layouts/Base.astro';
+import { LIBRARIES, lessonsOf, clock, isoDuration, media, mediaPublic, clip, UPLOAD_DATE, type Library, type Lesson } from '../../../../../lib/learn';
+import { breadcrumb } from '../../../../../lib/schema';
+import '../../../../../styles/learn.css';
+
+export function getStaticPaths() {
+  return LIBRARIES.flatMap((lib) => lessonsOf(lib).map((lesson) => ({
+    params: { surface: lib.surface, biz: lib.biz, area: lesson.areaSlug, lesson: lesson.slug },
+    props: { lib, lesson },
+  })));
+}
+const { lib, lesson: L } = Astro.props as { lib: Library; lesson: Lesson };
+const area = lib.areas.find((a) => a.slug === L.areaSlug)!;
+const inArea = area.items.flatMap((i) => i.lessons);
+const surfaceShort = lib.surface === 'desktop' ? 'Desktop POS' : 'Web';
+const bizShort = lib.biz;
+
+// A search title of at most 65 characters: the lesson, where it is used, the brand.
+const title = [`${L.title} – ${surfaceShort}, ${bizShort} | ZapTill`, `${L.title} | ZapTill ${surfaceShort}`, `${L.title} | ZapTill`]
+  .find((t) => t.length <= 65) ?? clip(L.title, 55) + ' | ZapTill';
+const where = lib.surface === 'desktop' ? 'the ZapTill desktop POS' : 'the ZapTill web dashboard and web POS';
+const description = clip(`${L.title}: a ${clock(L.duration)} lesson on ${where} for ${bizShort}. ${L.steps[0].say}`, 165);
+
+const video = {
+  '@context': 'https://schema.org',
+  '@type': 'VideoObject',
+  name: `${L.title} (${lib.surfaceLabel}, ${lib.bizLabel.toLowerCase()})`,
+  description: clip(L.steps.map((s) => s.say).join(' '), 300),
+  thumbnailUrl: [mediaPublic(L.media.poster)],
+  contentUrl: mediaPublic(L.media.video),
+  uploadDate: UPLOAD_DATE,
+  duration: isoDuration(L.duration),
+  inLanguage: 'en',
+  transcript: L.steps.map((s) => s.say).join(' '),
+  publisher: { '@type': 'Organization', name: 'ZapTill', url: 'https://www.zaptill.co.ke/' },
+};
+const crumbs = breadcrumb([['Learn', '/learn/'], [`${lib.surfaceLabel}: ${lib.bizLabel}`, lib.path], [L.title, L.path]]);
+const sampleKind = L.sample?.file.endsWith('.csv') ? 'CSV file' : 'Excel file';
+---
+<Base title={title} description={description} jsonLd={[video, crumbs]}>
+  <div class="lesson-head">
+    <div class="wrap">
+      <ol class="learn-trail" aria-label="Breadcrumb">
+        <li><a href="/learn/">Learn</a></li>
+        <li><a href={lib.path}>{lib.surfaceLabel}: {lib.bizLabel}</a></li>
+        <li><a href={`${lib.path}#${area.slug}`}>{L.crumb}</a></li>
+      </ol>
+      <h1>{L.title}</h1>
+      <p class="lesson-head__meta">Lesson {L.n} of {inArea.length} in {area.label} · {clock(L.duration)}</p>
+    </div>
+  </div>
+
+  <div class="lesson-stage">
+    <div class="wrap lesson-top">
+      <div class="lesson-main">
+      <div class="player" id="player" data-player data-next-path={L.next?.path ?? ''} data-duration={L.duration}>
+        <div class="player__screen">
+          <video controls playsinline preload="metadata" crossorigin="anonymous" poster={media(L.media.poster)}
+            src={media(L.media.video)} aria-label={`Video: ${L.title}`}>
+            <track kind="subtitles" srclang="en" label="English" src={media(L.media.vtt)} />
+          </video>
+          <button type="button" class="player__big" data-big hidden aria-label="Play the lesson">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"></path></svg>
+          </button>
+          <p class="player__note" data-note hidden>Press play to start the next lesson</p>
+
+          <div class="player__upnext" data-upnext hidden role="region" aria-label="Up next" aria-live="polite">
+            <div class="player__card">
+              {L.next ? (
+                <>
+                  <p class="player__label">Up next</p>
+                  <p class="player__title">{L.next.title}</p>
+                  <p class="player__crumb">{L.next.crumb}</p>
+                  <p class="player__count" data-count hidden><span class="player__ring" data-seconds>5</span> Playing in <span data-seconds-text>5 seconds</span></p>
+                  <div class="actions">
+                    <button type="button" class="btn btn--small btn--ghost" data-cancel>Cancel</button>
+                    <button type="button" class="btn btn--small btn--ghost" data-replay hidden>Watch again</button>
+                    <a class="btn btn--small btn--primary" href={L.next.path} data-play-now>Play now</a>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p class="player__label">Well done</p>
+                  <p class="player__title">That was the last lesson of this library.</p>
+                  <div class="actions">
+                    <button type="button" class="btn btn--small btn--ghost" data-replay>Watch again</button>
+                    <a class="btn btn--small btn--primary" href={lib.path}>Back to all lessons</a>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+          <div class="player__error" data-error hidden><p>This video could not be loaded. Check your connection and reload the page.</p></div>
+        </div>
+
+        <div class="player__bar" data-bar hidden>
+          <button type="button" class="player__btn" data-toggle aria-label="Play">
+            <svg data-icon-play viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"></path></svg>
+            <svg data-icon-pause viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><rect x="6" y="4.5" width="4" height="15" rx="1"></rect><rect x="14" y="4.5" width="4" height="15" rx="1"></rect></svg>
+          </button>
+          <span class="player__time" data-time aria-hidden="true">0:00 / {clock(L.duration)}</span>
+          <div class="player__seek">
+            <input type="range" data-seek min="0" max={L.duration} step="0.1" value="0" aria-label="Seek" aria-valuetext="0:00" />
+            <div class="player__marks" aria-hidden="true">
+              {L.steps.map((s) => <i style={`left:${((s.t / L.duration) * 100).toFixed(2)}%`}></i>)}
+            </div>
+          </div>
+          <button type="button" class="player__btn player__btn--cc" data-cc aria-pressed="true" aria-label="Subtitles"><span>CC</span></button>
+          <button type="button" class="player__btn" data-mute aria-pressed="false" aria-label="Mute">
+            <svg data-icon-sound viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+            <svg data-icon-muted viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor"></path><path d="m16 9 6 6M22 9l-6 6"></path></svg>
+          </button>
+          <button type="button" class="player__btn" data-fullscreen aria-label="Full screen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="lesson-controls">
+        <label class="switch">
+          <input type="checkbox" data-autoplay checked />
+          <span class="switch__track" aria-hidden="true"></span>
+          Autoplay the next lesson
+        </label>
+        <span class="lesson-controls__keys" aria-hidden="true"><kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> 5 seconds · <kbd>C</kbd> subtitles · <kbd>F</kbd> full screen</span>
+      </div>
+      </div>
+
+      <section class="lesson-steps" aria-labelledby="steps-h">
+        <div class="lesson-steps__scroll" data-steps-scroll>
+          <h2 id="steps-h">Step by step</h2>
+          <p class="lesson-steps__hint">Tap a step to watch it.</p>
+          <ol>
+            {L.steps.map((s, i) => (
+              <li>
+                <button type="button" class="lesson-step" data-step={i} data-t={s.t}>
+                  <span class="lesson-step__t">{clock(s.t)}</span>
+                  <span>{s.say}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="wrap lesson-grid">
+    <div>
+
+      {L.sample && (
+        <section class="lesson-sample" aria-labelledby="sample-h">
+          <h2 id="sample-h">The sample spreadsheet</h2>
+          <p>The file this lesson imports, to practise with or to start your own from ({sampleKind}).</p>
+          <a class="btn btn--teal" href={media(L.sample.key)} download={L.sample.file}>Download {L.sample.file}</a>
+        </section>
+      )}
+
+      <nav class="lesson-pager" aria-label="Lessons">
+        {L.prev && (
+          <a href={L.prev.path} rel="prev">
+            <span class="lesson-pager__dir">Previous</span>
+            <span class="lesson-pager__title">{L.prev.title}</span>
+            <span class="lesson-pager__crumb">{L.prev.crumb}</span>
+          </a>
+        )}
+        {L.next && (
+          <a class="lesson-pager__next" href={L.next.path} rel="next">
+            <span class="lesson-pager__dir">Next</span>
+            <span class="lesson-pager__title">{L.next.title}</span>
+            <span class="lesson-pager__crumb">{L.next.crumb}</span>
+          </a>
+        )}
+      </nav>
+    </div>
+
+    <aside class="lesson-aside" aria-labelledby="area-h">
+      <h2 id="area-h">More in {area.label}</h2>
+      <ol class="learn-list">
+        {inArea.map((x) => (
+          <li>
+            <a href={x.path} aria-current={x.id === L.id ? 'page' : undefined}>
+              <span class="learn-list__n" aria-hidden="true">{x.n}</span>
+              <span class="learn-list__title">{x.title}</span>
+              <span class="learn-list__dur"><span class="visually-hidden">, </span>{clock(x.duration)}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <a class="lesson-aside__back" href={lib.path}>All {lib.lessonCount} lessons: {lib.surfaceLabel}, {lib.bizLabel.toLowerCase()}</a>
+    </aside>
+  </div>
+</Base>
+
+<script>
+  const AUTOPLAY_KEY = 'zaptill-learn-autoplay';   // 'on' | 'off' (localStorage), on unless switched off
+  const CAPTIONS_KEY = 'zaptill-learn-subtitles';  // 'on' | 'off'
+  const HANDOFF_KEY = 'zaptill-learn-next';        // sessionStorage: the lesson the countdown opened, to start by itself
+  const COUNTDOWN = 5;
+
+  const store = {
+    get: (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } },
+    set: (s: Storage, k: string, v: string | null) => { try { v === null ? s.removeItem(k) : s.setItem(k, v); } catch { /* private mode */ } },
+  };
+  const clock = (x: number) => { const s = Math.max(0, Math.round(x || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  const root = document.querySelector<HTMLElement>('[data-player]');
+  if (root) {
+    const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
+    const video = q<HTMLVideoElement>('video');
+    const big = q<HTMLButtonElement>('[data-big]');
+    const note = q<HTMLElement>('[data-note]');
+    const bar = q<HTMLElement>('[data-bar]');
+    const toggle = q<HTMLButtonElement>('[data-toggle]');
+    const time = q<HTMLElement>('[data-time]');
+    const seek = q<HTMLInputElement>('[data-seek]');
+    const cc = q<HTMLButtonElement>('[data-cc]');
+    const mute = q<HTMLButtonElement>('[data-mute]');
+    const full = q<HTMLButtonElement>('[data-fullscreen]');
+    const upnext = q<HTMLElement>('[data-upnext]');
+    const count = root.querySelector<HTMLElement>('[data-count]');
+    const cancel = root.querySelector<HTMLButtonElement>('[data-cancel]');
+    const replay = root.querySelector<HTMLButtonElement>('[data-replay]');
+    const playNow = root.querySelector<HTMLAnchorElement>('[data-play-now]');
+    const error = q<HTMLElement>('[data-error]');
+    const auto = document.querySelector<HTMLInputElement>('[data-autoplay]')!;
+    const steps = [...document.querySelectorAll<HTMLButtonElement>('[data-step]')];
+    const times = steps.map((b) => Number(b.dataset.t));
+    const stepsBox = document.querySelector<HTMLElement>('[data-steps-scroll]')!;
+    // The step on screen stays in view in the steps panel when the panel scrolls by itself (beside the player); the page
+    // itself never moves under the visitor.
+    const keepInView = (el: HTMLElement) => {
+      if (stepsBox.scrollHeight <= stepsBox.clientHeight + 1) return;
+      const top = el.getBoundingClientRect().top - stepsBox.getBoundingClientRect().top + stepsBox.scrollTop; const want = top - stepsBox.clientHeight / 3;
+      if (top < stepsBox.scrollTop || top + el.offsetHeight > stepsBox.scrollTop + stepsBox.clientHeight) stepsBox.scrollTo({ top: want, behavior: 'smooth' });
+    };
+    const nextPath = root.dataset.nextPath || '';
+    let duration = Number(root.dataset.duration) || 0;
+
+    // Our own controls take over from the browser's.
+    video.controls = false;
+    bar.hidden = false;
+    big.hidden = false;
+    if (!document.fullscreenEnabled) full.hidden = true;
+
+    // Subtitles. The video has its subtitles burned in, sized for a computer or TV screen; on a phone-sized player they
+    // are too small to read, so the subtitle track (the same words, at a readable size, over them) is on there by
+    // default. A visitor's own choice (CC) is remembered and wins.
+    const track = () => video.textTracks[0];
+    const setCaptions = (on: boolean) => {
+      if (track()) track().mode = on ? 'showing' : 'hidden';
+      cc.setAttribute('aria-pressed', String(on));
+      cc.setAttribute('aria-label', on ? 'Subtitles on' : 'Subtitles off');
+    };
+    const saved = store.get(localStorage, CAPTIONS_KEY);
+    let captionsOn = saved ? saved === 'on' : root.getBoundingClientRect().width < 700;
+    setCaptions(captionsOn);
+    video.textTracks.addEventListener?.('addtrack', () => setCaptions(captionsOn));
+    cc.addEventListener('click', () => { captionsOn = !captionsOn; setCaptions(captionsOn); store.set(localStorage, CAPTIONS_KEY, captionsOn ? 'on' : 'off'); });
+
+    // Autoplay switch, remembered.
+    auto.checked = store.get(localStorage, AUTOPLAY_KEY) !== 'off';
+    auto.addEventListener('change', () => {
+      store.set(localStorage, AUTOPLAY_KEY, auto.checked ? 'on' : 'off');
+      if (!auto.checked) stopCountdown();
+    });
+
+    const play = () => {
+      hideUpNext();
+      const p = video.play();
+      if (p) p.catch(() => { big.hidden = false; });
+      return p;
+    };
+    const togglePlay = () => (video.paused || video.ended ? play() : video.pause());
+
+    big.addEventListener('click', () => { note.hidden = true; play(); });
+    toggle.addEventListener('click', togglePlay);
+    video.addEventListener('click', togglePlay);
+
+    const syncPlaying = () => {
+      const playing = !video.paused && !video.ended;
+      toggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      (q<SVGElement>('[data-icon-play]')).style.display = playing ? 'none' : '';
+      (q<SVGElement>('[data-icon-pause]')).style.display = playing ? '' : 'none';
+      if (playing) { big.hidden = true; note.hidden = true; }
+    };
+    video.addEventListener('play', syncPlaying);
+    video.addEventListener('pause', syncPlaying);
+    video.addEventListener('playing', syncPlaying);
+
+    // Time, seek bar and the step on screen.
+    let dragging = false;
+    let current = -1;
+    const paint = () => {
+      const t = video.currentTime;
+      const d = duration || video.duration || 0;
+      if (!dragging) seek.value = String(t);
+      seek.style.setProperty('--p', `${d ? (Number(seek.value) / d) * 100 : 0}%`);
+      seek.setAttribute('aria-valuetext', `${clock(Number(seek.value))} of ${clock(d)}`);
+      time.textContent = `${clock(t)} / ${clock(d)}`;
+      let i = -1;
+      for (let k = 0; k < times.length; k++) if (t + 0.05 >= times[k]) i = k;
+      if (i !== current) {
+        if (current >= 0) steps[current].removeAttribute('aria-current');
+        if (i >= 0) { steps[i].setAttribute('aria-current', 'true'); keepInView(steps[i]); }
+        current = i;
+      }
+    };
+    video.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) { duration = video.duration; seek.max = String(duration); }
+      paint();
+    });
+    video.addEventListener('timeupdate', paint);
+    video.addEventListener('seeked', paint);
+    seek.addEventListener('input', () => { dragging = true; video.currentTime = Number(seek.value); paint(); });
+    seek.addEventListener('change', () => { dragging = false; });
+
+    const jump = (t: number) => { hideUpNext(); video.currentTime = Math.max(0, t); paint(); };
+    steps.forEach((b, i) => b.addEventListener('click', () => {
+      jump(times[i] + 0.05);
+      if (video.paused) play();
+      const r = root.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > window.innerHeight) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+
+    // Sound.
+    const syncMute = () => {
+      mute.setAttribute('aria-pressed', String(video.muted));
+      mute.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+      (q<SVGElement>('[data-icon-sound]')).style.display = video.muted ? 'none' : '';
+      (q<SVGElement>('[data-icon-muted]')).style.display = video.muted ? '' : 'none';
+    };
+    mute.addEventListener('click', () => { video.muted = !video.muted; });
+    video.addEventListener('volumechange', syncMute);
+
+    // Full screen: the whole player, so our controls and the subtitles stay.
+    full.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else root.requestFullscreen?.().catch(() => {});
+    });
+
+    // Keys, while the player has the focus (a button or the seek bar keeps its own).
+    root.tabIndex = -1;
+    root.addEventListener('keydown', (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const el = ev.target as HTMLElement;
+      const onControl = el.matches('button, a, input');
+      const k = ev.key.toLowerCase();
+      if ((k === ' ' && !onControl) || k === 'k') { ev.preventDefault(); togglePlay(); }
+      else if ((k === 'arrowleft' || k === 'arrowright') && !el.matches('input')) { ev.preventDefault(); jump(video.currentTime + (k === 'arrowleft' ? -5 : 5)); }
+      else if (k === 'c') cc.click();
+      else if (k === 'm') mute.click();
+      else if (k === 'f' && !full.hidden) full.click();
+    });
+
+    // A video that cannot load.
+    video.addEventListener('error', () => { error.hidden = false; big.hidden = true; });
+
+    // Up next.
+    let timer = 0;
+    function stopCountdown() {
+      window.clearInterval(timer); timer = 0;
+      if (count) count.hidden = true;
+      if (cancel) cancel.hidden = true;
+      if (replay) replay.hidden = false;
+    }
+    function hideUpNext() { stopCountdown(); upnext.hidden = true; }
+    function goNext() {
+      if (!nextPath) return;
+      store.set(sessionStorage, HANDOFF_KEY, nextPath);
+      window.location.href = nextPath;
+    }
+    playNow?.addEventListener('click', (ev) => { ev.preventDefault(); goNext(); });
+    cancel?.addEventListener('click', () => { stopCountdown(); playNow?.focus(); });
+    replay?.addEventListener('click', () => { video.currentTime = 0; play(); });
+
+    video.addEventListener('ended', () => {
+      upnext.hidden = false;
+      big.hidden = true;
+      if (!nextPath || !auto.checked) { stopCountdown(); (playNow || replay)?.focus({ preventScroll: true }); return; }
+      let left = COUNTDOWN;
+      const show = () => {
+        root.querySelector('[data-seconds]')!.textContent = String(left);
+        root.querySelector('[data-seconds-text]')!.textContent = `${left} second${left === 1 ? '' : 's'}`;
+      };
+      if (count) count.hidden = false;
+      if (cancel) cancel.hidden = false;
+      if (replay) replay.hidden = true;
+      show();
+      cancel?.focus({ preventScroll: true });
+      timer = window.setInterval(() => {
+        left -= 1;
+        if (left <= 0) { window.clearInterval(timer); timer = 0; goNext(); } else show();
+      }, 1000);
+    });
+
+    // Opened by the countdown (or Play now): bring the player into view and start. A browser that blocks a video with
+    // sound starting by itself gets the big play button and a note instead.
+    if (store.get(sessionStorage, HANDOFF_KEY) === window.location.pathname) {
+      store.set(sessionStorage, HANDOFF_KEY, null);
+      root.scrollIntoView({ block: 'start' });
+      const p = video.play();
+      if (p) p.catch(() => { big.hidden = false; note.hidden = false; big.focus({ preventScroll: true }); });
+    }
+    syncMute();
+    paint();
+  }
+</script>

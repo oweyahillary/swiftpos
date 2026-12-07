@@ -5,4 +5,7 @@ async function signIn(p) {
   await p.getByRole('button', { name: 'Enter', exact: true }).click();
   await p.waitForTimeout(1500);
 }
-module.exports = { signIn };
+// afternoon: the till's clock fixed at 15:30 today (a segment's `at`), for the manager pages that show today's times and
+// hours, so a lesson recorded at night still reads like a working day.
+const afternoon = (() => { const d = new Date(); d.setHours(15, 30, 0, 0); return d.toISOString(); })();
+module.exports = { signIn, afternoon };

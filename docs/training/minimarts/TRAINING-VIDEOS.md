@@ -12,10 +12,26 @@ Short videos that show, step by step, how to use ZapTill in a minimart, supermar
 | Cashier | 2 | Scan, weigh and take cash | 1:26 | `videos/cashier-2-scan-sale.mp4` |
 | Cashier | 3 | Take M-Pesa and split a payment | 1:26 | `videos/cashier-3-mpesa-split.mp4` |
 | Cashier | 4 | Close your shift | 1:14 | `videos/cashier-4-close-shift.mp4` |
+| Cashier | 5 | Add a customer to a sale | 0:59 | `videos/cashier-5-customer.mp4` |
+| Cashier | 6 | Find an item by searching | 0:39 | `videos/cashier-6-search.mp4` |
 | Manager | 1 | Confirm a cashier’s shift | 1:16 | `videos/manager-1-confirm-shift.mp4` |
 | Manager | 2 | Void or refund a sale | 1:08 | `videos/manager-2-void-refund.mp4` |
 | Manager | 3 | Close the day | 0:52 | `videos/manager-3-close-day.mp4` |
 | Manager | 4 | Read the shift report | 0:54 | `videos/manager-4-shift-report.mp4` |
+| Manager | 5 | Reprint a receipt | 0:46 | `videos/manager-5-reprint.mp4` |
+| Manager | 6 | Give a discount | 0:60 | `videos/manager-6-discount.mp4` |
+| Manager | 7 | The Overview | 1:13 | `videos/manager-7-overview.mp4` |
+| Manager | 8 | See the orders | 0:54 | `videos/manager-8-orders.mp4` |
+| Manager | 9 | Check the current shift | 0:42 | `videos/manager-9-current-shift.mp4` |
+| Manager | 10 | Read the monthly pack | 1:02 | `videos/manager-10-monthly-pack.mp4` |
+| Manager | 11 | Confirm credit sales | 0:55 | `videos/manager-11-credit-sales.mp4` |
+| Manager | 12 | Record an expense | 0:56 | `videos/manager-12-expense.mp4` |
+| Manager | 13 | Check stock levels | 0:43 | `videos/manager-13-stock-levels.mp4` |
+| Manager | 14 | Record wastage | 0:46 | `videos/manager-14-wastage.mp4` |
+| Manager | 15 | Receive a transfer | 1:05 | `videos/manager-15-transfers.mp4` |
+| Manager | 16 | Print barcode labels | 0:55 | `videos/manager-16-labels.mp4` |
+| Manager | 17 | Set up an offer | 1:19 | `videos/manager-17-offers.mp4` |
+| Manager | 18 | A tour of Settings | 1:04 | `videos/manager-18-settings.mp4` |
 | Products | 1 | Change a price | 0:53 | `videos/products-1-price.mp4` |
 | Products | 2 | Edit a product’s details | 0:44 | `videos/products-2-details.mp4` |
 | Products | 3 | Add products from a spreadsheet | 1:18 | `videos/products-3-import.mp4` |
@@ -109,6 +125,39 @@ Video: `videos/cashier-4-close-shift.mp4` · Subtitles: `videos/cashier-4-close-
 9. Press “Done — sign out”. The next person signs in and opens their own shift.
 10. You are signed out: “Shift closed.” Well done, that is a full shift.
 
+Next: **Add a customer to a sale**.
+
+### Cashier 5: Add a customer to a sale
+
+![Add a customer to a sale](thumbs/cashier-5-customer.png)
+
+Video: `videos/cashier-5-customer.mp4` · Subtitles: `videos/cashier-5-customer.srt` · Length: 0:59
+
+1. Add the items as usual. Here, Cooking Oil 1L.
+2. The customer wants their name on the receipt. Press “+ Customer” in the top bar.
+3. Type their name.
+4. And their phone number.
+5. Read them the line on the screen. Only if they agree, tick “Save my details for next time”.
+6. Busy counter? “Customer types it” turns the screen so the customer types the details themselves.
+7. Press “Use for this sale”.
+8. The top bar now shows the customer. Their name prints on the receipt, and an M-Pesa prompt can go to their phone.
+9. Press “Charge” and take payment as usual.
+
+Next: **Find an item by searching**.
+
+### Cashier 6: Find an item by searching
+
+![Find an item by searching](thumbs/cashier-6-search.png)
+
+Video: `videos/cashier-6-search.mp4` · Subtitles: `videos/cashier-6-search.srt` · Length: 0:39
+
+1. With many products, searching is quicker than looking. Tap the search box above the items.
+2. Type a few letters of the product: “milk”.
+3. Only the matching items are left. Tap the one the customer wants.
+4. It goes on the order.
+5. Tap “Clear ✕” to see every item again.
+6. All the items are back. Carry on with the sale.
+
 ## Manager lessons
 
 ### Manager 1: Confirm a cashier’s shift
@@ -180,6 +229,263 @@ Video: `videos/manager-4-shift-report.mp4` · Subtitles: `videos/manager-4-shift
 5. “Sales by method”: how much came in as cash, M-Pesa and card, and how many sales of each.
 6. “Cash reconciliation”: the opening float plus cash sales, less cash out and expenses, gives the cash expected in the drawer.
 7. Press “Print report” for a paper copy. That is the end of the manager lessons.
+
+### Manager 5: Reprint a receipt
+
+![Reprint a receipt](thumbs/manager-5-reprint.png)
+
+Video: `videos/manager-5-reprint.mp4` · Subtitles: `videos/manager-5-reprint.srt` · Length: 0:46
+
+1. A customer asks for another copy of their receipt. From the manager screen, press “Open POS”.
+2. Press “History” in the top bar.
+3. Today’s orders. Tap the customer’s order, KW-0142, to open it.
+4. It shows each item in the sale and its price.
+5. Press “Reprint receipt”.
+6. The copy prints, marked as a duplicate, so it cannot pass for a second sale.
+7. Only a manager can reprint. A cashier does not see this button.
+
+Next: **Give a discount**.
+
+### Manager 6: Give a discount
+
+![Give a discount](thumbs/manager-6-discount.png)
+
+Video: `videos/manager-6-discount.mp4` · Subtitles: `videos/manager-6-discount.srt` · Length: 0:60
+
+1. Only a manager can give a discount by hand. From the manager screen, press “Open POS”.
+2. Ring up the sale as usual: here, Eggs (tray of 30).
+3. Press “Charge”.
+4. Press “▸ Discount”.
+5. Type the discount. Here, 10.
+6. It is in shillings now. Press “KES” to make it a percentage.
+7. 10% off: KES 45. The total due is now KES 405.
+8. The POS caps a discount at the business’s limit, here 20%.
+9. Take the payment as usual. Press “Charge KES 405”.
+10. “Payment successful”. The discount is on the receipt and in the reports.
+
+Next: **The Overview**.
+
+### Manager 7: The Overview
+
+![The Overview](thumbs/manager-7-overview.png)
+
+Video: `videos/manager-7-overview.mp4` · Subtitles: `videos/manager-7-overview.srt` · Length: 1:13
+
+1. The Overview is the first page a manager sees. It shows today for the whole branch: every POS, from the cloud.
+2. Today’s sales, the number of orders, the average order and the VAT, each compared with yesterday.
+3. Sales hour by hour. Point at a bar to see that hour.
+4. Who has a shift open, on which POS, and the float they started with.
+5. How customers paid today.
+6. What sold best today.
+7. Items running low, so you can order more in time.
+8. Each POS: its sales and orders today.
+9. Today’s shifts: the sales, the cash each drawer should hold, and whether it is counted yet.
+10. Each person’s sales. Press “Payment methods” to see how their customers paid.
+11. Kevin’s sales by M-Pesa, cash and card.
+12. To look at another day, pick its date at the top.
+
+Next: **See the orders**.
+
+### Manager 8: See the orders
+
+![See the orders](thumbs/manager-8-orders.png)
+
+Video: `videos/manager-8-orders.mp4` · Subtitles: `videos/manager-8-orders.srt` · Length: 0:54
+
+1. Press “Sales” on the left.
+2. “Orders” opens first: every order today, with its total and status.
+3. It covers every point of sale at this branch. “This POS” shows only the one you are on.
+4. Choose the period: today, yesterday, 7 or 30 days, this month, or your own dates.
+5. Tap an order to see inside it. Here, KW-0140.
+6. Its items, the bill, and how it was paid: part cash, part M-Pesa.
+7. Close it with ×.
+8. For your records, download the Daily Sales Report as an Excel file, or the list as a CSV.
+
+Next: **Check the current shift**.
+
+### Manager 9: Check the current shift
+
+![Check the current shift](thumbs/manager-9-current-shift.png)
+
+Video: `videos/manager-9-current-shift.mp4` · Subtitles: `videos/manager-9-current-shift.srt` · Length: 0:42
+
+1. Press “Sales” on the left.
+2. Then the “Current shift” tab.
+3. The shift open on this POS: Kevin’s, and how long it has been open.
+4. The sales so far. Beside it, the number of orders.
+5. The cash the drawer should hold now: the opening float plus the cash sales.
+6. The sales by each way of paying.
+7. Any void in the shift is counted here, so nothing goes unnoticed.
+
+Next: **Read the monthly pack**.
+
+### Manager 10: Read the monthly pack
+
+![Read the monthly pack](thumbs/manager-10-monthly-pack.png)
+
+Video: `videos/manager-10-monthly-pack.mp4` · Subtitles: `videos/manager-10-monthly-pack.srt` · Length: 1:02
+
+1. Press “Sales” on the left.
+2. Then the “Monthly pack” tab.
+3. This month so far, for the whole branch. Choose another month here.
+4. Each day: the sales by cash, M-Pesa and card, the cash expected and the cash counted.
+5. A day the drawer was short shows in red, with who was on and the remark.
+6. Press “Expenses” to see what was paid out this month.
+7. Each expense by day, with its type and how it was paid.
+8. Press “Cash & M-Pesa books”.
+9. A running balance for each way of paying, day by day, as an accountant keeps it.
+10. Press “Download Excel” to hand the whole month to your accountant.
+
+Next: **Confirm credit sales**.
+
+### Manager 11: Confirm credit sales
+
+![Confirm credit sales](thumbs/manager-11-credit-sales.png)
+
+Video: `videos/manager-11-credit-sales.mp4` · Subtitles: `videos/manager-11-credit-sales.srt` · Length: 0:55
+
+1. Press “Sales” on the left.
+2. Then the “Credit sales” tab.
+3. Sales put on a customer’s account wait here for a manager: the customer, the amount, the cashier and the time.
+4. Grace Day Care took KES 3,450 on account, served by Kevin. It was done, so press “Confirm”.
+5. “Confirmed.” It leaves the list.
+6. If a sale on account was not right, press “Dispute”.
+7. Say why.
+8. Press “Dispute”.
+9. A disputed sale stays owed until it is voided or refunded, so check it with the cashier.
+
+Next: **Record an expense**.
+
+### Manager 12: Record an expense
+
+![Record an expense](thumbs/manager-12-expense.png)
+
+Video: `videos/manager-12-expense.mp4` · Subtitles: `videos/manager-12-expense.srt` · Length: 0:56
+
+1. Press “Expenses” on the left.
+2. Today’s money paid out: what, how it was paid and by whom.
+3. To add one, press “+ Record expense”.
+4. Choose the type: “Supplies”.
+5. Say what it was for.
+6. Type the amount: KES 1,500.
+7. How it was paid. Here, cash.
+8. Cash comes out of this POS’s drawer, so the shift’s expected cash goes down by the same amount.
+9. Press “Save expense”.
+10. It is saved with your name as the one who approved it.
+11. And it is on today’s list.
+
+Next: **Check stock levels**.
+
+### Manager 13: Check stock levels
+
+![Check stock levels](thumbs/manager-13-stock-levels.png)
+
+Video: `videos/manager-13-stock-levels.mp4` · Subtitles: `videos/manager-13-stock-levels.srt` · Length: 0:43
+
+1. Press “Stock” on the left.
+2. Every item you keep stock of: how many are on hand, and the level at which it counts as low. The lowest are at the top.
+3. Cooking Oil 1L: only 3 left, below its line of 6. That is “Critical”.
+4. White Bread 400g: 9 left, just under 10. That is “Low”.
+5. To see only what needs ordering, press “Low stock”.
+6. Three items to order. Each sale lowers the count, and stock received raises it.
+
+Next: **Record wastage**.
+
+### Manager 14: Record wastage
+
+![Record wastage](thumbs/manager-14-wastage.png)
+
+Video: `videos/manager-14-wastage.mp4` · Subtitles: `videos/manager-14-wastage.srt` · Length: 0:46
+
+1. When something is thrown away, write it off. Press “Stock” on the left.
+2. Then the “Wastage” tab.
+3. Type a few letters of the item.
+4. Tap it: Fresh Milk 500ml.
+5. Type how many.
+6. Choose why: “Expired”.
+7. Add a note if it helps.
+8. Press “Record wastage”.
+9. It is recorded, with its reference, and goes to the cloud.
+
+Next: **Receive a transfer**.
+
+### Manager 15: Receive a transfer
+
+![Receive a transfer](thumbs/manager-15-transfers.png)
+
+Video: `videos/manager-15-transfers.mp4` · Subtitles: `videos/manager-15-transfers.srt` · Length: 1:05
+
+1. Press “Stock” on the left.
+2. Then the “Transfers” tab.
+3. TR-0039 is on its way from the Thika Road branch: 12 Cooking Oil and 24 Fresh Milk.
+4. When the delivery arrives, press “Receive”.
+5. Count what came. All 12 Cooking Oil are here.
+6. Only 22 Fresh Milk arrived. Type 22.
+7. Something is short, so say what happened.
+8. Press “Receive into this branch”.
+9. Received. The stock is in this branch now, and the shortfall is on record.
+10. Check it on the “Stock” tab.
+11. Cooking Oil 1L is up from 3 to 15.
+12. To send stock to another branch, use “+ New transfer” on the Transfers tab.
+
+Next: **Print barcode labels**.
+
+### Manager 16: Print barcode labels
+
+![Print barcode labels](thumbs/manager-16-labels.png)
+
+Video: `videos/manager-16-labels.mp4` · Subtitles: `videos/manager-16-labels.srt` · Length: 0:55
+
+1. Press “Stock” on the left.
+2. Then the “Labels” tab.
+3. Every item, with its barcode. Find one by name or barcode here.
+4. Type how many labels you need: 24 for Fresh Milk 500ml.
+5. Choose the label size your printer takes.
+6. Choose what goes on it. The preview shows the label as it prints: name, price and barcode.
+7. Choose the printer: a label printer, or the receipt printer.
+8. Press “Print 24 labels”.
+9. The labels are sent to the printer. A label shows today’s price, so print new ones when a price changes.
+
+Next: **Set up an offer**.
+
+### Manager 17: Set up an offer
+
+![Set up an offer](thumbs/manager-17-offers.png)
+
+Video: `videos/manager-17-offers.mp4` · Subtitles: `videos/manager-17-offers.srt` · Length: 1:19
+
+1. Press “Products” on the left.
+2. Then the “Offers” tab.
+3. Offers apply by themselves at the POS, on the days and hours you set. The cashier does nothing.
+4. “Weekend drinks”: 10% off the drinks on Saturday and Sunday.
+5. “Bread + milk”: a loaf and a litre of milk together for KES 170.
+6. To add one, press “+ New offer”.
+7. Give it a name. The cashier and the receipt show it.
+8. Choose the kind: “Amount off”.
+9. Type the amount off each one: KES 20.
+10. Which items: press “Chosen items”.
+11. Tick Cooking Oil 1L.
+12. When it runs: leave the dates and times empty and it runs every day until you switch it off.
+13. Press “Save offer”.
+14. The new offer is on the list. “Switch off” pauses one; “Edit” changes it.
+
+Next: **A tour of Settings**.
+
+### Manager 18: A tour of Settings
+
+![A tour of Settings](thumbs/manager-18-settings.png)
+
+Video: `videos/manager-18-settings.mp4` · Subtitles: `videos/manager-18-settings.srt` · Length: 1:04
+
+1. Press “Settings” on the left.
+2. “General” holds the rules for every POS in the business.
+3. 24-hour operation: for a business that stays open past midnight. Off, the POS locks when the date changes, until the day is closed.
+4. The void window: how long after a sale a manager may still void it. After that, it is a refund.
+5. Which payments can be refunded while the POS is offline.
+6. The “Printing” tab sets up the receipt printer and where each item prints.
+7. The “Staff” tab: everyone who signs in.
+8. Each person, their role, and buttons to rename them, change their PIN, or stop their PIN working.
+9. To add someone, press “Add staff member”: their name, a PIN and a role. Staff are never deleted, so old sales keep the cashier’s name.
 
 ## Products lessons
 
