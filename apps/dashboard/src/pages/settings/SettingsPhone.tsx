@@ -22,7 +22,7 @@ export interface SettingsPhoneProps {
 const INFO: Record<string, { title: string; sub: string; icon: string }> = {
   staff:     { title: 'Staff members',       sub: 'Your team and their PINs',            icon: 'M17 20h5v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 3-3.87m0 0a4 4 0 1 0 5.292 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z' },
   roles:     { title: 'Roles & permissions', sub: 'What each role is allowed to do',      icon: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3zM9.5 12l1.8 1.8L15 10' },
-  devices:   { title: 'Devices',             sub: 'Tills and tablets signed in',          icon: 'M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM10.5 18h3' },
+  devices:   { title: 'Devices',             sub: 'POS computers and tablets signed in', icon: 'M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM10.5 18h3' },
   scheduler: { title: 'Email schedule',      sub: 'Who gets the daily & monthly reports', icon: 'M3 7l9 6 9-6M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
   webhooks:  { title: 'Webhooks',            sub: 'Send events to other systems',         icon: 'M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1' },
 };

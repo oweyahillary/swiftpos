@@ -2342,6 +2342,12 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/help-images.test.mjs
 
+      # Help › Training videos — the website's video library for the business's type, from the desktop POS's Help (system
+      # browser) and the web's /help (dashboard, web POS, Android) in a new tab.
+      - name: Desktop and web Help links the training videos
+        working-directory: apps/desktop
+        run: node --no-warnings test/training-videos.test.mjs
+
       # A417 part 2 — ZapTill's own on-screen keyboard, never over the field being typed in.
       - name: Desktop on-screen keyboard
         working-directory: apps/desktop

@@ -110,6 +110,7 @@
      grey — e.g. the web POS "Add tip" panel. Same light colour as the solid override above, same opacity. None of these is
      a backdrop (checked 2026-09-25; 11 classes); tests/light-mode-translucent.test.mjs fails if a new one appears without a rule. */
   :root:not(.dark) .bg-gray-950\/60  { background-color: rgba(248,250,252,0.6) !important; }
+  :root:not(.dark) .bg-gray-900\/95  { background-color: rgba(255,255,255,0.95) !important; }
   :root:not(.dark) .bg-gray-900\/60  { background-color: rgba(255,255,255,0.6) !important; }
   :root:not(.dark) .bg-gray-900\/50  { background-color: rgba(255,255,255,0.5) !important; }
   :root:not(.dark) .bg-gray-900\/40  { background-color: rgba(255,255,255,0.4) !important; }

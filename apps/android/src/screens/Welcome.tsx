@@ -43,7 +43,7 @@ const SLIDES: Slide[] = [
   {
     icon: (<svg viewBox="0 0 24 24" {...stroke}><path d="M7 7h.01M3 4a1 1 0 0 1 1-1h6.6a1 1 0 0 1 .7.3l8 8a2 2 0 0 1 0 2.8l-6.6 6.6a2 2 0 0 1-2.8 0l-8-8A1 1 0 0 1 3 10V4z" /></svg>),
     title: 'Your menu, your prices',
-    body: 'Change a price, add an item, run an offer — it reaches every till in seconds.',
+    body: 'Change a price, add an item, run an offer — it reaches every POS in seconds.',
   },
   {
     icon: (<svg viewBox="0 0 24 24" {...stroke}><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>),

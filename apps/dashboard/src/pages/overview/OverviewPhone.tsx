@@ -6,9 +6,12 @@
  *
  * The approved prototype's feel (C:\Users\USER\Documents\Claude Artifacts\zaptill-owner-app-mobile): a gradient money hero
  * with a live dot and a 7-day spark, two calm stat tiles, a payment split, and flat list rows — rendered here with the
- * dashboard's own theme tokens so it stays themed to each business's brand (action-*) and matches the shell.
+ * back office's own colours (A329): the fixed ZapTill teal (swift-*) for links and accents, never the client's theme
+ * (action-*); green and red only where they mean something (live, up / down on yesterday, all healthy, a shift open);
+ * the payment split in each method's own colour (@zaptill/core/paymentColours), the same as the POS and Reports.
  */
 import { Link } from 'react-router-dom';
+import { methodColour } from '@zaptill/core/paymentColours';
 import { money, num, elapsed } from '../../lib/format';
 
 // Structural shapes of the data OverviewPage passes down (kept local so there is no page↔component coupling).
@@ -89,14 +92,14 @@ function SectionTitle({ children, link, linkLabel }: { children: React.ReactNode
   return (
     <div className="flex items-baseline justify-between mt-6 mb-2.5 px-0.5">
       <h2 className="text-[13px] font-bold text-gray-400">{children}</h2>
-      {link && <Link to={link} className="text-[13px] font-semibold text-action-400">{linkLabel ?? 'See all'}</Link>}
+      {link && <Link to={link} className="text-[13px] font-semibold text-swift-text">{linkLabel ?? 'See all'}</Link>}
     </div>
   );
 }
 
-// Payment-method accent colours — same intent as the prototype (M-Pesa green, cash amber, card blue), the rest neutral.
-const PAY_COLOUR: Record<string, string> = { mpesa: '#43B98A', cash: '#E0A63C', card: '#5B8DEF' };
-function payColour(method: string) { return PAY_COLOUR[method.toLowerCase().replace(/\s+/g, '_')] ?? '#8A9BB4'; }
+// A payment method's own colour (M-Pesa green, cash amber, card blue, a custom tender by its code) — one palette for the POS,
+// Reports and this split (A439).
+const payColour = (method: string) => methodColour(method.toLowerCase().replace(/\s+/g, '_')).dot;
 
 export default function OverviewPhone(p: OverviewPhoneProps) {
   const revDelta = delta(p.rev, p.ydRev);
@@ -111,7 +114,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-800">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
-            <span className="w-[7px] h-[7px] rounded-full bg-green-400 shadow-[0_0_0_4px_rgba(67,185,138,0.18)]" />
+            <span className="w-[7px] h-[7px] rounded-full bg-green-400 ring-4 ring-green-400/20" />
             Today · live
           </span>
           <button onClick={p.onRefresh} disabled={p.loading} aria-label="Refresh"
@@ -253,7 +256,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
                       <span className="font-bold text-white flex-shrink-0 tabular-nums">{money(b.revenue, p.currency)}</span>
                     </div>
                     <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-action-500 rounded-full" style={{ width: `${pct}%` }} />
+                      <div className="h-full bg-swift rounded-full" style={{ width: `${pct}%` }} />
                     </div>
                     <p className="mt-1 text-[12.5px] text-gray-500">{b.orders} orders · avg {money(b.orders > 0 ? b.revenue / b.orders : 0, p.currency)}</p>
                   </div>

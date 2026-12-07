@@ -3,6 +3,7 @@ import { posApi } from '../lib/posApi';
 import { helpTopicsFor, HOW_TO, WHO_TO_CALL_TITLE, whoToCallSteps } from '@zaptill/core/helpTopics';
 import { isFoodService } from '@zaptill/core/businessTerms';
 import { displayPhone, DEFAULT_SUPPORT_NAME, DEFAULT_SUPPORT_PHONES } from '@zaptill/core/support';
+import { trainingVideosUrl, TRAINING_VIDEOS_TITLE, TRAINING_VIDEOS_BLURB } from '@zaptill/core/trainingVideos';
 
 /**
  * HelpScreen — 0.6.35 (A384): "What to do when", on the till, offline.
@@ -13,6 +14,11 @@ import { displayPhone, DEFAULT_SUPPORT_NAME, DEFAULT_SUPPORT_PHONES } from '@zap
  *
  * "Print A4 card" prints every topic on one page (the system print dialog — any office printer, not the receipt printer),
  * for the wall by the till.
+ *
+ * "Training videos" opens the desktop series of the public video library for the business's type (packages/core
+ * trainingVideos.ts) in the system browser: a link with target _blank, which the main process's window-open handler
+ * hands to shell.openExternal (the POS window itself never leaves the app). The videos need the internet; the rest of
+ * Help does not.
  */
 interface Props {
   businessName: string;
@@ -98,6 +104,20 @@ export default function HelpScreen({ businessName, onClose }: Props) {
             <p className="text-2xl font-bold tracking-wide mt-1">{phones.join('  ·  ')}</p>
             <p className="text-xs text-gray-400 mt-1">Call or WhatsApp. Have ready the shop name, this POS's name and version (above) and a photo of the error.</p>
           </div>
+
+          {/* The video library, for this business's type: the same tasks shown on screen, step by step. */}
+          <a href={trainingVideosUrl('desktop', businessType)} target="_blank" rel="noopener noreferrer" data-testid="help-training-videos"
+            className="flex items-center gap-4 rounded-xl border border-gray-700 bg-gray-900 px-5 py-4 hover:bg-gray-800">
+            <span aria-hidden className="flex-shrink-0 w-11 h-11 rounded-full bg-action-600 text-white flex items-center justify-center">
+              <svg viewBox="0 0 24 24" className="w-5 h-5 ml-0.5" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-semibold">{TRAINING_VIDEOS_TITLE}</span>
+              <span className="block text-sm text-gray-300 mt-0.5">{TRAINING_VIDEOS_BLURB}</span>
+              <span className="block text-xs text-gray-400 mt-0.5">Opens in your web browser · needs internet</span>
+            </span>
+            <span className="flex-shrink-0 text-sm font-medium text-gray-200">Watch ↗</span>
+          </a>
 
           {/* A422: step by step — the everyday tasks, then "What to do when" below. */}
           {zoom && (
