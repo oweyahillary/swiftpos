@@ -51,6 +51,25 @@ export default function App() {
     return () => { handle?.remove(); };
   }, [shopPosReady]);
 
+  // Owner / manager phone hardware back. The dashboard's overlays (the More sheet, the notifications
+  // sheet, any page modal) register on the SAME LIFO stack (apps/dashboard hooks/useBackDismiss) and
+  // consume the press to close WITHOUT a router jump — the "it behaves like a webpage" fix. With no
+  // overlay open, back steps back one SCREEN (Reports detail → Reports, a section → Home); at Home it
+  // backgrounds the app, the native Android gesture — never a surprise sign-out.
+  const ownerPhoneReady = state.kind === 'ready' && state.mode === 'owner-phone';
+  useEffect(() => {
+    if (!ownerPhoneReady) return;
+    let handle: { remove: () => void } | undefined;
+    void NativeApp.addListener('backButton', () => {
+      const ev = new CustomEvent('zaptill:back', { cancelable: true });
+      window.dispatchEvent(ev);
+      if (ev.defaultPrevented) return;                                   // an overlay consumed the press
+      if (window.location.pathname === '/dashboard') { void NativeApp.minimizeApp(); return; }   // at Home → background
+      window.history.back();                                            // otherwise step back one screen
+    }).then((h) => { handle = h; });
+    return () => { handle?.remove(); };
+  }, [ownerPhoneReady]);
+
   if (state.kind === 'loading') return <main className="screen centre"><p className="note">Starting ZapTill…</p></main>;
   if (state.kind === 'failed') return <main className="screen"><h1>ZapTill could not start</h1><p className="problem">{state.message}</p></main>;
   if (state.kind === 'choose') {
