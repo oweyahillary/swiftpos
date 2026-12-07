@@ -249,10 +249,10 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
             return (
               <div key={s.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-800/50 border border-gray-700 rounded-xl px-4 py-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center text-white font-semibold text-sm">
+                  <div className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
                     {s.name.charAt(0).toUpperCase()}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-white text-sm font-medium">{s.name}</span>
                       {s.roles && (
@@ -289,7 +289,7 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
                         </span>
                       )}
                     </div>
-                    <p className="text-gray-500 text-xs mt-0.5">
+                    <p className="text-gray-500 text-xs mt-0.5 truncate">
                       {s.email ?? s.phone ?? 'PIN only'} · {branchNames.length ? branchNames.join(', ') : 'All branches'}
                     </p>
                   </div>
