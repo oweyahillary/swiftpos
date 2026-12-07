@@ -23,6 +23,8 @@ import { money, litres, time, elapsed } from '../lib/format';
 import { whenVisible, refreshOnShow } from '../lib/visiblePoll';   // A591
 import ParkingLivePanel from '../components/ParkingLivePanel';   // A608
 import { businessTerms } from '@zaptill/core/businessTerms';   // A608
+import { isNativeApp } from '../lib/config';   // Android owner phone → the native money-hero Home
+import OverviewPhone from './overview/OverviewPhone';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -294,8 +296,43 @@ export default function OverviewPage() {
   });
 
   const isPetrol = business?.type === 'petrol_station';
+  const isParking = businessTerms(business?.type).type === 'parking';
 
   if (loading && !sales) return <OverviewSkeleton />;
+
+  // Android owner phone → the native money-hero Home. Gated to the common case for now: petrol (pump monitor) and parking
+  // (live bays) still have data-dense panels not yet reflowed for the phone, so those business types keep the existing Home
+  // on the phone until their phone screens are built. Web and desktop are never on this path (isNativeApp() is false).
+  if (isNativeApp() && !isPetrol && !isParking) {
+    return (
+      <OverviewPhone
+        currency={currency}
+        branchLabel={activeBranch?.name ?? allLabel}
+        todayLabel={todayLabel}
+        loading={loading}
+        onRefresh={load}
+        rev={rev} ydRev={ydRev}
+        orders={orders} ydOrders={ydOrders}
+        avg={avg}
+        mpesa={mpesa}
+        orders60rev={orders60rev} orders60count={orders60count}
+        dailySeries={sales?.dailySeries ?? []}
+        paymentMethods={sales?.paymentMethods ?? {}}
+        topProducts={topProducts}
+        lowStock={lowStock}
+        openShifts={openShifts}
+        branchBreakdown={sales?.branchBreakdown}
+        showBranchBreakdown={!activeBranchId && !!branches && branches.length > 1}
+        hasBranchSelected={!!activeBranchId}
+        isPetrol={false}
+        topLabel="Top sellers today"
+        ordersLabel="Orders today"
+        avgLabel="Avg order"
+        lowStockLabel="Low stock"
+        lowStockLink="/dashboard/inventory"
+      />
+    );
+  }
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-950">

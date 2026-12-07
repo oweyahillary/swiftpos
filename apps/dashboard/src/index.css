@@ -395,6 +395,10 @@ button:focus-visible, [role="button"]:focus-visible, a:focus-visible, summary:fo
 :root:not(.dark) ::-webkit-scrollbar-thumb  { background: #cbd5e1; border-radius: 3px; }
 :root:not(.dark) ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
+/* A horizontal scroller with no visible bar — the phone's category / segment pills (MobileShell screens). */
+.no-scrollbar::-webkit-scrollbar { width: 0; height: 0; }
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+
 /* 0.6.23 (owner: "remove the feature were scroll up or down reduces or increases the value"): no spinner arrows on
    number fields; the wheel is stopped in shared/numberInputs.ts. */
 input[type='number']::-webkit-outer-spin-button,
