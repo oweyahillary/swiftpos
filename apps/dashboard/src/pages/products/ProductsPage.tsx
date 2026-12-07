@@ -5,6 +5,8 @@ import { useBusiness } from '../../context/BusinessContext';
 import { uploadImage } from '../../lib/upload';
 import type { Product, Category } from '../../types';
 import VariantsDrawer from './VariantsDrawer';
+import { isNativeApp } from '../../lib/config';   // Android owner phone → the native Menu (rows + action sheet)
+import ProductsPhone from './ProductsPhone';
 // A469: the menu import (and its ~400 KB spreadsheet reader) loads only when it is opened.
 const MenuUpload = lazy(() => import('./MenuUpload'));
 import BulkImageUpload from './BulkImageUpload';
@@ -377,7 +379,25 @@ export default function ProductsPage() {
   const isPetrol = bizType === 'petrol_station';
 
   return (
-    <div className="p-4 sm:p-6">
+    <div>
+      {/* Android owner phone → the native Menu (rows + action sheet). The edit modal and the Variants / Recipe drawers
+          below stay mounted for BOTH, so every action runs the one implementation. Web and desktop keep the table. */}
+      {isNativeApp() ? (
+        <ProductsPhone
+          products={filtered}
+          categories={categories}
+          currency={currency}
+          search={search} setSearch={setSearch}
+          filterCategory={filterCategory} setFilterCategory={setFilterCategory}
+          productRecipes={productRecipes}
+          isFood={isFood} isPetrol={isPetrol}
+          termProducts={term('products')}
+          onAdd={openNew} onEdit={openEdit} onDelete={handleDelete}
+          onVariants={setDrawerProduct} onRecipe={setRecipeProduct}
+          onToggleStatus={toggleStatus}
+        />
+      ) : (
+      <div className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-white">{term('products')}<span className="text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5 ml-2 align-middle">All branches</span></h1>
@@ -619,6 +639,8 @@ export default function ProductsPage() {
           </div>
           <Pager paged={paged} noun="products" onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
         </div>
+      )}
+      </div>
       )}
 
       {/* Variants Drawer */}
