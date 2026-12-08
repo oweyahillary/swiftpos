@@ -1,0 +1,193 @@
+1
+00:00:00,300 --> 00:00:05,300
+Run your restaurant from anywhere
+Cash that adds up, mistakes you can see, and the whole business on your phone.
+
+2
+00:00:05,800 --> 00:00:09,700
+Chapter 1: Every shift counted twice
+The cashier counts, a manager checks.
+
+3
+00:00:09,900 --> 00:00:18,546
+At the end of a shift, ZapTill shows the sales and the cash the drawer should hold.
+
+4
+00:00:18,596 --> 00:00:25,361
+The cashier types the cash, the card slip total and the M-Pesa total.
+
+5
+00:00:25,411 --> 00:00:30,935
+Green means it balances. Over or short, they must say why.
+
+6
+00:00:30,985 --> 00:00:37,250
+A manager counts every payment again. The cashier’s figure sits beside each box.
+
+7
+00:00:37,300 --> 00:00:42,213
+KES 50 short? The manager writes the reason.
+
+8
+00:00:42,263 --> 00:00:47,787
+Confirmed by name, with the time, the difference and the reason.
+
+9
+00:00:47,837 --> 00:00:54,972
+Closing the day, the manager counts first, and only then sees what was expected.
+
+10
+00:00:55,022 --> 00:00:59,065
+Day closed. Nothing carries over into tomorrow.
+
+11
+00:00:59,415 --> 00:01:03,315
+Chapter 2: Mistakes in the open
+Voids, refunds and changes always have a name and a reason.
+
+12
+00:01:03,515 --> 00:01:08,265
+A void needs a reason…
+
+13
+00:01:08,315 --> 00:01:13,598
+…and a manager’s PIN once the sale is paid.
+
+14
+00:01:13,648 --> 00:01:20,654
+Every void: the order, who did it, who approved it, the reason and the time.
+
+15
+00:01:20,704 --> 00:01:28,080
+A price changed on a POS waits for you: keep yours, or take the new one.
+
+16
+00:01:28,130 --> 00:01:35,506
+The Watch list flags the unusual, like one cashier voiding 3 paid orders in a day.
+
+17
+00:01:35,556 --> 00:01:41,820
+Any shift: what the cashier said, what the manager counted, and the difference.
+
+18
+00:01:42,170 --> 00:01:46,070
+Chapter 3: Your business on your phone
+The web dashboard, live, for every branch.
+
+19
+00:01:46,270 --> 00:01:53,435
+Sign in from any web browser: a computer, a tablet or your phone.
+
+20
+00:01:53,485 --> 00:01:57,898
+Revenue today, compared with yesterday, refreshed every minute.
+
+21
+00:01:57,948 --> 00:02:04,213
+Who is on shift right now, for how long, and their opening float.
+
+22
+00:02:04,263 --> 00:02:10,157
+How much came in by M-Pesa, and its share of the day.
+
+23
+00:02:10,207 --> 00:02:15,361
+Two branches? See them together, or one at a time.
+
+24
+00:02:15,711 --> 00:02:19,611
+Chapter 4: Menu changes from anywhere
+Change it once on the web. Every POS follows.
+
+25
+00:02:19,811 --> 00:02:26,606
+A new price for the pilau, in the list for every branch.
+
+26
+00:02:26,656 --> 00:02:33,661
+Or raise all the drinks at once. You see every new price before it applies.
+
+27
+00:02:33,711 --> 00:02:39,606
+One branch has no grill? Take the dish off its menu only.
+
+28
+00:02:39,656 --> 00:02:45,550
+Breakfast only in the morning: outside its hours, the POS hides it.
+
+29
+00:02:45,600 --> 00:02:52,235
+A lunch special, weekdays 12 to 2, at every branch. It applies by itself.
+
+30
+00:02:52,585 --> 00:02:56,485
+Chapter 5: Stock and kitchen costs
+What you bought, what you used, what went to waste.
+
+31
+00:02:56,685 --> 00:03:03,480
+When a dish sells, its recipe takes its ingredients off your stock.
+
+32
+00:03:03,530 --> 00:03:09,794
+Onions running low and dhania out: you see it before the kitchen does.
+
+33
+00:03:09,844 --> 00:03:16,239
+Receive deliveries against your order, even when only part of it came.
+
+34
+00:03:16,289 --> 00:03:21,072
+What you owe each supplier, and what is overdue.
+
+35
+00:03:21,122 --> 00:03:27,387
+Food cost: what the dishes should have used against what the kitchen used.
+
+36
+00:03:27,437 --> 00:03:33,702
+Wastage, at cost, with the reasons and the items that cost you most.
+
+37
+00:03:34,052 --> 00:03:37,952
+Chapter 6: Reports that answer questions
+For you, your manager and your accountant.
+
+38
+00:03:38,152 --> 00:03:46,057
+Your money by cash, M-Pesa and card, ready to check against your drawer and statement.
+
+39
+00:03:46,107 --> 00:03:52,372
+Your M-Pesa statement against the POS: a sale with no money stands out.
+
+40
+00:03:52,422 --> 00:03:58,687
+The tax inside your sales: VAT and the catering levy, for your returns.
+
+41
+00:03:58,737 --> 00:04:02,780
+Each cashier’s orders, sales and average bill.
+
+42
+00:04:02,830 --> 00:04:08,724
+Busy times: when you sell most, so you staff the right hours.
+
+43
+00:04:08,774 --> 00:04:13,557
+And reports by e-mail, on the days you choose.
+
+44
+00:04:13,907 --> 00:04:24,107
+You stay in control
+- Shifts counted by the cashier and again by a manager
+- Every void, refund and price change with a name and a reason
+- Today’s sales at every branch, live on your phone
+- Menu, prices and offers changed once, for every POS
+- Ingredients, suppliers, food cost and wastage
+- Reports for you, your manager and your accountant
+
+45
+00:04:24,607 --> 00:04:32,107
+See ZapTill in your business
+WhatsApp or call 0717 675 635 · zaptill.co.ke

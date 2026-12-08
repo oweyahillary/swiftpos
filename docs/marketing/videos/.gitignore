@@ -1,0 +1,2 @@
+# The rendered videos are big and rebuilt from the specs (apps/website/tools/marketing): keep them out of git.
+*.mp4

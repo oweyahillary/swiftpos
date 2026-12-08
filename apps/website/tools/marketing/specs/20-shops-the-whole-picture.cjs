@@ -1,0 +1,76 @@
+// ZapTill for shops and minimarts: the full picture, counter to owner. Steps: [recording, step, caption, options].
+module.exports = {
+  slug: '20-shops-the-whole-picture',
+  seed: 47,
+  series: 'For shops, minimarts and retail',
+  title: 'ZapTill for shops and minimarts',
+  subtitle: 'Scan, sell, count the stock and close the day, with every branch on your phone.',
+  audience: 'Owners and managers of shops, minimarts, supermarkets, hardware stores, pharmacies, boutiques and other retail counters.',
+  demo: 'Real ZapTill screens on demo data: Kijani Basket, a demo minimart with two branches.',
+  notes: 'Shown on a minimart; a hardware store, pharmacy or boutique uses the same screens with its own departments and products. No claim is made about pharmacy-specific rules (prescriptions) or clothing sizes on the POS.',
+  chapters: [
+    { title: 'Ready in seconds', line: 'Each cashier, their own PIN and their own drawer.', steps: [
+      ['minimarts/cashier-1-open-shift', 0, 'Every cashier signs in with their own PIN. Each sale carries their name.'],
+      ['minimarts/cashier-1-open-shift', 4, 'They count the drawer and type the opening float.'],
+      ['minimarts/cashier-1-open-shift', 7, 'A green “Shift open”: ready to sell.'],
+    ] },
+    { title: 'Scan and sell', line: 'A fast counter, even in the evening rush.', steps: [
+      ['minimarts/cashier-2-scan-sale', 2, 'Scan a barcode, and the item is on the sale at its right price.'],
+      ['minimarts/cashier-2-scan-sale', 3, 'No barcode? Tap it on the screen. Tomatoes sell by the kilo.'],
+      ['minimarts/cashier-2-scan-sale', 5, 'Type the weight from the scale, and ZapTill works out the price.'],
+      ['minimarts/cashier-6-search', 2, 'Or type a few letters to find any product.'],
+      ['minimarts/cashier-2-scan-sale', 7, 'The total is always at the bottom.'],
+      ['minimarts/cashier-2-scan-sale', 11, 'Paying cash? ZapTill works out the change.'],
+      ['minimarts/cashier-2-scan-sale', 13, 'Paid. The receipt prints, and the next customer steps up.'],
+    ] },
+    { title: 'Every way to pay', line: 'Cash, M-Pesa, card, or a bit of each.', steps: [
+      ['minimarts/cashier-3-mpesa-split', 2, 'M-Pesa? The code from the customer’s message is saved with the sale.'],
+      ['web/minimarts/pos-5-mpesa', 9, 'Or send the M-Pesa prompt to their phone, and see it received.'],
+      ['minimarts/cashier-3-mpesa-split', 13, 'Part M-Pesa, part cash: both on the one sale.'],
+      ['web/minimarts/pos-4-hold', 4, 'Customer forgot something? Hold their sale and serve the next one.'],
+    ] },
+    { title: 'Products and prices', line: 'Change it once, every POS follows.', steps: [
+      ['minimarts/products-1-price', 5, 'Milk goes up? Change the price in the list, and the POS sells at it once synced.'],
+      ['web/minimarts/catalogue-3-add-product', 8, 'Add a new product with its barcode from the web.'],
+      ['web/minimarts/catalogue-7-weight', 9, 'Weighed goods take the scale’s code, so the scale’s labels scan straight in.'],
+      ['web/minimarts/catalogue-9-labels', 2, 'Print price and barcode labels for your shelves and packs.'],
+      ['minimarts/manager-17-offers', 3, 'Weekend drinks at 10% off: offers switch on and off by themselves.', { premium: true }],
+    ] },
+    { title: 'Stock you can trust', line: 'Every sale counts down. You see what to order.', steps: [
+      ['minimarts/manager-13-stock-levels', 2, 'Each sale lowers the count. Cooking oil is below its line: “Critical”.', { premium: true }],
+      ['minimarts/manager-13-stock-levels', 4, 'Press “Low stock” for just what needs ordering.', { premium: true }],
+      ['minimarts/manager-15-transfers', 5, 'Stock from another branch? Count what arrived: 22 milks, not 24.', { premium: true }],
+      ['minimarts/manager-15-transfers', 8, 'Received, and the shortfall is on record.', { premium: true }],
+      ['minimarts/manager-14-wastage', 5, 'Expired milk is written off with its reason, not lost.', { premium: true }],
+    ] },
+    { title: 'A clean close every day', line: 'Counted by the cashier, checked by a manager.', steps: [
+      ['minimarts/cashier-4-close-shift', 5, 'At the end of a shift, the cashier’s count is checked against what ZapTill expected.'],
+      ['minimarts/manager-1-confirm-shift', 9, 'A manager counts again and confirms, with any difference and its reason.'],
+      ['minimarts/manager-3-close-day', 4, 'Close the day on a variance of KES 0, or a note that says why.'],
+    ] },
+    { title: 'Know your regulars', line: 'Customers by name, with what they spend.', steps: [
+      ['minimarts/cashier-5-customer', 4, 'Add the customer to the sale. Their details are saved only if they agree.'],
+      ['web/minimarts/customers-1-list', 2, 'Every customer served by name: their points, what they spent and their visits.'],
+      ['web/minimarts/customers-1-list', 4, '“At risk”: regulars you have not seen lately. A call or an offer may bring them back.'],
+    ] },
+    { title: 'Your shop on your phone', line: 'The web dashboard, live, for every branch.', steps: [
+      ['web/minimarts/start-2-cockpit', 6, 'Today’s best sellers, at every branch, live.'],
+      ['web/minimarts/start-2-cockpit', 8, 'And what is running low, so you order in time.'],
+      ['web/minimarts/reports-6-item-mix', 2, 'What sold, what it brought in, and the margin on each product.'],
+      ['web/minimarts/reports-1-analytics', 8, '“What sells together”: ideas for what to place side by side.', { tag: 'Analytics add-on' }],
+    ] },
+    { title: 'Room to grow', line: 'More counters, more branches, one system.', steps: [
+      ['minimarts/server-2-every-pos', 2, 'Several counters? A branch server adds them up: each one’s sales, side by side.'],
+      ['web/minimarts/start-4-branch', 3, 'A second branch? See it alone, or both together.'],
+      ['web/minimarts/catalogue-10-branches', 9, 'Choose which branch sells which product.'],
+    ] },
+  ],
+  recap: { title: 'Your shop on ZapTill', items: [
+    'Scan, weigh and sell fast, with the change worked out',
+    'Cash, M-Pesa and card on any sale',
+    'Prices, barcodes, labels and offers, set once',
+    'Stock that counts down, with low items flagged',
+    'Shifts counted twice and every day closed clean',
+    'Every branch live on your phone',
+  ] },
+};

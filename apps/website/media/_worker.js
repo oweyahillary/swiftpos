@@ -13,6 +13,11 @@
 // If-None-Match / If-Modified-Since answer 304. Only keys under training/ are served; any other path gets the small
 // index page (or 404). The website plays the videos from another origin, so the subtitle track (and the video, which the
 // page loads with crossorigin="anonymous") needs CORS: allowed for the website's addresses only.
+//
+// Unlisted review folders: review/<token>/… (token: 24+ random lowercase letters and digits) hold material shared by
+// link only, e.g. the marketing videos for the owner's review (apps/website/tools/marketing/review.cjs puts them there).
+// /review/<token>/ answers that folder's index.html. Never linked from anywhere, never indexed (X-Robots-Tag, and
+// robots.txt disallows everything but /training/), never cached by shared caches, and no referrer leaves the page.
 
 const ORIGINS = new Set(['https://www.zaptill.co.ke', 'https://zaptill.co.ke', 'https://zaptill.pages.dev', 'http://localhost:4321']);
 // Preview deployments of the website (https://<hash>.zaptill.pages.dev) may play them too.
@@ -24,8 +29,11 @@ const TYPES = {
   jpg: 'image/jpeg',
   csv: 'text/csv; charset=utf-8',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  html: 'text/html; charset=utf-8',
 };
 const KEY = /^training\/(?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.(mp4|vtt|jpg|csv|xlsx)$/;
+const REVIEW = /^review\/[a-z0-9]{24,64}\/[a-z0-9][a-z0-9._-]*\.(mp4|vtt|jpg|html)$/;
+const isReview = (key) => key.startsWith('review/');
 
 function cors(request) {
   const origin = request.headers.get('Origin');
@@ -49,8 +57,12 @@ function headersFor(request, key, obj) {
   if (key.startsWith('training/samples/')) h.set('Content-Disposition', `attachment; filename="${key.split('/').pop()}"`);
   h.set('ETag', obj.httpEtag);
   h.set('Accept-Ranges', 'bytes');
-  h.set('Cache-Control', 'public, max-age=86400');
   h.set('X-Content-Type-Options', 'nosniff');
+  if (isReview(key)) {
+    h.set('Cache-Control', 'private, max-age=3600');
+    h.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    h.set('Referrer-Policy', 'no-referrer');
+  } else h.set('Cache-Control', 'public, max-age=86400');
   return h;
 }
 
@@ -107,6 +119,11 @@ export default {
     try { key = decodeURIComponent(url.pathname.slice(1)); } catch { return text(request, 404, 'Not found\n'); }
     if (key.startsWith('training/')) {
       if (!KEY.test(key) || key.includes('..')) return text(request, 404, 'Not found\n');
+      return serve(request, env, key);
+    }
+    if (key.startsWith('review/')) {
+      if (/^review\/[a-z0-9]{24,64}\/?$/.test(key)) key = key.replace(/\/?$/, '/index.html');
+      if (!REVIEW.test(key) || key.includes('..')) return text(request, 404, 'Not found\n', { 'X-Robots-Tag': 'noindex' });
       return serve(request, env, key);
     }
     // The index page (and robots.txt), from this folder's static files.

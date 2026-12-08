@@ -1,0 +1,189 @@
+1
+00:00:00,300 --> 00:00:05,300
+Tables, kitchen tickets and bills
+How a busy dining room runs on ZapTill: every table, every ticket, every way to pay.
+
+2
+00:00:05,800 --> 00:00:09,700
+Chapter 1: Your floor at a glance
+Every table, free or busy, on one screen.
+
+3
+00:00:09,900 --> 00:00:17,806
+The POS opens on your table map. Amber tables have guests with an open order.
+
+4
+00:00:17,856 --> 00:00:24,120
+Set up your tables once on the web: their names, seats and sections.
+
+5
+00:00:24,170 --> 00:00:31,546
+“Floor Plan” places each table on the POS screen the way your room is laid out.
+
+6
+00:00:31,596 --> 00:00:38,231
+Bookings for the day, by time: the guests, the table and a phone number.
+
+7
+00:00:38,281 --> 00:00:44,546
+Full house? Walk-ins join the waitlist, and you can see who came first.
+
+8
+00:00:44,896 --> 00:00:48,796
+Chapter 2: Taking the order
+Choices and extras asked at the table, not guessed in the kitchen.
+
+9
+00:00:48,996 --> 00:00:54,069
+Tap the guests’ table: here, T4.
+
+10
+00:00:54,119 --> 00:00:58,291
+Type how many guests are seated.
+
+11
+00:00:58,341 --> 00:01:04,365
+A dish with a choice asks for it: normal or spicy.
+
+12
+00:01:04,415 --> 00:01:11,180
+Extras are ticked with their own price: a garlic dip for the wings.
+
+13
+00:01:11,230 --> 00:01:16,383
+Each dish shows its choices and extras on the order.
+
+14
+00:01:16,733 --> 00:01:20,633
+Chapter 3: Clear kitchen tickets
+The kitchen gets exactly what to cook, and for which table.
+
+15
+00:01:20,833 --> 00:01:27,387
+“Send to kitchen” prints the ticket with the table number.
+
+16
+00:01:27,437 --> 00:01:32,220
+Sent items are marked, so nobody sends them twice.
+
+17
+00:01:32,270 --> 00:01:40,146
+A note on a dish: “Well done”. It prints on the ticket, never changes the price.
+
+18
+00:01:40,196 --> 00:01:46,591
+A note for the whole order: one guest has a nut allergy.
+
+19
+00:01:46,641 --> 00:01:51,183
+Courses: starters fire now, the mains wait…
+
+20
+00:01:51,233 --> 00:01:56,887
+…until you press “Fire Mains” when the starters are eaten.
+
+21
+00:01:56,937 --> 00:02:03,202
+Print stations send each dish to its own printer: kitchen, bar or grill.
+
+22
+00:02:03,252 --> 00:02:09,887
+Or show the orders on a kitchen screen, with how long each has waited.
+
+23
+00:02:10,237 --> 00:02:14,137
+Chapter 4: More rounds, moved tables
+The order stays with the table until the bill is paid.
+
+24
+00:02:14,337 --> 00:02:21,502
+Tap a busy table and its order is back, just as it was.
+
+25
+00:02:21,552 --> 00:02:25,724
+Another round of sodas? Add it.
+
+26
+00:02:25,774 --> 00:02:32,539
+Only the new item goes to the kitchen, not the whole order again.
+
+27
+00:02:32,589 --> 00:02:38,983
+Guests want to sit outside? Move the order to a free table.
+
+28
+00:02:39,033 --> 00:02:45,298
+The kitchen gets a “MOVED” ticket, and the old table is free again.
+
+29
+00:02:45,648 --> 00:02:49,548
+Chapter 5: The bill, paid any way
+Print it, split it, and take each part the way the guest pays.
+
+30
+00:02:49,748 --> 00:02:57,413
+“Print bill”: the table checks it before paying. It is not a receipt.
+
+31
+00:02:57,463 --> 00:03:04,098
+Split evenly between the guests, or by item, each paying for what they had.
+
+32
+00:03:04,148 --> 00:03:08,191
+One part each, worked out for you.
+
+33
+00:03:08,241 --> 00:03:13,524
+The first guest pays cash, the second by card.
+
+34
+00:03:13,574 --> 00:03:19,469
+Paid. Both payments are on the receipt, and the table is free.
+
+35
+00:03:19,519 --> 00:03:24,431
+Part M-Pesa, part cash? Type the M-Pesa amount…
+
+36
+00:03:24,481 --> 00:03:30,876
+…and the rest is cash. Both are saved on the one sale.
+
+37
+00:03:31,226 --> 00:03:35,126
+Chapter 6: Takeaway and delivery
+The counter keeps moving while the dining room fills.
+
+38
+00:03:35,326 --> 00:03:42,991
+A takeaway customer steps aside? Hold the order and serve the next one.
+
+39
+00:03:43,041 --> 00:03:48,565
+Every held order waits here, with how long it has waited.
+
+40
+00:03:48,615 --> 00:03:52,465
+Deliveries carry the rider’s name…
+
+41
+00:03:52,515 --> 00:03:59,280
+…and the address and phone number, printed on the ticket and the receipt.
+
+42
+00:03:59,330 --> 00:04:05,224
+Saved as a delivery by Brian, so you know who took what.
+
+43
+00:04:05,574 --> 00:04:15,774
+A dining room that runs itself
+- Your table map, bookings and waitlist
+- Choices, extras and notes on every ticket
+- Courses fired when the table is ready
+- Only new items go to the kitchen
+- Bills split by guest, by item or by way of paying
+- Takeaway held, deliveries tracked to the rider
+
+44
+00:04:16,274 --> 00:04:23,774
+See ZapTill in your business
+WhatsApp or call 0717 675 635 · zaptill.co.ke

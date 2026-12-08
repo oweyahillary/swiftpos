@@ -1,0 +1,198 @@
+1
+00:00:00,300 --> 00:00:05,300
+Cash, M-Pesa and a clean daily close
+Know where every shilling went: at the counter, in the drawer and on your M-Pesa statement.
+
+2
+00:00:05,800 --> 00:00:09,700
+Chapter 1: Every payment, recorded right
+Cash, M-Pesa and card, each counted where it belongs.
+
+3
+00:00:09,900 --> 00:00:17,435
+Cash: tap the note the customer hands you, and ZapTill works out the change.
+
+4
+00:00:17,485 --> 00:00:23,880
+M-Pesa: the code from the customer’s message is saved with the sale.
+
+5
+00:00:23,930 --> 00:00:29,824
+No M-Pesa code, no goods: a simple rule that stops fake messages.
+
+6
+00:00:29,874 --> 00:00:35,157
+Or send the M-Pesa prompt to the customer’s phone…
+
+7
+00:00:35,207 --> 00:00:41,843
+…and the payment shows as received, with its code, when they enter their PIN.
+
+8
+00:00:41,893 --> 00:00:46,806
+Part M-Pesa, part cash? Type the M-Pesa part…
+
+9
+00:00:46,856 --> 00:00:51,639
+…and both payments are saved on the one sale.
+
+10
+00:00:51,689 --> 00:00:57,954
+You choose the ways to pay every POS offers, and add your own.
+
+11
+00:00:58,304 --> 00:01:02,204
+Chapter 2: Money in and out of the drawer
+Banking, change and small expenses, all on record.
+
+12
+00:01:02,404 --> 00:01:10,809
+Taking cash to the bank? Record a cash out, so the drawer still adds up.
+
+13
+00:01:10,859 --> 00:01:15,772
+Every cash in or out needs a reason.
+
+14
+00:01:15,822 --> 00:01:21,476
+A cashier needs a manager’s PIN to take cash out.
+
+15
+00:01:21,526 --> 00:01:28,531
+With a branch server, the manager sees every open drawer and what it should hold.
+
+16
+00:01:28,881 --> 00:01:32,781
+Chapter 3: Close the shift
+The cashier counts, ZapTill compares.
+
+17
+00:01:32,981 --> 00:01:40,887
+End of shift: the orders, the sales by way of paying, and the cash expected.
+
+18
+00:01:40,937 --> 00:01:46,591
+The cashier counts the drawer, float included, and types it.
+
+19
+00:01:46,641 --> 00:01:53,776
+Then the M-Pesa total from the statement, and the card total from the slip.
+
+20
+00:01:53,826 --> 00:01:58,980
+Green means it balances. Over or short, they write why.
+
+21
+00:01:59,030 --> 00:02:05,054
+The Z-report slip prints, and the shift waits for a manager.
+
+22
+00:02:05,404 --> 00:02:09,304
+Chapter 4: A manager checks
+Counted again, by someone else.
+
+23
+00:02:09,504 --> 00:02:16,669
+The manager counts every payment again. The cashier’s figure sits beside each box.
+
+24
+00:02:16,719 --> 00:02:23,113
+KES 50 less than the cashier said? The manager writes the reason.
+
+25
+00:02:23,163 --> 00:02:28,317
+Confirmed by name, with the difference and the reason saved.
+
+26
+00:02:28,367 --> 00:02:34,020
+Closing the day: count first, then see what ZapTill expected.
+
+27
+00:02:34,070 --> 00:02:39,594
+A variance of KES 0. If not, the notes say why.
+
+28
+00:02:39,644 --> 00:02:44,798
+With a branch server, every POS closes its day together.
+
+29
+00:02:45,148 --> 00:02:49,048
+Chapter 5: M-Pesa that matches
+Your statement against your sales, line by line.
+
+30
+00:02:49,248 --> 00:02:57,154
+Payments to your Till number with no sale on them wait here, to be matched.
+
+31
+00:02:57,204 --> 00:03:02,728
+Load your M-Pesa statement: every M-Pesa sale is checked against it.
+
+32
+00:03:02,778 --> 00:03:09,783
+A sale with no money behind it stands out, so you know who to ask.
+
+33
+00:03:10,133 --> 00:03:14,033
+Chapter 6: Customers who pay later
+Sales on account, with a limit and a statement.
+
+34
+00:03:14,233 --> 00:03:22,139
+Each account customer has a limit, what they owe, and what they can still buy.
+
+35
+00:03:22,189 --> 00:03:28,213
+A sale on account waits for a manager to confirm it.
+
+36
+00:03:28,263 --> 00:03:34,898
+The statement: every sale on account and every payment, with the balance after each.
+
+37
+00:03:34,948 --> 00:03:40,472
+They paid part by M-Pesa? Record it, and the balance drops.
+
+38
+00:03:40,822 --> 00:03:44,722
+Chapter 7: The numbers, from anywhere
+Daily, monthly, by cashier: ready for your accountant.
+
+39
+00:03:44,922 --> 00:03:50,606
+Today’s takings at every branch, live on your phone.
+
+40
+00:03:50,656 --> 00:03:56,550
+Cash, M-Pesa and card, ready to check against your drawer and statement.
+
+41
+00:03:56,600 --> 00:04:02,865
+Any shift: what the cashier said, what the manager counted, and the difference.
+
+42
+00:04:02,915 --> 00:04:10,291
+The monthly pack: a line a day, with short days in red and the reason why.
+
+43
+00:04:10,341 --> 00:04:15,865
+Download the whole month as one Excel file for your accountant.
+
+44
+00:04:15,915 --> 00:04:19,957
+And each cashier’s sales, side by side.
+
+45
+00:04:20,307 --> 00:04:30,507
+Every shilling accounted for
+- Cash, M-Pesa and card recorded on every sale
+- Cash out and expenses with a reason, and a PIN
+- Shifts counted by the cashier and again by a manager
+- Your M-Pesa statement checked against your sales
+- Account customers with limits and statements
+- Daily and monthly reports, ready for your accountant
+
+46
+00:04:31,007 --> 00:04:38,507
+See ZapTill in your business
+WhatsApp or call 0717 675 635 · zaptill.co.ke
