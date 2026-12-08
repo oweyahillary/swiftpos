@@ -10,6 +10,8 @@
  *
  * All caller-supplied text is HTML-escaped — product/supplier names are user data.
  */
+import { isNativeApp } from './config';
+import { registerBack } from '../hooks/useBackDismiss';
 
 export interface PrintDocColumn { label: string; align?: 'left' | 'right' }
 export interface PrintDocSpec {
@@ -178,7 +180,11 @@ export function buildDocumentHtml(spec: PrintDocSpec, logo?: string | null, prin
 }
 
 export function printDocument(spec: PrintDocSpec): void {
-  // The window opens NOW, inside the click, so a popup blocker allows it; the logo is filled in a moment later.
+  // The Android app (owner / manager phone): a new window becomes a chromeless full-screen view that traps the person
+  // with no way back (the owner's #3). Show the document in an in-app overlay with a Back arrow instead.
+  if (isNativeApp()) { openInAppDocument(spec); return; }
+
+  // Web / desktop: a print window. It opens NOW, inside the click, so a popup blocker allows it; the logo fills a moment later.
   const win = window.open('', '_blank', 'width=820,height=900');
   if (!win) return; // popup blocked — caller can surface a message
   win.document.open();
@@ -190,4 +196,61 @@ export function printDocument(spec: PrintDocSpec): void {
     // Give the browser a tick to lay out (and the logo to decode) before printing.
     setTimeout(() => { try { win.focus(); win.print(); } catch { /* user can print manually */ } }, 350);
   });
+}
+
+/**
+ * The in-app document view for the Android owner / manager phone: a full-screen overlay with a Back arrow and a Print
+ * button, the document itself in an iframe (its own A4 styles stay isolated). Back — the button, the scrim, or the
+ * hardware back (registered on the shared LIFO stack) — closes it WITHOUT leaving the app. Print asks the system to print
+ * just the document. Plain DOM, so lib/printDocument.ts stays React-free.
+ */
+function openInAppDocument(spec: PrintDocSpec): void {
+  const host = document.createElement('div');
+  host.setAttribute('role', 'dialog');
+  host.setAttribute('aria-label', spec.docType);
+  Object.assign(host.style, {
+    position: 'fixed', inset: '0', zIndex: '2147483600', display: 'flex', flexDirection: 'column', background: '#0b1220',
+  });
+
+  const bar = document.createElement('div');
+  Object.assign(bar.style, {
+    flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+    padding: 'calc(env(safe-area-inset-top) + 10px) 12px 10px', background: '#0d1524',
+    borderBottom: '1px solid #243352', color: '#eaf0f8',
+    font: '700 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+  });
+
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.setAttribute('aria-label', 'Back');
+  back.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>Back</span>';
+  Object.assign(back.style, {
+    display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none',
+    color: '#eaf0f8', font: 'inherit', padding: '8px', cursor: 'pointer',
+  });
+
+  const print = document.createElement('button');
+  print.type = 'button';
+  print.textContent = 'Print';
+  Object.assign(print.style, {
+    background: '#e0352b', border: 'none', color: '#fff', font: 'inherit', fontWeight: '700',
+    padding: '8px 18px', borderRadius: '10px', cursor: 'pointer',
+  });
+
+  bar.append(back, print);
+
+  const frame = document.createElement('iframe');
+  frame.title = spec.docType;
+  Object.assign(frame.style, { flex: '1 1 auto', width: '100%', border: '0', background: '#fff' });
+
+  host.append(bar, frame);
+  document.body.appendChild(host);
+
+  let unregister: () => void = () => {};
+  const close = () => { unregister(); host.remove(); };
+  unregister = registerBack(close);   // hardware back closes it first (shared LIFO stack)
+  back.addEventListener('click', close);
+  print.addEventListener('click', () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { /* the viewer can print from the WebView menu */ } });
+
+  void brandLogo().then((logo) => { frame.srcdoc = buildDocumentHtml(spec, logo); });
 }
