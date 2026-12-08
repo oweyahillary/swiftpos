@@ -43,7 +43,11 @@ const ENDPOINT = ''; // TODO(server): e.g. https://app.zaptill.co.ke/api/public/
 <script>
   import { checkDemoRequest, kenyanPhone, type DemoRequest } from '../lib/demoForm';
 
-  for (const form of document.querySelectorAll<HTMLFormElement>('[data-demo-form]')) {
+  // The site swaps pages without a reload (Astro view transitions), so this runs on every page arrival
+  // (astro:page-load), and each form is wired once.
+  function initForm(form: HTMLFormElement) {
+    if (form.dataset.formInit) return;
+    form.dataset.formInit = '1';
     const openedAt = Date.now();
     const msg = form.querySelector<HTMLElement>('[data-msg]')!;
     form.addEventListener('submit', async (ev) => {
@@ -74,6 +78,9 @@ const ENDPOINT = ''; // TODO(server): e.g. https://app.zaptill.co.ke/api/public/
       }
     });
   }
+  function initAll() { document.querySelectorAll<HTMLFormElement>('[data-demo-form]').forEach(initForm); }
+  document.addEventListener('astro:page-load', initAll);
+  initAll();
 </script>
 
 <style>

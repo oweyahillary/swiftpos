@@ -63,19 +63,27 @@ const labels: Record<Kind, string> = {
 <script>
   // Feed each printing slip out of its printer once it is a third in view. Without IntersectionObserver, or with
   // reduced motion, nothing is armed and the receipt simply shows, finished.
-  const slips = document.querySelectorAll<HTMLElement>('[data-print]:not(.is-armed)');
-  if (slips.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const io = new IntersectionObserver((entries) => {
+  // The site swaps pages without a reload (Astro view transitions), so this runs on every page arrival
+  // (astro:page-load); a slip already armed is skipped, and the watcher of the page being left is disconnected.
+  let io: IntersectionObserver | null = null;
+  document.addEventListener('astro:before-swap', () => { io?.disconnect(); io = null; });
+
+  function armSlips() {
+    const slips = document.querySelectorAll<HTMLElement>('[data-print]:not(.is-armed)');
+    if (!slips.length || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const watch = (io ??= new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
-        io.unobserve(e.target);
+        watch.unobserve(e.target);
         const el = e.target as HTMLElement;
         el.querySelector('.slip')?.addEventListener('animationend', () => el.classList.add('is-done'), { once: true });
         el.classList.add('is-printing');
       }
-    }, { threshold: 0.35 });
-    slips.forEach((el) => { el.classList.add('is-armed'); io.observe(el); });
+    }, { threshold: 0.35 }));
+    slips.forEach((el) => { el.classList.add('is-armed'); watch.observe(el); });
   }
+  document.addEventListener('astro:page-load', armSlips);
+  armSlips();
 </script>
 
 <style>

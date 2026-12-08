@@ -42,8 +42,9 @@ const posterSrcset = existsSync(`public${posterSmall}`) ? `${posterSmall} 800w, 
 </figure>
 
 <script is:inline>
+  // The site swaps pages without a reload (Astro view transitions): every video on the page arrived at is set up, each
+  // once (data-pv-init), on astro:page-load; the listener itself is added once per visit.
   (function () {
-    if (window.__pvReady) return; window.__pvReady = true;
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var save = navigator.connection && navigator.connection.saveData;
     function attach(v) {
@@ -52,6 +53,7 @@ const posterSrcset = existsSync(`public${posterSmall}`) ? `${posterSmall} 800w, 
       v.preload = 'metadata'; v.load();
     }
     function setup(fig) {
+      if (fig.dataset.pvInit) return; fig.dataset.pvInit = '1';
       var v = fig.querySelector('video'), play = fig.querySelector('[data-pv-play]'), tog = fig.querySelector('[data-pv-toggle]');
       var paused = false;
       function start() { attach(v); var p = v.play(); if (p && p.catch) p.catch(function () { play.hidden = false; }); }
@@ -66,6 +68,7 @@ const posterSrcset = existsSync(`public${posterSmall}`) ? `${posterSmall} 800w, 
       }, { threshold: 0.35 }).observe(fig);
     }
     function init() { document.querySelectorAll('[data-pv]').forEach(setup); }
+    if (!window.__pvListening) { window.__pvListening = true; document.addEventListener('astro:page-load', init); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   })();
 </script>

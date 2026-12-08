@@ -107,9 +107,12 @@ const json = JSON.stringify(data).replace(/</g, '\\u003c');
 <script>
   type Step = { img: string; say: string; log: string[]; scan: string | null; tap: { x: number; y: number } | null };
   type Trade = { id: string; label: string; business: string; mark: string; slip: string; slipAlt: string; slipTitle: string; steps: Step[] };
-  const root = document.querySelector<HTMLElement>('[data-try]');
-  const dataEl = document.getElementById('try-data');
-  if (root && dataEl) {
+  // The site swaps pages without a reload (Astro view transitions), so the demo is wired on every page arrival
+  // (astro:page-load), once per demo; arriving at /try a second time gets a working demo again.
+  function initTry(root: HTMLElement) {
+    const dataEl = document.getElementById('try-data');
+    if (root.dataset.tryInit || !dataEl) return;
+    root.dataset.tryInit = '1';
     const trades: Trade[] = JSON.parse(dataEl.textContent || '[]');
     const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
     const img = $<HTMLImageElement>('[data-img]'), hot = $<HTMLButtonElement>('[data-hot]'), say = $('[data-say]'), count = $('[data-count]');
@@ -178,6 +181,9 @@ const json = JSON.stringify(data).replace(/</g, '\\u003c');
     });
     root.classList.add('try--on');
   }
+  function initAll() { document.querySelectorAll<HTMLElement>('[data-try]').forEach(initTry); }
+  document.addEventListener('astro:page-load', initAll);
+  initAll();
 </script>
 
 <style>
