@@ -175,18 +175,10 @@ const TABLES = {
   ],
 };
 
-// Lessons kept off the website (not uploaded, not listed) until they are filmed again; empty this when they are done.
-// 2026-12-07: the spreadsheet lessons gain a look inside the file; the minimart web lessons below lose the word "till"
-// from the demo data and captions (Office & POS Supplies, receipt rolls, "every POS", "Runs the counters").
-const HELD = {
-  'desktop/hotels': ['menu-4-import'],
-  'desktop/minimarts': ['products-3-import'],
-  'web/hotels': ['catalogue-11-upload'],
-  'web/minimarts': ['catalogue-11-upload', 'settings-9-scanner', 'staff-3-new-role',
-    'stock-1-levels', 'stock-2-restock', 'stock-3-correct', 'stock-4-threshold', 'stock-5-history', 'stock-6-supplier', 'stock-7-bill',
-    'stock-8-pay', 'stock-9-po', 'stock-10-receive', 'stock-11-transfer', 'stock-12-receive-transfer', 'stock-13-ask', 'stock-14-answer',
-    'stock-15-count', 'stock-16-post-count', 'stock-17-wastage', 'stock-18-expiry', 'stock-19-batch'],
-};
+// Lessons kept off the website (not uploaded, not listed) until they are filmed again: { '<library key>': ['<lesson id>', …] }.
+// Empty: every lesson is filmed as it stands (the last ones, the spreadsheet lessons and the minimart web stock lessons,
+// were filmed again on 2026-12-07).
+const HELD = {};
 
 // The libraries, in the order the website lists them. lessons: the folder under ./lessons; site: the URL words.
 const LIBRARIES = [

@@ -16,7 +16,7 @@ echo "== $LIB: $(echo $IDS | wc -w) of $(echo $ALL | wc -w) lessons"
 [ -z "$NOCAP" ] && for id in $IDS; do node capture.cjs $id; done
 for id in $IDS; do node render.cjs $id 2>&1 | tail -1; done
 if [ -z "$TAKE" ]; then
-  node make-guide.cjs | tail -2
+  node make-guide.cjs --env | tail -2
   node ../../../../docs/tools/manual-builder/build.mjs ../../../../docs/training/$LIB/TRAINING-VIDEOS.md | tail -2
 fi
 echo "== $LIB done"

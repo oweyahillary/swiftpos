@@ -16,10 +16,10 @@ const DOCS = join(ROOT, '..', '..', 'docs', 'training');
 const OUT = join(ROOT, 'public', 'learn');
 mkdirSync(OUT, { recursive: true });
 
-// [card, video (the newest render first), the second to take the frame at]
+// [card, video (its place in the catalogue, apps/website/tools/training/catalogue.cjs), the second to take the frame at]
 const CARDS = [
-  ['web-restaurants', ['web/hotels/videos/02 Overview/01 Read the Cockpit.mp4', 'web/hotels/videos/start-2-cockpit.mp4'], 15],
-  ['web-minimarts', ['web/minimarts/videos/02 Overview/01 Read the Cockpit.mp4', 'web/minimarts/videos/start-2-cockpit.mp4'], 15],
+  ['web-restaurants', ['web/hotels/videos/02 Overview/01 Read the Cockpit.mp4'], 15],
+  ['web-minimarts', ['web/minimarts/videos/02 Overview/01 Read the Cockpit.mp4'], 15],
 ];
 for (const [name, candidates, at] of CARDS) {
   const src = candidates.map((c) => join(DOCS, c)).find(existsSync);

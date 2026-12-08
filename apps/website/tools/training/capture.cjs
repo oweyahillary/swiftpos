@@ -9,11 +9,14 @@
 //   { say, at?(p) -> Locator, act?: 'tap'|'type'|'show' (default tap when at is given, else show), value?, then?(p), hold?,
 //     part?: [top, bottom] (fractions of the target's height: the spotlight on one section of it) }.
 // A segment starts a fresh till with its own scenario (mock.js), so a lesson can move from one state to another
-// (a shift open, then closed and awaiting the manager).
+// (a shift open, then closed and awaiting the manager). A segment with { sheet: <file> } shows that spreadsheet instead, as
+// it looks open in a spreadsheet program (spreadsheet.cjs): an import lesson walks through the file's columns before it
+// uploads it.
 const { chromium } = require('playwright-core');
 const path = require('path'); const fs = require('fs');
 const openTill = require('../till-shots/open.cjs');
 const openWeb = require('../web-shots/open-web.cjs');
+const { openSheet } = require('./spreadsheet.cjs');
 const exe = process.env.CHROME || path.join(process.env.LOCALAPPDATA, 'ms-playwright', 'chromium-1248', 'chrome-win64', 'chrome.exe');
 const { BIZ, B, SURFACE, KEY } = require('./biz.cjs');
 const OUT = process.env.OUT && path.join(path.resolve(process.env.OUT), KEY); if (!OUT) { console.error('OUT=<dir> needed'); process.exit(1); }
@@ -24,7 +27,8 @@ async function record(b, lesson) {
   for (const seg of lesson.segments) {
     // SURFACE=web: the web app at seg.path (default the dashboard), signed in unless seg.signedIn === false.
     const unknown = new Set();
-    const p = SURFACE === 'web'
+    const p = seg.sheet ? await openSheet(b, seg.sheet, { dpr: 2 })
+      : SURFACE === 'web'
       ? await openWeb(b, { biz: BIZ, path: seg.path || '/dashboard', signedIn: seg.signedIn !== false, scenario: seg.scenario || {}, dpr: 2, errors, unknown })
       : await openTill(b, { scenario: seg.scenario || {}, extra: seg.extra ?? B.extra, at: seg.at || null, dpr: 2, errors });   // seg.at: the till's clock, fixed
     if (seg.setup) await seg.setup(p);
@@ -52,7 +56,7 @@ async function record(b, lesson) {
       if (s.then) await s.then(p);
     }
     if (unknown.size) errors.push('no demo route: ' + [...unknown].join(', '));
-    await (SURFACE === 'web' ? p.context().close() : p.close());
+    await (seg.sheet || SURFACE === 'web' ? p.context().close() : p.close());
   }
   const { segments, ...meta } = lesson;
   fs.writeFileSync(path.join(dir, 'lesson.json'), JSON.stringify({ ...meta, steps }, null, 1));
