@@ -25,7 +25,7 @@
  */
 
 import { useState, useCallback } from 'react';
-import { useBackDismiss } from '../hooks/useBackDismiss';
+import Sheet from './Sheet';
 
 export type ConfirmIntent = 'destructive' | 'warning' | 'neutral';
 
@@ -74,9 +74,6 @@ interface Props {
 export default function ConfirmModal({ state, onClose }: Props) {
   const [busy, setBusy] = useState(false);
 
-  // Android hardware back cancels the dialog (same as the Cancel button / backdrop tap). Inert on web/desktop.
-  useBackDismiss(onClose, !!state);
-
   if (!state) return null;
 
   const intent       = state.intent       ?? 'neutral';
@@ -94,14 +91,8 @@ export default function ConfirmModal({ state, onClose }: Props) {
   }
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-[9999] p-4 animate-fade-in"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-title"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className={`bg-gray-900 border ${BORDER[intent]} rounded-2xl w-full max-w-sm shadow-2xl p-6 space-y-4 animate-pop-in`}>
+    <Sheet onClose={onClose} maxWidth="sm" z="z-[9999]" backdropClose labelledBy="confirm-title"
+      panelClassName={`bg-gray-900 border ${BORDER[intent]} shadow-2xl p-6 space-y-4`}>
 
         {/* Icon + title */}
         <div className="flex items-start gap-4">
@@ -138,8 +129,7 @@ export default function ConfirmModal({ state, onClose }: Props) {
             {busy ? 'Working…' : confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 

@@ -13,7 +13,7 @@ import BulkImageUpload from './BulkImageUpload';
 import BulkPriceEditor from './BulkPriceEditor';
 import RecipeDrawer from './RecipeDrawer';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
-import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the open modal, not the page
+import Sheet from '../../components/Sheet';   // bottom sheet on the phone, centred card on web/desktop
 import { ProductTableSkeleton } from '../pos/cashier/POSSkeletons';
 import { cleanShowDays, showDaysLabel, DAY_SHORT } from '@zaptill/core/productDays';
 import { DESK, useRowMore, ViewMore, MoreRow } from '../../components/RowMore';   // A464
@@ -97,10 +97,6 @@ export default function ProductsPage() {
   const [showGenerate, setShowGenerate] = useState(false);   // A571
   const [genBusy, setGenBusy] = useState(false);
   const navigate = useNavigate();
-
-  // Android hardware back closes the open product modal (same as its Cancel), rather than navigating the dashboard away.
-  // Inert on web/desktop. The Variants and Recipe drawers wire their own back inside their components.
-  useBackDismiss(() => setShowModal(false), showModal);
 
   const openBulkCost = () => {
     const seed: Record<string, string> = {};
@@ -666,8 +662,7 @@ export default function ProductsPage() {
 
       {/* Product Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4">
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
+        <Sheet onClose={() => setShowModal(false)} maxWidth="md" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
             <h2 className="text-white font-semibold text-lg">{editing ? `Edit ${lower('product')}` : `New ${lower('product')}`}</h2>
 
             {/* Image upload */}
@@ -954,8 +949,7 @@ export default function ProductsPage() {
                 {uploading ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
               </button>
             </div>
-          </div>
-        </div>
+        </Sheet>
       )}
       {flash && (
         <div className="fixed bottom-6 left-4 sm:left-auto right-6 z-50 bg-gray-800 border border-gray-700 text-sm text-white px-4 py-2 rounded-lg shadow-lg">

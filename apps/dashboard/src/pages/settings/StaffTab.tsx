@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
-import { useBackDismiss } from '../../hooks/useBackDismiss';
+import Sheet from '../../components/Sheet';
 import { useBranch } from '../../context/BranchContext';
 import { useBusiness } from '../../context/BusinessContext';   // A573
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
@@ -466,8 +466,6 @@ export function isPartnerAccess(w: { status?: string } | null | undefined): bool
 // A562: one column of plain steps — name and role, email, PIN, (approval PIN when switched on), branches, hourly rate,
 // permissions, web dashboard access.
 function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin, rights, web, onWebGive, onWebRevoke, partnerOption = false, onRefresh, invites: invitesProp = false, ownerView = false, onClose, onSaved }: ModalProps) {
-  // Android hardware back closes the card (like Cancel). Mounted only while open, so active is always true here. Inert on web/desktop.
-  useBackDismiss(onClose, true);
   // A595: staff.pay without staff.edit — the card opens to set the pay rate only.
   const payOnly = !!editing && !rights.edit && rights.pay;
   // A595: the cloud masked their e-mail and phone (no staff.contacts) — shown as sent, read-only, never sent back.
@@ -636,8 +634,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-2xl p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+    <Sheet onClose={onClose} maxWidth="2xl" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-700 p-6 space-y-5">
         <h2 className="text-white font-semibold text-lg">{editing ? 'Edit Staff Member' : 'Add Staff Member'}</h2>
 
         {/* A608: no choice between a PIN sign-in and an e-mail invite any more — the role decides what the card asks (lib/staffSignIn.ts). */}
@@ -907,7 +904,6 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
             {loading ? 'Saving…' : editing ? 'Save Changes' : isPartner ? 'Add Partner' : sendsInvite ? 'Add and send invite' : 'Add Staff'}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

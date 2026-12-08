@@ -4,7 +4,8 @@ import type { Product, VariantGroup, VariantOption, ModifierGroup } from '../../
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
-import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the topmost overlay
+import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the drawer
+import Sheet from '../../components/Sheet';   // sub-modals as bottom sheets on the phone
 
 interface Props {
   product: Product;
@@ -250,7 +251,6 @@ function AddGroupModal({
   onSave: (state: AddGroupState) => Promise<void>;
   onClose: () => void;
 }) {
-  useBackDismiss(onClose, true);   // back closes this sub-modal first (it sits above the drawer on the LIFO stack)
   const [form, setForm] = useState<AddGroupState>(EMPTY_GROUP);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -280,8 +280,7 @@ function AddGroupModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md space-y-4 max-h-[85vh] overflow-y-auto">
+    <Sheet onClose={onClose} maxWidth="md" z="z-[60]" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
         <h3 className="text-white font-semibold">
           New {mode === 'variant' ? 'variant' : 'modifier'} group
         </h3>
@@ -386,8 +385,7 @@ function AddGroupModal({
             {saving ? 'Saving…' : 'Save group'}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -407,7 +405,6 @@ function EditOptionModal({
   onSave: (patch: { name: string; price_adjustment: number } & ReturnType<typeof stockPayload>) => Promise<void>;
   onClose: () => void;
 }) {
-  useBackDismiss(onClose, true);   // back closes this sub-modal first (above the drawer on the LIFO stack)
   const [name, setName] = useState(option.name);
   const [price, setPrice] = useState(String(option.price_adjustment ?? 0));
   const [stock, setStock] = useState<StockForm>(stockFormFromOption(option));
@@ -426,8 +423,7 @@ function EditOptionModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md space-y-4 max-h-[85vh] overflow-y-auto">
+    <Sheet onClose={onClose} maxWidth="md" z="z-[60]" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
         <h3 className="text-white font-semibold">Edit option</h3>
 
         <div className="flex gap-2 items-start">
@@ -464,8 +460,7 @@ function EditOptionModal({
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
