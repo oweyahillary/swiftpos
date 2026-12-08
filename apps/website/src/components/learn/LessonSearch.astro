@@ -33,7 +33,11 @@ const id = `learn-q${scope ? '-' + scope.replace(/\W+/g, '-') : ''}`;
     return out + esc(text.slice(at));
   };
 
-  for (const box of document.querySelectorAll<HTMLElement>('[data-learn-search]')) {
+  // The site swaps pages without a reload (Astro view transitions), so each search box is wired on every page arrival
+  // (astro:page-load), once per box. The lesson index is fetched once per visit and shared.
+  function initSearch(box: HTMLElement) {
+    if (box.dataset.searchInit) return;
+    box.dataset.searchInit = '1';
     box.hidden = false;
     const input = box.querySelector('input') as HTMLInputElement;
     const status = box.querySelector('.learn-search__status') as HTMLElement;
@@ -85,4 +89,7 @@ const id = `learn-q${scope ? '-' + scope.replace(/\W+/g, '-') : ''}`;
       if (ev.key === 'ArrowUp') { ev.preventDefault(); (links[i - 1] || input).focus(); }
     });
   }
+  function initAll() { document.querySelectorAll<HTMLElement>('[data-learn-search]').forEach(initSearch); }
+  document.addEventListener('astro:page-load', initAll);
+  initAll();
 </script>

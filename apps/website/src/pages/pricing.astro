@@ -115,7 +115,10 @@ const setupItems = [
     restaurant: 'Restaurant or café', bar: 'Bar or lounge', 'quick-service': 'Quick service or takeaway',
   };
   const clamp = (v: FormDataEntryValue | null, min: number) => Math.max(min, Math.min(99, parseInt(String(v ?? '')) || min));
-  for (const form of document.querySelectorAll<HTMLFormElement>('[data-quote]')) {
+  // Runs on every page arrival (astro:page-load: the site swaps pages without a reload); each form is wired once.
+  function initQuote(form: HTMLFormElement) {
+    if (form.dataset.quoteInit) return;
+    form.dataset.quoteInit = '1';
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const f = new FormData(form);
@@ -127,6 +130,9 @@ const setupItems = [
       window.open(waLink(msg), '_blank', 'noopener');
     });
   }
+  function initAll() { document.querySelectorAll<HTMLFormElement>('[data-quote]').forEach(initQuote); }
+  document.addEventListener('astro:page-load', initAll);
+  initAll();
 </script>
 
 <style>

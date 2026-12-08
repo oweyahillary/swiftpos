@@ -62,8 +62,10 @@ const r = leak(d, PRICES.monthly);
   import { leak } from '../lib/leak';
   import { kes } from '../lib/site';
 
-  const form = document.querySelector<HTMLFormElement>('[data-leak-form]');
-  if (form) {
+  // Runs on every page arrival (astro:page-load: the site swaps pages without a reload); each form is wired once.
+  function initLeak(form: HTMLFormElement) {
+    if (form.dataset.leakInit) return;
+    form.dataset.leakInit = '1';
     const price = Number(form.dataset.price) || 0;
     const out = (key: string) => document.querySelector<HTMLElement>(`[data-out="${key}"]`);
 
@@ -92,6 +94,9 @@ const r = leak(d, PRICES.monthly);
     form.addEventListener('submit', (e) => e.preventDefault());
     update();
   }
+  function initAll() { document.querySelectorAll<HTMLFormElement>('[data-leak-form]').forEach(initLeak); }
+  document.addEventListener('astro:page-load', initAll);
+  initAll();
 </script>
 
 <style>
