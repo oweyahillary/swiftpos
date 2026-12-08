@@ -2,131 +2,131 @@
 
 Short videos that show, step by step, every part of the ZapTill web app for a hotel, restaurant or café: the owner’s dashboard (sales, menu, stock, money, customers and settings, for every branch) and the web POS, both in a web browser. Every screen is the real ZapTill web app, on demo data (Mama Lishe Grill, a demo restaurant with two branches). The subtitles explain each step; there is no voice, only quiet background music.
 
-> Each video has a matching `.srt` subtitle file with the same words, for players and apps that show captions. The words of every video are also written out below.
+> The videos are in `videos/`, in one folder for each part of the app, in the order you meet them. Each video has a matching `.srt` subtitle file with the same words, for players and apps that show captions. The words of every video are also written out below.
 
 ## The lessons
 
-| Series | # | Lesson | Length | Video file |
-| --- | --- | --- | --- | --- |
-| Getting started | 1 | Sign in to the dashboard | 0:51 | `videos/start-1-sign-in.mp4` |
-| Getting started | 2 | Read the Cockpit | 1:11 | `videos/start-2-cockpit.mp4` |
-| Getting started | 3 | Find your way around | 1:12 | `videos/start-3-sidebar.mp4` |
-| Getting started | 4 | Switch branch | 0:47 | `videos/start-4-branch.mp4` |
-| Getting started | 5 | Search the dashboard | 0:40 | `videos/start-5-search.mp4` |
-| Getting started | 6 | Light or dark screen | 0:36 | `videos/start-6-light-dark.mp4` |
-| Getting started | 7 | Get help | 0:59 | `videos/start-7-help.mp4` |
-| Web POS | 1 | Open the POS and start a shift | 1:15 | `videos/pos-1-open-shift.mp4` |
-| Web POS | 2 | Sell to a table (dine in) | 1:19 | `videos/pos-2-dine-in.mp4` |
-| Web POS | 3 | Takeaway with a choice and a note | 1:17 | `videos/pos-3-takeaway.mp4` |
-| Web POS | 4 | Send to the kitchen, charge later | 1:17 | `videos/pos-4-kitchen.mp4` |
-| Web POS | 5 | Take M-Pesa with a prompt | 1:06 | `videos/pos-5-mpesa.mp4` |
-| Web POS | 6 | Split a payment: cash and M-Pesa | 1:13 | `videos/pos-6-split.mp4` |
-| Web POS | 7 | Add the customer and a discount | 1:10 | `videos/pos-7-customer-discount.mp4` |
-| Web POS | 8 | Find a sale in the order history | 1:11 | `videos/pos-8-history.mp4` |
-| Web POS | 9 | Take cash out of the drawer | 1:01 | `videos/pos-9-cash-out.mp4` |
-| Web POS | 10 | Pay an expense from the drawer | 0:58 | `videos/pos-10-expense.mp4` |
-| Web POS | 11 | Close your shift | 0:59 | `videos/pos-11-close-shift.mp4` |
-| Web POS | 12 | Confirm the shift and print the Z report | 1:14 | `videos/pos-12-confirm-z.mp4` |
-| Menu | 1 | Add a menu | 1:09 | `videos/catalogue-1-menus.mp4` |
-| Menu | 2 | Set a menu’s hours | 1:06 | `videos/catalogue-2-menu-hours.mp4` |
-| Menu | 3 | Add a menu section | 1:06 | `videos/catalogue-3-sections.mp4` |
-| Menu | 4 | Add a menu item | 1:14 | `videos/catalogue-4-add-item.mp4` |
-| Menu | 5 | Change a price | 0:45 | `videos/catalogue-5-price.mp4` |
-| Menu | 6 | Change many prices at once | 0:58 | `videos/catalogue-6-bulk-price.mp4` |
-| Menu | 7 | Add a photo | 1:01 | `videos/catalogue-7-photo.mp4` |
-| Menu | 8 | Choices and extras | 1:08 | `videos/catalogue-8-extras.mp4` |
-| Menu | 9 | Add a size or a choice | 1:06 | `videos/catalogue-9-sizes.mp4` |
-| Menu | 10 | Choose the branches that sell an item | 1:04 | `videos/catalogue-10-branches.mp4` |
-| Menu | 11 | Add items from a spreadsheet | 1:05 | `videos/catalogue-11-upload.mp4` |
-| Offers and discounts | 1 | Create a discount | 1:10 | `videos/offers-1-discount.mp4` |
-| Offers and discounts | 2 | Make a promo code | 1:11 | `videos/offers-2-promo-code.mp4` |
-| Offers and discounts | 3 | Create an offer | 1:19 | `videos/offers-3-offer.mp4` |
-| Offers and discounts | 4 | Build a set meal | 1:16 | `videos/offers-4-set-meal.mp4` |
-| Stock | 1 | Check stock levels | 1:05 | `videos/stock-1-levels.mp4` |
-| Stock | 2 | Add a delivery to stock | 0:57 | `videos/stock-2-restock.mp4` |
-| Stock | 3 | Correct a stock figure | 0:57 | `videos/stock-3-correct.mp4` |
-| Stock | 4 | Set a low-stock level | 0:49 | `videos/stock-4-threshold.mp4` |
-| Stock | 5 | See an item’s stock history | 0:50 | `videos/stock-5-history.mp4` |
-| Stock | 6 | See your ingredients | 0:56 | `videos/stock-6-ingredients.mp4` |
-| Stock | 7 | Add an ingredient | 0:56 | `videos/stock-7-add-ingredient.mp4` |
-| Stock | 8 | Add or remove ingredient stock | 0:54 | `videos/stock-8-adjust-ingredient.mp4` |
-| Stock | 9 | Add a supplier | 0:54 | `videos/stock-9-supplier.mp4` |
-| Stock | 10 | Bill a supplier’s delivery | 0:58 | `videos/stock-10-bill.mp4` |
-| Stock | 11 | Pay a supplier | 1:03 | `videos/stock-11-pay.mp4` |
-| Stock | 12 | Create a purchase order | 1:04 | `videos/stock-12-po.mp4` |
-| Stock | 13 | Receive a delivery | 1:04 | `videos/stock-13-receive.mp4` |
-| Stock | 14 | Send stock to another branch | 0:56 | `videos/stock-14-transfer.mp4` |
-| Stock | 15 | Receive a transfer | 0:47 | `videos/stock-15-receive-transfer.mp4` |
-| Stock | 16 | Ask another branch for stock | 0:54 | `videos/stock-16-ask.mp4` |
-| Stock | 17 | Answer a branch’s request | 0:56 | `videos/stock-17-answer.mp4` |
-| Stock | 18 | Count your stock | 1:02 | `videos/stock-18-count.mp4` |
-| Stock | 19 | Review and post a count | 0:54 | `videos/stock-19-post-count.mp4` |
-| Stock | 20 | Record wastage | 0:57 | `videos/stock-20-wastage.mp4` |
-| Stock | 21 | Write off expired stock | 0:47 | `videos/stock-21-expiry.mp4` |
-| Stock | 22 | Add a batch with its expiry date | 0:53 | `videos/stock-22-batch.mp4` |
-| Sales and money | 1 | Find an order | 1:01 | `videos/money-1-orders.mp4` |
-| Sales and money | 2 | Refund an order | 0:53 | `videos/money-2-refund.mp4` |
-| Sales and money | 3 | Void an order | 0:58 | `videos/money-3-void.mp4` |
-| Sales and money | 4 | Record an expense | 1:07 | `videos/money-4-expenses.mp4` |
-| Sales and money | 5 | Approve changes from a POS | 1:03 | `videos/money-5-approvals.mp4` |
-| Reports | 1 | Read Analytics | 1:30 | `videos/reports-1-analytics.mp4` |
-| Reports | 2 | Dig into Analytics | 1:09 | `videos/reports-2-analytics-areas.mp4` |
-| Reports | 3 | Check the Watch list | 1:00 | `videos/reports-3-watch-list.mp4` |
-| Reports | 4 | The daily sales report | 1:16 | `videos/reports-4-dsr.mp4` |
-| Reports | 5 | The monthly pack | 1:03 | `videos/reports-5-monthly-pack.mp4` |
-| Reports | 6 | See what sells | 0:55 | `videos/reports-6-item-mix.mp4` |
-| Reports | 7 | The menu matrix | 0:53 | `videos/reports-7-menu-matrix.mp4` |
-| Reports | 8 | Food cost | 0:53 | `videos/reports-8-food-cost.mp4` |
-| Reports | 9 | Voids and refunds | 0:50 | `videos/reports-9-voids-refunds.mp4` |
-| Reports | 10 | Check M-Pesa | 1:22 | `videos/reports-10-mpesa.mp4` |
-| Reports | 11 | The tax report | 0:39 | `videos/reports-11-tax.mp4` |
-| Reports | 12 | Staff performance | 0:48 | `videos/reports-12-staff.mp4` |
-| Reports | 13 | Stock movement and exports | 0:47 | `videos/reports-13-stock-exports.mp4` |
-| Reports | 14 | Shift reports | 1:08 | `videos/reports-14-shift-reports.mp4` |
-| Reports | 15 | Table turnover | 0:50 | `videos/reports-15-table-turnover.mp4` |
-| Reports | 16 | Open drawers and confirming shifts | 1:09 | `videos/reports-16-open-drawers.mp4` |
-| Reports | 17 | POS and trading days | 1:02 | `videos/reports-17-pos-days.mp4` |
-| Customers | 1 | Your customers | 1:08 | `videos/customers-1-list.mp4` |
-| Customers | 2 | Add a customer | 1:05 | `videos/customers-2-new.mp4` |
-| Customers | 3 | Credit accounts | 0:56 | `videos/customers-3-credit.mp4` |
-| Customers | 4 | Give a customer credit | 0:47 | `videos/customers-4-give-credit.mp4` |
-| Customers | 5 | Record a repayment | 0:55 | `videos/customers-5-repayment.mp4` |
-| Customers | 6 | Confirm a sale on account | 0:46 | `videos/customers-6-confirm.mp4` |
-| Customers | 7 | Book a table | 1:11 | `videos/customers-7-reservation.mp4` |
-| Customers | 8 | The waitlist | 1:02 | `videos/customers-8-waitlist.mp4` |
-| Staff and access | 1 | Add a staff member | 1:19 | `videos/staff-1-add.mp4` |
-| Staff and access | 2 | Change what a role may do | 0:56 | `videos/staff-2-roles.mp4` |
-| Staff and access | 3 | Make a new role | 1:02 | `videos/staff-3-new-role.mp4` |
-| Staff and access | 4 | Your sign-in and email alerts | 1:06 | `videos/staff-4-sign-in.mp4` |
-| Staff and access | 5 | Attendance | 1:03 | `videos/staff-5-attendance.mp4` |
-| Staff and access | 6 | Fix a missed punch-out | 1:02 | `videos/staff-6-fix-punch.mp4` |
-| Devices and printers | 1 | Your points of sale | 0:60 | `videos/devices-1-terminals.mp4` |
-| Devices and printers | 2 | Approve a new device | 0:57 | `videos/devices-2-approve.mp4` |
-| Devices and printers | 3 | Set up a receipt printer | 1:12 | `videos/devices-3-printers.mp4` |
-| Devices and printers | 4 | Print stations | 0:60 | `videos/devices-4-stations.mp4` |
-| Devices and printers | 5 | Set up a kitchen display | 1:16 | `videos/devices-5-kds.mp4` |
-| Business settings | 1 | Your business details | 1:15 | `videos/settings-1-profile.mp4` |
-| Business settings | 2 | Your logo and colours | 0:59 | `videos/settings-2-branding.mp4` |
-| Business settings | 3 | Your branches | 1:12 | `videos/settings-3-branches.mp4` |
-| Business settings | 4 | Ways to pay | 1:04 | `videos/settings-4-payments.mp4` |
-| Business settings | 5 | Voids and refunds | 0:56 | `videos/settings-5-voids.mp4` |
-| Business settings | 6 | POS options | 0:58 | `videos/settings-6-pos-options.mp4` |
-| Business settings | 7 | Loss prevention | 0:55 | `videos/settings-7-loss.mp4` |
-| Business settings | 8 | Who approves credit sales | 0:55 | `videos/settings-8-credit.mp4` |
-| Business settings | 9 | Tables | 1:00 | `videos/settings-9-tables.mp4` |
-| Business settings | 10 | M-Pesa payments | 1:11 | `videos/settings-10-mpesa.mp4` |
-| Business settings | 11 | KRA eTIMS | 0:57 | `videos/settings-11-kra.mp4` |
-| Business settings | 12 | Webhooks | 0:47 | `videos/settings-12-webhooks.mp4` |
+| Where in the app | # | Lesson | Length |
+| --- | --- | --- | --- |
+| Getting started | 1 | Sign in to the dashboard | 0:51 |
+| Getting started | 2 | Find your way around | 1:12 |
+| Getting started | 3 | Switch branch | 0:47 |
+| Getting started | 4 | Search the dashboard | 0:40 |
+| Getting started | 5 | Light or dark screen | 0:36 |
+| Getting started | 6 | Get help | 0:59 |
+| Overview | 1 | Read the Cockpit | 1:11 |
+| Analytics | 1 | Read Analytics | 1:30 |
+| Analytics | 2 | Dig into Analytics | 1:09 |
+| Watch list | 1 | Check the Watch list | 1:00 |
+| Attendance | 1 | Attendance | 1:03 |
+| Attendance | 2 | Fix a missed punch-out | 1:02 |
+| Web POS › Your shift | 1 | Open the POS and start a shift | 1:15 |
+| Web POS › Your shift | 2 | Close your shift | 0:59 |
+| Web POS › Your shift | 3 | Confirm the shift and print the Z report | 1:14 |
+| Web POS › Selling | 4 | Sell to a table (dine in) | 1:19 |
+| Web POS › Selling | 5 | Takeaway with a choice and a note | 1:17 |
+| Web POS › Selling | 6 | Send to the kitchen, charge later | 1:17 |
+| Web POS › Selling | 7 | Add the customer and a discount | 1:10 |
+| Web POS › Payments | 8 | Take M-Pesa with a prompt | 1:06 |
+| Web POS › Payments | 9 | Split a payment: cash and M-Pesa | 1:13 |
+| Web POS › Order history | 10 | Find a sale in the order history | 1:11 |
+| Web POS › Cash in the drawer | 11 | Take cash out of the drawer | 1:01 |
+| Web POS › Cash in the drawer | 12 | Pay an expense from the drawer | 0:58 |
+| Approvals | 1 | Approve changes from a POS | 1:03 |
+| Reservations | 1 | Book a table | 1:11 |
+| Reservations | 2 | The waitlist | 1:02 |
+| Menu › Menus | 1 | Add a menu | 1:09 |
+| Menu › Menus | 2 | Set a menu’s hours | 1:06 |
+| Menu › Menu Sections | 3 | Add a menu section | 1:06 |
+| Menu › Menu Items | 4 | Add a menu item | 1:14 |
+| Menu › Menu Items | 5 | Change a price | 0:45 |
+| Menu › Menu Items | 6 | Change many prices at once | 0:58 |
+| Menu › Menu Items | 7 | Add a photo | 1:01 |
+| Menu › Menu Items | 8 | Choices and extras | 1:08 |
+| Menu › Menu Items | 9 | Add a size or a choice | 1:06 |
+| Menu › Menu Items | 10 | Choose the branches that sell an item | 1:04 |
+| Menu › Menu Items | 11 | Add items from a spreadsheet | 2:11 |
+| Menu › Discounts | 12 | Create a discount | 1:10 |
+| Menu › Discounts | 13 | Make a promo code | 1:11 |
+| Menu › Offers | 14 | Create an offer | 1:19 |
+| Menu › Set Meals | 15 | Build a set meal | 1:16 |
+| Inventory › Bar & Packaged Stock | 1 | Check stock levels | 1:05 |
+| Inventory › Bar & Packaged Stock | 2 | Add a delivery to stock | 0:57 |
+| Inventory › Bar & Packaged Stock | 3 | Correct a stock figure | 0:57 |
+| Inventory › Bar & Packaged Stock | 4 | Set a low-stock level | 0:49 |
+| Inventory › Bar & Packaged Stock | 5 | See an item’s stock history | 0:50 |
+| Inventory › Ingredients | 6 | See your ingredients | 0:56 |
+| Inventory › Ingredients | 7 | Add an ingredient | 0:56 |
+| Inventory › Ingredients | 8 | Add or remove ingredient stock | 0:54 |
+| Inventory › Suppliers | 9 | Add a supplier | 0:54 |
+| Inventory › Suppliers | 10 | Bill a supplier’s delivery | 0:58 |
+| Inventory › Suppliers | 11 | Pay a supplier | 1:03 |
+| Inventory › Purchase Orders | 12 | Create a purchase order | 1:04 |
+| Inventory › Purchase Orders | 13 | Receive a delivery | 1:04 |
+| Inventory › Transfers | 14 | Send stock to another branch | 0:56 |
+| Inventory › Transfers | 15 | Receive a transfer | 0:47 |
+| Inventory › Other branches | 16 | Ask another branch for stock | 0:54 |
+| Inventory › Other branches | 17 | Answer a branch’s request | 0:56 |
+| Inventory › Stock Counts | 18 | Count your stock | 1:02 |
+| Inventory › Stock Counts | 19 | Review and post a count | 0:54 |
+| Inventory › Wastage | 20 | Record wastage | 0:57 |
+| Inventory › Expiry | 21 | Write off expired stock | 0:47 |
+| Inventory › Expiry | 22 | Add a batch with its expiry date | 0:53 |
+| Finance › Orders | 1 | Find an order | 1:01 |
+| Finance › Orders | 2 | Refund an order | 0:53 |
+| Finance › Orders | 3 | Void an order | 0:58 |
+| Finance › Expenses | 4 | Record an expense | 1:07 |
+| Finance › Reports | 5 | The daily sales report | 1:16 |
+| Finance › Reports | 6 | The monthly pack | 1:03 |
+| Finance › Reports | 7 | See what sells | 0:55 |
+| Finance › Reports | 8 | The menu matrix | 0:53 |
+| Finance › Reports | 9 | Food cost | 0:53 |
+| Finance › Reports | 10 | Voids and refunds | 0:50 |
+| Finance › Reports | 11 | Check M-Pesa | 1:22 |
+| Finance › Reports | 12 | The tax report | 0:39 |
+| Finance › Reports | 13 | Staff performance | 0:48 |
+| Finance › Reports | 14 | Stock movement and exports | 0:47 |
+| Finance › Shift Reports | 15 | Shift reports | 1:08 |
+| Finance › Table Turnover | 16 | Table turnover | 0:50 |
+| Finance › Open Drawers | 17 | Open drawers and confirming shifts | 1:09 |
+| Finance › POS & Days | 18 | POS and trading days | 1:02 |
+| Customers | 1 | Your customers | 1:08 |
+| Customers | 2 | Add a customer | 1:05 |
+| Customers › Credit Accounts | 3 | Credit accounts | 0:56 |
+| Customers › Credit Accounts | 4 | Give a customer credit | 0:47 |
+| Customers › Credit Accounts | 5 | Record a repayment | 0:55 |
+| Customers › Credit Accounts | 6 | Confirm a sale on account | 0:46 |
+| Settings › Users and access | 1 | Add a staff member | 1:19 |
+| Settings › Users and access | 2 | Change what a role may do | 0:56 |
+| Settings › Users and access | 3 | Make a new role | 1:02 |
+| Settings › Users and access | 4 | Your sign-in and email alerts | 1:06 |
+| Settings › Devices and printers | 5 | Your points of sale | 0:60 |
+| Settings › Devices and printers | 6 | Approve a new device | 0:57 |
+| Settings › Devices and printers | 7 | Set up a receipt printer | 1:12 |
+| Settings › Devices and printers | 8 | Print stations | 0:60 |
+| Settings › Devices and printers | 9 | Set up a kitchen display | 1:16 |
+| Settings › Business | 10 | Your business details | 1:15 |
+| Settings › Business | 11 | Your logo and colours | 0:59 |
+| Settings › Business | 12 | Your branches | 1:12 |
+| Settings › Business | 13 | Ways to pay | 1:04 |
+| Settings › Business | 14 | Voids and refunds | 0:56 |
+| Settings › Business | 15 | POS options | 0:58 |
+| Settings › Business | 16 | Loss prevention | 0:55 |
+| Settings › Business | 17 | Who approves credit sales | 0:55 |
+| Settings › Business | 18 | Tables | 1:00 |
+| Settings › Business | 19 | M-Pesa payments | 1:11 |
+| Settings › Business | 20 | KRA eTIMS | 0:57 |
+| Settings › Business | 21 | Webhooks | 0:47 |
 
 **Owners and managers** start with the dashboard series, then watch the series for the parts they run: the menu, stock, money and reports, customers, and settings. **Cashiers** who sell in the browser watch the web POS series. Every lesson stands on its own: watch the one for the screen you need.
 
-## Getting started lessons
+## Getting started
 
-### Getting started 1: Sign in to the dashboard
+#### Getting started 1: Sign in to the dashboard
 
 ![Sign in to the dashboard](thumbs/start-1-sign-in.png)
 
-Video: `videos/start-1-sign-in.mp4` · Subtitles: `videos/start-1-sign-in.srt` · Length: 0:51
+Video: `videos/01 Getting started/01 Sign in to the dashboard.mp4` · Subtitles: `.srt` beside it · Length: 0:51
 
 1. The ZapTill dashboard runs in any web browser, on a computer, tablet or phone. This is the sign-in page.
 2. Type the e-mail address you registered your business with.
@@ -136,31 +136,13 @@ Video: `videos/start-1-sign-in.mp4` · Subtitles: `videos/start-1-sign-in.srt` �
 6. You are in. The dashboard opens on the Cockpit: today’s sales, live.
 7. When you finish, “Sign out” at the bottom of the left side closes the dashboard on this computer.
 
-Next: **Read the Cockpit**.
+Next: **Find your way around** (Getting started · 2).
 
-### Getting started 2: Read the Cockpit
-
-![Read the Cockpit](thumbs/start-2-cockpit.png)
-
-Video: `videos/start-2-cockpit.mp4` · Subtitles: `videos/start-2-cockpit.srt` · Length: 1:11
-
-1. The Cockpit is the first page you see. It shows today at every branch, and refreshes by itself every minute.
-2. “Revenue today” is everything sold so far today. The small line compares it with yesterday.
-3. “Orders today” counts the sales, and “Avg order” is what one customer spends on average.
-4. “M-Pesa” is how much came in by M-Pesa, and its share of the day.
-5. “Open shifts” lists the cashiers selling right now, how long they have been on and their opening float.
-6. “Payment methods” splits today’s money by cash, M-Pesa, card and the rest.
-7. “Top sellers today” are the dishes that brought in the most. Today that is Nyama Choma 1kg.
-8. “7-day trend” shows the last week day by day. “full report” opens Reports.
-9. “Low stock” lists what is running out at the branch you pick. Press “Refresh” to update the page at any time.
-
-Next: **Find your way around**.
-
-### Getting started 3: Find your way around
+#### Getting started 2: Find your way around
 
 ![Find your way around](thumbs/start-3-sidebar.png)
 
-Video: `videos/start-3-sidebar.mp4` · Subtitles: `videos/start-3-sidebar.srt` · Length: 1:12
+Video: `videos/01 Getting started/02 Find your way around.mp4` · Subtitles: `.srt` beside it · Length: 1:12
 
 1. Everything in the dashboard is on the left side. The top shows your business and the branch you are looking at.
 2. “Overview” is the Cockpit. “Analytics” and “Watch list” help you understand the business and spot problems.
@@ -172,13 +154,13 @@ Video: `videos/start-3-sidebar.mp4` · Subtitles: `videos/start-3-sidebar.srt` �
 8. Tap “Reports” to open it. The page you are on is lit in the list.
 9. “Settings” at the bottom of the list holds your staff, devices and printers, and the business itself.
 
-Next: **Switch branch**.
+Next: **Switch branch** (Getting started · 3).
 
-### Getting started 4: Switch branch
+#### Getting started 3: Switch branch
 
 ![Switch branch](thumbs/start-4-branch.png)
 
-Video: `videos/start-4-branch.mp4` · Subtitles: `videos/start-4-branch.srt` · Length: 0:47
+Video: `videos/01 Getting started/03 Switch branch.mp4` · Subtitles: `.srt` beside it · Length: 0:47
 
 1. Mama Lishe Grill has two branches: Ngong Road and Westlands. The box at the top left says which one you are looking at.
 2. “All Branches” adds every branch together, as the Cockpit shows now.
@@ -188,13 +170,13 @@ Video: `videos/start-4-branch.mp4` · Subtitles: `videos/start-4-branch.srt` · 
 6. The choice stays as you move between pages. Choose “All Branches” to see the whole business again.
 7. Back to every branch together.
 
-Next: **Search the dashboard**.
+Next: **Search the dashboard** (Getting started · 4).
 
-### Getting started 5: Search the dashboard
+#### Getting started 4: Search the dashboard
 
 ![Search the dashboard](thumbs/start-5-search.png)
 
-Video: `videos/start-5-search.mp4` · Subtitles: `videos/start-5-search.srt` · Length: 0:40
+Video: `videos/01 Getting started/04 Search the dashboard.mp4` · Subtitles: `.srt` beside it · Length: 0:40
 
 1. To jump to any page, report or setting, use “Search” at the top left. On a keyboard, Ctrl and K opens it too.
 2. Type what you are looking for. Here, “expenses”.
@@ -202,13 +184,13 @@ Video: `videos/start-5-search.mp4` · Subtitles: `videos/start-5-search.srt` · 
 4. The Expenses page opens.
 5. Try it with a report name, a setting such as “printer”, or a word like “void”. Press Esc to close the search without choosing.
 
-Next: **Light or dark screen**.
+Next: **Light or dark screen** (Getting started · 5).
 
-### Getting started 6: Light or dark screen
+#### Getting started 5: Light or dark screen
 
 ![Light or dark screen](thumbs/start-6-light-dark.png)
 
-Video: `videos/start-6-light-dark.mp4` · Subtitles: `videos/start-6-light-dark.srt` · Length: 0:36
+Video: `videos/01 Getting started/05 Light or dark screen.mp4` · Subtitles: `.srt` beside it · Length: 0:36
 
 1. The dashboard is dark by default: easy on the eyes in a dim office or at night.
 2. In a bright room, tap “Light mode” at the bottom of the left side.
@@ -216,13 +198,13 @@ Video: `videos/start-6-light-dark.mp4` · Subtitles: `videos/start-6-light-dark.
 4. Tap “Dark mode” to go back.
 5. Dark again. Pick whichever you find easier to read.
 
-Next: **Get help**.
+Next: **Get help** (Getting started · 6).
 
-### Getting started 7: Get help
+#### Getting started 6: Get help
 
 ![Get help](thumbs/start-7-help.png)
 
-Video: `videos/start-7-help.mp4` · Subtitles: `videos/start-7-help.srt` · Length: 0:59
+Video: `videos/01 Getting started/06 Get help.mp4` · Subtitles: `.srt` beside it · Length: 0:59
 
 1. When something goes wrong at the counter, open “Help” at the bottom of the left side.
 2. Help shows, step by step, how to open and close a shift, confirm one and close the day.
@@ -232,13 +214,137 @@ Video: `videos/start-7-help.mp4` · Subtitles: `videos/start-7-help.srt` · Leng
 6. “Print A4 card” prints every case on one page, to pin up next to the POS.
 7. “Call for help” at the top gives the support numbers, to call or WhatsApp when you still need help. “Back” returns to the dashboard.
 
-## Web POS lessons
+Next: **Read the Cockpit** (Overview · 1).
 
-### Web POS 1: Open the POS and start a shift
+## Overview
+
+#### Overview 1: Read the Cockpit
+
+![Read the Cockpit](thumbs/start-2-cockpit.png)
+
+Video: `videos/02 Overview/01 Read the Cockpit.mp4` · Subtitles: `.srt` beside it · Length: 1:11
+
+1. The Cockpit is the first page you see. It shows today at every branch, and refreshes by itself every minute.
+2. “Revenue today” is everything sold so far today. The small line compares it with yesterday.
+3. “Orders today” counts the sales, and “Avg order” is what one customer spends on average.
+4. “M-Pesa” is how much came in by M-Pesa, and its share of the day.
+5. “Open shifts” lists the cashiers selling right now, how long they have been on and their opening float.
+6. “Payment methods” splits today’s money by cash, M-Pesa, card and the rest.
+7. “Top sellers today” are the dishes that brought in the most. Today that is Nyama Choma 1kg.
+8. “7-day trend” shows the last week day by day. “full report” opens Reports.
+9. “Low stock” lists what is running out at the branch you pick. Press “Refresh” to update the page at any time.
+
+Next: **Read Analytics** (Analytics · 1).
+
+## Analytics
+
+#### Analytics 1: Read Analytics
+
+![Read Analytics](thumbs/reports-1-analytics.png)
+
+Video: `videos/03 Analytics/01 Read Analytics.mp4` · Subtitles: `.srt` beside it · Length: 1:30
+
+1. “Analytics” on the left reads your sales for you and says what to do next.
+2. Choose the period at the top. Tap “7 days” for the last week.
+3. “How was this period?” sums it up: what you sold against the 7 days before, and the money lost to voids, refunds, discounts and wastage.
+4. “Do this next” turns the figures into things to do. Each card says what it found, and what it could be worth a month.
+5. The dots show how strong the evidence is. “See why” opens the figures behind the card.
+6. Below, the numbers for the period, each compared with the one before.
+7. “What sells when” shows the top sellers in each part of the day, so you know what to prepare before it gets busy.
+8. “Your week at a glance” gives the top three on each day of the week.
+9. “What sells together” lists what customers buy in the same order: ideas for a combo, or for what to put side by side.
+10. “Daily sales” draws each day against the 7 days before, and “Payment mix” shows how it was paid.
+11. To look at one branch alone, choose it in “Branch” at the top. “Print” prints the whole page.
+
+Next: **Dig into Analytics** (Analytics · 2).
+
+#### Analytics 2: Dig into Analytics
+
+![Dig into Analytics](thumbs/reports-2-analytics-areas.png)
+
+Video: `videos/03 Analytics/02 Dig into Analytics.mp4` · Subtitles: `.srt` beside it · Length: 1:09
+
+1. Further down Analytics, “Dig into the details” has one tile for each area. First tap “7 days”.
+2. Each tile gives one line about its area. “To do” marks the ones with something to act on.
+3. “Menu engineering” sorts your dishes by how much they sell and how much they earn.
+4. Stars sell well and earn well: keep them. Plowhorses sell but earn little: check the cost or the price. Puzzles earn but sell slowly. Dogs do neither.
+5. The table gives each item’s sales, unit cost and margin, and its class.
+6. Tap “Busy times”.
+7. The darker the square, the more you sold in that hour on that day. Put more staff on the dark ones; try offers in the pale ones.
+8. Tap “Money leaks”.
+9. Money leaks adds up the voids, refunds, discounts and wastage, cashier by cashier. Anyone well above the rest is flagged, to talk to first.
+
+Next: **Check the Watch list** (Watch list · 1).
+
+## Watch list
+
+#### Watch list 1: Check the Watch list
+
+![Check the Watch list](thumbs/reports-3-watch-list.png)
+
+Video: `videos/04 Watch list/01 Check the Watch list.mp4` · Subtitles: `.srt` beside it · Length: 1:00
+
+1. “Watch list” on the left collects the unusual things from the last 7 days.
+2. The most important comes first. Each is a reason to take a look, not proof that anything is wrong.
+3. Here, Otieno voided 3 paid orders yesterday at Ngong Road, more than anyone else.
+4. And Otieno’s drawer was counted KES 650 short.
+5. “See the list” opens the orders or shifts behind it, so you can check each one.
+6. Once you have asked and are happy with the answer, tap “Looked into”.
+7. It leaves the list. What is left still needs a look.
+8. Which patterns are watched, and the amounts, are set in Settings, under Business, “Loss prevention”. Only the owner and managers see this page.
+
+Next: **Attendance** (Attendance · 1).
+
+## Attendance
+
+#### Attendance 1: Attendance
+
+![Attendance](thumbs/staff-5-attendance.png)
+
+Video: `videos/05 Attendance/01 Attendance.mp4` · Subtitles: `.srt` beside it · Length: 1:03
+
+1. Tap “Attendance” on the left.
+2. Hours from the attendance device at each branch: first punch in, last punch out, for everyone.
+3. Choose the period. “This week” is open now.
+4. The team's hours, who worked, missed punch-outs, late arrivals and the estimated pay.
+5. Hours by person. Tap a bar to open that person.
+6. The week grid: a grey day is a day off, a red outline a missing punch-out, a bar underneath a late arrival.
+7. Choose one person in this list. Here, Halima.
+8. Halima's hours, days worked, average day, and anything to check.
+9. Day by day: first in, last out and the hours. A missing punch-out is marked in red.
+10. “Download Excel” saves the report, to work out pay.
+
+Next: **Fix a missed punch-out** (Attendance · 2).
+
+#### Attendance 2: Fix a missed punch-out
+
+![Fix a missed punch-out](thumbs/staff-6-fix-punch.png)
+
+Video: `videos/05 Attendance/02 Fix a missed punch-out.mp4` · Subtitles: `.srt` beside it · Length: 1:02
+
+1. Tap “Attendance” on the left.
+2. This week there is one missing punch-out. Choose Halima in the list.
+3. Halima punched in but never out on this day, so its hours do not count yet.
+4. Tap “Fix”.
+5. The punches that day: only the one in, from the device.
+6. Type the time they left: 4:05 in the afternoon.
+7. Say why. A reason is required.
+8. Tap “Add punch”.
+9. Added. The device's own punches are always kept; your change is shown beside them.
+10. Tap “Close”.
+11. The day counts now, and the report says who added the punch, when and why.
+
+Next: **Open the POS and start a shift** (Web POS · 1).
+
+## Web POS
+
+### Web POS › Your shift
+
+#### Web POS 1: Open the POS and start a shift
 
 ![Open the POS and start a shift](thumbs/pos-1-open-shift.png)
 
-Video: `videos/pos-1-open-shift.mp4` · Subtitles: `videos/pos-1-open-shift.srt` · Length: 1:15
+Video: `videos/06 Web POS/01 Your shift/01 Open the POS and start a shift.mp4` · Subtitles: `.srt` beside it · Length: 1:15
 
 1. The web POS sells from any computer or tablet with a web browser. In the sidebar, click “Open POS”.
 2. You have two branches, so the POS asks where you are selling. Click “Ngong Road”.
@@ -250,13 +356,52 @@ Video: `videos/pos-1-open-shift.mp4` · Subtitles: `videos/pos-1-open-shift.srt`
 8. Your shift is open. A restaurant’s POS starts on the tables; a green dot means the table is free.
 9. When you finish, “End Shift” closes the shift. Next to it, “Float” and “Expense” record cash in or out and expenses.
 
-Next: **Sell to a table (dine in)**.
+Next: **Close your shift** (Web POS · 2).
 
-### Web POS 2: Sell to a table (dine in)
+#### Web POS 2: Close your shift
+
+![Close your shift](thumbs/pos-11-close-shift.png)
+
+Video: `videos/06 Web POS/01 Your shift/02 Close your shift.mp4` · Subtitles: `.srt` beside it · Length: 0:59
+
+1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
+2. At the end of your shift, click “End Shift”.
+3. Count all the cash in the drawer, the opening float too, and type it.
+4. Add up the card slips and type the card total.
+5. Check the M-Pesa messages and type the M-Pesa total.
+6. If anything does not match, write why under “Notes”. Then click “Close Shift”.
+7. Shift closed. Expected cash KES 8,470, counted KES 8,470: no difference.
+8. The shift now waits for a manager to check it: “Manager: confirm now”, or later from the dashboard.
+
+Next: **Confirm the shift and print the Z report** (Web POS · 3).
+
+#### Web POS 3: Confirm the shift and print the Z report
+
+![Confirm the shift and print the Z report](thumbs/pos-12-confirm-z.png)
+
+Video: `videos/06 Web POS/01 Your shift/03 Confirm the shift and print the Z report.mp4` · Subtitles: `.srt` beside it · Length: 1:14
+
+1. The shift is closed and waits for a manager. A manager signed in on the POS clicks “Manager: confirm now”.
+2. The manager counts every payment method again and types what they find beside the cashier’s figure. Cash:
+3. Card:
+4. And M-Pesa. Where a figure differs, the POS asks why.
+5. Click “Confirm shift”.
+6. Confirmed: each method, counted against what the POS recorded.
+7. Click “Done”. The Z report opens.
+8. The Z report is the day’s end summary for the branch. Today is chosen; click “Generate”.
+9. It shows the day’s sales: orders, voids, VAT and total revenue, then the expenses.
+10. Further down: each payment method, the cash reconciliation and the top items.
+11. Click “Print” for a paper copy. Close the report with ✕: you are signed out of the POS and back on the dashboard.
+
+Next: **Sell to a table (dine in)** (Web POS · 4).
+
+### Web POS › Selling
+
+#### Web POS 4: Sell to a table (dine in)
 
 ![Sell to a table (dine in)](thumbs/pos-2-dine-in.png)
 
-Video: `videos/pos-2-dine-in.mp4` · Subtitles: `videos/pos-2-dine-in.srt` · Length: 1:19
+Video: `videos/06 Web POS/02 Selling/01 Sell to a table (dine in).mp4` · Subtitles: `.srt` beside it · Length: 1:19
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. Guests sit at table T3. Tap “T3”.
@@ -271,13 +416,13 @@ Video: `videos/pos-2-dine-in.mp4` · Subtitles: `videos/pos-2-dine-in.srt` · Le
 11. Press “Confirm cash payment”.
 12. Payment successful. The receipt shows on screen; with a receipt printer set up it prints. Press “New order” for the next table.
 
-Next: **Takeaway with a choice and a note**.
+Next: **Takeaway with a choice and a note** (Web POS · 5).
 
-### Web POS 3: Takeaway with a choice and a note
+#### Web POS 5: Takeaway with a choice and a note
 
 ![Takeaway with a choice and a note](thumbs/pos-3-takeaway.png)
 
-Video: `videos/pos-3-takeaway.mp4` · Subtitles: `videos/pos-3-takeaway.srt` · Length: 1:17
+Video: `videos/06 Web POS/02 Selling/02 Takeaway with a choice and a note.mp4` · Subtitles: `.srt` beside it · Length: 1:17
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. For food to take away, tap “Takeaway” instead of a table.
@@ -292,13 +437,13 @@ Video: `videos/pos-3-takeaway.mp4` · Subtitles: `videos/pos-3-takeaway.srt` · 
 11. Then press “Confirm card payment”.
 12. Payment successful. Press “New order” for the next customer.
 
-Next: **Send to the kitchen, charge later**.
+Next: **Send to the kitchen, charge later** (Web POS · 6).
 
-### Web POS 4: Send to the kitchen, charge later
+#### Web POS 6: Send to the kitchen, charge later
 
 ![Send to the kitchen, charge later](thumbs/pos-4-kitchen.png)
 
-Video: `videos/pos-4-kitchen.mp4` · Subtitles: `videos/pos-4-kitchen.srt` · Length: 1:17
+Video: `videos/06 Web POS/02 Selling/03 Send to the kitchen, charge later.mp4` · Subtitles: `.srt` beside it · Length: 1:17
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. Guests at T5 order now and pay when they finish. Tap “T5”.
@@ -313,53 +458,13 @@ Video: `videos/pos-4-kitchen.mp4` · Subtitles: `videos/pos-4-kitchen.srt` · Le
 11. They pay the exact amount in cash. Press “Confirm cash payment”.
 12. Payment successful. T5 is free again for the next guests.
 
-Next: **Take M-Pesa with a prompt**.
+Next: **Add the customer and a discount** (Web POS · 7).
 
-### Web POS 5: Take M-Pesa with a prompt
-
-![Take M-Pesa with a prompt](thumbs/pos-5-mpesa.png)
-
-Video: `videos/pos-5-mpesa.mp4` · Subtitles: `videos/pos-5-mpesa.srt` · Length: 1:06
-
-1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
-2. Tap “Takeaway”.
-3. Add the order: a Beef Burger…
-4. …and a Passion Juice. Then press “Charge”.
-5. Tap “M-Pesa”.
-6. Press “Initiate M-Pesa payment”.
-7. Type the customer’s M-Pesa number.
-8. Press “Send payment request”. The customer gets the M-Pesa prompt on their phone.
-9. “Waiting for payment”: the POS waits up to a minute while the customer pays KES 1,000.
-10. The customer typed their M-Pesa PIN: “Payment received”. The POS records the M-Pesa code with the sale.
-11. Payment successful. Press “New order” for the next customer.
-
-Next: **Split a payment: cash and M-Pesa**.
-
-### Web POS 6: Split a payment: cash and M-Pesa
-
-![Split a payment: cash and M-Pesa](thumbs/pos-6-split.png)
-
-Video: `videos/pos-6-split.mp4` · Subtitles: `videos/pos-6-split.srt` · Length: 1:13
-
-1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
-2. Tap “Takeaway”, then Half Chicken.
-3. Press “Charge KES 1,150.00”.
-4. The customer pays part in cash and the rest by M-Pesa. Switch on “Split payment (by method)”.
-5. Type the cash they give you: KES 1,000.
-6. Under “Add payment method”, tap “M-Pesa”. It takes the rest by itself.
-7. Press “Send prompt” to send the M-Pesa prompt for that part.
-8. Type the customer’s M-Pesa number.
-9. Press “Send payment request”. When they pay, the M-Pesa part is marked paid.
-10. Cash and M-Pesa add up to the total. Press “Charge KES 1,150.00”.
-11. Payment successful. The sale is saved with both payments: KES 1,000 in cash and KES 150 by M-Pesa.
-
-Next: **Add the customer and a discount**.
-
-### Web POS 7: Add the customer and a discount
+#### Web POS 7: Add the customer and a discount
 
 ![Add the customer and a discount](thumbs/pos-7-customer-discount.png)
 
-Video: `videos/pos-7-customer-discount.mp4` · Subtitles: `videos/pos-7-customer-discount.srt` · Length: 1:10
+Video: `videos/06 Web POS/02 Selling/04 Add the customer and a discount.mp4` · Subtitles: `.srt` beside it · Length: 1:10
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. Tap “Takeaway”.
@@ -374,13 +479,57 @@ Video: `videos/pos-7-customer-discount.mp4` · Subtitles: `videos/pos-7-customer
 11. Press “Confirm cash payment”.
 12. Done. The receipt and the order history show the customer’s name and the discount.
 
-Next: **Find a sale in the order history**.
+Next: **Take M-Pesa with a prompt** (Web POS · 8).
 
-### Web POS 8: Find a sale in the order history
+### Web POS › Payments
+
+#### Web POS 8: Take M-Pesa with a prompt
+
+![Take M-Pesa with a prompt](thumbs/pos-5-mpesa.png)
+
+Video: `videos/06 Web POS/03 Payments/01 Take M-Pesa with a prompt.mp4` · Subtitles: `.srt` beside it · Length: 1:06
+
+1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
+2. Tap “Takeaway”.
+3. Add the order: a Beef Burger…
+4. …and a Passion Juice. Then press “Charge”.
+5. Tap “M-Pesa”.
+6. Press “Initiate M-Pesa payment”.
+7. Type the customer’s M-Pesa number.
+8. Press “Send payment request”. The customer gets the M-Pesa prompt on their phone.
+9. “Waiting for payment”: the POS waits up to a minute while the customer pays KES 1,000.
+10. The customer typed their M-Pesa PIN: “Payment received”. The POS records the M-Pesa code with the sale.
+11. Payment successful. Press “New order” for the next customer.
+
+Next: **Split a payment: cash and M-Pesa** (Web POS · 9).
+
+#### Web POS 9: Split a payment: cash and M-Pesa
+
+![Split a payment: cash and M-Pesa](thumbs/pos-6-split.png)
+
+Video: `videos/06 Web POS/03 Payments/02 Split a payment - cash and M-Pesa.mp4` · Subtitles: `.srt` beside it · Length: 1:13
+
+1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
+2. Tap “Takeaway”, then Half Chicken.
+3. Press “Charge KES 1,150.00”.
+4. The customer pays part in cash and the rest by M-Pesa. Switch on “Split payment (by method)”.
+5. Type the cash they give you: KES 1,000.
+6. Under “Add payment method”, tap “M-Pesa”. It takes the rest by itself.
+7. Press “Send prompt” to send the M-Pesa prompt for that part.
+8. Type the customer’s M-Pesa number.
+9. Press “Send payment request”. When they pay, the M-Pesa part is marked paid.
+10. Cash and M-Pesa add up to the total. Press “Charge KES 1,150.00”.
+11. Payment successful. The sale is saved with both payments: KES 1,000 in cash and KES 150 by M-Pesa.
+
+Next: **Find a sale in the order history** (Web POS · 10).
+
+### Web POS › Order history
+
+#### Web POS 10: Find a sale in the order history
 
 ![Find a sale in the order history](thumbs/pos-8-history.png)
 
-Video: `videos/pos-8-history.mp4` · Subtitles: `videos/pos-8-history.srt` · Length: 1:11
+Video: `videos/06 Web POS/04 Order history/01 Find a sale in the order history.mp4` · Subtitles: `.srt` beside it · Length: 1:11
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. Click “Menu” on the top bar.
@@ -393,13 +542,15 @@ Video: `videos/pos-8-history.mp4` · Subtitles: `videos/pos-8-history.srt` · Le
 9. To find one sale, type its number from the receipt in the search box and press “Search”.
 10. There it is: sale NG-W104, paid by M-Pesa.
 
-Next: **Take cash out of the drawer**.
+Next: **Take cash out of the drawer** (Web POS · 11).
 
-### Web POS 9: Take cash out of the drawer
+### Web POS › Cash in the drawer
+
+#### Web POS 11: Take cash out of the drawer
 
 ![Take cash out of the drawer](thumbs/pos-9-cash-out.png)
 
-Video: `videos/pos-9-cash-out.mp4` · Subtitles: `videos/pos-9-cash-out.srt` · Length: 1:01
+Video: `videos/06 Web POS/05 Cash in the drawer/01 Take cash out of the drawer.mp4` · Subtitles: `.srt` beside it · Length: 1:01
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. Cash taken out of the drawer, like money sent to the bank, is recorded so the drawer still adds up. Click “Float”.
@@ -409,13 +560,13 @@ Video: `videos/pos-9-cash-out.mp4` · Subtitles: `videos/pos-9-cash-out.srt` · 
 6. Click “Record”. As the owner you approve it yourself; a cashier needs a manager’s PIN for a cash out.
 7. Saved: the box closes and you are back on the POS. When you close the shift, the expected cash is KES 3,000 less.
 
-Next: **Pay an expense from the drawer**.
+Next: **Pay an expense from the drawer** (Web POS · 12).
 
-### Web POS 10: Pay an expense from the drawer
+#### Web POS 12: Pay an expense from the drawer
 
 ![Pay an expense from the drawer](thumbs/pos-10-expense.png)
 
-Video: `videos/pos-10-expense.mp4` · Subtitles: `videos/pos-10-expense.srt` · Length: 0:58
+Video: `videos/06 Web POS/05 Cash in the drawer/02 Pay an expense from the drawer.mp4` · Subtitles: `.srt` beside it · Length: 0:58
 
 1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
 2. Paid for something with money from the drawer? Record it as an expense. Click “Expense”.
@@ -426,50 +577,79 @@ Video: `videos/pos-10-expense.mp4` · Subtitles: `videos/pos-10-expense.srt` · 
 7. Click “Record”. As the owner you approve it yourself; a cashier needs a manager’s PIN.
 8. “Expense recorded”. It shows under Expenses on the dashboard, and the drawer’s expected cash is that much lower.
 
-Next: **Close your shift**.
+Next: **Approve changes from a POS** (Approvals · 1).
 
-### Web POS 11: Close your shift
+## Approvals
 
-![Close your shift](thumbs/pos-11-close-shift.png)
+#### Approvals 1: Approve changes from a POS
 
-Video: `videos/pos-11-close-shift.mp4` · Subtitles: `videos/pos-11-close-shift.srt` · Length: 0:59
+![Approve changes from a POS](thumbs/money-5-approvals.png)
 
-1. Ngong Road is the branch chosen in the sidebar. Click “Open POS”: your shift is already open, so the POS opens ready to sell.
-2. At the end of your shift, click “End Shift”.
-3. Count all the cash in the drawer, the opening float too, and type it.
-4. Add up the card slips and type the card total.
-5. Check the M-Pesa messages and type the M-Pesa total.
-6. If anything does not match, write why under “Notes”. Then click “Close Shift”.
-7. Shift closed. Expected cash KES 8,470, counted KES 8,470: no difference.
-8. The shift now waits for a manager to check it: “Manager: confirm now”, or later from the dashboard.
+Video: `videos/07 Approvals/01 Approve changes from a POS.mp4` · Subtitles: `.srt` beside it · Length: 1:03
 
-Next: **Confirm the shift and print the Z report**.
+1. The number beside “Approvals” on the left counts the changes waiting for you. Tap it.
+2. When someone changes a price or a name on a POS, and it differs from the dashboard, the change waits here. The POS keeps its own until you decide.
+3. Achieng changed the price of Chips Masala on a POS to KES 330. The dashboard has KES 300.
+4. “Take the POS’s” makes the new price the price everywhere. “Keep the cloud’s” keeps the dashboard’s, and the POS goes back to it.
+5. The price was not agreed, so tap “Keep the cloud’s”.
+6. Next, Mutua renamed the category “Drinks” to “Cold Drinks”.
+7. That name is better, so tap “Take the POS’s”.
+8. Each decision shows at the top. Nothing is left to decide, and the number beside “Approvals” clears within a minute.
 
-### Web POS 12: Confirm the shift and print the Z report
+Next: **Book a table** (Reservations · 1).
 
-![Confirm the shift and print the Z report](thumbs/pos-12-confirm-z.png)
+## Reservations
 
-Video: `videos/pos-12-confirm-z.mp4` · Subtitles: `videos/pos-12-confirm-z.srt` · Length: 1:14
+#### Reservations 1: Book a table
 
-1. The shift is closed and waits for a manager. A manager signed in on the POS clicks “Manager: confirm now”.
-2. The manager counts every payment method again and types what they find beside the cashier’s figure. Cash:
-3. Card:
-4. And M-Pesa. Where a figure differs, the POS asks why.
-5. Click “Confirm shift”.
-6. Confirmed: each method, counted against what the POS recorded.
-7. Click “Done”. The Z report opens.
-8. The Z report is the day’s end summary for the branch. Today is chosen; click “Generate”.
-9. It shows the day’s sales: orders, voids, VAT and total revenue, then the expenses.
-10. Further down: each payment method, the cash reconciliation and the top items.
-11. Click “Print” for a paper copy. Close the report with ✕: you are signed out of the POS and back on the dashboard.
+![Book a table](thumbs/customers-7-reservation.png)
 
-## Menu lessons
+Video: `videos/08 Reservations/01 Book a table.mp4` · Subtitles: `.srt` beside it · Length: 1:11
 
-### Menu 1: Add a menu
+1. Tap “Reservations” on the left.
+2. Today's bookings at Ngong Road, by time: 8 of them. Each shows the time, the guests, the table and a phone number.
+3. Faith Njoroge's party is at their table now. When they leave, tap “Complete”.
+4. Brian Otieno is booked for later. When they arrive, tap “Seat”; if they never come, “No-show”.
+5. A new booking? Tap “+ Reservation”.
+6. Type the guest's name.
+7. Their phone number, to call if anything changes.
+8. How many guests: 6.
+9. The time: 7:30 in the evening. The date is today unless you change it.
+10. Choose a table big enough. Here, T8 on the terrace, for eight.
+11. Tap “Book table”.
+12. Kevin Mwangi is on today's list: 7:30 PM, 6 guests, table T8.
+
+Next: **The waitlist** (Reservations · 2).
+
+#### Reservations 2: The waitlist
+
+![The waitlist](thumbs/customers-8-waitlist.png)
+
+Video: `videos/08 Reservations/02 The waitlist.mp4` · Subtitles: `.srt` beside it · Length: 1:02
+
+1. Tap “Reservations” on the left.
+2. The waitlist is on the right: guests who walked in while every table was full. 2 are waiting.
+3. Hassan Abdi came first, so is number 1. It shows how long they have waited.
+4. Someone else walks in. Tap “+ Waitlist”.
+5. Their name.
+6. How many they are: 4.
+7. About how long they will wait, in minutes: 20.
+8. Tap “Add to waitlist”.
+9. Joyce Akinyi is number 3 on the list.
+10. A table is free. Tap “Seat” for Hassan Abdi.
+11. Hassan Abdi is seated and off the list. Everyone else moves up one.
+
+Next: **Add a menu** (Menu · 1).
+
+## Menu
+
+### Menu › Menus
+
+#### Menu 1: Add a menu
 
 ![Add a menu](thumbs/catalogue-1-menus.png)
 
-Video: `videos/catalogue-1-menus.mp4` · Subtitles: `videos/catalogue-1-menus.srt` · Length: 1:09
+Video: `videos/09 Menu/01 Menus/01 Add a menu.mp4` · Subtitles: `.srt` beside it · Length: 1:09
 
 1. Everything you sell is under “Menu” on the left. Tap it to open it.
 2. Tap “Menus”.
@@ -482,13 +662,13 @@ Video: `videos/catalogue-1-menus.mp4` · Subtitles: `videos/catalogue-1-menus.sr
 9. The arrows move a menu up or down: the POS shows the tabs in this order.
 10. To fill the new menu, put sections under it on the “Menu Sections” page. “Switch off” hides a menu from the POS without deleting it.
 
-Next: **Set a menu’s hours**.
+Next: **Set a menu’s hours** (Menu · 2).
 
-### Menu 2: Set a menu’s hours
+#### Menu 2: Set a menu’s hours
 
 ![Set a menu’s hours](thumbs/catalogue-2-menu-hours.png)
 
-Video: `videos/catalogue-2-menu-hours.mp4` · Subtitles: `videos/catalogue-2-menu-hours.srt` · Length: 1:06
+Video: `videos/09 Menu/01 Menus/02 Set a menu’s hours.mp4` · Subtitles: `.srt` beside it · Length: 1:06
 
 1. Open “Menu” on the left.
 2. Tap “Menus”.
@@ -502,13 +682,15 @@ Video: `videos/catalogue-2-menu-hours.mp4` · Subtitles: `videos/catalogue-2-men
 10. Tap “Save hours”.
 11. Breakfast now shows its hours. Outside them the POS hides the Breakfast tab and its items, and refuses one scanned anyway.
 
-Next: **Add a menu section**.
+Next: **Add a menu section** (Menu · 3).
 
-### Menu 3: Add a menu section
+### Menu › Menu Sections
+
+#### Menu 3: Add a menu section
 
 ![Add a menu section](thumbs/catalogue-3-sections.png)
 
-Video: `videos/catalogue-3-sections.mp4` · Subtitles: `videos/catalogue-3-sections.srt` · Length: 1:06
+Video: `videos/09 Menu/02 Menu Sections/01 Add a menu section.mp4` · Subtitles: `.srt` beside it · Length: 1:06
 
 1. Open “Menu” on the left.
 2. Tap “Menu Sections”.
@@ -522,13 +704,15 @@ Video: `videos/catalogue-3-sections.mp4` · Subtitles: `videos/catalogue-3-secti
 10. Desserts is added, under the Main menu. Now add its items on the “Menu Items” page.
 11. “Disable” hides a section from the POS without deleting its items.
 
-Next: **Add a menu item**.
+Next: **Add a menu item** (Menu · 4).
 
-### Menu 4: Add a menu item
+### Menu › Menu Items
+
+#### Menu 4: Add a menu item
 
 ![Add a menu item](thumbs/catalogue-4-add-item.png)
 
-Video: `videos/catalogue-4-add-item.mp4` · Subtitles: `videos/catalogue-4-add-item.srt` · Length: 1:14
+Video: `videos/09 Menu/03 Menu Items/01 Add a menu item.mp4` · Subtitles: `.srt` beside it · Length: 1:14
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”: everything you sell.
@@ -543,13 +727,13 @@ Video: `videos/catalogue-4-add-item.mp4` · Subtitles: `videos/catalogue-4-add-i
 11. To find an item quickly, type part of its name in the search box.
 12. Mandazi (2) is on the menu at KES 60. The POS sells it after its next refresh.
 
-Next: **Change a price**.
+Next: **Change a price** (Menu · 5).
 
-### Menu 5: Change a price
+#### Menu 5: Change a price
 
 ![Change a price](thumbs/catalogue-5-price.png)
 
-Video: `videos/catalogue-5-price.mp4` · Subtitles: `videos/catalogue-5-price.srt` · Length: 0:45
+Video: `videos/09 Menu/03 Menu Items/02 Change a price.mp4` · Subtitles: `.srt` beside it · Length: 0:45
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
@@ -560,13 +744,13 @@ Video: `videos/catalogue-5-price.mp4` · Subtitles: `videos/catalogue-5-price.sr
 7. ZapTill says what it saved: Pilau now costs KES 600.
 8. The new price is in the list, for every branch. Each POS sells at it after its next refresh.
 
-Next: **Change many prices at once**.
+Next: **Change many prices at once** (Menu · 6).
 
-### Menu 6: Change many prices at once
+#### Menu 6: Change many prices at once
 
 ![Change many prices at once](thumbs/catalogue-6-bulk-price.png)
 
-Video: `videos/catalogue-6-bulk-price.mp4` · Subtitles: `videos/catalogue-6-bulk-price.srt` · Length: 0:58
+Video: `videos/09 Menu/03 Menu Items/03 Change many prices at once.mp4` · Subtitles: `.srt` beside it · Length: 0:58
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
@@ -580,13 +764,13 @@ Video: `videos/catalogue-6-bulk-price.mp4` · Subtitles: `videos/catalogue-6-bul
 10. Show the Drinks section to see the new prices.
 11. Every drink costs KES 20 more: a Soda 500ml is now KES 120.
 
-Next: **Add a photo**.
+Next: **Add a photo** (Menu · 7).
 
-### Menu 7: Add a photo
+#### Menu 7: Add a photo
 
 ![Add a photo](thumbs/catalogue-7-photo.png)
 
-Video: `videos/catalogue-7-photo.mp4` · Subtitles: `videos/catalogue-7-photo.srt` · Length: 1:01
+Video: `videos/09 Menu/03 Menu Items/04 Add a photo.mp4` · Subtitles: `.srt` beside it · Length: 1:01
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
@@ -598,13 +782,13 @@ Video: `videos/catalogue-7-photo.mp4` · Subtitles: `videos/catalogue-7-photo.sr
 8. The bucket now has its photo. The POS shows it on the item’s button, and so does your QR menu.
 9. Many photos at once? “Bulk images” matches each photo to the item with the same name.
 
-Next: **Choices and extras**.
+Next: **Choices and extras** (Menu · 8).
 
-### Menu 8: Choices and extras
+#### Menu 8: Choices and extras
 
 ![Choices and extras](thumbs/catalogue-8-extras.png)
 
-Video: `videos/catalogue-8-extras.mp4` · Subtitles: `videos/catalogue-8-extras.srt` · Length: 1:08
+Video: `videos/09 Menu/03 Menu Items/05 Choices and extras.mp4` · Subtitles: `.srt` beside it · Length: 1:08
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
@@ -618,13 +802,13 @@ Video: `videos/catalogue-8-extras.mp4` · Subtitles: `videos/catalogue-8-extras.
 10. Tap “Add”.
 11. Honey chilli is on the list. The cashier sees it when selling the wings and adds KES 60 for it.
 
-Next: **Add a size or a choice**.
+Next: **Add a size or a choice** (Menu · 9).
 
-### Menu 9: Add a size or a choice
+#### Menu 9: Add a size or a choice
 
 ![Add a size or a choice](thumbs/catalogue-9-sizes.png)
 
-Video: `videos/catalogue-9-sizes.mp4` · Subtitles: `videos/catalogue-9-sizes.srt` · Length: 1:06
+Video: `videos/09 Menu/03 Menu Items/06 Add a size or a choice.mp4` · Subtitles: `.srt` beside it · Length: 1:06
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
@@ -638,13 +822,13 @@ Video: `videos/catalogue-9-sizes.mp4` · Subtitles: `videos/catalogue-9-sizes.sr
 10. Tap “Save group”.
 11. Size is saved: a glass is included, a jug is KES 350 more. The cashier picks one each time the juice is sold.
 
-Next: **Choose the branches that sell an item**.
+Next: **Choose the branches that sell an item** (Menu · 10).
 
-### Menu 10: Choose the branches that sell an item
+#### Menu 10: Choose the branches that sell an item
 
 ![Choose the branches that sell an item](thumbs/catalogue-10-branches.png)
 
-Video: `videos/catalogue-10-branches.mp4` · Subtitles: `videos/catalogue-10-branches.srt` · Length: 1:04
+Video: `videos/09 Menu/03 Menu Items/07 Choose the branches that sell an item.mp4` · Subtitles: `.srt` beside it · Length: 1:04
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
@@ -657,33 +841,43 @@ Video: `videos/catalogue-10-branches.mp4` · Subtitles: `videos/catalogue-10-bra
 9. Westlands’ POS no longer shows the Half Chicken; Ngong Road still sells it. Open it again to check.
 10. Saved: on at Ngong Road, off at Westlands. The price and everything else stay the same for both.
 
-Next: **Add items from a spreadsheet**.
+Next: **Add items from a spreadsheet** (Menu · 11).
 
-### Menu 11: Add items from a spreadsheet
+#### Menu 11: Add items from a spreadsheet
 
 ![Add items from a spreadsheet](thumbs/catalogue-11-upload.png)
 
-Video: `videos/catalogue-11-upload.mp4` · Subtitles: `videos/catalogue-11-upload.srt` · Length: 1:05
+Video: `videos/09 Menu/03 Menu Items/08 Add items from a spreadsheet.mp4` · Subtitles: `.srt` beside it · Length: 2:11
 
 1. Open “Menu” on the left.
 2. Tap “Menu Items”.
 3. Many items at once? Tap “Menu upload”.
-4. Start from the template: tap “↓ Template” and fill it in Excel. One row per item: name, section, price, cost.
-5. Tap here and choose your filled-in workbook.
-6. ZapTill checks it first: 4 rows on the Products tab, nothing to fix.
-7. Tap “Apply 4 rows”.
-8. 3 items added and 1 updated: Chicken Wings was already on the menu, so its row changed it instead of adding it twice.
-9. The new items are named, and the new Desserts section went into the Main menu.
-10. Tap “Close”.
-11. The new items are on the list, ready to sell.
+4. Start from the template: tap “↓ Template” for a workbook to fill in Excel. Here is one, filled in.
+5. This is the workbook. ZapTill reads its Products tab: the column names in row 1, one item on each row.
+6. name: the item, as the POS shows it. Required. A name already on the menu, like Chicken Wings, updates that item.
+7. category: its menu section. Optional. A section you don’t have yet, like Desserts, is created.
+8. price: the selling price, a plain number. Needed for a new item; left empty, an item already there keeps its price.
+9. cost_price: what one costs you, for the profit reports. Optional; saved only for someone allowed to edit costs.
+10. description: a short line about the item. Optional. An empty cell changes nothing; the word DELETE clears it.
+11. menu: the menu the section belongs to, like Main menu. Optional; a new menu is created, and empty leaves it as it is.
+12. The template has more columns and tabs, for barcodes, tax, choices and recipes. Fill in only what you need.
+13. Back in Menu upload, tap here and choose your filled-in workbook.
+14. ZapTill checks it first: 4 rows on the Products tab, nothing to fix.
+15. Tap “Apply 4 rows”.
+16. 3 items added and 1 updated: Chicken Wings was already on the menu, so its row changed it instead of adding it twice.
+17. The new items are named, and the new Desserts section went into the Main menu.
+18. Tap “Close”.
+19. The new items are on the list, ready to sell.
 
-## Offers and discounts lessons
+Next: **Create a discount** (Menu · 12).
 
-### Offers and discounts 1: Create a discount
+### Menu › Discounts
+
+#### Menu 12: Create a discount
 
 ![Create a discount](thumbs/offers-1-discount.png)
 
-Video: `videos/offers-1-discount.mp4` · Subtitles: `videos/offers-1-discount.srt` · Length: 1:10
+Video: `videos/09 Menu/04 Discounts/01 Create a discount.mp4` · Subtitles: `.srt` beside it · Length: 1:10
 
 1. Open “Menu” on the left.
 2. Tap “Discounts”.
@@ -697,13 +891,13 @@ Video: `videos/offers-1-discount.mp4` · Subtitles: `videos/offers-1-discount.sr
 10. Tap “Save Discount”.
 11. Senior citizen is on the list, 10% off, active. Tap “Active” any time to switch it off.
 
-Next: **Make a promo code**.
+Next: **Make a promo code** (Menu · 13).
 
-### Offers and discounts 2: Make a promo code
+#### Menu 13: Make a promo code
 
 ![Make a promo code](thumbs/offers-2-promo-code.png)
 
-Video: `videos/offers-2-promo-code.mp4` · Subtitles: `videos/offers-2-promo-code.srt` · Length: 1:11
+Video: `videos/09 Menu/04 Discounts/02 Make a promo code.mp4` · Subtitles: `.srt` beside it · Length: 1:11
 
 1. Open “Menu”, then “Discounts”.
 2. Tap “Discounts”.
@@ -719,13 +913,15 @@ Video: `videos/offers-2-promo-code.mp4` · Subtitles: `videos/offers-2-promo-cod
 12. Tap “Save Discount”.
 13. Lunch club: KES 200 off with code LUNCH200, 0 of 50 used so far, and its expiry date.
 
-Next: **Create an offer**.
+Next: **Create an offer** (Menu · 14).
 
-### Offers and discounts 3: Create an offer
+### Menu › Offers
+
+#### Menu 14: Create an offer
 
 ![Create an offer](thumbs/offers-3-offer.png)
 
-Video: `videos/offers-3-offer.mp4` · Subtitles: `videos/offers-3-offer.srt` · Length: 1:19
+Video: `videos/09 Menu/05 Offers/01 Create an offer.mp4` · Subtitles: `.srt` beside it · Length: 1:19
 
 1. Open “Menu” on the left.
 2. Tap “Offers”.
@@ -742,13 +938,15 @@ Video: `videos/offers-3-offer.mp4` · Subtitles: `videos/offers-3-offer.srt` · 
 13. Every branch runs it; “Chosen branches” limits it to some. Tap “Save offer”.
 14. Lunch special is saved: Pilau at KES 450, weekdays 12:00 to 14:00, at every branch. “Switch off” pauses it.
 
-Next: **Build a set meal**.
+Next: **Build a set meal** (Menu · 15).
 
-### Offers and discounts 4: Build a set meal
+### Menu › Set Meals
+
+#### Menu 15: Build a set meal
 
 ![Build a set meal](thumbs/offers-4-set-meal.png)
 
-Video: `videos/offers-4-set-meal.mp4` · Subtitles: `videos/offers-4-set-meal.srt` · Length: 1:16
+Video: `videos/09 Menu/06 Set Meals/01 Build a set meal.mp4` · Subtitles: `.srt` beside it · Length: 1:16
 
 1. Open “Menu” on the left.
 2. Tap “Set Meals”.
@@ -764,13 +962,17 @@ Video: `videos/offers-4-set-meal.mp4` · Subtitles: `videos/offers-4-set-meal.sr
 12. Tap “Create combo”.
 13. Pilau Lunch is ready at KES 700. The POS sells it as one item.
 
-## Stock lessons
+Next: **Check stock levels** (Inventory · 1).
 
-### Stock 1: Check stock levels
+## Inventory
+
+### Inventory › Bar & Packaged Stock
+
+#### Inventory 1: Check stock levels
 
 ![Check stock levels](thumbs/stock-1-levels.png)
 
-Video: `videos/stock-1-levels.mp4` · Subtitles: `videos/stock-1-levels.srt` · Length: 1:05
+Video: `videos/10 Inventory/01 Bar & Packaged Stock/01 Check stock levels.mp4` · Subtitles: `.srt` beside it · Length: 1:05
 
 1. Stock is under “Inventory” on the left. Open it.
 2. Tap “Bar & Packaged Stock”: the drinks and packaged goods you sell as they come.
@@ -783,13 +985,13 @@ Video: `videos/stock-1-levels.mp4` · Subtitles: `videos/stock-1-levels.srt` · 
 9. Search finds one item fast.
 10. Water 500ml: 42 in stock at Ngong Road.
 
-Next: **Add a delivery to stock**.
+Next: **Add a delivery to stock** (Inventory · 2).
 
-### Stock 2: Add a delivery to stock
+#### Inventory 2: Add a delivery to stock
 
 ![Add a delivery to stock](thumbs/stock-2-restock.png)
 
-Video: `videos/stock-2-restock.mp4` · Subtitles: `videos/stock-2-restock.srt` · Length: 0:57
+Video: `videos/10 Inventory/01 Bar & Packaged Stock/02 Add a delivery to stock.mp4` · Subtitles: `.srt` beside it · Length: 0:57
 
 1. Stock is under “Inventory” on the left. Open it.
 2. Tap “Bar & Packaged Stock”: the drinks and packaged goods you sell as they come.
@@ -802,13 +1004,13 @@ Video: `videos/stock-2-restock.mp4` · Subtitles: `videos/stock-2-restock.srt` �
 9. Tap “Save adjustment”.
 10. Soda 500ml now shows 57. The POS sells from the new figure.
 
-Next: **Correct a stock figure**.
+Next: **Correct a stock figure** (Inventory · 3).
 
-### Stock 3: Correct a stock figure
+#### Inventory 3: Correct a stock figure
 
 ![Correct a stock figure](thumbs/stock-3-correct.png)
 
-Video: `videos/stock-3-correct.mp4` · Subtitles: `videos/stock-3-correct.srt` · Length: 0:57
+Video: `videos/10 Inventory/01 Bar & Packaged Stock/03 Correct a stock figure.mp4` · Subtitles: `.srt` beside it · Length: 0:57
 
 1. Stock is under “Inventory” on the left. Open it.
 2. Tap “Bar & Packaged Stock”: the drinks and packaged goods you sell as they come.
@@ -821,13 +1023,13 @@ Video: `videos/stock-3-correct.mp4` · Subtitles: `videos/stock-3-correct.srt` �
 9. Tap “Save adjustment”.
 10. Water 500ml now shows 40. The change is kept in its history.
 
-Next: **Set a low-stock level**.
+Next: **Set a low-stock level** (Inventory · 4).
 
-### Stock 4: Set a low-stock level
+#### Inventory 4: Set a low-stock level
 
 ![Set a low-stock level](thumbs/stock-4-threshold.png)
 
-Video: `videos/stock-4-threshold.mp4` · Subtitles: `videos/stock-4-threshold.srt` · Length: 0:49
+Video: `videos/10 Inventory/01 Bar & Packaged Stock/04 Set a low-stock level.mp4` · Subtitles: `.srt` beside it · Length: 0:49
 
 1. Stock is under “Inventory” on the left. Open it.
 2. Tap “Bar & Packaged Stock”: the drinks and packaged goods you sell as they come.
@@ -838,13 +1040,13 @@ Video: `videos/stock-4-threshold.mp4` · Subtitles: `videos/stock-4-threshold.sr
 7. Press Enter to save it.
 8. Water 500ml now warns at 30. The level is for this branch only.
 
-Next: **See an item’s stock history**.
+Next: **See an item’s stock history** (Inventory · 5).
 
-### Stock 5: See an item’s stock history
+#### Inventory 5: See an item’s stock history
 
 ![See an item’s stock history](thumbs/stock-5-history.png)
 
-Video: `videos/stock-5-history.mp4` · Subtitles: `videos/stock-5-history.srt` · Length: 0:50
+Video: `videos/10 Inventory/01 Bar & Packaged Stock/05 See an item’s stock history.mp4` · Subtitles: `.srt` beside it · Length: 0:50
 
 1. Stock is under “Inventory” on the left. Open it.
 2. Tap “Bar & Packaged Stock”: the drinks and packaged goods you sell as they come.
@@ -856,13 +1058,15 @@ Video: `videos/stock-5-history.mp4` · Subtitles: `videos/stock-5-history.srt` �
 8. On the right: how much changed, and what was left after.
 9. Tap ✕ to close it.
 
-Next: **See your ingredients**.
+Next: **See your ingredients** (Inventory · 6).
 
-### Stock 6: See your ingredients
+### Inventory › Ingredients
+
+#### Inventory 6: See your ingredients
 
 ![See your ingredients](thumbs/stock-6-ingredients.png)
 
-Video: `videos/stock-6-ingredients.mp4` · Subtitles: `videos/stock-6-ingredients.srt` · Length: 0:56
+Video: `videos/10 Inventory/02 Ingredients/01 See your ingredients.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Inventory” on the left.
 2. Tap “Ingredients”: the raw supplies your kitchen cooks with.
@@ -875,13 +1079,13 @@ Video: `videos/stock-6-ingredients.mp4` · Subtitles: `videos/stock-6-ingredient
 9. Tap “History” to see what used it.
 10. Each sale takes off what its recipe uses. Deliveries add to it.
 
-Next: **Add an ingredient**.
+Next: **Add an ingredient** (Inventory · 7).
 
-### Stock 7: Add an ingredient
+#### Inventory 7: Add an ingredient
 
 ![Add an ingredient](thumbs/stock-7-add-ingredient.png)
 
-Video: `videos/stock-7-add-ingredient.mp4` · Subtitles: `videos/stock-7-add-ingredient.srt` · Length: 0:56
+Video: `videos/10 Inventory/02 Ingredients/02 Add an ingredient.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Inventory” on the left.
 2. Tap “Ingredients”.
@@ -895,13 +1099,13 @@ Video: `videos/stock-7-add-ingredient.mp4` · Subtitles: `videos/stock-7-add-ing
 10. Find it in the list.
 11. Sukuma wiki is added, with no stock yet. Put in what you have with “Adjust”.
 
-Next: **Add or remove ingredient stock**.
+Next: **Add or remove ingredient stock** (Inventory · 8).
 
-### Stock 8: Add or remove ingredient stock
+#### Inventory 8: Add or remove ingredient stock
 
 ![Add or remove ingredient stock](thumbs/stock-8-adjust-ingredient.png)
 
-Video: `videos/stock-8-adjust-ingredient.mp4` · Subtitles: `videos/stock-8-adjust-ingredient.srt` · Length: 0:54
+Video: `videos/10 Inventory/02 Ingredients/03 Add or remove ingredient stock.mp4` · Subtitles: `.srt` beside it · Length: 0:54
 
 1. Open “Inventory” on the left.
 2. Tap “Ingredients”.
@@ -914,13 +1118,15 @@ Video: `videos/stock-8-adjust-ingredient.mp4` · Subtitles: `videos/stock-8-adju
 9. Tap “Apply”.
 10. Onions now show 13.5 kg, no longer low.
 
-Next: **Add a supplier**.
+Next: **Add a supplier** (Inventory · 9).
 
-### Stock 9: Add a supplier
+### Inventory › Suppliers
+
+#### Inventory 9: Add a supplier
 
 ![Add a supplier](thumbs/stock-9-supplier.png)
 
-Video: `videos/stock-9-supplier.mp4` · Subtitles: `videos/stock-9-supplier.srt` · Length: 0:54
+Video: `videos/10 Inventory/03 Suppliers/01 Add a supplier.mp4` · Subtitles: `.srt` beside it · Length: 0:54
 
 1. Open “Inventory” on the left.
 2. Tap “Suppliers”.
@@ -933,13 +1139,13 @@ Video: `videos/stock-9-supplier.mp4` · Subtitles: `videos/stock-9-supplier.srt`
 9. Tap “Add Supplier”.
 10. Shamba Fresh Produce is in the list. Choose it when you order or receive stock.
 
-Next: **Bill a supplier’s delivery**.
+Next: **Bill a supplier’s delivery** (Inventory · 10).
 
-### Stock 10: Bill a supplier’s delivery
+#### Inventory 10: Bill a supplier’s delivery
 
 ![Bill a supplier’s delivery](thumbs/stock-10-bill.png)
 
-Video: `videos/stock-10-bill.mp4` · Subtitles: `videos/stock-10-bill.srt` · Length: 0:58
+Video: `videos/10 Inventory/03 Suppliers/02 Bill a supplier’s delivery.mp4` · Subtitles: `.srt` beside it · Length: 0:58
 
 1. Open “Inventory” on the left.
 2. Tap “Suppliers”.
@@ -953,13 +1159,13 @@ Video: `videos/stock-10-bill.mp4` · Subtitles: `videos/stock-10-bill.srt` · Le
 10. The bill is listed, with invoice UL-205118.
 11. You now owe Unga Ltd KES 10,500.
 
-Next: **Pay a supplier**.
+Next: **Pay a supplier** (Inventory · 11).
 
-### Stock 11: Pay a supplier
+#### Inventory 11: Pay a supplier
 
 ![Pay a supplier](thumbs/stock-11-pay.png)
 
-Video: `videos/stock-11-pay.mp4` · Subtitles: `videos/stock-11-pay.srt` · Length: 1:03
+Video: `videos/10 Inventory/03 Suppliers/03 Pay a supplier.mp4` · Subtitles: `.srt` beside it · Length: 1:03
 
 1. Open “Inventory” on the left.
 2. Tap “Suppliers”.
@@ -974,13 +1180,15 @@ Video: `videos/stock-11-pay.mp4` · Subtitles: `videos/stock-11-pay.srt` · Leng
 11. Tap “Record payment”.
 12. The bill is paid. You owe Mama Fua Butchery nothing now.
 
-Next: **Create a purchase order**.
+Next: **Create a purchase order** (Inventory · 12).
 
-### Stock 12: Create a purchase order
+### Inventory › Purchase Orders
+
+#### Inventory 12: Create a purchase order
 
 ![Create a purchase order](thumbs/stock-12-po.png)
 
-Video: `videos/stock-12-po.mp4` · Subtitles: `videos/stock-12-po.srt` · Length: 1:04
+Video: `videos/10 Inventory/04 Purchase Orders/01 Create a purchase order.mp4` · Subtitles: `.srt` beside it · Length: 1:04
 
 1. Open “Inventory” on the left.
 2. Tap “Purchase Orders”: what you order from suppliers.
@@ -995,13 +1203,13 @@ Video: `videos/stock-12-po.mp4` · Subtitles: `videos/stock-12-po.srt` · Length
 11. The new order is at the top, as a draft. Tap it.
 12. Send it to the supplier, then tap “Mark as Ordered”. It waits there until the goods come.
 
-Next: **Receive a delivery**.
+Next: **Receive a delivery** (Inventory · 13).
 
-### Stock 13: Receive a delivery
+#### Inventory 13: Receive a delivery
 
 ![Receive a delivery](thumbs/stock-13-receive.png)
 
-Video: `videos/stock-13-receive.mp4` · Subtitles: `videos/stock-13-receive.srt` · Length: 1:04
+Video: `videos/10 Inventory/04 Purchase Orders/02 Receive a delivery.mp4` · Subtitles: `.srt` beside it · Length: 1:04
 
 1. Open “Inventory” on the left.
 2. Tap “Purchase Orders”.
@@ -1016,13 +1224,15 @@ Video: `videos/stock-13-receive.mp4` · Subtitles: `videos/stock-13-receive.srt`
 11. It is no longer waiting in “Ordered”. Tap “Partial”.
 12. PO-0010 is “Partial”: the rest of the beef is still to come.
 
-Next: **Send stock to another branch**.
+Next: **Send stock to another branch** (Inventory · 14).
 
-### Stock 14: Send stock to another branch
+### Inventory › Transfers
+
+#### Inventory 14: Send stock to another branch
 
 ![Send stock to another branch](thumbs/stock-14-transfer.png)
 
-Video: `videos/stock-14-transfer.mp4` · Subtitles: `videos/stock-14-transfer.srt` · Length: 0:56
+Video: `videos/10 Inventory/05 Transfers/01 Send stock to another branch.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Inventory” on the left.
 2. Tap “Transfers”: stock moving between your branches.
@@ -1037,13 +1247,13 @@ Video: `videos/stock-14-transfer.mp4` · Subtitles: `videos/stock-14-transfer.sr
 11. When it leaves, tap “Mark in transit”. Westlands then receives it.
 12. It is on its way: “In transit”.
 
-Next: **Receive a transfer**.
+Next: **Receive a transfer** (Inventory · 15).
 
-### Stock 15: Receive a transfer
+#### Inventory 15: Receive a transfer
 
 ![Receive a transfer](thumbs/stock-15-receive-transfer.png)
 
-Video: `videos/stock-15-receive-transfer.mp4` · Subtitles: `videos/stock-15-receive-transfer.srt` · Length: 0:47
+Video: `videos/10 Inventory/05 Transfers/02 Receive a transfer.mp4` · Subtitles: `.srt` beside it · Length: 0:47
 
 1. Open “Inventory” on the left.
 2. Tap “Transfers”.
@@ -1055,13 +1265,15 @@ Video: `videos/stock-15-receive-transfer.mp4` · Subtitles: `videos/stock-15-rec
 8. Tap “Confirm received”. The stock goes up here.
 9. TRF-0004 is “Received”.
 
-Next: **Ask another branch for stock**.
+Next: **Ask another branch for stock** (Inventory · 16).
 
-### Stock 16: Ask another branch for stock
+### Inventory › Other branches
+
+#### Inventory 16: Ask another branch for stock
 
 ![Ask another branch for stock](thumbs/stock-16-ask.png)
 
-Video: `videos/stock-16-ask.mp4` · Subtitles: `videos/stock-16-ask.srt` · Length: 0:54
+Video: `videos/10 Inventory/06 Other branches/01 Ask another branch for stock.mp4` · Subtitles: `.srt` beside it · Length: 0:54
 
 1. Open “Inventory” on the left.
 2. Tap “Other branches”.
@@ -1075,13 +1287,13 @@ Video: `videos/stock-16-ask.mp4` · Subtitles: `videos/stock-16-ask.srt` · Leng
 10. Westlands sees it now.
 11. It waits here until they answer. Cancel it if you no longer need it.
 
-Next: **Answer a branch’s request**.
+Next: **Answer a branch’s request** (Inventory · 17).
 
-### Stock 17: Answer a branch’s request
+#### Inventory 17: Answer a branch’s request
 
 ![Answer a branch’s request](thumbs/stock-17-answer.png)
 
-Video: `videos/stock-17-answer.mp4` · Subtitles: `videos/stock-17-answer.srt` · Length: 0:56
+Video: `videos/10 Inventory/06 Other branches/02 Answer a branch’s request.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Inventory” on the left.
 2. Tap “Other branches”. What other branches ask of yours waits here.
@@ -1093,13 +1305,15 @@ Video: `videos/stock-17-answer.mp4` · Subtitles: `videos/stock-17-answer.srt` �
 8. The answered request moves to “Earlier”.
 9. Your stock goes down when it is marked in transit. Open “Transfers” to follow it.
 
-Next: **Count your stock**.
+Next: **Count your stock** (Inventory · 18).
 
-### Stock 18: Count your stock
+### Inventory › Stock Counts
+
+#### Inventory 18: Count your stock
 
 ![Count your stock](thumbs/stock-18-count.png)
 
-Video: `videos/stock-18-count.mp4` · Subtitles: `videos/stock-18-count.srt` · Length: 1:02
+Video: `videos/10 Inventory/07 Stock Counts/01 Count your stock.mp4` · Subtitles: `.srt` beside it · Length: 1:02
 
 1. Open “Inventory” on the left.
 2. Tap “Stock Counts”.
@@ -1113,13 +1327,13 @@ Video: `videos/stock-18-count.mp4` · Subtitles: `videos/stock-18-count.srt` · 
 10. Tap “Hand in for review”, and confirm.
 11. Now the differences show, with what they cost. Nothing changes stock until the count is posted.
 
-Next: **Review and post a count**.
+Next: **Review and post a count** (Inventory · 19).
 
-### Stock 19: Review and post a count
+#### Inventory 19: Review and post a count
 
 ![Review and post a count](thumbs/stock-19-post-count.png)
 
-Video: `videos/stock-19-post-count.mp4` · Subtitles: `videos/stock-19-post-count.srt` · Length: 0:54
+Video: `videos/10 Inventory/07 Stock Counts/02 Review and post a count.mp4` · Subtitles: `.srt` beside it · Length: 0:54
 
 1. Open “Inventory” on the left.
 2. Tap “Stock Counts”.
@@ -1131,13 +1345,15 @@ Video: `videos/stock-19-post-count.mp4` · Subtitles: `videos/stock-19-post-coun
 8. When it is right, tap “Post to stock”, and confirm.
 9. Posted. Stock changed by the differences, and the count is kept.
 
-Next: **Record wastage**.
+Next: **Record wastage** (Inventory · 20).
 
-### Stock 20: Record wastage
+### Inventory › Wastage
+
+#### Inventory 20: Record wastage
 
 ![Record wastage](thumbs/stock-20-wastage.png)
 
-Video: `videos/stock-20-wastage.mp4` · Subtitles: `videos/stock-20-wastage.srt` · Length: 0:57
+Video: `videos/10 Inventory/08 Wastage/01 Record wastage.mp4` · Subtitles: `.srt` beside it · Length: 0:57
 
 1. Open “Inventory” on the left.
 2. Tap “Wastage”.
@@ -1152,13 +1368,15 @@ Video: `videos/stock-20-wastage.mp4` · Subtitles: `videos/stock-20-wastage.srt`
 11. Tap “Record”. It leaves this branch’s stock now.
 12. It is in the list, with who recorded it. Only the owner can undo it.
 
-Next: **Write off expired stock**.
+Next: **Write off expired stock** (Inventory · 21).
 
-### Stock 21: Write off expired stock
+### Inventory › Expiry
+
+#### Inventory 21: Write off expired stock
 
 ![Write off expired stock](thumbs/stock-21-expiry.png)
 
-Video: `videos/stock-21-expiry.mp4` · Subtitles: `videos/stock-21-expiry.srt` · Length: 0:47
+Video: `videos/10 Inventory/09 Expiry/01 Write off expired stock.mp4` · Subtitles: `.srt` beside it · Length: 0:47
 
 1. Open “Inventory” on the left.
 2. Tap “Expiry”.
@@ -1170,13 +1388,13 @@ Video: `videos/stock-21-expiry.mp4` · Subtitles: `videos/stock-21-expiry.srt` �
 8. Written off. It is in the wastage log, as expired.
 9. Batch BD-2219 is off the expired list.
 
-Next: **Add a batch with its expiry date**.
+Next: **Add a batch with its expiry date** (Inventory · 22).
 
-### Stock 22: Add a batch with its expiry date
+#### Inventory 22: Add a batch with its expiry date
 
 ![Add a batch with its expiry date](thumbs/stock-22-batch.png)
 
-Video: `videos/stock-22-batch.mp4` · Subtitles: `videos/stock-22-batch.srt` · Length: 0:53
+Video: `videos/10 Inventory/09 Expiry/02 Add a batch with its expiry date.mp4` · Subtitles: `.srt` beside it · Length: 0:53
 
 1. Open “Inventory” on the left.
 2. Tap “Expiry”.
@@ -1189,13 +1407,17 @@ Video: `videos/stock-22-batch.mp4` · Subtitles: `videos/stock-22-batch.srt` · 
 9. Tap “Add”.
 10. Batch KC-7790 is listed: it expires within 7 days, so sell it first.
 
-## Sales and money lessons
+Next: **Find an order** (Finance · 1).
 
-### Sales and money 1: Find an order
+## Finance
+
+### Finance › Orders
+
+#### Finance 1: Find an order
 
 ![Find an order](thumbs/money-1-orders.png)
 
-Video: `videos/money-1-orders.mp4` · Subtitles: `videos/money-1-orders.srt` · Length: 1:01
+Video: `videos/11 Finance/01 Orders/01 Find an order.mp4` · Subtitles: `.srt` beside it · Length: 1:01
 
 1. Orders are under “Finance” on the left. Tap it to open.
 2. Tap “Orders”.
@@ -1208,13 +1430,13 @@ Video: `videos/money-1-orders.mp4` · Subtitles: `videos/money-1-orders.srt` · 
 9. “Reprint receipt” prints a copy on a receipt printer set up on this computer.
 10. “Void” and “Refund” are here too. The next lessons show them.
 
-Next: **Refund an order**.
+Next: **Refund an order** (Finance · 2).
 
-### Sales and money 2: Refund an order
+#### Finance 2: Refund an order
 
 ![Refund an order](thumbs/money-2-refund.png)
 
-Video: `videos/money-2-refund.mp4` · Subtitles: `videos/money-2-refund.srt` · Length: 0:53
+Video: `videos/11 Finance/01 Orders/02 Refund an order.mp4` · Subtitles: `.srt` beside it · Length: 0:53
 
 1. Orders are under “Finance” on the left. Tap it to open.
 2. Tap “Orders”.
@@ -1226,13 +1448,13 @@ Video: `videos/money-2-refund.mp4` · Subtitles: `videos/money-2-refund.srt` · 
 8. Tap “Refund order”.
 9. The order is marked “Refunded”. It shows in Reports, under “Refunds”.
 
-Next: **Void an order**.
+Next: **Void an order** (Finance · 3).
 
-### Sales and money 3: Void an order
+#### Finance 3: Void an order
 
 ![Void an order](thumbs/money-3-void.png)
 
-Video: `videos/money-3-void.mp4` · Subtitles: `videos/money-3-void.srt` · Length: 0:58
+Video: `videos/11 Finance/01 Orders/03 Void an order.mp4` · Subtitles: `.srt` beside it · Length: 0:58
 
 1. Orders are under “Finance” on the left. Tap it to open.
 2. Tap “Orders”.
@@ -1244,13 +1466,15 @@ Video: `videos/money-3-void.mp4` · Subtitles: `videos/money-3-void.srt` · Leng
 8. A manager also types their own PIN here. As the owner, you do not need one. Tap “Void order”.
 9. The order now shows “Voided”. It is listed in Reports, under “Voids & Exceptions”.
 
-Next: **Record an expense**.
+Next: **Record an expense** (Finance · 4).
 
-### Sales and money 4: Record an expense
+### Finance › Expenses
+
+#### Finance 4: Record an expense
 
 ![Record an expense](thumbs/money-4-expenses.png)
 
-Video: `videos/money-4-expenses.mp4` · Subtitles: `videos/money-4-expenses.srt` · Length: 1:07
+Video: `videos/11 Finance/02 Expenses/01 Record an expense.mp4` · Subtitles: `.srt` beside it · Length: 1:07
 
 1. Expenses are under “Finance” on the left. Tap it to open.
 2. Tap “Expenses”.
@@ -1265,85 +1489,15 @@ Video: `videos/money-4-expenses.mp4` · Subtitles: `videos/money-4-expenses.srt`
 11. Tap “Save Expense”.
 12. It is on the list, and in the total. Reports take it off your profit.
 
-Next: **Approve changes from a POS**.
+Next: **The daily sales report** (Finance · 5).
 
-### Sales and money 5: Approve changes from a POS
+### Finance › Reports
 
-![Approve changes from a POS](thumbs/money-5-approvals.png)
-
-Video: `videos/money-5-approvals.mp4` · Subtitles: `videos/money-5-approvals.srt` · Length: 1:03
-
-1. The number beside “Approvals” on the left counts the changes waiting for you. Tap it.
-2. When someone changes a price or a name on a POS, and it differs from the dashboard, the change waits here. The POS keeps its own until you decide.
-3. Achieng changed the price of Chips Masala on a POS to KES 330. The dashboard has KES 300.
-4. “Take the POS’s” makes the new price the price everywhere. “Keep the cloud’s” keeps the dashboard’s, and the POS goes back to it.
-5. The price was not agreed, so tap “Keep the cloud’s”.
-6. Next, Mutua renamed the category “Drinks” to “Cold Drinks”.
-7. That name is better, so tap “Take the POS’s”.
-8. Each decision shows at the top. Nothing is left to decide, and the number beside “Approvals” clears within a minute.
-
-## Reports lessons
-
-### Reports 1: Read Analytics
-
-![Read Analytics](thumbs/reports-1-analytics.png)
-
-Video: `videos/reports-1-analytics.mp4` · Subtitles: `videos/reports-1-analytics.srt` · Length: 1:30
-
-1. “Analytics” on the left reads your sales for you and says what to do next.
-2. Choose the period at the top. Tap “7 days” for the last week.
-3. “How was this period?” sums it up: what you sold against the 7 days before, and the money lost to voids, refunds, discounts and wastage.
-4. “Do this next” turns the figures into things to do. Each card says what it found, and what it could be worth a month.
-5. The dots show how strong the evidence is. “See why” opens the figures behind the card.
-6. Below, the numbers for the period, each compared with the one before.
-7. “What sells when” shows the top sellers in each part of the day, so you know what to prepare before it gets busy.
-8. “Your week at a glance” gives the top three on each day of the week.
-9. “What sells together” lists what customers buy in the same order: ideas for a combo, or for what to put side by side.
-10. “Daily sales” draws each day against the 7 days before, and “Payment mix” shows how it was paid.
-11. To look at one branch alone, choose it in “Branch” at the top. “Print” prints the whole page.
-
-Next: **Dig into Analytics**.
-
-### Reports 2: Dig into Analytics
-
-![Dig into Analytics](thumbs/reports-2-analytics-areas.png)
-
-Video: `videos/reports-2-analytics-areas.mp4` · Subtitles: `videos/reports-2-analytics-areas.srt` · Length: 1:09
-
-1. Further down Analytics, “Dig into the details” has one tile for each area. First tap “7 days”.
-2. Each tile gives one line about its area. “To do” marks the ones with something to act on.
-3. “Menu engineering” sorts your dishes by how much they sell and how much they earn.
-4. Stars sell well and earn well: keep them. Plowhorses sell but earn little: check the cost or the price. Puzzles earn but sell slowly. Dogs do neither.
-5. The table gives each item’s sales, unit cost and margin, and its class.
-6. Tap “Busy times”.
-7. The darker the square, the more you sold in that hour on that day. Put more staff on the dark ones; try offers in the pale ones.
-8. Tap “Money leaks”.
-9. Money leaks adds up the voids, refunds, discounts and wastage, cashier by cashier. Anyone well above the rest is flagged, to talk to first.
-
-Next: **Check the Watch list**.
-
-### Reports 3: Check the Watch list
-
-![Check the Watch list](thumbs/reports-3-watch-list.png)
-
-Video: `videos/reports-3-watch-list.mp4` · Subtitles: `videos/reports-3-watch-list.srt` · Length: 1:00
-
-1. “Watch list” on the left collects the unusual things from the last 7 days.
-2. The most important comes first. Each is a reason to take a look, not proof that anything is wrong.
-3. Here, Otieno voided 3 paid orders yesterday at Ngong Road, more than anyone else.
-4. And Otieno’s drawer was counted KES 650 short.
-5. “See the list” opens the orders or shifts behind it, so you can check each one.
-6. Once you have asked and are happy with the answer, tap “Looked into”.
-7. It leaves the list. What is left still needs a look.
-8. Which patterns are watched, and the amounts, are set in Settings, under Business, “Loss prevention”. Only the owner and managers see this page.
-
-Next: **The daily sales report**.
-
-### Reports 4: The daily sales report
+#### Finance 5: The daily sales report
 
 ![The daily sales report](thumbs/reports-4-dsr.png)
 
-Video: `videos/reports-4-dsr.mp4` · Subtitles: `videos/reports-4-dsr.srt` · Length: 1:16
+Video: `videos/11 Finance/03 Reports/01 The daily sales report.mp4` · Subtitles: `.srt` beside it · Length: 1:16
 
 1. Reports are under “Finance” on the left. Tap it to open.
 2. Tap “Reports”.
@@ -1357,13 +1511,13 @@ Video: `videos/reports-4-dsr.mp4` · Subtitles: `videos/reports-4-dsr.srt` · Le
 10. Every figure now covers the week.
 11. “Download Excel” saves the report as a file, to keep or to send to your accountant.
 
-Next: **The monthly pack**.
+Next: **The monthly pack** (Finance · 6).
 
-### Reports 5: The monthly pack
+#### Finance 6: The monthly pack
 
 ![The monthly pack](thumbs/reports-5-monthly-pack.png)
 
-Video: `videos/reports-5-monthly-pack.mp4` · Subtitles: `videos/reports-5-monthly-pack.srt` · Length: 1:03
+Video: `videos/11 Finance/03 Reports/02 The monthly pack.mp4` · Subtitles: `.srt` beside it · Length: 1:03
 
 1. “Monthly pack” puts a whole month of one branch on one page, as the books are kept.
 2. The month is this month. Pick the branch.
@@ -1375,13 +1529,13 @@ Video: `videos/reports-5-monthly-pack.mp4` · Subtitles: `videos/reports-5-month
 8. A book for each way you are paid, cash, M-Pesa and the rest, day by day from the opening balance to the closing one.
 9. “Download Excel” saves the whole pack as one file for your accountant.
 
-Next: **See what sells**.
+Next: **See what sells** (Finance · 7).
 
-### Reports 6: See what sells
+#### Finance 7: See what sells
 
 ![See what sells](thumbs/reports-6-item-mix.png)
 
-Video: `videos/reports-6-item-mix.mp4` · Subtitles: `videos/reports-6-item-mix.srt` · Length: 0:55
+Video: `videos/11 Finance/03 Reports/03 See what sells.mp4` · Subtitles: `.srt` beside it · Length: 0:55
 
 1. “Item Mix” lists every dish and drink you sold.
 2. Tap “This week” to see the days since Monday.
@@ -1393,13 +1547,13 @@ Video: `videos/reports-6-item-mix.mp4` · Subtitles: `videos/reports-6-item-mix.
 8. Only the matching items are left.
 9. “Download Excel” saves the list.
 
-Next: **The menu matrix**.
+Next: **The menu matrix** (Finance · 8).
 
-### Reports 7: The menu matrix
+#### Finance 8: The menu matrix
 
 ![The menu matrix](thumbs/reports-7-menu-matrix.png)
 
-Video: `videos/reports-7-menu-matrix.mp4` · Subtitles: `videos/reports-7-menu-matrix.srt` · Length: 0:53
+Video: `videos/11 Finance/03 Reports/04 The menu matrix.mp4` · Subtitles: `.srt` beside it · Length: 0:53
 
 1. “Menu Matrix” sorts your dishes into four groups by how much they sell and how much each one earns.
 2. Tap “This week” to see the days since Monday.
@@ -1409,13 +1563,13 @@ Video: `videos/reports-7-menu-matrix.mp4` · Subtitles: `videos/reports-7-menu-m
 6. Dogs sell little and earn little. Rework them, or stop selling them.
 7. The lines are drawn here: how many must sell to be popular, and the margin that counts as high.
 
-Next: **Food cost**.
+Next: **Food cost** (Finance · 9).
 
-### Reports 8: Food cost
+#### Finance 9: Food cost
 
 ![Food cost](thumbs/reports-8-food-cost.png)
 
-Video: `videos/reports-8-food-cost.mp4` · Subtitles: `videos/reports-8-food-cost.srt` · Length: 0:53
+Video: `videos/11 Finance/03 Reports/05 Food cost.mp4` · Subtitles: `.srt` beside it · Length: 0:53
 
 1. “Food Cost” compares what your dishes should have used with what the kitchen really used.
 2. “Ideal food cost” is what today’s dishes cost by their recipes.
@@ -1425,13 +1579,13 @@ Video: `videos/reports-8-food-cost.mp4` · Subtitles: `videos/reports-8-food-cos
 6. Tap “Cost Per Dish”.
 7. Each dish: how many sold, what its ingredients cost, and the margin left.
 
-Next: **Voids and refunds**.
+Next: **Voids and refunds** (Finance · 10).
 
-### Reports 9: Voids and refunds
+#### Finance 10: Voids and refunds
 
 ![Voids and refunds](thumbs/reports-9-voids-refunds.png)
 
-Video: `videos/reports-9-voids-refunds.mp4` · Subtitles: `videos/reports-9-voids-refunds.srt` · Length: 0:50
+Video: `videos/11 Finance/03 Reports/06 Voids and refunds.mp4` · Subtitles: `.srt` beside it · Length: 0:50
 
 1. “Voids & Exceptions” lists every sale that was cancelled.
 2. Tap “This week” to see the days since Monday.
@@ -1442,13 +1596,13 @@ Video: `videos/reports-9-voids-refunds.mp4` · Subtitles: `videos/reports-9-void
 7. Refunds work the same way: the total, by cashier, then each refund with its reason.
 8. “Download Excel” saves either list.
 
-Next: **Check M-Pesa**.
+Next: **Check M-Pesa** (Finance · 11).
 
-### Reports 10: Check M-Pesa
+#### Finance 11: Check M-Pesa
 
 ![Check M-Pesa](thumbs/reports-10-mpesa.png)
 
-Video: `videos/reports-10-mpesa.mp4` · Subtitles: `videos/reports-10-mpesa.srt` · Length: 1:22
+Video: `videos/11 Finance/03 Reports/07 Check M-Pesa.mp4` · Subtitles: `.srt` beside it · Length: 1:22
 
 1. “M-Pesa unmatched” lists M-Pesa payments to your Till number or Paybill that no sale used.
 2. Today 2 are waiting. A customer paid, but no cashier put the payment on a bill.
@@ -1461,13 +1615,13 @@ Video: `videos/reports-10-mpesa.mp4` · Subtitles: `videos/reports-10-mpesa.srt`
 9. “Sales with no money” is the one to chase: NG-10693, KES 2,850 by Wanjiru. Its code is not on the statement, so check it with the cashier.
 10. “Money in with no sale” is money that came in with no sale behind it: here the two payments no cashier used.
 
-Next: **The tax report**.
+Next: **The tax report** (Finance · 12).
 
-### Reports 11: The tax report
+#### Finance 12: The tax report
 
 ![The tax report](thumbs/reports-11-tax.png)
 
-Video: `videos/reports-11-tax.mp4` · Subtitles: `videos/reports-11-tax.srt` · Length: 0:39
+Video: `videos/11 Finance/03 Reports/08 The tax report.mp4` · Subtitles: `.srt` beside it · Length: 0:39
 
 1. “Tax Report” shows the tax inside your sales, ready for your returns.
 2. Tap “This week” to see the days since Monday.
@@ -1476,13 +1630,13 @@ Video: `videos/reports-11-tax.mp4` · Subtitles: `videos/reports-11-tax.srt` · 
 5. “By category” splits them by category.
 6. “Download Excel” saves it for your accountant.
 
-Next: **Staff performance**.
+Next: **Staff performance** (Finance · 13).
 
-### Reports 12: Staff performance
+#### Finance 13: Staff performance
 
 ![Staff performance](thumbs/reports-12-staff.png)
 
-Video: `videos/reports-12-staff.mp4` · Subtitles: `videos/reports-12-staff.srt` · Length: 0:48
+Video: `videos/11 Finance/03 Reports/09 Staff performance.mp4` · Subtitles: `.srt` beside it · Length: 0:48
 
 1. “Staff Performance” compares your cashiers.
 2. Tap “This week” to see the days since Monday.
@@ -1493,13 +1647,13 @@ Video: `videos/reports-12-staff.mp4` · Subtitles: `videos/reports-12-staff.srt`
 7. “Labour cost” comes from each person’s hourly rate, and its share of sales.
 8. And person by person: shifts, hours, sales and SPLH.
 
-Next: **Stock movement and exports**.
+Next: **Stock movement and exports** (Finance · 14).
 
-### Reports 13: Stock movement and exports
+#### Finance 14: Stock movement and exports
 
 ![Stock movement and exports](thumbs/reports-13-stock-exports.png)
 
-Video: `videos/reports-13-stock-exports.mp4` · Subtitles: `videos/reports-13-stock-exports.srt` · Length: 0:47
+Video: `videos/11 Finance/03 Reports/10 Stock movement and exports.mp4` · Subtitles: `.srt` beside it · Length: 0:47
 
 1. “Inventory” shows how your dishes moved.
 2. Tap “This week” to see the days since Monday.
@@ -1509,13 +1663,15 @@ Video: `videos/reports-13-stock-exports.mp4` · Subtitles: `videos/reports-13-st
 6. For example “Profit & Loss”: sales against the cost of goods and the expenses.
 7. “Email schedule” at the top right sends reports to you by e-mail, on the days you choose.
 
-Next: **Shift reports**.
+Next: **Shift reports** (Finance · 15).
 
-### Reports 14: Shift reports
+### Finance › Shift Reports
+
+#### Finance 15: Shift reports
 
 ![Shift reports](thumbs/reports-14-shift-reports.png)
 
-Video: `videos/reports-14-shift-reports.mp4` · Subtitles: `videos/reports-14-shift-reports.srt` · Length: 1:08
+Video: `videos/11 Finance/04 Shift Reports/01 Shift reports.mp4` · Subtitles: `.srt` beside it · Length: 1:08
 
 1. Open “Finance” on the left.
 2. Tap “Shift Reports”.
@@ -1528,13 +1684,15 @@ Video: `videos/reports-14-shift-reports.mp4` · Subtitles: `videos/reports-14-sh
 9. The manager’s note says why. “Print report” prints this shift.
 10. Close it. “Export CSV” at the top saves the whole list.
 
-Next: **Table turnover**.
+Next: **Table turnover** (Finance · 16).
 
-### Reports 15: Table turnover
+### Finance › Table Turnover
+
+#### Finance 16: Table turnover
 
 ![Table turnover](thumbs/reports-15-table-turnover.png)
 
-Video: `videos/reports-15-table-turnover.mp4` · Subtitles: `videos/reports-15-table-turnover.srt` · Length: 0:50
+Video: `videos/11 Finance/05 Table Turnover/01 Table turnover.mp4` · Subtitles: `.srt` beside it · Length: 0:50
 
 1. Open “Finance” on the left.
 2. Tap “Table Turnover”.
@@ -1544,13 +1702,15 @@ Video: `videos/reports-15-table-turnover.mp4` · Subtitles: `videos/reports-15-t
 6. Tap “Turnover report”.
 7. For each table, the guests it served and how long a sitting lasts on average. Shorter sittings at busy times mean more guests served.
 
-Next: **Open drawers and confirming shifts**.
+Next: **Open drawers and confirming shifts** (Finance · 17).
 
-### Reports 16: Open drawers and confirming shifts
+### Finance › Open Drawers
+
+#### Finance 17: Open drawers and confirming shifts
 
 ![Open drawers and confirming shifts](thumbs/reports-16-open-drawers.png)
 
-Video: `videos/reports-16-open-drawers.mp4` · Subtitles: `videos/reports-16-open-drawers.srt` · Length: 1:09
+Video: `videos/11 Finance/06 Open Drawers/01 Open drawers and confirming shifts.mp4` · Subtitles: `.srt` beside it · Length: 1:09
 
 1. Open “Finance” on the left.
 2. Tap “Open Drawers”.
@@ -1563,13 +1723,15 @@ Video: `videos/reports-16-open-drawers.mp4` · Subtitles: `videos/reports-16-ope
 9. Tap “Confirm shift”.
 10. Nyokabi’s shift is now confirmed under your name, and nothing waits for a check.
 
-Next: **POS and trading days**.
+Next: **POS and trading days** (Finance · 18).
 
-### Reports 17: POS and trading days
+### Finance › POS & Days
+
+#### Finance 18: POS and trading days
 
 ![POS and trading days](thumbs/reports-17-pos-days.png)
 
-Video: `videos/reports-17-pos-days.mp4` · Subtitles: `videos/reports-17-pos-days.srt` · Length: 1:02
+Video: `videos/11 Finance/07 POS & Days/01 POS and trading days.mp4` · Subtitles: `.srt` beside it · Length: 1:02
 
 1. Open “Finance” on the left.
 2. Tap “POS & Days”.
@@ -1582,13 +1744,15 @@ Video: `videos/reports-17-pos-days.mp4` · Subtitles: `videos/reports-17-pos-day
 9. The drawer is closed with your count, and the POS takes the change when it next connects. Like any closed shift, it now waits for a manager’s check under “Open Drawers”.
 10. “Close day” closes the trading day of a POS the same way, with a reason.
 
-## Customers lessons
+Next: **Your customers** (Customers · 1).
 
-### Customers 1: Your customers
+## Customers
+
+#### Customers 1: Your customers
 
 ![Your customers](thumbs/customers-1-list.png)
 
-Video: `videos/customers-1-list.mp4` · Subtitles: `videos/customers-1-list.srt` · Length: 1:08
+Video: `videos/12 Customers/01 Customers/01 Your customers.mp4` · Subtitles: `.srt` beside it · Length: 1:08
 
 1. Open “Customers” on the left.
 2. Tap “Customers”.
@@ -1602,13 +1766,13 @@ Video: `videos/customers-1-list.mp4` · Subtitles: `videos/customers-1-list.srt`
 10. 185 more points and they reach Gold.
 11. Their orders, the average order, their last visit, and what they buy most.
 
-Next: **Add a customer**.
+Next: **Add a customer** (Customers · 2).
 
-### Customers 2: Add a customer
+#### Customers 2: Add a customer
 
 ![Add a customer](thumbs/customers-2-new.png)
 
-Video: `videos/customers-2-new.mp4` · Subtitles: `videos/customers-2-new.srt` · Length: 1:05
+Video: `videos/12 Customers/01 Customers/02 Add a customer.mp4` · Subtitles: `.srt` beside it · Length: 1:05
 
 1. Open “Customers” on the left.
 2. Tap “Customers”.
@@ -1622,13 +1786,15 @@ Video: `videos/customers-2-new.mp4` · Subtitles: `videos/customers-2-new.srt` �
 10. Beatrice Wanjala is a customer now, and their profile opens: Bronze, with no points yet.
 11. Every sale the POS puts on their name, found by their phone, adds to their points and visits.
 
-Next: **Credit accounts**.
+Next: **Credit accounts** (Customers · 3).
 
-### Customers 3: Credit accounts
+### Customers › Credit Accounts
+
+#### Customers 3: Credit accounts
 
 ![Credit accounts](thumbs/customers-3-credit.png)
 
-Video: `videos/customers-3-credit.mp4` · Subtitles: `videos/customers-3-credit.srt` · Length: 0:56
+Video: `videos/12 Customers/02 Credit Accounts/01 Credit accounts.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Customers” on the left.
 2. Tap “Credit Accounts”.
@@ -1640,13 +1806,13 @@ Video: `videos/customers-3-credit.mp4` · Subtitles: `videos/customers-3-credit.
 8. The statement: every sale on account and every payment, with the balance after each.
 9. To raise or lower the limit, type the new one here and tap “Save”.
 
-Next: **Give a customer credit**.
+Next: **Give a customer credit** (Customers · 4).
 
-### Customers 4: Give a customer credit
+#### Customers 4: Give a customer credit
 
 ![Give a customer credit](thumbs/customers-4-give-credit.png)
 
-Video: `videos/customers-4-give-credit.mp4` · Subtitles: `videos/customers-4-give-credit.srt` · Length: 0:47
+Video: `videos/12 Customers/02 Credit Accounts/02 Give a customer credit.mp4` · Subtitles: `.srt` beside it · Length: 0:47
 
 1. Open “Customers” on the left.
 2. Tap “Credit Accounts”.
@@ -1657,13 +1823,13 @@ Video: `videos/customers-4-give-credit.mp4` · Subtitles: `videos/customers-4-gi
 7. Tap “Confirm credit limit”.
 8. Esther Achieng can now buy on account, up to KES 10,000. The cashier picks them at payment on the POS.
 
-Next: **Record a repayment**.
+Next: **Record a repayment** (Customers · 5).
 
-### Customers 5: Record a repayment
+#### Customers 5: Record a repayment
 
 ![Record a repayment](thumbs/customers-5-repayment.png)
 
-Video: `videos/customers-5-repayment.mp4` · Subtitles: `videos/customers-5-repayment.srt` · Length: 0:55
+Video: `videos/12 Customers/02 Credit Accounts/03 Record a repayment.mp4` · Subtitles: `.srt` beside it · Length: 0:55
 
 1. Open “Customers” on the left.
 2. Tap “Credit Accounts”.
@@ -1676,13 +1842,13 @@ Video: `videos/customers-5-repayment.mp4` · Subtitles: `videos/customers-5-repa
 9. “Payment recorded”. Now they owe KES 18,650, and the payment is on their statement.
 10. A mistake on the balance? “Manual adjustment” corrects it, with a reason, and shows on the statement too.
 
-Next: **Confirm a sale on account**.
+Next: **Confirm a sale on account** (Customers · 6).
 
-### Customers 6: Confirm a sale on account
+#### Customers 6: Confirm a sale on account
 
 ![Confirm a sale on account](thumbs/customers-6-confirm.png)
 
-Video: `videos/customers-6-confirm.mp4` · Subtitles: `videos/customers-6-confirm.srt` · Length: 0:46
+Video: `videos/12 Customers/02 Credit Accounts/04 Confirm a sale on account.mp4` · Subtitles: `.srt` beside it · Length: 0:46
 
 1. Open “Customers” on the left.
 2. Tap “Credit Accounts”.
@@ -1692,54 +1858,17 @@ Video: `videos/customers-6-confirm.mp4` · Subtitles: `videos/customers-6-confir
 6. “Confirmed.” The sale stays on their account, and two sales are left to confirm.
 7. If a sale is wrong, tap “Dispute” and say why. It stays owed until the sale is voided or refunded.
 
-Next: **Book a table**.
+Next: **Add a staff member** (Settings · 1).
 
-### Customers 7: Book a table
+## Settings
 
-![Book a table](thumbs/customers-7-reservation.png)
+### Settings › Users and access
 
-Video: `videos/customers-7-reservation.mp4` · Subtitles: `videos/customers-7-reservation.srt` · Length: 1:11
-
-1. Tap “Reservations” on the left.
-2. Today's bookings at Ngong Road, by time: 8 of them. Each shows the time, the guests, the table and a phone number.
-3. Faith Njoroge's party is at their table now. When they leave, tap “Complete”.
-4. Brian Otieno is booked for later. When they arrive, tap “Seat”; if they never come, “No-show”.
-5. A new booking? Tap “+ Reservation”.
-6. Type the guest's name.
-7. Their phone number, to call if anything changes.
-8. How many guests: 6.
-9. The time: 7:30 in the evening. The date is today unless you change it.
-10. Choose a table big enough. Here, T8 on the terrace, for eight.
-11. Tap “Book table”.
-12. Kevin Mwangi is on today's list: 7:30 PM, 6 guests, table T8.
-
-Next: **The waitlist**.
-
-### Customers 8: The waitlist
-
-![The waitlist](thumbs/customers-8-waitlist.png)
-
-Video: `videos/customers-8-waitlist.mp4` · Subtitles: `videos/customers-8-waitlist.srt` · Length: 1:02
-
-1. Tap “Reservations” on the left.
-2. The waitlist is on the right: guests who walked in while every table was full. 2 are waiting.
-3. Hassan Abdi came first, so is number 1. It shows how long they have waited.
-4. Someone else walks in. Tap “+ Waitlist”.
-5. Their name.
-6. How many they are: 4.
-7. About how long they will wait, in minutes: 20.
-8. Tap “Add to waitlist”.
-9. Joyce Akinyi is number 3 on the list.
-10. A table is free. Tap “Seat” for Hassan Abdi.
-11. Hassan Abdi is seated and off the list. Everyone else moves up one.
-
-## Staff and access lessons
-
-### Staff and access 1: Add a staff member
+#### Settings 1: Add a staff member
 
 ![Add a staff member](thumbs/staff-1-add.png)
 
-Video: `videos/staff-1-add.mp4` · Subtitles: `videos/staff-1-add.srt` · Length: 1:19
+Video: `videos/13 Settings/01 Users and access/01 Add a staff member.mp4` · Subtitles: `.srt` beside it · Length: 1:19
 
 1. Open “Settings” on the left.
 2. Tap “Users and access”.
@@ -1754,13 +1883,13 @@ Video: `videos/staff-1-add.mp4` · Subtitles: `videos/staff-1-add.srt` · Length
 11. Tap “Add Staff”.
 12. Faith Wambui is on the list, a cashier at Ngong Road. They can sign in on the POS with their PIN now.
 
-Next: **Change what a role may do**.
+Next: **Change what a role may do** (Settings · 2).
 
-### Staff and access 2: Change what a role may do
+#### Settings 2: Change what a role may do
 
 ![Change what a role may do](thumbs/staff-2-roles.png)
 
-Video: `videos/staff-2-roles.mp4` · Subtitles: `videos/staff-2-roles.srt` · Length: 0:56
+Video: `videos/13 Settings/01 Users and access/02 Change what a role may do.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Settings” on the left.
 2. Tap “Users and access”.
@@ -1773,13 +1902,13 @@ Video: `videos/staff-2-roles.mp4` · Subtitles: `videos/staff-2-roles.srt` · Le
 9. Tap “Save”.
 10. Saved. Every cashier gets it the next time they sign in or their POS refreshes.
 
-Next: **Make a new role**.
+Next: **Make a new role** (Settings · 3).
 
-### Staff and access 3: Make a new role
+#### Settings 3: Make a new role
 
 ![Make a new role](thumbs/staff-3-new-role.png)
 
-Video: `videos/staff-3-new-role.mp4` · Subtitles: `videos/staff-3-new-role.srt` · Length: 1:02
+Video: `videos/13 Settings/01 Users and access/03 Make a new role.mp4` · Subtitles: `.srt` beside it · Length: 1:02
 
 1. Open “Settings” on the left.
 2. Tap “Users and access”.
@@ -1794,13 +1923,13 @@ Video: `videos/staff-3-new-role.mp4` · Subtitles: `videos/staff-3-new-role.srt`
 11. Tap “Save”.
 12. Saved. The new role is ready: on a staff member's card, choose “Head Waiter” as their role.
 
-Next: **Your sign-in and email alerts**.
+Next: **Your sign-in and email alerts** (Settings · 4).
 
-### Staff and access 4: Your sign-in and email alerts
+#### Settings 4: Your sign-in and email alerts
 
 ![Your sign-in and email alerts](thumbs/staff-4-sign-in.png)
 
-Video: `videos/staff-4-sign-in.mp4` · Subtitles: `videos/staff-4-sign-in.srt` · Length: 1:06
+Video: `videos/13 Settings/01 Users and access/04 Your sign-in and email alerts.mp4` · Subtitles: `.srt` beside it · Length: 1:06
 
 1. Open “Settings” on the left.
 2. Tap “Users and access”.
@@ -1814,52 +1943,15 @@ Video: `videos/staff-4-sign-in.mp4` · Subtitles: `videos/staff-4-sign-in.srt` �
 10. Last, your email alerts. Turn off the ones you do not want. Here, the low-stock emails.
 11. Off. This changes only your own mail, nobody else's.
 
-Next: **Attendance**.
+Next: **Your points of sale** (Settings · 5).
 
-### Staff and access 5: Attendance
+### Settings › Devices and printers
 
-![Attendance](thumbs/staff-5-attendance.png)
-
-Video: `videos/staff-5-attendance.mp4` · Subtitles: `videos/staff-5-attendance.srt` · Length: 1:03
-
-1. Tap “Attendance” on the left.
-2. Hours from the attendance device at each branch: first punch in, last punch out, for everyone.
-3. Choose the period. “This week” is open now.
-4. The team's hours, who worked, missed punch-outs, late arrivals and the estimated pay.
-5. Hours by person. Tap a bar to open that person.
-6. The week grid: a grey day is a day off, a red outline a missing punch-out, a bar underneath a late arrival.
-7. Choose one person in this list. Here, Halima.
-8. Halima's hours, days worked, average day, and anything to check.
-9. Day by day: first in, last out and the hours. A missing punch-out is marked in red.
-10. “Download Excel” saves the report, to work out pay.
-
-Next: **Fix a missed punch-out**.
-
-### Staff and access 6: Fix a missed punch-out
-
-![Fix a missed punch-out](thumbs/staff-6-fix-punch.png)
-
-Video: `videos/staff-6-fix-punch.mp4` · Subtitles: `videos/staff-6-fix-punch.srt` · Length: 1:02
-
-1. Tap “Attendance” on the left.
-2. This week there is one missing punch-out. Choose Halima in the list.
-3. Halima punched in but never out on this day, so its hours do not count yet.
-4. Tap “Fix”.
-5. The punches that day: only the one in, from the device.
-6. Type the time they left: 4:05 in the afternoon.
-7. Say why. A reason is required.
-8. Tap “Add punch”.
-9. Added. The device's own punches are always kept; your change is shown beside them.
-10. Tap “Close”.
-11. The day counts now, and the report says who added the punch, when and why.
-
-## Devices and printers lessons
-
-### Devices and printers 1: Your points of sale
+#### Settings 5: Your points of sale
 
 ![Your points of sale](thumbs/devices-1-terminals.png)
 
-Video: `videos/devices-1-terminals.mp4` · Subtitles: `videos/devices-1-terminals.srt` · Length: 0:60
+Video: `videos/13 Settings/02 Devices and printers/01 Your points of sale.mp4` · Subtitles: `.srt` beside it · Length: 0:60
 
 1. Open “Settings” on the left.
 2. Tap “Devices and printers”.
@@ -1870,13 +1962,13 @@ Video: `videos/devices-1-terminals.mp4` · Subtitles: `videos/devices-1-terminal
 7. A POS you no longer use? “Retire” takes it off this list. Tap “Retired” to see those.
 8. An old counter PC, retired: it no longer syncs, so it shows in red. “Restore” brings one back if it is used again.
 
-Next: **Approve a new device**.
+Next: **Approve a new device** (Settings · 6).
 
-### Devices and printers 2: Approve a new device
+#### Settings 6: Approve a new device
 
 ![Approve a new device](thumbs/devices-2-approve.png)
 
-Video: `videos/devices-2-approve.mp4` · Subtitles: `videos/devices-2-approve.srt` · Length: 0:57
+Video: `videos/13 Settings/02 Devices and printers/02 Approve a new device.mp4` · Subtitles: `.srt` beside it · Length: 0:57
 
 1. Open “Settings” on the left.
 2. Tap “Devices and printers”.
@@ -1888,13 +1980,13 @@ Video: `videos/devices-2-approve.mp4` · Subtitles: `videos/devices-2-approve.sr
 8. Approved. Nyokabi can sign in from that phone now.
 9. A device you do not know? “Reject” it. “Revoke” takes away one you approved before. Managers and the owner are never held back.
 
-Next: **Set up a receipt printer**.
+Next: **Set up a receipt printer** (Settings · 7).
 
-### Devices and printers 3: Set up a receipt printer
+#### Settings 7: Set up a receipt printer
 
 ![Set up a receipt printer](thumbs/devices-3-printers.png)
 
-Video: `videos/devices-3-printers.mp4` · Subtitles: `videos/devices-3-printers.srt` · Length: 1:12
+Video: `videos/13 Settings/02 Devices and printers/03 Set up a receipt printer.mp4` · Subtitles: `.srt` beside it · Length: 1:12
 
 1. Open “Settings” on the left.
 2. Tap “Devices and printers”.
@@ -1909,13 +2001,13 @@ Video: `videos/devices-3-printers.mp4` · Subtitles: `videos/devices-3-printers.
 11. The receipt printer is set up for Ngong Road: EPSON TM-T20III, 80 mm, through the browser.
 12. “Station printers” below print only some categories, a kitchen ticket for example.
 
-Next: **Print stations**.
+Next: **Print stations** (Settings · 8).
 
-### Devices and printers 4: Print stations
+#### Settings 8: Print stations
 
 ![Print stations](thumbs/devices-4-stations.png)
 
-Video: `videos/devices-4-stations.mp4` · Subtitles: `videos/devices-4-stations.srt` · Length: 0:60
+Video: `videos/13 Settings/02 Devices and printers/04 Print stations.mp4` · Subtitles: `.srt` beside it · Length: 0:60
 
 1. Open “Settings” on the left.
 2. Tap “Devices and printers”.
@@ -1929,13 +2021,13 @@ Video: `videos/devices-4-stations.mp4` · Subtitles: `videos/devices-4-stations.
 10. Grill items now print at the Grill station.
 11. On each POS, under Manager and Printers, choose which printer serves this station.
 
-Next: **Set up a kitchen display**.
+Next: **Set up a kitchen display** (Settings · 9).
 
-### Devices and printers 5: Set up a kitchen display
+#### Settings 9: Set up a kitchen display
 
 ![Set up a kitchen display](thumbs/devices-5-kds.png)
 
-Video: `videos/devices-5-kds.mp4` · Subtitles: `videos/devices-5-kds.srt` · Length: 1:16
+Video: `videos/13 Settings/02 Devices and printers/05 Set up a kitchen display.mp4` · Subtitles: `.srt` beside it · Length: 1:16
 
 1. Open “Settings” on the left.
 2. Tap “Devices and printers”.
@@ -1950,13 +2042,15 @@ Video: `videos/devices-5-kds.mp4` · Subtitles: `videos/devices-5-kds.srt` · Le
 11. A new order, NG-10693. When the cook starts it, tap “Start →”.
 12. It is in progress. When the food is ready, tap “Ready →”; when it is picked up, “Picked Up”.
 
-## Business settings lessons
+Next: **Your business details** (Settings · 10).
 
-### Business settings 1: Your business details
+### Settings › Business
+
+#### Settings 10: Your business details
 
 ![Your business details](thumbs/settings-1-profile.png)
 
-Video: `videos/settings-1-profile.mp4` · Subtitles: `videos/settings-1-profile.srt` · Length: 1:15
+Video: `videos/13 Settings/03 Business/01 Your business details.mp4` · Subtitles: `.srt` beside it · Length: 1:15
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -1971,13 +2065,13 @@ Video: `videos/settings-1-profile.mp4` · Subtitles: `videos/settings-1-profile.
 11. Saved. Every POS prints the new line from its next update.
 12. “Business day ends at”: a bar open past midnight sets it later, so late sales count to the night before.
 
-Next: **Your logo and colours**.
+Next: **Your logo and colours** (Settings · 11).
 
-### Business settings 2: Your logo and colours
+#### Settings 11: Your logo and colours
 
 ![Your logo and colours](thumbs/settings-2-branding.png)
 
-Video: `videos/settings-2-branding.mp4` · Subtitles: `videos/settings-2-branding.srt` · Length: 0:59
+Video: `videos/13 Settings/03 Business/02 Your logo and colours.mp4` · Subtitles: `.srt` beside it · Length: 0:59
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -1990,13 +2084,13 @@ Video: `videos/settings-2-branding.mp4` · Subtitles: `videos/settings-2-brandin
 9. Tap “Save” at the bottom.
 10. Saved. Each POS takes the new colours within about 20 seconds, with no restart.
 
-Next: **Your branches**.
+Next: **Your branches** (Settings · 12).
 
-### Business settings 3: Your branches
+#### Settings 12: Your branches
 
 ![Your branches](thumbs/settings-3-branches.png)
 
-Video: `videos/settings-3-branches.mp4` · Subtitles: `videos/settings-3-branches.srt` · Length: 1:12
+Video: `videos/13 Settings/03 Business/03 Your branches.mp4` · Subtitles: `.srt` beside it · Length: 1:12
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2011,13 +2105,13 @@ Video: `videos/settings-3-branches.mp4` · Subtitles: `videos/settings-3-branche
 11. Tap anywhere outside the box: it saves by itself.
 12. Saved. Westlands's receipts print their own footer; Ngong Road keeps the business's.
 
-Next: **Ways to pay**.
+Next: **Ways to pay** (Settings · 13).
 
-### Business settings 4: Ways to pay
+#### Settings 13: Ways to pay
 
 ![Ways to pay](thumbs/settings-4-payments.png)
 
-Video: `videos/settings-4-payments.mp4` · Subtitles: `videos/settings-4-payments.srt` · Length: 1:04
+Video: `videos/13 Settings/03 Business/04 Ways to pay.mp4` · Subtitles: `.srt` beside it · Length: 1:04
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2030,13 +2124,13 @@ Video: `videos/settings-4-payments.mp4` · Subtitles: `videos/settings-4-payment
 9. Coop Card is added: at the POS and in your payment reports. “Active” turns one off for a while.
 10. “Delivery platforms” sets how much more an item costs on Glovo, Uber Eats and Bolt Food.
 
-Next: **Voids and refunds**.
+Next: **Voids and refunds** (Settings · 14).
 
-### Business settings 5: Voids and refunds
+#### Settings 14: Voids and refunds
 
 ![Voids and refunds](thumbs/settings-5-voids.png)
 
-Video: `videos/settings-5-voids.mp4` · Subtitles: `videos/settings-5-voids.srt` · Length: 0:56
+Video: `videos/13 Settings/03 Business/05 Voids and refunds.mp4` · Subtitles: `.srt` beside it · Length: 0:56
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2047,13 +2141,13 @@ Video: `videos/settings-5-voids.mp4` · Subtitles: `videos/settings-5-voids.srt`
 7. Both are saved. After 15 minutes a sale can only be refunded, not voided.
 8. “Allow free delivery” lets the POS waive the delivery fee. You can also make delivery free above a bill amount.
 
-Next: **POS options**.
+Next: **POS options** (Settings · 15).
 
-### Business settings 6: POS options
+#### Settings 15: POS options
 
 ![POS options](thumbs/settings-6-pos-options.png)
 
-Video: `videos/settings-6-pos-options.mp4` · Subtitles: `videos/settings-6-pos-options.srt` · Length: 0:58
+Video: `videos/13 Settings/03 Business/06 POS options.mp4` · Subtitles: `.srt` beside it · Length: 0:58
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2065,13 +2159,13 @@ Video: `videos/settings-6-pos-options.mp4` · Subtitles: `videos/settings-6-pos-
 8. On, straight away: no save button.
 9. “Open POS on the phone app”: who may sell from the owner and manager phone app.
 
-Next: **Loss prevention**.
+Next: **Loss prevention** (Settings · 16).
 
-### Business settings 7: Loss prevention
+#### Settings 16: Loss prevention
 
 ![Loss prevention](thumbs/settings-7-loss.png)
 
-Video: `videos/settings-7-loss.mp4` · Subtitles: `videos/settings-7-loss.srt` · Length: 0:55
+Video: `videos/13 Settings/03 Business/07 Loss prevention.mp4` · Subtitles: `.srt` beside it · Length: 0:55
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2083,13 +2177,13 @@ Video: `videos/settings-7-loss.mp4` · Subtitles: `videos/settings-7-loss.srt` �
 8. Tap “Save”.
 9. Saved. The Watch list uses 15% from its next hourly check.
 
-Next: **Who approves credit sales**.
+Next: **Who approves credit sales** (Settings · 17).
 
-### Business settings 8: Who approves credit sales
+#### Settings 17: Who approves credit sales
 
 ![Who approves credit sales](thumbs/settings-8-credit.png)
 
-Video: `videos/settings-8-credit.mp4` · Subtitles: `videos/settings-8-credit.srt` · Length: 0:55
+Video: `videos/13 Settings/03 Business/08 Who approves credit sales.mp4` · Subtitles: `.srt` beside it · Length: 0:55
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2102,13 +2196,13 @@ Video: `videos/settings-8-credit.mp4` · Subtitles: `videos/settings-8-credit.sr
 9. Tap “Save”.
 10. Saved. Each POS asks them to approve a sale on account from its next customer list.
 
-Next: **Tables**.
+Next: **Tables** (Settings · 18).
 
-### Business settings 9: Tables
+#### Settings 18: Tables
 
 ![Tables](thumbs/settings-9-tables.png)
 
-Video: `videos/settings-9-tables.mp4` · Subtitles: `videos/settings-9-tables.srt` · Length: 1:00
+Video: `videos/13 Settings/03 Business/09 Tables.mp4` · Subtitles: `.srt` beside it · Length: 1:00
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2123,13 +2217,13 @@ Video: `videos/settings-9-tables.mp4` · Subtitles: `videos/settings-9-tables.sr
 11. T9 is on the Terrace. The POS shows it with its next update.
 12. “Floor Plan” sets where each table sits on the POS screen.
 
-Next: **M-Pesa payments**.
+Next: **M-Pesa payments** (Settings · 19).
 
-### Business settings 10: M-Pesa payments
+#### Settings 19: M-Pesa payments
 
 ![M-Pesa payments](thumbs/settings-10-mpesa.png)
 
-Video: `videos/settings-10-mpesa.mp4` · Subtitles: `videos/settings-10-mpesa.srt` · Length: 1:11
+Video: `videos/13 Settings/03 Business/10 M-Pesa payments.mp4` · Subtitles: `.srt` beside it · Length: 1:11
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2143,13 +2237,13 @@ Video: `videos/settings-10-mpesa.mp4` · Subtitles: `videos/settings-10-mpesa.sr
 10. Tick “Payment notifications” for Ngong Road.
 11. Then tap “Register with Safaricom”. Read the warning first: a number reports its payments to one place only.
 
-Next: **KRA eTIMS**.
+Next: **KRA eTIMS** (Settings · 20).
 
-### Business settings 11: KRA eTIMS
+#### Settings 20: KRA eTIMS
 
 ![KRA eTIMS](thumbs/settings-11-kra.png)
 
-Video: `videos/settings-11-kra.mp4` · Subtitles: `videos/settings-11-kra.srt` · Length: 0:57
+Video: `videos/13 Settings/03 Business/11 KRA eTIMS.mp4` · Subtitles: `.srt` beside it · Length: 0:57
 
 1. Open “Settings” on the left.
 2. Tap “Business”.
@@ -2162,13 +2256,13 @@ Video: `videos/settings-11-kra.mp4` · Subtitles: `videos/settings-11-kra.srt` �
 9. Then “Register control unit” registers the branch with KRA.
 10. “Fiscalisation health” counts the receipts signed, waiting and failed.
 
-Next: **Webhooks**.
+Next: **Webhooks** (Settings · 21).
 
-### Business settings 12: Webhooks
+#### Settings 21: Webhooks
 
 ![Webhooks](thumbs/settings-12-webhooks.png)
 
-Video: `videos/settings-12-webhooks.mp4` · Subtitles: `videos/settings-12-webhooks.srt` · Length: 0:47
+Video: `videos/13 Settings/03 Business/12 Webhooks.mp4` · Subtitles: `.srt` beside it · Length: 0:47
 
 1. Open “Settings” on the left.
 2. Tap “Business”.

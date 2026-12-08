@@ -1,0 +1,211 @@
+1
+00:00:00,300 --> 00:00:05,300
+ZapTill for restaurants, cafés and bars
+From the first order to the last count of the night, on one system.
+
+2
+00:00:05,800 --> 00:00:09,700
+Chapter 1: Open in seconds
+Every cashier signs in and starts on a counted drawer.
+
+3
+00:00:09,900 --> 00:00:16,694
+Each cashier has their own PIN, so every sale carries their name.
+
+4
+00:00:16,744 --> 00:00:22,028
+They count the drawer and type the opening float.
+
+5
+00:00:22,078 --> 00:00:27,231
+A green “Shift open”, and the table map is ready.
+
+6
+00:00:27,581 --> 00:00:31,481
+Chapter 2: Quick sales at the counter
+Takeaway, snacks and drinks, rung up in a few taps.
+
+7
+00:00:31,681 --> 00:00:38,235
+Tap the dishes the customer wants: here, a Quarter Chicken.
+
+8
+00:00:38,285 --> 00:00:45,420
+A long menu? Type a few letters, and only the matching dishes are left.
+
+9
+00:00:45,470 --> 00:00:51,865
+The order builds on the right, with the total at the bottom.
+
+10
+00:00:51,915 --> 00:00:58,180
+Tap the note the customer hands you, and ZapTill works out the change.
+
+11
+00:00:58,230 --> 00:01:04,865
+Paid. The sale is saved, the receipt prints, and the next customer is served.
+
+12
+00:01:05,215 --> 00:01:09,115
+Chapter 3: Tables and the kitchen
+Seat the guests, take the order, and the kitchen gets a ticket.
+
+13
+00:01:09,315 --> 00:01:16,609
+Guests sit down at T4. Tap their table to start their order.
+
+14
+00:01:16,659 --> 00:01:22,313
+Dishes ask their questions: this burger comes normal or spicy.
+
+15
+00:01:22,363 --> 00:01:28,387
+Extras carry their own price: a garlic dip adds KES 50.
+
+16
+00:01:28,437 --> 00:01:35,202
+“Send to kitchen”: the ticket prints in the kitchen, with the table number.
+
+17
+00:01:35,252 --> 00:01:40,035
+Sent items are marked, so nothing is cooked twice.
+
+18
+00:01:40,085 --> 00:01:47,220
+“Well done”, “no onions”: notes print on the ticket and never change the price.
+
+19
+00:01:47,270 --> 00:01:53,906
+T4 turns amber: its items, its total and how long the guests have sat.
+
+20
+00:01:54,256 --> 00:01:58,156
+Chapter 4: Bills the way guests pay
+Cash, M-Pesa, card, or a bit of each.
+
+21
+00:01:58,356 --> 00:02:05,280
+Print the bill for the table to check before anyone pays.
+
+22
+00:02:05,330 --> 00:02:11,224
+Split it evenly, or let each guest pay for what they had.
+
+23
+00:02:11,274 --> 00:02:17,669
+One guest pays cash, the other by card, on the same bill.
+
+24
+00:02:17,719 --> 00:02:24,354
+Both payments are on one receipt, and T5 is free for the next guests.
+
+25
+00:02:24,404 --> 00:02:30,798
+M-Pesa? The code from the customer’s message is saved with the sale.
+
+26
+00:02:30,848 --> 00:02:36,502
+Or send the M-Pesa prompt straight to the customer’s phone.
+
+27
+00:02:36,852 --> 00:02:40,752
+Chapter 5: Deliveries too
+Phone orders with the rider and the address on the ticket.
+
+28
+00:02:40,952 --> 00:02:46,765
+A customer phones for a delivery. Choose “Delivery”.
+
+29
+00:02:46,815 --> 00:02:50,665
+Type the rider taking it.
+
+30
+00:02:50,715 --> 00:02:57,480
+The address and phone number go on the kitchen ticket and the receipt.
+
+31
+00:02:57,530 --> 00:03:04,165
+Saved as a delivery by Brian. The receipt, with the address, goes with him.
+
+32
+00:03:04,515 --> 00:03:08,415
+Chapter 6: Your menu, your way
+Prices, choices and offers you control.
+
+33
+00:03:08,615 --> 00:03:18,002
+Change a price right in the list: Chicken Wings is now KES 700 on every POS once it syncs.
+
+34
+00:03:18,052 --> 00:03:23,946
+Sizes as upgrades: a large chips costs more, a regular is included.
+
+35
+00:03:23,996 --> 00:03:31,002
+Happy hour: 20% off drinks, weekdays from 5 to 7. It switches on by itself.
+
+36
+00:03:31,052 --> 00:03:36,946
+Add photos on the web, and they show on the POS buttons.
+
+37
+00:03:37,296 --> 00:03:41,196
+Chapter 7: A clean close every night
+Counted by the cashier, checked by the manager.
+
+38
+00:03:41,396 --> 00:03:48,561
+Closing a shift shows the sales and the cash the drawer should hold.
+
+39
+00:03:48,611 --> 00:03:53,765
+The cashier types what they counted. Green means it balances.
+
+40
+00:03:53,815 --> 00:04:00,209
+Then the manager counts the drawer again and types what they found.
+
+41
+00:04:00,259 --> 00:04:05,413
+Confirmed, with the difference and the reason kept for good.
+
+42
+00:04:05,463 --> 00:04:09,876
+Day closed. Tomorrow starts on a clean count.
+
+43
+00:04:10,226 --> 00:04:14,126
+Chapter 8: The owner’s view
+Know what sells, from wherever you are.
+
+44
+00:04:14,326 --> 00:04:20,009
+The web dashboard: today’s sales at every branch, live.
+
+45
+00:04:20,059 --> 00:04:24,843
+Your best sellers today, and what they brought in.
+
+46
+00:04:24,893 --> 00:04:30,046
+The menu matrix: which dishes to push, re-price or drop.
+
+47
+00:04:30,096 --> 00:04:35,620
+“What sells when”, so the kitchen is ready before the rush.
+
+48
+00:04:35,970 --> 00:04:46,170
+Your restaurant on ZapTill
+- Quick counter sales and a table map for dine-in
+- Kitchen tickets with choices, extras and notes
+- Bills split by guest, by item or by way of paying
+- Deliveries with the rider and the address
+- Shifts counted twice and the day closed clean
+- Menu, prices and reports from anywhere
+
+49
+00:04:46,670 --> 00:04:54,170
+See ZapTill in your business
+WhatsApp or call 0717 675 635 · zaptill.co.ke

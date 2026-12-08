@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZapTill marketing stage</title>
+<!--
+  The stage the marketing videos are drawn on (1920 x 1080), one frame at a time: render.cjs sets window.VIDEO (a spec
+  from ./specs, timed) and calls window.render(t). A video is an opening card, then chapters (a chapter card, then real
+  recorded ZapTill screens from the training recordings with new captions: the step's target spotlit, a pointer that taps
+  it, the camera leaning in on small targets), a recap card and a closing card. The left rail says which chapter this is,
+  which app the screen is from (desktop POS, web dashboard, web POS, branch server) and whether a feature needs the
+  online licence. Frames are loaded lazily (only the step on screen and its neighbours), so a 6-minute video with 50
+  full-size screens fits in memory.
+-->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #061a1d; font-family: 'Segoe UI', Arial, sans-serif; color: #e4efee; }
+  .bg { position: absolute; inset: 0; background: radial-gradient(1100px 700px at 85% 0%, rgba(20,184,166,0.16), transparent 60%), radial-gradient(900px 700px at 0% 100%, rgba(20,184,166,0.10), transparent 60%), #061a1d; }
+  svg.mark { display: block; }
+  /* Left rail */
+  .rail { position: absolute; left: 48px; top: 44px; width: 330px; bottom: 40px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 30px; letter-spacing: -0.03em; color: #fff; }
+  .brand svg { width: 44px; height: 44px; }
+  .series { margin-top: 26px; align-self: flex-start; padding: 6px 14px; border-radius: 999px; background: rgba(20,184,166,0.16); border: 1.5px solid #14b8a6; color: #5eead4; font-weight: 700; font-size: 17px; line-height: 1.25; }
+  .ck { margin-top: 40px; font-size: 16px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #5eead4; }
+  .ct { margin-top: 10px; font-size: 38px; line-height: 1.1; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+  .badges { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .app { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 10px; background: #0d2a2e; border: 1px solid #1f4549; font-size: 19px; font-weight: 700; color: #e4efee; }
+  .app i { width: 10px; height: 10px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 10px #5eead4; }
+  .tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: rgba(250,204,21,0.12); border: 1px solid rgba(250,204,21,0.55); color: #fde68a; font-size: 17px; font-weight: 700; }
+  .chapters { margin-top: auto; display: flex; flex-direction: column; gap: 9px; }
+  .chapters div { display: flex; align-items: center; gap: 12px; font-size: 17px; line-height: 1.2; color: #58716f; font-weight: 600; }
+  .chapters div b { flex: none; width: 26px; height: 26px; border-radius: 7px; background: #0d2a2e; color: #58716f; font-size: 14px; display: grid; place-items: center; }
+  .chapters div.done { color: #8fb3af; }
+  .chapters div.done b { background: #0f766e; color: #d5f5ef; }
+  .chapters div.now { color: #fff; font-weight: 800; }
+  .chapters div.now b { background: #5eead4; color: #04201d; }
+  .demo { margin-top: 22px; font-size: 14px; color: #6f8c89; line-height: 1.35; }
+  /* The screen */
+  .frame { position: absolute; left: 420px; top: 30px; width: 1440px; height: 900px; border-radius: 18px; overflow: hidden; background: #050b0d;
+    box-shadow: 0 0 0 10px #121c1f, 0 0 0 11px #2a3a3e, 0 40px 80px -30px rgba(0,0,0,.8); }
+  .cam { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+  .cam img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .spot { position: absolute; z-index: 3; border-radius: 12px; opacity: 0; }
+  .ptr { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; opacity: 0; z-index: 5;
+    background: rgba(255,255,255,.95); box-shadow: 0 0 0 4px rgba(20,184,166,.9), 0 6px 18px rgba(0,0,0,.5); }
+  .ring { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 4px solid #facc15; opacity: 0; z-index: 4; }
+  /* Caption */
+  .sub { position: absolute; left: 420px; width: 1440px; top: 946px; height: 128px; display: flex; align-items: center; justify-content: center; }
+  .sub p { margin: 0; max-width: 1380px; text-align: center; font-size: 38px; line-height: 1.22; font-weight: 600; color: #fff;
+    background: rgba(0, 0, 0, 0.72); padding: 8px 24px; border-radius: 12px; -webkit-box-decoration-break: clone; box-decoration-break: clone; text-wrap: balance; }
+  /* Full-screen cards */
+  .card { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; opacity: 0;
+    background: radial-gradient(1100px 760px at 50% 38%, rgba(20,184,166,0.24), transparent 65%), #041417; }
+  .card .in { display: flex; flex-direction: column; align-items: center; }
+  .card .k { font-size: 28px; font-weight: 700; color: #5eead4; letter-spacing: 0.12em; text-transform: uppercase; }
+  .card h1 { margin: 22px 0 0; font-size: 92px; line-height: 1.04; font-weight: 800; color: #fff; letter-spacing: -0.03em; max-width: 1560px; text-wrap: balance; }
+  .card p { margin: 28px 0 0; font-size: 36px; line-height: 1.3; color: #a9c4c1; max-width: 1400px; text-wrap: balance; }
+  .card .foot { position: absolute; bottom: 64px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 14px; font-size: 30px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+  .card .foot svg { width: 42px; height: 42px; }
+  .card .promise { position: absolute; bottom: 120px; left: 0; right: 0; font-size: 26px; color: #8fb3af; font-style: italic; }
+  /* Opening card */
+  #open .logo { display: flex; align-items: center; gap: 26px; font-size: 104px; font-weight: 800; letter-spacing: -0.04em; color: #fff; }
+  #open .logo svg { width: 120px; height: 120px; }
+  #open .k { margin-top: 56px; }
+  #open h1 { font-size: 80px; margin-top: 18px; }
+  /* Chapter card */
+  #chap .num { font-size: 150px; font-weight: 800; line-height: 1; color: transparent; -webkit-text-stroke: 3px #5eead4; letter-spacing: -0.04em; }
+  #chap h1 { margin-top: 18px; }
+  #chap .bar { margin-top: 54px; display: flex; gap: 10px; }
+  #chap .bar span { width: 54px; height: 8px; border-radius: 4px; background: #1d3c40; }
+  #chap .bar span.done { background: #0f766e; }
+  #chap .bar span.now { background: #5eead4; }
+  /* Recap */
+  #recap h1 { font-size: 72px; }
+  #recap ul { list-style: none; margin: 46px 0 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 20px; }
+  #recap li { font-size: 36px; line-height: 1.25; color: #e4efee; display: flex; gap: 20px; align-items: flex-start; max-width: 1400px; }
+  #recap li b { flex: none; width: 44px; height: 44px; border-radius: 12px; background: #14b8a6; color: #04201d; display: grid; place-items: center; font-size: 28px; margin-top: -1px; }
+  /* End */
+  #end .logo { display: flex; align-items: center; gap: 20px; font-size: 66px; font-weight: 800; letter-spacing: -0.04em; color: #fff; }
+  #end .logo svg { width: 78px; height: 78px; }
+  #end h1 { font-size: 84px; margin-top: 40px; }
+  #end .cta { margin-top: 48px; display: flex; gap: 28px; }
+  #end .cta div { padding: 22px 34px; border-radius: 20px; background: #0d2a2e; border: 2px solid #14b8a6; text-align: left; }
+  #end .cta small { display: block; font-size: 22px; color: #8fb3af; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  #end .cta strong { display: block; margin-top: 6px; font-size: 46px; color: #fff; font-weight: 800; letter-spacing: -0.01em; }
+</style>
+</head>
+<body>
+<template id="mark"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="zb" x1="9" y1="8" x2="22" y2="25" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7cf5df"/><stop offset="0.55" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="8" fill="#050d12" stroke="#5eead4" stroke-width="1.4"/><path d="M10.6 9.7 H21.6 L15.7 15.6 L17.8 17.3 L10.4 23.3 H21.4" fill="none" stroke="url(#zb)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></svg></template>
+<div class="bg"></div>
+<div class="rail">
+  <div class="brand"><span class="m"></span>ZapTill</div>
+  <div class="series" id="series"></div>
+  <div class="ck" id="ck"></div>
+  <div class="ct" id="ct"></div>
+  <div class="badges"><div class="app" id="app"><i></i><span></span></div><div class="tag" id="tag">★ <span></span></div></div>
+  <div class="chapters" id="chapters"></div>
+  <div class="demo" id="demo"></div>
+</div>
+<div class="frame"><div class="cam" id="cam"><div class="spot" id="spot"></div><div class="ring" id="ring"></div><div class="ptr" id="ptr"></div></div></div>
+<div class="sub"><p id="sub"></p></div>
+<div class="card" id="open"><div class="in"><div class="logo"><span class="m"></span>ZapTill</div><div class="k" id="openK"></div><h1 id="openT"></h1><p id="openP"></p></div><div class="promise" id="openPromise"></div></div>
+<div class="card" id="chap"><div class="in"><div class="num" id="chapN"></div><h1 id="chapT"></h1><p id="chapP"></p><div class="bar" id="chapBar"></div></div><div class="foot"><span class="m"></span>ZapTill</div></div>
+<div class="card" id="recap"><div class="in"><div class="k">What you saw</div><h1 id="recapT"></h1><ul id="recapL"></ul></div><div class="foot"><span class="m"></span>ZapTill</div></div>
+<div class="card" id="end"><div class="in"><div class="logo"><span class="m"></span>ZapTill</div><h1 id="endT"></h1><p id="endP"></p>
+  <div class="cta"><div><small>WhatsApp or call</small><strong id="endPhone"></strong></div><div><small>Website</small><strong id="endWeb"></strong></div></div></div>
+  <div class="promise" id="endPromise"></div></div>
+<script>
+  // window.VIDEO = { series, title, subtitle, promise, demo, end: { title, line, phone, web }, recap: { title, items },
+  //   chapters: [{ title, line }], items: [{ kind: 'open'|'chapter'|'step'|'recap'|'end', t0, t1, ... }], dur }
+  // A step item: { c (chapter index), src, say, act, box, tap, app, tag }. Boxes in the screen's 1280 x 800.
+  const FW = 1440, FH = 900, K = FW / 1280;
+  const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const $ = (id) => document.getElementById(id);
+  let V, steps, imgs;
+  // M-Pesa never breaks over two lines.
+  const nb = (x) => (typeof x === 'string' ? x.replace(/M-Pesa/g, 'M‑Pesa') : x);
+  const fix = (o) => { for (const k in o) { if (typeof o[k] === 'string') o[k] = nb(o[k]); else if (o[k] && typeof o[k] === 'object') fix(o[k]); } };
+  window.ready = async () => {
+    fix(window.VIDEO); V = window.VIDEO; steps = V.items.filter((x) => x.kind === 'step');
+    const mk = document.getElementById('mark').innerHTML;
+    document.querySelectorAll('.m').forEach((m) => { m.outerHTML = mk; });
+    const cam = $('cam');
+    imgs = steps.map(() => { const i = new Image(); cam.insertBefore(i, cam.firstChild); return i; });
+    $('series').textContent = V.series; $('demo').textContent = V.demo;
+    $('openK').textContent = V.series; $('openT').textContent = V.title; $('openP').textContent = V.subtitle; $('openPromise').textContent = V.promise;
+    $('chapters').innerHTML = V.chapters.map((c, i) => `<div><b>${i + 1}</b><span></span></div>`).join('');
+    document.querySelectorAll('#chapters span').forEach((s, i) => { s.textContent = V.chapters[i].title; });
+    $('chapBar').innerHTML = V.chapters.map(() => '<span></span>').join('');
+    $('recapT').textContent = V.recap.title;
+    $('recapL').innerHTML = V.recap.items.map(() => '<li><b>✓</b><span></span></li>').join('');
+    document.querySelectorAll('#recapL span').forEach((s, i) => { s.textContent = V.recap.items[i]; });
+    $('endT').textContent = V.end.title; $('endP').textContent = V.end.line; $('endPhone').textContent = V.end.phone; $('endWeb').textContent = V.end.web;
+    $('endPromise').textContent = V.promise;
+    await document.fonts.ready;
+  };
+  // Only the screens around the one on show are kept decoded.
+  async function want(k) {
+    const keep = new Set([k - 1, k, k + 1]);
+    imgs.forEach((im, i) => { if (!keep.has(i) && im.getAttribute('src')) im.removeAttribute('src'); });
+    for (const i of [k - 1, k, k + 1]) {
+      if (i < 0 || i >= imgs.length) continue;
+      if (imgs[i].getAttribute('src') !== steps[i].src) { imgs[i].src = steps[i].src; }
+    }
+    await Promise.all([k - 1, k].filter((i) => i >= 0).map((i) => imgs[i].decode().catch(() => {})));
+  }
+  // The camera for a step: lean in on a small target (up to 1.6x), keeping the screen's edges inside the frame.
+  function camFor(s) {
+    if (!s || !s.box) return { z: 1, x: 0, y: 0 };
+    const b = s.box, area = (b.w * b.h) / (1280 * 800);
+    // Never so close that the target itself (and a margin round it) leaves the frame.
+    const fit = Math.max(1, Math.min(1280 / (b.w + 120), 800 / (b.h + 120)));
+    const z = s.zoom || Math.min(fit, area > 0.12 ? 1 : area > 0.04 ? 1.2 : area > 0.01 ? 1.38 : 1.55);
+    const cx = (b.x + b.w / 2) * K, cy = (b.y + b.h / 2) * K;
+    const x = Math.min(0, Math.max(FW - FW * z, FW / 2 - cx * z)), y = Math.min(0, Math.max(FH - FH * z, FH / 2 - cy * z));
+    return { z, x, y };
+  }
+  // A card's opacity: in over 0.5 s, out over 0.5 s.
+  const cardOp = (it, t) => (!it ? 0 : Math.min(ease((t - it.t0) / 0.5), 1 - ease((t - (it.t1 - 0.5)) / 0.5)));
+  const lift = (it, t) => (it ? (1 - ease((t - it.t0) / 0.8)) * 26 : 0);
+  window.render = async (t) => {
+    const at = V.items.find((x) => t >= x.t0 && t < x.t1) || V.items[V.items.length - 1];
+    // The step that owns the screen: the current one, or the next one while a card covers it.
+    let k = steps.findIndex((s) => t < s.t1); if (k < 0) k = steps.length - 1;
+    const s = steps[k];
+    await want(k);
+    // Cards
+    const open = V.items.find((x) => x.kind === 'open'), recap = V.items.find((x) => x.kind === 'recap'), end = V.items.find((x) => x.kind === 'end');
+    $('open').style.opacity = t < open.t1 ? (t > open.t1 - 0.5 ? 1 - ease((t - (open.t1 - 0.5)) / 0.5) : 1) : 0;
+    $('recap').style.opacity = cardOp(recap, t);
+    $('end').style.opacity = t >= end.t0 ? ease((t - end.t0) / 0.5) : 0;
+    const ch = at.kind === 'chapter' ? at : null;
+    $('chap').style.opacity = ch ? cardOp(ch, t) : 0;
+    if (ch) {
+      $('chapN').textContent = String(ch.c + 1).padStart(2, '0'); $('chapT').textContent = V.chapters[ch.c].title; $('chapP').textContent = V.chapters[ch.c].line;
+      document.querySelectorAll('#chapBar span').forEach((d, i) => { d.className = i < ch.c ? 'done' : i === ch.c ? 'now' : ''; });
+      $('chap').querySelector('.in').style.transform = `translateY(${lift(ch, t)}px)`;
+    }
+    if (at.kind === 'recap') {
+      document.querySelectorAll('#recapL li').forEach((li, i) => { const e = ease((t - recap.t0 - 0.6 - i * 0.35) / 0.5); li.style.opacity = e; li.style.transform = `translateX(${(1 - e) * 30}px)`; });
+    }
+    $('open').querySelector('.in').style.transform = `translateY(${lift(open, t) * 0.8}px)`;
+    $('end').querySelector('.in').style.transform = `translateY(${lift(end, t)}px)`;
+    // Frames: the step's screen crossfades in over the last one (within a chapter); after a card it is simply there.
+    const prev = k > 0 && steps[k - 1].c === s.c ? steps[k - 1] : null;
+    const into = t - s.t0;
+    imgs.forEach((im, i) => {
+      im.style.opacity = i === k ? (prev ? ease(into / 0.3) : 1) : (i === k - 1 && prev ? 1 : 0);
+      im.style.zIndex = i === k ? 2 : 1;
+    });
+    // Camera: from the last step's to this one's over 0.8 s; the first step of a chapter leans in from the whole screen.
+    const a = camFor(prev), b = camFor(s), e = ease((into - (prev ? 0 : 0.4)) / (prev ? 0.8 : 1.0));
+    const z = lerp(a.z, b.z, e), x = lerp(a.x, b.x, e), y = lerp(a.y, b.y, e);
+    $('cam').style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    const spot = $('spot'), ptr = $('ptr'), ring = $('ring');
+    spot.style.opacity = 0; ptr.style.opacity = 0; ring.style.opacity = 0;
+    if (s.box && t >= s.t0) {
+      const pad = 8 / z;
+      spot.style.left = (s.box.x * K - pad) + 'px'; spot.style.top = (s.box.y * K - pad) + 'px';
+      spot.style.width = (s.box.w * K + 2 * pad) + 'px'; spot.style.height = (s.box.h * K + 2 * pad) + 'px';
+      spot.style.boxShadow = `0 0 0 ${4 / z}px #facc15, 0 0 0 9999px rgba(2, 8, 10, 0.5)`;
+      spot.style.opacity = ease((into - (prev ? 0.75 : 1.3)) / 0.4) * (1 - ease((t - (s.t1 - 0.3)) / 0.3));
+      if (s.act !== 'show') {
+        const cx = (s.box.x + s.box.w / 2) * K, cy = (s.box.y + s.box.h / 2) * K;
+        const arrive = s.tap - 0.25, leave = arrive - 0.7, m = ease((t - leave) / 0.7);
+        ptr.style.left = lerp(cx + 170, cx, m) + 'px'; ptr.style.top = lerp(cy + 130, cy, m) + 'px';
+        ptr.style.opacity = Math.min(ease((t - leave) / 0.3), 1 - ease((t - (s.t1 - 0.2)) / 0.2));
+        ptr.style.transform = `scale(${(1 / z) * (t >= s.tap - 0.08 && t < s.tap + 0.1 ? 0.8 : 1)})`;
+        const since = t - s.tap;
+        if (since >= 0 && since < 0.5) { ring.style.left = cx + 'px'; ring.style.top = cy + 'px'; ring.style.opacity = 1 - since / 0.5; ring.style.transform = `scale(${(1 + since * 3) / z})`; }
+      }
+    }
+    // Caption: only while a step is on screen.
+    const sub = $('sub');
+    sub.textContent = s.say;
+    sub.style.opacity = at.kind === 'step' ? Math.min(ease(into / 0.3), s.last ? 1 - ease((t - (s.t1 - 0.3)) / 0.3) : 1) : 0;
+    // Rail: the chapter on screen (during a chapter card, that chapter).
+    const c = ch ? ch.c : s.c;
+    $('ck').textContent = `Chapter ${c + 1} of ${V.chapters.length}`;
+    $('ct').textContent = V.chapters[c].title;
+    $('app').querySelector('span').textContent = s.app;
+    $('app').style.opacity = ch ? 0 : 1;
+    $('tag').querySelector('span').textContent = s.tag || '';
+    $('tag').style.display = s.tag && !ch ? 'inline-flex' : 'none';
+    document.querySelectorAll('#chapters div').forEach((d, i) => { d.className = i < c ? 'done' : i === c ? 'now' : ''; });
+  };
+</script>
+</body>
+</html>

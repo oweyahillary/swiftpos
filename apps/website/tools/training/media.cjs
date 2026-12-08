@@ -7,8 +7,7 @@
 //   training/<surface>/<biz>/<lesson id>.jpg    its poster
 //   training/samples/<file>                     the spreadsheet an import lesson uses
 //
-// The video and poster come from the render: the catalogue's place for them (catalogue.cjs: video + '.mp4', poster(id))
-// and, until a lesson is re-rendered there, the older flat files (docs/training/<rec>/videos/<id>.mp4, <id>-poster.jpg).
+// The video and poster come from the render, in the catalogue's place for them (catalogue.cjs: video + '.mp4', poster(id)).
 // The subtitles are made here from the lesson's timeline (timeline.cjs), the same one the render burns in, so the
 // website's step times and the subtitle track always agree.
 //
@@ -19,7 +18,6 @@ const { timeline, vtt } = require('./timeline.cjs');
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const STATES = path.join(ROOT, 'apps/website/tools/video/states/training');
-const OLD = path.join(ROOT, 'docs/training');
 
 // Where a library's recordings live: desktop has no "desktop/" folder there (hotels, minimarts, web/hotels, web/minimarts).
 const recKey = (lib) => (lib.surface === 'web' ? lib.key : lib.biz);
@@ -58,7 +56,7 @@ function libraries(only) {
   const keys = only ? [only] : LIBRARIES.map((l) => l.key);
   for (const k of keys) if (!LIBRARIES.some((l) => l.key === k)) throw new Error(`no library ${k} (${LIBRARIES.map((l) => l.key).join(', ')})`);
   return keys.map((k) => {
-    const lib = library(k); const pre = prefix(lib); const old = path.join(OLD, recKey(lib), 'videos');
+    const lib = library(k); const pre = prefix(lib);
     const lessons = lib.lessons.map((P) => {
       const T = timelineOf(lib, P);
       const sample = SAMPLES[k][P.id] ? { file: path.join(__dirname, 'lessons', SAMPLES[k][P.id]), key: `training/samples/${path.basename(SAMPLES[k][P.id])}` } : null;
@@ -66,8 +64,8 @@ function libraries(only) {
         P, T, sample,
         keys: { video: `${pre}/${P.id}.mp4`, vtt: `${pre}/${P.id}.vtt`, poster: `${pre}/${P.id}.jpg` },
         files: {
-          video: () => first(P.video + '.mp4', path.join(old, `${P.id}.mp4`)),
-          poster: () => first(lib.poster(P.id), path.join(old, `${P.id}-poster.jpg`)),
+          video: () => first(P.video + '.mp4'),
+          poster: () => first(lib.poster(P.id)),
         },
       };
     });

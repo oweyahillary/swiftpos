@@ -22,15 +22,11 @@ const BIZ = {
   minimarts: { label: 'Minimarts and shops', demo: 'Kijani Basket, a demo minimart' },
 };
 
-// The website says "POS", never "till" (scripts/check-dist.mjs fails a page that does). A few recorded steps still use the
-// word (demo data and one sentence); they are reworded here for the page and listed, so the lesson can be fixed at source.
-const REWORD = [[/\bOffice & Till Supplies\b/g, 'Office & POS Supplies'], [/\btill rolls\b/g, 'receipt rolls'], [/\bevery till\b/g, 'every POS']];
-const reworded = [];
+// The website says "POS", never "till" (scripts/check-dist.mjs fails a page that does; an M-Pesa "Till number" is the
+// name of the payment account and stays). A lesson that says it is fixed at source, in its lesson file or the demo data.
 function words(s, where) {
-  let out = s; for (const [re, to] of REWORD) out = out.replace(re, to);
-  if (out !== s) reworded.push(`${where}: ${s}`);
-  if (/\btill(s|'s)?\b(?!\s+number)/i.test(out)) throw new Error(`${where} says "till": ${s}`);
-  return out;
+  if (/\btill(s|'s)?\b(?!\s+number)/i.test(s)) throw new Error(`${where} says "till": ${s}`);
+  return s;
 }
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -91,7 +87,6 @@ if (require.main === module) {
   const data = build();
   const json = JSON.stringify(data, null, 1) + '\n';
   const n = data.libraries.reduce((a, l) => a + l.lessonCount, 0);
-  if (reworded.length) console.log(`Reworded for the website ("till" → POS words); fix these at source:\n  ${reworded.join('\n  ')}`);
   if (process.argv.includes('--check')) {
     const same = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === json;
     console.log(same ? `learn.json is up to date (${n} lessons)` : 'learn.json is out of date: run node export-learn.cjs');

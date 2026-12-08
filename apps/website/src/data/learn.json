@@ -9,8 +9,8 @@
    "surfaceBlurb": "The point of sale on the counter computer: selling, shifts, the manager screens and the branch server.",
    "bizLabel": "Restaurants and cafés",
    "demo": "Mama Lishe Grill, a demo restaurant",
-   "lessonCount": 36,
-   "duration": 2253.14,
+   "lessonCount": 37,
+   "duration": 2388.73,
    "areas": [
     {
      "n": 1,
@@ -2182,6 +2182,120 @@
           "crumb": "Menu › Items"
          },
          "next": {
+          "id": "menu-4-import",
+          "title": "Add items from a spreadsheet",
+          "path": "/learn/desktop/restaurants/menu/add-items-from-a-spreadsheet/",
+          "crumb": "Menu › Import / export"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Import / export",
+       "slug": "import-export",
+       "lessons": [
+        {
+         "id": "menu-4-import",
+         "title": "Add items from a spreadsheet",
+         "slug": "add-items-from-a-spreadsheet",
+         "path": "/learn/desktop/restaurants/menu/add-items-from-a-spreadsheet/",
+         "area": "Menu",
+         "areaSlug": "menu",
+         "item": "Import / export",
+         "crumb": "Menu › Import / export",
+         "n": 4,
+         "order": 29,
+         "duration": 135.59,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "To add many items at once, use a spreadsheet. On the Menu screen, press “Import / export”."
+          },
+          {
+           "t": 11.57,
+           "say": "Start from the template: it is your own menu as a spreadsheet, ready to edit in Excel or Google Sheets."
+          },
+          {
+           "t": 20.07,
+           "say": "Here is what goes in it. Let’s open a spreadsheet of new items and read it column by column."
+          },
+          {
+           "t": 28.26,
+           "say": "This is the spreadsheet. Row 1 holds the column names; every row under it is one item."
+          },
+          {
+           "t": 35.73,
+           "say": "name: the item, as the POS will show it. Required: a row with no name is skipped."
+          },
+          {
+           "t": 43.2,
+           "say": "price: what the customer pays, as a plain number like 200, with no KES and no commas. Required."
+          },
+          {
+           "t": 51.03,
+           "say": "category: the menu section, like Breakfast. Optional. A section you don’t have yet, like Kids, is created for you."
+          },
+          {
+           "t": 59.21,
+           "say": "description: a short line about the item. Optional: leave the cell empty when there is none."
+          },
+          {
+           "t": 66.33,
+           "say": "Masala Tea is already on the menu, so this row changes its price to 130 instead of adding it twice."
+          },
+          {
+           "t": 74.83,
+           "say": "The template has more columns, for the kitchen, choices and add-ons. Leave any you don’t need empty."
+          },
+          {
+           "t": 82.3,
+           "say": "Save it as CSV: in Excel, File, Save As, then choose CSV."
+          },
+          {
+           "t": 87.99,
+           "say": "Back on the POS, press “Choose File” and pick it."
+          },
+          {
+           "t": 92.96,
+           "say": "ZapTill shows what it read: 5 items, and the new category it will create."
+          },
+          {
+           "t": 99.36,
+           "say": "Check the list, then press “Import 5 products”."
+          },
+          {
+           "t": 104.21,
+           "say": "Done: 4 new items added, and the Masala Tea’s price updated. Nothing else on the menu changed."
+          },
+          {
+           "t": 111.69,
+           "say": "Press “Menu” to go back to the list."
+          },
+          {
+           "t": 116.54,
+           "say": "The new items are on the menu, at their prices. Search for one to check it."
+          },
+          {
+           "t": 124.26,
+           "say": "That’s it. Change a price in the list any time; use the spreadsheet for many items at once."
+          }
+         ],
+         "media": {
+          "video": "training/desktop/restaurants/menu-4-import.mp4",
+          "vtt": "training/desktop/restaurants/menu-4-import.vtt",
+          "poster": "training/desktop/restaurants/menu-4-import.jpg"
+         },
+         "sample": {
+          "key": "training/samples/new-menu-items.csv",
+          "file": "new-menu-items.csv"
+         },
+         "prev": {
+          "id": "menu-3-choices",
+          "title": "Choices, upgrades and extras",
+          "path": "/learn/desktop/restaurants/menu/choices-upgrades-and-extras/",
+          "crumb": "Menu › Items"
+         },
+         "next": {
           "id": "manager-15-offers",
           "title": "Set up an offer",
           "path": "/learn/desktop/restaurants/menu/set-up-an-offer/",
@@ -2203,8 +2317,8 @@
          "areaSlug": "menu",
          "item": "Offers",
          "crumb": "Menu › Offers",
-         "n": 4,
-         "order": 29,
+         "n": 5,
+         "order": 30,
          "duration": 75.07,
          "steps": [
           {
@@ -2271,10 +2385,10 @@
          },
          "sample": null,
          "prev": {
-          "id": "menu-3-choices",
-          "title": "Choices, upgrades and extras",
-          "path": "/learn/desktop/restaurants/menu/choices-upgrades-and-extras/",
-          "crumb": "Menu › Items"
+          "id": "menu-4-import",
+          "title": "Add items from a spreadsheet",
+          "path": "/learn/desktop/restaurants/menu/add-items-from-a-spreadsheet/",
+          "crumb": "Menu › Import / export"
          },
          "next": {
           "id": "manager-3-close-day",
@@ -2306,7 +2420,7 @@
          "item": null,
          "crumb": "Close",
          "n": 1,
-         "order": 30,
+         "order": 31,
          "duration": 52.41,
          "steps": [
           {
@@ -2380,7 +2494,7 @@
          "item": null,
          "crumb": "Settings",
          "n": 1,
-         "order": 31,
+         "order": 32,
          "duration": 70.19,
          "steps": [
           {
@@ -2466,7 +2580,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 1,
-         "order": 32,
+         "order": 33,
          "duration": 51.4,
          "steps": [
           {
@@ -2523,7 +2637,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 2,
-         "order": 33,
+         "order": 34,
          "duration": 48.37,
          "steps": [
           {
@@ -2584,7 +2698,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 3,
-         "order": 34,
+         "order": 35,
          "duration": 69.83,
          "steps": [
           {
@@ -2661,7 +2775,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 4,
-         "order": 35,
+         "order": 36,
          "duration": 61.06,
          "steps": [
           {
@@ -2730,7 +2844,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 5,
-         "order": 36,
+         "order": 37,
          "duration": 62,
          "steps": [
           {
@@ -2795,8 +2909,8 @@
    "surfaceBlurb": "The point of sale on the counter computer: selling, shifts, the manager screens and the branch server.",
    "bizLabel": "Minimarts and shops",
    "demo": "Kijani Basket, a demo minimart",
-   "lessonCount": 31,
-   "duration": 1836.6,
+   "lessonCount": 32,
+   "duration": 1968.61,
    "areas": [
     {
      "n": 1,
@@ -4538,6 +4652,120 @@
           "crumb": "Products"
          },
          "next": {
+          "id": "products-3-import",
+          "title": "Add products from a spreadsheet",
+          "path": "/learn/desktop/minimarts/products/add-products-from-a-spreadsheet/",
+          "crumb": "Products › Import / export"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Import / export",
+       "slug": "import-export",
+       "lessons": [
+        {
+         "id": "products-3-import",
+         "title": "Add products from a spreadsheet",
+         "slug": "add-products-from-a-spreadsheet",
+         "path": "/learn/desktop/minimarts/products/add-products-from-a-spreadsheet/",
+         "area": "Products",
+         "areaSlug": "products",
+         "item": "Import / export",
+         "crumb": "Products › Import / export",
+         "n": 3,
+         "order": 24,
+         "duration": 132.01,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "New stock in? Add many products at once from a spreadsheet. Press “Import / export”."
+          },
+          {
+           "t": 10.86,
+           "say": "Start from the template: it is your own products as a spreadsheet, ready to edit in Excel or Google Sheets."
+          },
+          {
+           "t": 19.36,
+           "say": "Here is what goes in it. Let’s open a spreadsheet of new products and read it column by column."
+          },
+          {
+           "t": 27.54,
+           "say": "This is the spreadsheet. Row 1 holds the column names; every row under it is one product."
+          },
+          {
+           "t": 35.01,
+           "say": "name: the product, as the POS will show it. Required: a row with no name is skipped."
+          },
+          {
+           "t": 42.49,
+           "say": "price: what the customer pays, as a plain number like 140, with no KES and no commas. Required."
+          },
+          {
+           "t": 50.31,
+           "say": "category: where it sits, like Snacks. Optional. A category you don’t have yet, like Toiletries, is created for you."
+          },
+          {
+           "t": 58.5,
+           "say": "description: a short line about the product. Optional: these rows leave it empty."
+          },
+          {
+           "t": 64.54,
+           "say": "Milk 1L is already in your products, so this row changes its price to 125 instead of adding it twice."
+          },
+          {
+           "t": 73.04,
+           "say": "The template has more columns, for choices and add-ons. Leave any you don’t need empty."
+          },
+          {
+           "t": 79.8,
+           "say": "Save it as CSV: in Excel, File, Save As, then choose CSV."
+          },
+          {
+           "t": 85.49,
+           "say": "Back on the POS, press “Choose File” and pick it."
+          },
+          {
+           "t": 90.46,
+           "say": "ZapTill shows what it read: 5 products, and the new category it will create."
+          },
+          {
+           "t": 96.86,
+           "say": "Check the list, then press “Import 5 products”."
+          },
+          {
+           "t": 101.71,
+           "say": "Done: 4 new products added, and the Milk 1L’s price updated. Nothing else changed."
+          },
+          {
+           "t": 108.11,
+           "say": "Press “Products” to go back to the list."
+          },
+          {
+           "t": 112.97,
+           "say": "The new products are in the list, at their prices. Search for one to check it."
+          },
+          {
+           "t": 120.69,
+           "say": "That’s it. Change a price in the list any time; use the spreadsheet for many products at once."
+          }
+         ],
+         "media": {
+          "video": "training/desktop/minimarts/products-3-import.mp4",
+          "vtt": "training/desktop/minimarts/products-3-import.vtt",
+          "poster": "training/desktop/minimarts/products-3-import.jpg"
+         },
+         "sample": {
+          "key": "training/samples/new-products.csv",
+          "file": "new-products.csv"
+         },
+         "prev": {
+          "id": "products-2-details",
+          "title": "Edit a product’s details",
+          "path": "/learn/desktop/minimarts/products/edit-a-products-details/",
+          "crumb": "Products"
+         },
+         "next": {
           "id": "manager-17-offers",
           "title": "Set up an offer",
           "path": "/learn/desktop/minimarts/products/set-up-an-offer/",
@@ -4559,8 +4787,8 @@
          "areaSlug": "products",
          "item": "Offers",
          "crumb": "Products › Offers",
-         "n": 3,
-         "order": 24,
+         "n": 4,
+         "order": 25,
          "duration": 78.87,
          "steps": [
           {
@@ -4627,10 +4855,10 @@
          },
          "sample": null,
          "prev": {
-          "id": "products-2-details",
-          "title": "Edit a product’s details",
-          "path": "/learn/desktop/minimarts/products/edit-a-products-details/",
-          "crumb": "Products"
+          "id": "products-3-import",
+          "title": "Add products from a spreadsheet",
+          "path": "/learn/desktop/minimarts/products/add-products-from-a-spreadsheet/",
+          "crumb": "Products › Import / export"
          },
          "next": {
           "id": "manager-3-close-day",
@@ -4662,7 +4890,7 @@
          "item": null,
          "crumb": "Close",
          "n": 1,
-         "order": 25,
+         "order": 26,
          "duration": 52.41,
          "steps": [
           {
@@ -4736,7 +4964,7 @@
          "item": null,
          "crumb": "Settings",
          "n": 1,
-         "order": 26,
+         "order": 27,
          "duration": 64.26,
          "steps": [
           {
@@ -4818,7 +5046,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 1,
-         "order": 27,
+         "order": 28,
          "duration": 51.76,
          "steps": [
           {
@@ -4875,7 +5103,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 2,
-         "order": 28,
+         "order": 29,
          "duration": 48.37,
          "steps": [
           {
@@ -4936,7 +5164,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 3,
-         "order": 29,
+         "order": 30,
          "duration": 69.47,
          "steps": [
           {
@@ -5013,7 +5241,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 4,
-         "order": 30,
+         "order": 31,
          "duration": 60.7,
          "steps": [
           {
@@ -5082,7 +5310,7 @@
          "item": null,
          "crumb": "Branch server",
          "n": 5,
-         "order": 31,
+         "order": 32,
          "duration": 62,
          "steps": [
           {
@@ -5147,8 +5375,8 @@
    "surfaceBlurb": "The owner’s dashboard and the web POS, in a web browser: sales, menu or products, stock, money, customers and settings.",
    "bizLabel": "Restaurants and cafés",
    "demo": "Mama Lishe Grill, a demo restaurant",
-   "lessonCount": 108,
-   "duration": 6632.47,
+   "lessonCount": 109,
+   "duration": 6763.56,
    "areas": [
     {
      "n": 1,
@@ -7933,6 +8161,118 @@
           "crumb": "Menu › Menu Items"
          },
          "next": {
+          "id": "catalogue-11-upload",
+          "title": "Add items from a spreadsheet",
+          "path": "/learn/web/restaurants/menu/add-items-from-a-spreadsheet/",
+          "crumb": "Menu › Menu Items"
+         }
+        },
+        {
+         "id": "catalogue-11-upload",
+         "title": "Add items from a spreadsheet",
+         "slug": "add-items-from-a-spreadsheet",
+         "path": "/learn/web/restaurants/menu/add-items-from-a-spreadsheet/",
+         "area": "Menu",
+         "areaSlug": "menu",
+         "item": "Menu Items",
+         "crumb": "Menu › Menu Items",
+         "n": 11,
+         "order": 38,
+         "duration": 131.09,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Menu” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Menu Items”."
+          },
+          {
+           "t": 11.1,
+           "say": "Many items at once? Tap “Menu upload”."
+          },
+          {
+           "t": 15.6,
+           "say": "Start from the template: tap “↓ Template” for a workbook to fill in Excel. Here is one, filled in."
+          },
+          {
+           "t": 23.79,
+           "say": "This is the workbook. ZapTill reads its Products tab: the column names in row 1, one item on each row."
+          },
+          {
+           "t": 32.29,
+           "say": "name: the item, as the POS shows it. Required. A name already on the menu, like Chicken Wings, updates that item."
+          },
+          {
+           "t": 40.79,
+           "say": "category: its menu section. Optional. A section you don’t have yet, like Desserts, is created."
+          },
+          {
+           "t": 47.54,
+           "say": "price: the selling price, a plain number. Needed for a new item; left empty, an item already there keeps its price."
+          },
+          {
+           "t": 56.04,
+           "say": "cost_price: what one costs you, for the profit reports. Optional; saved only for someone allowed to edit costs."
+          },
+          {
+           "t": 63.87,
+           "say": "description: a short line about the item. Optional. An empty cell changes nothing; the word DELETE clears it."
+          },
+          {
+           "t": 71.7,
+           "say": "menu: the menu the section belongs to, like Main menu. Optional; a new menu is created, and empty leaves it as it is."
+          },
+          {
+           "t": 80.2,
+           "say": "The template has more columns and tabs, for barcodes, tax, choices and recipes. Fill in only what you need."
+          },
+          {
+           "t": 88.39,
+           "say": "Back in Menu upload, tap here and choose your filled-in workbook."
+          },
+          {
+           "t": 93.71,
+           "say": "ZapTill checks it first: 4 rows on the Products tab, nothing to fix."
+          },
+          {
+           "t": 99.76,
+           "say": "Tap “Apply 4 rows”."
+          },
+          {
+           "t": 103.56,
+           "say": "3 items added and 1 updated: Chicken Wings was already on the menu, so its row changed it instead of adding it twice."
+          },
+          {
+           "t": 112.06,
+           "say": "The new items are named, and the new Desserts section went into the Main menu."
+          },
+          {
+           "t": 118.81,
+           "say": "Tap “Close”."
+          },
+          {
+           "t": 122.61,
+           "say": "The new items are on the list, ready to sell."
+          }
+         ],
+         "media": {
+          "video": "training/web/restaurants/catalogue-11-upload.mp4",
+          "vtt": "training/web/restaurants/catalogue-11-upload.vtt",
+          "poster": "training/web/restaurants/catalogue-11-upload.jpg"
+         },
+         "sample": {
+          "key": "training/samples/new-menu-items.xlsx",
+          "file": "new-menu-items.xlsx"
+         },
+         "prev": {
+          "id": "catalogue-10-branches",
+          "title": "Choose the branches that sell an item",
+          "path": "/learn/web/restaurants/menu/choose-the-branches-that-sell-an-item/",
+          "crumb": "Menu › Menu Items"
+         },
+         "next": {
           "id": "offers-1-discount",
           "title": "Create a discount",
           "path": "/learn/web/restaurants/menu/create-a-discount/",
@@ -7954,8 +8294,8 @@
          "areaSlug": "menu",
          "item": "Discounts",
          "crumb": "Menu › Discounts",
-         "n": 11,
-         "order": 38,
+         "n": 12,
+         "order": 39,
          "duration": 69.61,
          "steps": [
           {
@@ -8010,9 +8350,9 @@
          },
          "sample": null,
          "prev": {
-          "id": "catalogue-10-branches",
-          "title": "Choose the branches that sell an item",
-          "path": "/learn/web/restaurants/menu/choose-the-branches-that-sell-an-item/",
+          "id": "catalogue-11-upload",
+          "title": "Add items from a spreadsheet",
+          "path": "/learn/web/restaurants/menu/add-items-from-a-spreadsheet/",
           "crumb": "Menu › Menu Items"
          },
          "next": {
@@ -8031,8 +8371,8 @@
          "areaSlug": "menu",
          "item": "Discounts",
          "crumb": "Menu › Discounts",
-         "n": 12,
-         "order": 39,
+         "n": 13,
+         "order": 40,
          "duration": 71.04,
          "steps": [
           {
@@ -8122,8 +8462,8 @@
          "areaSlug": "menu",
          "item": "Offers",
          "crumb": "Menu › Offers",
-         "n": 13,
-         "order": 40,
+         "n": 14,
+         "order": 41,
          "duration": 78.83,
          "steps": [
           {
@@ -8217,8 +8557,8 @@
          "areaSlug": "menu",
          "item": "Set Meals",
          "crumb": "Menu › Set Meals",
-         "n": 14,
-         "order": 41,
+         "n": 15,
+         "order": 42,
          "duration": 76.29,
          "steps": [
           {
@@ -8316,7 +8656,7 @@
          "item": "Bar & Packaged Stock",
          "crumb": "Inventory › Bar & Packaged Stock",
          "n": 1,
-         "order": 42,
+         "order": 43,
          "duration": 64.69,
          "steps": [
           {
@@ -8389,7 +8729,7 @@
          "item": "Bar & Packaged Stock",
          "crumb": "Inventory › Bar & Packaged Stock",
          "n": 2,
-         "order": 43,
+         "order": 44,
          "duration": 57.24,
          "steps": [
           {
@@ -8462,7 +8802,7 @@
          "item": "Bar & Packaged Stock",
          "crumb": "Inventory › Bar & Packaged Stock",
          "n": 3,
-         "order": 44,
+         "order": 45,
          "duration": 57.27,
          "steps": [
           {
@@ -8535,7 +8875,7 @@
          "item": "Bar & Packaged Stock",
          "crumb": "Inventory › Bar & Packaged Stock",
          "n": 4,
-         "order": 45,
+         "order": 46,
          "duration": 49.09,
          "steps": [
           {
@@ -8600,7 +8940,7 @@
          "item": "Bar & Packaged Stock",
          "crumb": "Inventory › Bar & Packaged Stock",
          "n": 5,
-         "order": 46,
+         "order": 47,
          "duration": 50.49,
          "steps": [
           {
@@ -8675,7 +9015,7 @@
          "item": "Ingredients",
          "crumb": "Inventory › Ingredients",
          "n": 6,
-         "order": 47,
+         "order": 48,
          "duration": 55.67,
          "steps": [
           {
@@ -8748,7 +9088,7 @@
          "item": "Ingredients",
          "crumb": "Inventory › Ingredients",
          "n": 7,
-         "order": 48,
+         "order": 49,
          "duration": 55.87,
          "steps": [
           {
@@ -8825,7 +9165,7 @@
          "item": "Ingredients",
          "crumb": "Inventory › Ingredients",
          "n": 8,
-         "order": 49,
+         "order": 50,
          "duration": 54.2,
          "steps": [
           {
@@ -8904,7 +9244,7 @@
          "item": "Suppliers",
          "crumb": "Inventory › Suppliers",
          "n": 9,
-         "order": 50,
+         "order": 51,
          "duration": 54.11,
          "steps": [
           {
@@ -8977,7 +9317,7 @@
          "item": "Suppliers",
          "crumb": "Inventory › Suppliers",
          "n": 10,
-         "order": 51,
+         "order": 52,
          "duration": 57.8,
          "steps": [
           {
@@ -9054,7 +9394,7 @@
          "item": "Suppliers",
          "crumb": "Inventory › Suppliers",
          "n": 11,
-         "order": 52,
+         "order": 53,
          "duration": 62.83,
          "steps": [
           {
@@ -9141,7 +9481,7 @@
          "item": "Purchase Orders",
          "crumb": "Inventory › Purchase Orders",
          "n": 12,
-         "order": 53,
+         "order": 54,
          "duration": 63.56,
          "steps": [
           {
@@ -9222,7 +9562,7 @@
          "item": "Purchase Orders",
          "crumb": "Inventory › Purchase Orders",
          "n": 13,
-         "order": 54,
+         "order": 55,
          "duration": 64.14,
          "steps": [
           {
@@ -9309,7 +9649,7 @@
          "item": "Transfers",
          "crumb": "Inventory › Transfers",
          "n": 14,
-         "order": 55,
+         "order": 56,
          "duration": 55.86,
          "steps": [
           {
@@ -9390,7 +9730,7 @@
          "item": "Transfers",
          "crumb": "Inventory › Transfers",
          "n": 15,
-         "order": 56,
+         "order": 57,
          "duration": 46.73,
          "steps": [
           {
@@ -9465,7 +9805,7 @@
          "item": "Other branches",
          "crumb": "Inventory › Other branches",
          "n": 16,
-         "order": 57,
+         "order": 58,
          "duration": 53.73,
          "steps": [
           {
@@ -9542,7 +9882,7 @@
          "item": "Other branches",
          "crumb": "Inventory › Other branches",
          "n": 17,
-         "order": 58,
+         "order": 59,
          "duration": 55.6,
          "steps": [
           {
@@ -9617,7 +9957,7 @@
          "item": "Stock Counts",
          "crumb": "Inventory › Stock Counts",
          "n": 18,
-         "order": 59,
+         "order": 60,
          "duration": 62.26,
          "steps": [
           {
@@ -9694,7 +10034,7 @@
          "item": "Stock Counts",
          "crumb": "Inventory › Stock Counts",
          "n": 19,
-         "order": 60,
+         "order": 61,
          "duration": 54.06,
          "steps": [
           {
@@ -9769,7 +10109,7 @@
          "item": "Wastage",
          "crumb": "Inventory › Wastage",
          "n": 20,
-         "order": 61,
+         "order": 62,
          "duration": 56.57,
          "steps": [
           {
@@ -9856,7 +10196,7 @@
          "item": "Expiry",
          "crumb": "Inventory › Expiry",
          "n": 21,
-         "order": 62,
+         "order": 63,
          "duration": 47.14,
          "steps": [
           {
@@ -9925,7 +10265,7 @@
          "item": "Expiry",
          "crumb": "Inventory › Expiry",
          "n": 22,
-         "order": 63,
+         "order": 64,
          "duration": 53.01,
          "steps": [
           {
@@ -10011,7 +10351,7 @@
          "item": "Orders",
          "crumb": "Finance › Orders",
          "n": 1,
-         "order": 64,
+         "order": 65,
          "duration": 60.8,
          "steps": [
           {
@@ -10084,7 +10424,7 @@
          "item": "Orders",
          "crumb": "Finance › Orders",
          "n": 2,
-         "order": 65,
+         "order": 66,
          "duration": 53.11,
          "steps": [
           {
@@ -10153,7 +10493,7 @@
          "item": "Orders",
          "crumb": "Finance › Orders",
          "n": 3,
-         "order": 66,
+         "order": 67,
          "duration": 58.44,
          "steps": [
           {
@@ -10228,7 +10568,7 @@
          "item": "Expenses",
          "crumb": "Finance › Expenses",
          "n": 4,
-         "order": 67,
+         "order": 68,
          "duration": 67.1,
          "steps": [
           {
@@ -10315,7 +10655,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 5,
-         "order": 68,
+         "order": 69,
          "duration": 75.91,
          "steps": [
           {
@@ -10392,7 +10732,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 6,
-         "order": 69,
+         "order": 70,
          "duration": 62.76,
          "steps": [
           {
@@ -10461,7 +10801,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 7,
-         "order": 70,
+         "order": 71,
          "duration": 54.51,
          "steps": [
           {
@@ -10530,7 +10870,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 8,
-         "order": 71,
+         "order": 72,
          "duration": 53,
          "steps": [
           {
@@ -10591,7 +10931,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 9,
-         "order": 72,
+         "order": 73,
          "duration": 52.97,
          "steps": [
           {
@@ -10652,7 +10992,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 10,
-         "order": 73,
+         "order": 74,
          "duration": 50.39,
          "steps": [
           {
@@ -10717,7 +11057,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 11,
-         "order": 74,
+         "order": 75,
          "duration": 81.69,
          "steps": [
           {
@@ -10790,7 +11130,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 12,
-         "order": 75,
+         "order": 76,
          "duration": 39.06,
          "steps": [
           {
@@ -10847,7 +11187,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 13,
-         "order": 76,
+         "order": 77,
          "duration": 48.49,
          "steps": [
           {
@@ -10912,7 +11252,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 14,
-         "order": 77,
+         "order": 78,
          "duration": 47.19,
          "steps": [
           {
@@ -10979,7 +11319,7 @@
          "item": "Shift Reports",
          "crumb": "Finance › Shift Reports",
          "n": 15,
-         "order": 78,
+         "order": 79,
          "duration": 67.53,
          "steps": [
           {
@@ -11058,7 +11398,7 @@
          "item": "Table Turnover",
          "crumb": "Finance › Table Turnover",
          "n": 16,
-         "order": 79,
+         "order": 80,
          "duration": 50.34,
          "steps": [
           {
@@ -11125,7 +11465,7 @@
          "item": "Open Drawers",
          "crumb": "Finance › Open Drawers",
          "n": 17,
-         "order": 80,
+         "order": 81,
          "duration": 68.96,
          "steps": [
           {
@@ -11204,7 +11544,7 @@
          "item": "POS & Days",
          "crumb": "Finance › POS & Days",
          "n": 18,
-         "order": 81,
+         "order": 82,
          "duration": 62.07,
          "steps": [
           {
@@ -11290,7 +11630,7 @@
          "item": "Customers",
          "crumb": "Customers",
          "n": 1,
-         "order": 82,
+         "order": 83,
          "duration": 67.77,
          "steps": [
           {
@@ -11367,7 +11707,7 @@
          "item": "Customers",
          "crumb": "Customers",
          "n": 2,
-         "order": 83,
+         "order": 84,
          "duration": 64.9,
          "steps": [
           {
@@ -11450,7 +11790,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 3,
-         "order": 84,
+         "order": 85,
          "duration": 56.44,
          "steps": [
           {
@@ -11519,7 +11859,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 4,
-         "order": 85,
+         "order": 86,
          "duration": 47.07,
          "steps": [
           {
@@ -11584,7 +11924,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 5,
-         "order": 86,
+         "order": 87,
          "duration": 55.37,
          "steps": [
           {
@@ -11657,7 +11997,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 6,
-         "order": 87,
+         "order": 88,
          "duration": 46.09,
          "steps": [
           {
@@ -11731,7 +12071,7 @@
          "item": "Users and access",
          "crumb": "Settings › Users and access",
          "n": 1,
-         "order": 88,
+         "order": 89,
          "duration": 78.7,
          "steps": [
           {
@@ -11812,7 +12152,7 @@
          "item": "Users and access",
          "crumb": "Settings › Users and access",
          "n": 2,
-         "order": 89,
+         "order": 90,
          "duration": 56.34,
          "steps": [
           {
@@ -11885,7 +12225,7 @@
          "item": "Users and access",
          "crumb": "Settings › Users and access",
          "n": 3,
-         "order": 90,
+         "order": 91,
          "duration": 62.06,
          "steps": [
           {
@@ -11966,7 +12306,7 @@
          "item": "Users and access",
          "crumb": "Settings › Users and access",
          "n": 4,
-         "order": 91,
+         "order": 92,
          "duration": 65.94,
          "steps": [
           {
@@ -12049,7 +12389,7 @@
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
          "n": 5,
-         "order": 92,
+         "order": 93,
          "duration": 59.99,
          "steps": [
           {
@@ -12114,7 +12454,7 @@
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
          "n": 6,
-         "order": 93,
+         "order": 94,
          "duration": 57.36,
          "steps": [
           {
@@ -12183,7 +12523,7 @@
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
          "n": 7,
-         "order": 94,
+         "order": 95,
          "duration": 71.87,
          "steps": [
           {
@@ -12264,7 +12604,7 @@
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
          "n": 8,
-         "order": 95,
+         "order": 96,
          "duration": 59.59,
          "steps": [
           {
@@ -12341,7 +12681,7 @@
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
          "n": 9,
-         "order": 96,
+         "order": 97,
          "duration": 76.33,
          "steps": [
           {
@@ -12428,7 +12768,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 10,
-         "order": 97,
+         "order": 98,
          "duration": 74.51,
          "steps": [
           {
@@ -12509,7 +12849,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 11,
-         "order": 98,
+         "order": 99,
          "duration": 58.6,
          "steps": [
           {
@@ -12582,7 +12922,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 12,
-         "order": 99,
+         "order": 100,
          "duration": 72.31,
          "steps": [
           {
@@ -12663,7 +13003,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 13,
-         "order": 100,
+         "order": 101,
          "duration": 64.3,
          "steps": [
           {
@@ -12736,7 +13076,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 14,
-         "order": 101,
+         "order": 102,
          "duration": 56.2,
          "steps": [
           {
@@ -12801,7 +13141,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 15,
-         "order": 102,
+         "order": 103,
          "duration": 58.43,
          "steps": [
           {
@@ -12870,7 +13210,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 16,
-         "order": 103,
+         "order": 104,
          "duration": 55.11,
          "steps": [
           {
@@ -12939,7 +13279,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 17,
-         "order": 104,
+         "order": 105,
          "duration": 54.93,
          "steps": [
           {
@@ -13012,7 +13352,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 18,
-         "order": 105,
+         "order": 106,
          "duration": 60.01,
          "steps": [
           {
@@ -13093,7 +13433,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 19,
-         "order": 106,
+         "order": 107,
          "duration": 70.57,
          "steps": [
           {
@@ -13170,7 +13510,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 20,
-         "order": 107,
+         "order": 108,
          "duration": 57.27,
          "steps": [
           {
@@ -13243,7 +13583,7 @@
          "item": "Business",
          "crumb": "Settings › Business",
          "n": 21,
-         "order": 108,
+         "order": 109,
          "duration": 46.61,
          "steps": [
           {
@@ -13312,8 +13652,8 @@
    "surfaceBlurb": "The owner’s dashboard and the web POS, in a web browser: sales, menu or products, stock, money, customers and settings.",
    "bizLabel": "Minimarts and shops",
    "demo": "Kijani Basket, a demo minimart",
-   "lessonCount": 79,
-   "duration": 4934.34,
+   "lessonCount": 101,
+   "duration": 6223.63,
    "areas": [
     {
      "n": 1,
@@ -15842,6 +16182,118 @@
           "crumb": "Catalogue › Products"
          },
          "next": {
+          "id": "catalogue-11-upload",
+          "title": "Add products from a spreadsheet",
+          "path": "/learn/web/minimarts/catalogue/add-products-from-a-spreadsheet/",
+          "crumb": "Catalogue › Products"
+         }
+        },
+        {
+         "id": "catalogue-11-upload",
+         "title": "Add products from a spreadsheet",
+         "slug": "add-products-from-a-spreadsheet",
+         "path": "/learn/web/minimarts/catalogue/add-products-from-a-spreadsheet/",
+         "area": "Catalogue",
+         "areaSlug": "catalogue",
+         "item": "Products",
+         "crumb": "Catalogue › Products",
+         "n": 10,
+         "order": 35,
+         "duration": 130.33,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Catalogue” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Products”."
+          },
+          {
+           "t": 11.1,
+           "say": "Many products at once? Tap “Product upload”."
+          },
+          {
+           "t": 15.6,
+           "say": "Start from the template: tap “↓ Template” for a workbook to fill in Excel. Here is one, filled in."
+          },
+          {
+           "t": 23.79,
+           "say": "This is the workbook. ZapTill reads its Products tab: the column names in row 1, one product on each row."
+          },
+          {
+           "t": 32.29,
+           "say": "name: the product, as the POS shows it. Required. A name already in your products, like Sugar 1kg, updates that product."
+          },
+          {
+           "t": 40.79,
+           "say": "category: the product’s category. Optional. One you don’t have yet, like Cleaning, is created."
+          },
+          {
+           "t": 47.19,
+           "say": "price: the selling price, a plain number. Needed for a new product; left empty, a product already there keeps its price."
+          },
+          {
+           "t": 55.69,
+           "say": "cost_price: what one costs you, for the profit reports. Optional; saved only for someone allowed to edit costs."
+          },
+          {
+           "t": 63.51,
+           "say": "description: a short line about the product. Optional. An empty cell changes nothing; the word DELETE clears it."
+          },
+          {
+           "t": 71.34,
+           "say": "menu: the department the category sits in, like Household. Optional; a new one is created, and empty leaves it as it is."
+          },
+          {
+           "t": 79.84,
+           "say": "The template has more columns and tabs, for barcodes, tax, units and stock levels. Fill in only what you need."
+          },
+          {
+           "t": 88.34,
+           "say": "Back in Product upload, tap here and choose your filled-in workbook."
+          },
+          {
+           "t": 93.67,
+           "say": "ZapTill checks it first: 4 rows on the Products tab, nothing to fix."
+          },
+          {
+           "t": 99.71,
+           "say": "Tap “Apply 4 rows”."
+          },
+          {
+           "t": 103.51,
+           "say": "3 products added and 1 updated: Sugar 1kg was already on the list, so its row changed its price instead of adding it twice."
+          },
+          {
+           "t": 112.01,
+           "say": "The new products are named, and their new categories went into their departments."
+          },
+          {
+           "t": 118.06,
+           "say": "Tap “Close”."
+          },
+          {
+           "t": 121.86,
+           "say": "The new products are on the list, ready to sell."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/catalogue-11-upload.mp4",
+          "vtt": "training/web/minimarts/catalogue-11-upload.vtt",
+          "poster": "training/web/minimarts/catalogue-11-upload.jpg"
+         },
+         "sample": {
+          "key": "training/samples/new-products.xlsx",
+          "file": "new-products.xlsx"
+         },
+         "prev": {
+          "id": "catalogue-10-branches",
+          "title": "Choose the branches that sell a product",
+          "path": "/learn/web/minimarts/catalogue/choose-the-branches-that-sell-a-product/",
+          "crumb": "Catalogue › Products"
+         },
+         "next": {
           "id": "catalogue-9-labels",
           "title": "Print labels",
           "path": "/learn/web/minimarts/catalogue/print-labels/",
@@ -15863,8 +16315,8 @@
          "areaSlug": "catalogue",
          "item": "Print labels",
          "crumb": "Catalogue › Print labels",
-         "n": 10,
-         "order": 35,
+         "n": 11,
+         "order": 36,
          "duration": 69.49,
          "steps": [
           {
@@ -15915,9 +16367,9 @@
          },
          "sample": null,
          "prev": {
-          "id": "catalogue-10-branches",
-          "title": "Choose the branches that sell a product",
-          "path": "/learn/web/minimarts/catalogue/choose-the-branches-that-sell-a-product/",
+          "id": "catalogue-11-upload",
+          "title": "Add products from a spreadsheet",
+          "path": "/learn/web/minimarts/catalogue/add-products-from-a-spreadsheet/",
           "crumb": "Catalogue › Products"
          },
          "next": {
@@ -15942,8 +16394,8 @@
          "areaSlug": "catalogue",
          "item": "Discounts",
          "crumb": "Catalogue › Discounts",
-         "n": 11,
-         "order": 36,
+         "n": 12,
+         "order": 37,
          "duration": 69.61,
          "steps": [
           {
@@ -16019,8 +16471,8 @@
          "areaSlug": "catalogue",
          "item": "Discounts",
          "crumb": "Catalogue › Discounts",
-         "n": 12,
-         "order": 37,
+         "n": 13,
+         "order": 38,
          "duration": 71.76,
          "steps": [
           {
@@ -16110,8 +16562,8 @@
          "areaSlug": "catalogue",
          "item": "Offers",
          "crumb": "Catalogue › Offers",
-         "n": 13,
-         "order": 38,
+         "n": 14,
+         "order": 39,
          "duration": 83.66,
          "steps": [
           {
@@ -16188,6 +16640,1464 @@
           "crumb": "Catalogue › Discounts"
          },
          "next": {
+          "id": "stock-1-levels",
+          "title": "Check stock levels",
+          "path": "/learn/web/minimarts/stock/check-stock-levels/",
+          "crumb": "Stock › Inventory"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "n": 9,
+     "label": "Stock",
+     "slug": "stock",
+     "items": [
+      {
+       "label": "Inventory",
+       "slug": "inventory",
+       "lessons": [
+        {
+         "id": "stock-1-levels",
+         "title": "Check stock levels",
+         "slug": "check-stock-levels",
+         "path": "/learn/web/minimarts/stock/check-stock-levels/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Inventory",
+         "crumb": "Stock › Inventory",
+         "n": 1,
+         "order": 40,
+         "duration": 60.06,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Tap “Inventory” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "The figures are for the branch picked at the top: Kahawa West."
+          },
+          {
+           "t": 12.99,
+           "say": "The cards count your items: in stock, low, out of stock, and not tracked."
+          },
+          {
+           "t": 19.39,
+           "say": "Tap “Out of stock” to see what has run out."
+          },
+          {
+           "t": 24.96,
+           "say": "Brown Bread 600g has none left. Order more soon."
+          },
+          {
+           "t": 29.57,
+           "say": "Tap “Low stock” to see only what is running low."
+          },
+          {
+           "t": 35.14,
+           "say": "Milk 1L is down to 9. That is at or under its low level of 20, so it shows in amber."
+          },
+          {
+           "t": 43.64,
+           "say": "Tap “Clear filter” to see everything again."
+          },
+          {
+           "t": 48.14,
+           "say": "Search finds one item fast."
+          },
+          {
+           "t": 51.94,
+           "say": "Fresh Milk 500ml: 48 in stock at Kahawa West."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-1-levels.mp4",
+          "vtt": "training/web/minimarts/stock-1-levels.vtt",
+          "poster": "training/web/minimarts/stock-1-levels.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "offers-3-offer",
+          "title": "Create an offer",
+          "path": "/learn/web/minimarts/catalogue/create-an-offer/",
+          "crumb": "Catalogue › Offers"
+         },
+         "next": {
+          "id": "stock-2-restock",
+          "title": "Add a delivery to stock",
+          "path": "/learn/web/minimarts/stock/add-a-delivery-to-stock/",
+          "crumb": "Stock › Inventory"
+         }
+        },
+        {
+         "id": "stock-2-restock",
+         "title": "Add a delivery to stock",
+         "slug": "add-a-delivery-to-stock",
+         "path": "/learn/web/minimarts/stock/add-a-delivery-to-stock/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Inventory",
+         "crumb": "Stock › Inventory",
+         "n": 2,
+         "order": 41,
+         "duration": 48.83,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Tap “Inventory” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Search for the item. Here, “milk 1l”."
+          },
+          {
+           "t": 11.8,
+           "say": "Milk 1L has 9 left. A delivery of 24 came in. Tap “Adjust”."
+          },
+          {
+           "t": 18.44,
+           "say": "Choose “Restock”: stock received from a supplier."
+          },
+          {
+           "t": 22.94,
+           "say": "Type how many came in: 24."
+          },
+          {
+           "t": 27.09,
+           "say": "ZapTill shows the new figure: 9 becomes 33."
+          },
+          {
+           "t": 31.34,
+           "say": "Add a reason, like who delivered it."
+          },
+          {
+           "t": 35.84,
+           "say": "Tap “Save adjustment”."
+          },
+          {
+           "t": 39.64,
+           "say": "Milk 1L now shows 33. The POS sells from the new figure."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-2-restock.mp4",
+          "vtt": "training/web/minimarts/stock-2-restock.vtt",
+          "poster": "training/web/minimarts/stock-2-restock.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-1-levels",
+          "title": "Check stock levels",
+          "path": "/learn/web/minimarts/stock/check-stock-levels/",
+          "crumb": "Stock › Inventory"
+         },
+         "next": {
+          "id": "stock-3-correct",
+          "title": "Correct a stock figure",
+          "path": "/learn/web/minimarts/stock/correct-a-stock-figure/",
+          "crumb": "Stock › Inventory"
+         }
+        },
+        {
+         "id": "stock-3-correct",
+         "title": "Correct a stock figure",
+         "slug": "correct-a-stock-figure",
+         "path": "/learn/web/minimarts/stock/correct-a-stock-figure/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Inventory",
+         "crumb": "Stock › Inventory",
+         "n": 3,
+         "order": 42,
+         "duration": 48.5,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Tap “Inventory” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Search for the item. Here, “sugar”."
+          },
+          {
+           "t": 11.44,
+           "say": "The system says 12, but the shelf has 11. Tap “Adjust”."
+          },
+          {
+           "t": 17.37,
+           "say": "Choose “Correction”. It sets the exact count after you check the shelf."
+          },
+          {
+           "t": 23.66,
+           "say": "Type what you counted: 11."
+          },
+          {
+           "t": 27.46,
+           "say": "12 becomes 11."
+          },
+          {
+           "t": 30.66,
+           "say": "Say why, so the record is clear later."
+          },
+          {
+           "t": 35.51,
+           "say": "Tap “Save adjustment”."
+          },
+          {
+           "t": 39.31,
+           "say": "Sugar 1kg now shows 11. The change is kept in its history."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-3-correct.mp4",
+          "vtt": "training/web/minimarts/stock-3-correct.vtt",
+          "poster": "training/web/minimarts/stock-3-correct.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-2-restock",
+          "title": "Add a delivery to stock",
+          "path": "/learn/web/minimarts/stock/add-a-delivery-to-stock/",
+          "crumb": "Stock › Inventory"
+         },
+         "next": {
+          "id": "stock-4-threshold",
+          "title": "Set a low-stock level",
+          "path": "/learn/web/minimarts/stock/set-a-low-stock-level/",
+          "crumb": "Stock › Inventory"
+         }
+        },
+        {
+         "id": "stock-4-threshold",
+         "title": "Set a low-stock level",
+         "slug": "set-a-low-stock-level",
+         "path": "/learn/web/minimarts/stock/set-a-low-stock-level/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Inventory",
+         "crumb": "Stock › Inventory",
+         "n": 4,
+         "order": 43,
+         "duration": 41.03,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Tap “Inventory” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "“Threshold” is the low-stock level. At or under it, an item shows as low."
+          },
+          {
+           "t": 13.7,
+           "say": "Search for the item. Here, “soap”."
+          },
+          {
+           "t": 17.84,
+           "say": "Bar Soap 800g warns at 10. Tap the number to change it."
+          },
+          {
+           "t": 24.13,
+           "say": "Type the new level: 6."
+          },
+          {
+           "t": 27.93,
+           "say": "Press Enter to save it."
+          },
+          {
+           "t": 31.13,
+           "say": "Bar Soap 800g now warns at 6. The level is for this branch only."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-4-threshold.mp4",
+          "vtt": "training/web/minimarts/stock-4-threshold.vtt",
+          "poster": "training/web/minimarts/stock-4-threshold.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-3-correct",
+          "title": "Correct a stock figure",
+          "path": "/learn/web/minimarts/stock/correct-a-stock-figure/",
+          "crumb": "Stock › Inventory"
+         },
+         "next": {
+          "id": "stock-5-history",
+          "title": "See an item’s stock history",
+          "path": "/learn/web/minimarts/stock/see-an-items-stock-history/",
+          "crumb": "Stock › Inventory"
+         }
+        },
+        {
+         "id": "stock-5-history",
+         "title": "See an item’s stock history",
+         "slug": "see-an-items-stock-history",
+         "path": "/learn/web/minimarts/stock/see-an-items-stock-history/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Inventory",
+         "crumb": "Stock › Inventory",
+         "n": 5,
+         "order": 44,
+         "duration": 42.43,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Tap “Inventory” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Search for the item. Here, “fresh milk”."
+          },
+          {
+           "t": 11.8,
+           "say": "Tap “History”."
+          },
+          {
+           "t": 15.6,
+           "say": "“Stock history” lists every change to Fresh Milk 500ml, newest first."
+          },
+          {
+           "t": 20.93,
+           "say": "Each sale on the POS takes stock off."
+          },
+          {
+           "t": 25.19,
+           "say": "A delivery adds it back, with who delivered it."
+          },
+          {
+           "t": 29.8,
+           "say": "On the right: how much changed, and what was left after."
+          },
+          {
+           "t": 35.13,
+           "say": "Tap ✕ to close it."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-5-history.mp4",
+          "vtt": "training/web/minimarts/stock-5-history.vtt",
+          "poster": "training/web/minimarts/stock-5-history.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-4-threshold",
+          "title": "Set a low-stock level",
+          "path": "/learn/web/minimarts/stock/set-a-low-stock-level/",
+          "crumb": "Stock › Inventory"
+         },
+         "next": {
+          "id": "stock-6-supplier",
+          "title": "Add a supplier",
+          "path": "/learn/web/minimarts/stock/add-a-supplier/",
+          "crumb": "Stock › Suppliers"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Suppliers",
+       "slug": "suppliers",
+       "lessons": [
+        {
+         "id": "stock-6-supplier",
+         "title": "Add a supplier",
+         "slug": "add-a-supplier",
+         "path": "/learn/web/minimarts/stock/add-a-supplier/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Suppliers",
+         "crumb": "Stock › Suppliers",
+         "n": 6,
+         "order": 45,
+         "duration": 53.76,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Suppliers”."
+          },
+          {
+           "t": 11.1,
+           "say": "At the top: what you owe suppliers, what is overdue, and what falls due in the next 7 days."
+          },
+          {
+           "t": 19.29,
+           "say": "Tap “+ Add Supplier”."
+          },
+          {
+           "t": 23.09,
+           "say": "Type the supplier’s name."
+          },
+          {
+           "t": 26.89,
+           "say": "Who you deal with there."
+          },
+          {
+           "t": 30.69,
+           "say": "Their phone number."
+          },
+          {
+           "t": 34.49,
+           "say": "Notes: what they bring, when, and how you pay them."
+          },
+          {
+           "t": 40.06,
+           "say": "Tap “Add Supplier”."
+          },
+          {
+           "t": 43.86,
+           "say": "Mlima Bakers is in the list. Choose it when you order or receive stock."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-6-supplier.mp4",
+          "vtt": "training/web/minimarts/stock-6-supplier.vtt",
+          "poster": "training/web/minimarts/stock-6-supplier.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-5-history",
+          "title": "See an item’s stock history",
+          "path": "/learn/web/minimarts/stock/see-an-items-stock-history/",
+          "crumb": "Stock › Inventory"
+         },
+         "next": {
+          "id": "stock-7-bill",
+          "title": "Bill a supplier’s delivery",
+          "path": "/learn/web/minimarts/stock/bill-a-suppliers-delivery/",
+          "crumb": "Stock › Suppliers"
+         }
+        },
+        {
+         "id": "stock-7-bill",
+         "title": "Bill a supplier’s delivery",
+         "slug": "bill-a-suppliers-delivery",
+         "path": "/learn/web/minimarts/stock/bill-a-suppliers-delivery/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Suppliers",
+         "crumb": "Stock › Suppliers",
+         "n": 7,
+         "order": 46,
+         "duration": 59.23,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Suppliers”."
+          },
+          {
+           "t": 11.1,
+           "say": "Find Office & POS Supplies and tap “Account”."
+          },
+          {
+           "t": 15.96,
+           "say": "“Deliveries not billed yet”: GRN-0006 brought 40 receipt rolls, worth KES 1,800 at cost. No bill is entered for it."
+          },
+          {
+           "t": 24.46,
+           "say": "When their invoice arrives, tap “Bill it”."
+          },
+          {
+           "t": 28.96,
+           "say": "Type their invoice number."
+          },
+          {
+           "t": 32.76,
+           "say": "The amount comes from the delivery. Change it if the invoice is different."
+          },
+          {
+           "t": 38.8,
+           "say": "“Pay within” sets the due date. Here, 30 days."
+          },
+          {
+           "t": 43.41,
+           "say": "Tap “Save bill”."
+          },
+          {
+           "t": 47.21,
+           "say": "The bill is listed, with invoice OTS-1150."
+          },
+          {
+           "t": 51.11,
+           "say": "You now owe Office & POS Supplies KES 1,800."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-7-bill.mp4",
+          "vtt": "training/web/minimarts/stock-7-bill.vtt",
+          "poster": "training/web/minimarts/stock-7-bill.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-6-supplier",
+          "title": "Add a supplier",
+          "path": "/learn/web/minimarts/stock/add-a-supplier/",
+          "crumb": "Stock › Suppliers"
+         },
+         "next": {
+          "id": "stock-8-pay",
+          "title": "Pay a supplier",
+          "path": "/learn/web/minimarts/stock/pay-a-supplier/",
+          "crumb": "Stock › Suppliers"
+         }
+        },
+        {
+         "id": "stock-8-pay",
+         "title": "Pay a supplier",
+         "slug": "pay-a-supplier",
+         "path": "/learn/web/minimarts/stock/pay-a-supplier/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Suppliers",
+         "crumb": "Stock › Suppliers",
+         "n": 8,
+         "order": 47,
+         "duration": 62.11,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Suppliers”."
+          },
+          {
+           "t": 11.1,
+           "say": "Mumias Sugar is owed KES 13,800, and it is overdue."
+          },
+          {
+           "t": 16.07,
+           "say": "Tap “Account”."
+          },
+          {
+           "t": 19.87,
+           "say": "The account shows what you owe, what is late, and what is due soon."
+          },
+          {
+           "t": 26.27,
+           "say": "Their bill, invoice MSC-66310, says how many days late it is."
+          },
+          {
+           "t": 31.6,
+           "say": "You paid them today. Tap “Record payment”."
+          },
+          {
+           "t": 36.1,
+           "say": "It picks the oldest bill, and the full amount owed."
+          },
+          {
+           "t": 41.07,
+           "say": "You paid by M-Pesa."
+          },
+          {
+           "t": 44.27,
+           "say": "Type the M-Pesa code, so you can find it later."
+          },
+          {
+           "t": 49.84,
+           "say": "Tap “Record payment”."
+          },
+          {
+           "t": 53.64,
+           "say": "The bill is paid. You owe Mumias Sugar nothing now."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-8-pay.mp4",
+          "vtt": "training/web/minimarts/stock-8-pay.vtt",
+          "poster": "training/web/minimarts/stock-8-pay.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-7-bill",
+          "title": "Bill a supplier’s delivery",
+          "path": "/learn/web/minimarts/stock/bill-a-suppliers-delivery/",
+          "crumb": "Stock › Suppliers"
+         },
+         "next": {
+          "id": "stock-9-po",
+          "title": "Create a purchase order",
+          "path": "/learn/web/minimarts/stock/create-a-purchase-order/",
+          "crumb": "Stock › Purchase Orders"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Purchase Orders",
+       "slug": "purchase-orders",
+       "lessons": [
+        {
+         "id": "stock-9-po",
+         "title": "Create a purchase order",
+         "slug": "create-a-purchase-order",
+         "path": "/learn/web/minimarts/stock/create-a-purchase-order/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Purchase Orders",
+         "crumb": "Stock › Purchase Orders",
+         "n": 9,
+         "order": 48,
+         "duration": 63.56,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Purchase Orders”: what you order from suppliers."
+          },
+          {
+           "t": 12.16,
+           "say": "Tap “+ New PO”."
+          },
+          {
+           "t": 15.96,
+           "say": "Choose the supplier: Nairobi Packaging Ltd."
+          },
+          {
+           "t": 19.5,
+           "say": "Search for what you need. Here, “large”."
+          },
+          {
+           "t": 24,
+           "say": "Tap “Carrier bags (large)”."
+          },
+          {
+           "t": 27.8,
+           "say": "Type how much: 1,000 pieces."
+          },
+          {
+           "t": 31.6,
+           "say": "The last price paid fills in: KES 6 each. Change it if the price changed."
+          },
+          {
+           "t": 38.36,
+           "say": "The total so far: KES 6,000."
+          },
+          {
+           "t": 41.9,
+           "say": "Tap “Create Draft PO”."
+          },
+          {
+           "t": 45.7,
+           "say": "The new order is at the top, as a draft. Tap it."
+          },
+          {
+           "t": 51.99,
+           "say": "Send it to the supplier, then tap “Mark as Ordered”. It waits there until the goods come."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-9-po.mp4",
+          "vtt": "training/web/minimarts/stock-9-po.vtt",
+          "poster": "training/web/minimarts/stock-9-po.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-8-pay",
+          "title": "Pay a supplier",
+          "path": "/learn/web/minimarts/stock/pay-a-supplier/",
+          "crumb": "Stock › Suppliers"
+         },
+         "next": {
+          "id": "stock-10-receive",
+          "title": "Receive a delivery",
+          "path": "/learn/web/minimarts/stock/receive-a-delivery/",
+          "crumb": "Stock › Purchase Orders"
+         }
+        },
+        {
+         "id": "stock-10-receive",
+         "title": "Receive a delivery",
+         "slug": "receive-a-delivery",
+         "path": "/learn/web/minimarts/stock/receive-a-delivery/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Purchase Orders",
+         "crumb": "Stock › Purchase Orders",
+         "n": 10,
+         "order": 49,
+         "duration": 62,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Purchase Orders”."
+          },
+          {
+           "t": 11.1,
+           "say": "Tap “Ordered”: the orders you are waiting for."
+          },
+          {
+           "t": 15.96,
+           "say": "PO-0008 from Office & POS Supplies has arrived. Tap it."
+          },
+          {
+           "t": 21.53,
+           "say": "Here is what you ordered."
+          },
+          {
+           "t": 24.73,
+           "say": "Tap “Receive Goods”."
+          },
+          {
+           "t": 28.53,
+           "say": "All 40 pieces of receipt rolls (80mm) came. Type 40."
+          },
+          {
+           "t": 34.1,
+           "say": "All 10 pieces of price labels (roll) came. Type 10."
+          },
+          {
+           "t": 39.67,
+           "say": "Add a note for the record."
+          },
+          {
+           "t": 43.81,
+           "say": "Tap “Confirm Receipt”. The stock goes up at this branch."
+          },
+          {
+           "t": 49.39,
+           "say": "It is no longer waiting in “Ordered”. Tap “Received”."
+          },
+          {
+           "t": 54.6,
+           "say": "PO-0008 is “Received”: all of it came."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-10-receive.mp4",
+          "vtt": "training/web/minimarts/stock-10-receive.vtt",
+          "poster": "training/web/minimarts/stock-10-receive.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-9-po",
+          "title": "Create a purchase order",
+          "path": "/learn/web/minimarts/stock/create-a-purchase-order/",
+          "crumb": "Stock › Purchase Orders"
+         },
+         "next": {
+          "id": "stock-11-transfer",
+          "title": "Send stock to another branch",
+          "path": "/learn/web/minimarts/stock/send-stock-to-another-branch/",
+          "crumb": "Stock › Transfers"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Transfers",
+       "slug": "transfers",
+       "lessons": [
+        {
+         "id": "stock-11-transfer",
+         "title": "Send stock to another branch",
+         "slug": "send-stock-to-another-branch",
+         "path": "/learn/web/minimarts/stock/send-stock-to-another-branch/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Transfers",
+         "crumb": "Stock › Transfers",
+         "n": 11,
+         "order": 50,
+         "duration": 56.2,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Transfers”: stock moving between your branches."
+          },
+          {
+           "t": 11.8,
+           "say": "Tap “+ New Transfer”."
+          },
+          {
+           "t": 15.6,
+           "say": "From: Kahawa West."
+          },
+          {
+           "t": 18.8,
+           "say": "To: Githurai."
+          },
+          {
+           "t": 22,
+           "say": "Choose the item: Tomatoes (per kg)."
+          },
+          {
+           "t": 25.54,
+           "say": "Type how many: 5."
+          },
+          {
+           "t": 29.34,
+           "say": "Say why."
+          },
+          {
+           "t": 33.14,
+           "say": "Tap “Transfer Stock”."
+          },
+          {
+           "t": 36.94,
+           "say": "The transfer is listed as “Pending”. Tap it to open it."
+          },
+          {
+           "t": 42.87,
+           "say": "When it leaves, tap “Mark in transit”. Githurai then receives it."
+          },
+          {
+           "t": 48.8,
+           "say": "It is on its way: “In transit”."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-11-transfer.mp4",
+          "vtt": "training/web/minimarts/stock-11-transfer.vtt",
+          "poster": "training/web/minimarts/stock-11-transfer.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-10-receive",
+          "title": "Receive a delivery",
+          "path": "/learn/web/minimarts/stock/receive-a-delivery/",
+          "crumb": "Stock › Purchase Orders"
+         },
+         "next": {
+          "id": "stock-12-receive-transfer",
+          "title": "Receive a transfer",
+          "path": "/learn/web/minimarts/stock/receive-a-transfer/",
+          "crumb": "Stock › Transfers"
+         }
+        },
+        {
+         "id": "stock-12-receive-transfer",
+         "title": "Receive a transfer",
+         "slug": "receive-a-transfer",
+         "path": "/learn/web/minimarts/stock/receive-a-transfer/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Transfers",
+         "crumb": "Stock › Transfers",
+         "n": 12,
+         "order": 51,
+         "duration": 46.71,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Transfers”."
+          },
+          {
+           "t": 11.1,
+           "say": "TRF-0005 is on its way from Githurai to Kahawa West. Tap it."
+          },
+          {
+           "t": 17.39,
+           "say": "It lists what was sent."
+          },
+          {
+           "t": 20.59,
+           "say": "When it arrives, tap “Mark received”."
+          },
+          {
+           "t": 24.73,
+           "say": "Count what came. Sugar 1kg: all 10. Type 10."
+          },
+          {
+           "t": 29.94,
+           "say": "Count what came. Water 1L: all 12. Type 12."
+          },
+          {
+           "t": 35.16,
+           "say": "Tap “Confirm received”. The stock goes up here."
+          },
+          {
+           "t": 40.01,
+           "say": "TRF-0005 is “Received”."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-12-receive-transfer.mp4",
+          "vtt": "training/web/minimarts/stock-12-receive-transfer.vtt",
+          "poster": "training/web/minimarts/stock-12-receive-transfer.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-11-transfer",
+          "title": "Send stock to another branch",
+          "path": "/learn/web/minimarts/stock/send-stock-to-another-branch/",
+          "crumb": "Stock › Transfers"
+         },
+         "next": {
+          "id": "stock-13-ask",
+          "title": "Ask another branch for stock",
+          "path": "/learn/web/minimarts/stock/ask-another-branch-for-stock/",
+          "crumb": "Stock › Other branches"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Other branches",
+       "slug": "other-branches",
+       "lessons": [
+        {
+         "id": "stock-13-ask",
+         "title": "Ask another branch for stock",
+         "slug": "ask-another-branch-for-stock",
+         "path": "/learn/web/minimarts/stock/ask-another-branch-for-stock/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Other branches",
+         "crumb": "Stock › Other branches",
+         "n": 13,
+         "order": 52,
+         "duration": 54.44,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Other branches”."
+          },
+          {
+           "t": 11.1,
+           "say": "Eggs (tray of 30) is low here at Kahawa West: 4 left. Search for it."
+          },
+          {
+           "t": 18.46,
+           "say": "Tap “Search”."
+          },
+          {
+           "t": 22.26,
+           "say": "Githurai has 6."
+          },
+          {
+           "t": 25.46,
+           "say": "Tap “Request from Githurai”."
+          },
+          {
+           "t": 29.26,
+           "say": "Type how many you need: 3."
+          },
+          {
+           "t": 33.4,
+           "say": "Add a note if it helps."
+          },
+          {
+           "t": 37.54,
+           "say": "Tap “Send request”."
+          },
+          {
+           "t": 41.34,
+           "say": "Githurai sees it now."
+          },
+          {
+           "t": 44.54,
+           "say": "It waits here until they answer. Cancel it if you no longer need it."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-13-ask.mp4",
+          "vtt": "training/web/minimarts/stock-13-ask.vtt",
+          "poster": "training/web/minimarts/stock-13-ask.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-12-receive-transfer",
+          "title": "Receive a transfer",
+          "path": "/learn/web/minimarts/stock/receive-a-transfer/",
+          "crumb": "Stock › Transfers"
+         },
+         "next": {
+          "id": "stock-14-answer",
+          "title": "Answer a branch’s request",
+          "path": "/learn/web/minimarts/stock/answer-a-branchs-request/",
+          "crumb": "Stock › Other branches"
+         }
+        },
+        {
+         "id": "stock-14-answer",
+         "title": "Answer a branch’s request",
+         "slug": "answer-a-branchs-request",
+         "path": "/learn/web/minimarts/stock/answer-a-branchs-request/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Other branches",
+         "crumb": "Stock › Other branches",
+         "n": 14,
+         "order": 53,
+         "duration": 55.96,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Other branches”. What other branches ask of yours waits here."
+          },
+          {
+           "t": 13.23,
+           "say": "Githurai asks Kahawa West for 10 × White Bread 400g, with a note."
+          },
+          {
+           "t": 19.27,
+           "say": "Tap “Decline” to say no, with a reason. Here, we can help: tap “Accept and send”."
+          },
+          {
+           "t": 26.99,
+           "say": "It offers the 10 asked. Change it to send fewer or more."
+          },
+          {
+           "t": 32.67,
+           "say": "Tap “Accept and send”."
+          },
+          {
+           "t": 36.47,
+           "say": "ZapTill made a transfer and sent it. Githurai receives it under “Transfers”."
+          },
+          {
+           "t": 42.16,
+           "say": "The answered request moves to “Earlier”."
+          },
+          {
+           "t": 45.7,
+           "say": "Your stock goes down when it is marked in transit. Open “Transfers” to follow it."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-14-answer.mp4",
+          "vtt": "training/web/minimarts/stock-14-answer.vtt",
+          "poster": "training/web/minimarts/stock-14-answer.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-13-ask",
+          "title": "Ask another branch for stock",
+          "path": "/learn/web/minimarts/stock/ask-another-branch-for-stock/",
+          "crumb": "Stock › Other branches"
+         },
+         "next": {
+          "id": "stock-15-count",
+          "title": "Count your stock",
+          "path": "/learn/web/minimarts/stock/count-your-stock/",
+          "crumb": "Stock › Stock Counts"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Stock Counts",
+       "slug": "stock-counts",
+       "lessons": [
+        {
+         "id": "stock-15-count",
+         "title": "Count your stock",
+         "slug": "count-your-stock",
+         "path": "/learn/web/minimarts/stock/count-your-stock/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Stock Counts",
+         "crumb": "Stock › Stock Counts",
+         "n": 15,
+         "order": 54,
+         "duration": 70.67,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Stock Counts”."
+          },
+          {
+           "t": 11.1,
+           "say": "Owner’s choice: stop sales of an item while it is counted, or keep selling."
+          },
+          {
+           "t": 17.5,
+           "say": "Tap “Start a count”. Counts are blind: whoever counts does not see what the system expects."
+          },
+          {
+           "t": 25.21,
+           "say": "Count the stocked products on the shelf."
+          },
+          {
+           "t": 29.11,
+           "say": "Pick a category to count only that. Here, “Dairy and eggs”."
+          },
+          {
+           "t": 35.04,
+           "say": "Tap “Start counting”."
+          },
+          {
+           "t": 38.84,
+           "say": "Count the shelf and type it. Fresh Milk 500ml: 47."
+          },
+          {
+           "t": 44.41,
+           "say": "Count the shelf and type it. Milk 1L: 9."
+          },
+          {
+           "t": 49.63,
+           "say": "Count the shelf and type it. Eggs (tray of 30): 4."
+          },
+          {
+           "t": 55.56,
+           "say": "Tap “Hand in for review”, and confirm."
+          },
+          {
+           "t": 60.06,
+           "say": "Now the differences show, with what they cost. Nothing changes stock until the count is posted."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-15-count.mp4",
+          "vtt": "training/web/minimarts/stock-15-count.vtt",
+          "poster": "training/web/minimarts/stock-15-count.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-14-answer",
+          "title": "Answer a branch’s request",
+          "path": "/learn/web/minimarts/stock/answer-a-branchs-request/",
+          "crumb": "Stock › Other branches"
+         },
+         "next": {
+          "id": "stock-16-post-count",
+          "title": "Review and post a count",
+          "path": "/learn/web/minimarts/stock/review-and-post-a-count/",
+          "crumb": "Stock › Stock Counts"
+         }
+        },
+        {
+         "id": "stock-16-post-count",
+         "title": "Review and post a count",
+         "slug": "review-and-post-a-count",
+         "path": "/learn/web/minimarts/stock/review-and-post-a-count/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Stock Counts",
+         "crumb": "Stock › Stock Counts",
+         "n": 16,
+         "order": 55,
+         "duration": 54.06,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Stock Counts”."
+          },
+          {
+           "t": 11.1,
+           "say": "A count was handed in and waits for your review. Tap “Open”."
+          },
+          {
+           "t": 17.39,
+           "say": "The cards add up the differences: what is short, what is over, and the net value."
+          },
+          {
+           "t": 24.5,
+           "say": "Tick “Only differences” to see just those."
+          },
+          {
+           "t": 29,
+           "say": "Each line: what was counted, what was expected, and the difference."
+          },
+          {
+           "t": 34.33,
+           "say": "If a figure looks wrong, tick it and tap “Count again”."
+          },
+          {
+           "t": 39.66,
+           "say": "When it is right, tap “Post to stock”, and confirm."
+          },
+          {
+           "t": 45.23,
+           "say": "Posted. Stock changed by the differences, and the count is kept."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-16-post-count.mp4",
+          "vtt": "training/web/minimarts/stock-16-post-count.vtt",
+          "poster": "training/web/minimarts/stock-16-post-count.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-15-count",
+          "title": "Count your stock",
+          "path": "/learn/web/minimarts/stock/count-your-stock/",
+          "crumb": "Stock › Stock Counts"
+         },
+         "next": {
+          "id": "stock-17-wastage",
+          "title": "Record wastage",
+          "path": "/learn/web/minimarts/stock/record-wastage/",
+          "crumb": "Stock › Wastage"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Wastage",
+       "slug": "wastage",
+       "lessons": [
+        {
+         "id": "stock-17-wastage",
+         "title": "Record wastage",
+         "slug": "record-wastage",
+         "path": "/learn/web/minimarts/stock/record-wastage/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Wastage",
+         "crumb": "Stock › Wastage",
+         "n": 17,
+         "order": 56,
+         "duration": 56.91,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Wastage”."
+          },
+          {
+           "t": 11.1,
+           "say": "What was thrown away this period, at cost."
+          },
+          {
+           "t": 15.36,
+           "say": "Why, and which items cost the most."
+          },
+          {
+           "t": 19.26,
+           "say": "Tap “Record wastage”."
+          },
+          {
+           "t": 23.06,
+           "say": "Find the item. Here, “white bread”."
+          },
+          {
+           "t": 27.2,
+           "say": "Tap “White Bread 400g”."
+          },
+          {
+           "t": 31,
+           "say": "How much: 2 loaves."
+          },
+          {
+           "t": 34.8,
+           "say": "Why: “Damaged / dropped”."
+          },
+          {
+           "t": 38,
+           "say": "A short note."
+          },
+          {
+           "t": 41.8,
+           "say": "Tap “Record”. It leaves this branch’s stock now."
+          },
+          {
+           "t": 46.66,
+           "say": "It is in the list, with who recorded it. Only the owner can undo it."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-17-wastage.mp4",
+          "vtt": "training/web/minimarts/stock-17-wastage.vtt",
+          "poster": "training/web/minimarts/stock-17-wastage.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-16-post-count",
+          "title": "Review and post a count",
+          "path": "/learn/web/minimarts/stock/review-and-post-a-count/",
+          "crumb": "Stock › Stock Counts"
+         },
+         "next": {
+          "id": "stock-18-expiry",
+          "title": "Write off expired stock",
+          "path": "/learn/web/minimarts/stock/write-off-expired-stock/",
+          "crumb": "Stock › Expiry"
+         }
+        }
+       ]
+      },
+      {
+       "label": "Expiry",
+       "slug": "expiry",
+       "lessons": [
+        {
+         "id": "stock-18-expiry",
+         "title": "Write off expired stock",
+         "slug": "write-off-expired-stock",
+         "path": "/learn/web/minimarts/stock/write-off-expired-stock/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Expiry",
+         "crumb": "Stock › Expiry",
+         "n": 18,
+         "order": 57,
+         "duration": 46.79,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Expiry”."
+          },
+          {
+           "t": 11.1,
+           "say": "Batches that have expired but are still in stock."
+          },
+          {
+           "t": 15.71,
+           "say": "And batches that expire soon. Sell those first."
+          },
+          {
+           "t": 19.97,
+           "say": "Choose how far ahead to look."
+          },
+          {
+           "t": 23.51,
+           "say": "Milk 1L, batch BD-55120, has expired. 3 are left."
+          },
+          {
+           "t": 28.13,
+           "say": "Tap “Write off”. Confirm how much: it offers all that is left."
+          },
+          {
+           "t": 34.41,
+           "say": "Written off. It is in the wastage log, as expired."
+          },
+          {
+           "t": 39.39,
+           "say": "Batch BD-55120 is off the expired list."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-18-expiry.mp4",
+          "vtt": "training/web/minimarts/stock-18-expiry.vtt",
+          "poster": "training/web/minimarts/stock-18-expiry.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-17-wastage",
+          "title": "Record wastage",
+          "path": "/learn/web/minimarts/stock/record-wastage/",
+          "crumb": "Stock › Wastage"
+         },
+         "next": {
+          "id": "stock-19-batch",
+          "title": "Add a batch with its expiry date",
+          "path": "/learn/web/minimarts/stock/add-a-batch-with-its-expiry-date/",
+          "crumb": "Stock › Expiry"
+         }
+        },
+        {
+         "id": "stock-19-batch",
+         "title": "Add a batch with its expiry date",
+         "slug": "add-a-batch-with-its-expiry-date",
+         "path": "/learn/web/minimarts/stock/add-a-batch-with-its-expiry-date/",
+         "area": "Stock",
+         "areaSlug": "stock",
+         "item": "Expiry",
+         "crumb": "Stock › Expiry",
+         "n": 19,
+         "order": 58,
+         "duration": 62.16,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Stock” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Expiry”."
+          },
+          {
+           "t": 11.1,
+           "say": "Deliveries record their batch when received. For stock already on the shelf, add it here."
+          },
+          {
+           "t": 18.46,
+           "say": "Find the item. Here, “eggs”."
+          },
+          {
+           "t": 22.26,
+           "say": "Tap “Eggs (tray of 30)”."
+          },
+          {
+           "t": 26.06,
+           "say": "How much is in this batch: 4 trays."
+          },
+          {
+           "t": 30.91,
+           "say": "Its expiry date: 14 days from today."
+          },
+          {
+           "t": 34.81,
+           "say": "The batch or lot number, from the pack."
+          },
+          {
+           "t": 39.67,
+           "say": "Tap “Add”."
+          },
+          {
+           "t": 43.47,
+           "say": "It expires in more than 7 days, so tick “Show every batch” to see it."
+          },
+          {
+           "t": 50.83,
+           "say": "Batch KE-315 is listed with its expiry date. It moves up the list as the date gets close."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/stock-19-batch.mp4",
+          "vtt": "training/web/minimarts/stock-19-batch.vtt",
+          "poster": "training/web/minimarts/stock-19-batch.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "stock-18-expiry",
+          "title": "Write off expired stock",
+          "path": "/learn/web/minimarts/stock/write-off-expired-stock/",
+          "crumb": "Stock › Expiry"
+         },
+         "next": {
           "id": "money-1-orders",
           "title": "Find an order",
           "path": "/learn/web/minimarts/finance/find-an-order/",
@@ -16199,7 +18109,7 @@
      ]
     },
     {
-     "n": 9,
+     "n": 10,
      "label": "Finance",
      "slug": "finance",
      "items": [
@@ -16217,7 +18127,7 @@
          "item": "Orders",
          "crumb": "Finance › Orders",
          "n": 1,
-         "order": 39,
+         "order": 59,
          "duration": 60.8,
          "steps": [
           {
@@ -16268,10 +18178,10 @@
          },
          "sample": null,
          "prev": {
-          "id": "offers-3-offer",
-          "title": "Create an offer",
-          "path": "/learn/web/minimarts/catalogue/create-an-offer/",
-          "crumb": "Catalogue › Offers"
+          "id": "stock-19-batch",
+          "title": "Add a batch with its expiry date",
+          "path": "/learn/web/minimarts/stock/add-a-batch-with-its-expiry-date/",
+          "crumb": "Stock › Expiry"
          },
          "next": {
           "id": "money-2-refund",
@@ -16290,7 +18200,7 @@
          "item": "Orders",
          "crumb": "Finance › Orders",
          "n": 2,
-         "order": 40,
+         "order": 60,
          "duration": 53.11,
          "steps": [
           {
@@ -16359,7 +18269,7 @@
          "item": "Orders",
          "crumb": "Finance › Orders",
          "n": 3,
-         "order": 41,
+         "order": 61,
          "duration": 58.44,
          "steps": [
           {
@@ -16434,7 +18344,7 @@
          "item": "Expenses",
          "crumb": "Finance › Expenses",
          "n": 4,
-         "order": 42,
+         "order": 62,
          "duration": 67.1,
          "steps": [
           {
@@ -16521,7 +18431,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 5,
-         "order": 43,
+         "order": 63,
          "duration": 75.91,
          "steps": [
           {
@@ -16598,7 +18508,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 6,
-         "order": 44,
+         "order": 64,
          "duration": 62.76,
          "steps": [
           {
@@ -16667,7 +18577,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 7,
-         "order": 45,
+         "order": 65,
          "duration": 53.8,
          "steps": [
           {
@@ -16736,7 +18646,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 8,
-         "order": 46,
+         "order": 66,
          "duration": 53,
          "steps": [
           {
@@ -16797,7 +18707,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 9,
-         "order": 47,
+         "order": 67,
          "duration": 50.39,
          "steps": [
           {
@@ -16862,7 +18772,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 10,
-         "order": 48,
+         "order": 68,
          "duration": 81.69,
          "steps": [
           {
@@ -16935,7 +18845,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 11,
-         "order": 49,
+         "order": 69,
          "duration": 37.67,
          "steps": [
           {
@@ -16992,7 +18902,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 12,
-         "order": 50,
+         "order": 70,
          "duration": 48.49,
          "steps": [
           {
@@ -17057,7 +18967,7 @@
          "item": "Reports",
          "crumb": "Finance › Reports",
          "n": 13,
-         "order": 51,
+         "order": 71,
          "duration": 47.19,
          "steps": [
           {
@@ -17124,7 +19034,7 @@
          "item": "Shift Reports",
          "crumb": "Finance › Shift Reports",
          "n": 14,
-         "order": 52,
+         "order": 72,
          "duration": 67.53,
          "steps": [
           {
@@ -17203,7 +19113,7 @@
          "item": "Open Drawers",
          "crumb": "Finance › Open Drawers",
          "n": 15,
-         "order": 53,
+         "order": 73,
          "duration": 68.96,
          "steps": [
           {
@@ -17282,7 +19192,7 @@
          "item": "POS & Days",
          "crumb": "Finance › POS & Days",
          "n": 16,
-         "order": 54,
+         "order": 74,
          "duration": 62.07,
          "steps": [
           {
@@ -17350,7 +19260,7 @@
      ]
     },
     {
-     "n": 10,
+     "n": 11,
      "label": "Customers",
      "slug": "customers",
      "items": [
@@ -17368,7 +19278,7 @@
          "item": "Customers",
          "crumb": "Customers",
          "n": 1,
-         "order": 55,
+         "order": 75,
          "duration": 67.77,
          "steps": [
           {
@@ -17445,7 +19355,7 @@
          "item": "Customers",
          "crumb": "Customers",
          "n": 2,
-         "order": 56,
+         "order": 76,
          "duration": 64.9,
          "steps": [
           {
@@ -17528,7 +19438,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 3,
-         "order": 57,
+         "order": 77,
          "duration": 56.8,
          "steps": [
           {
@@ -17597,7 +19507,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 4,
-         "order": 58,
+         "order": 78,
          "duration": 47.07,
          "steps": [
           {
@@ -17662,7 +19572,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 5,
-         "order": 59,
+         "order": 79,
          "duration": 55.73,
          "steps": [
           {
@@ -17735,7 +19645,7 @@
          "item": "Credit Accounts",
          "crumb": "Customers › Credit Accounts",
          "n": 6,
-         "order": 60,
+         "order": 80,
          "duration": 46.44,
          "steps": [
           {
@@ -17791,7 +19701,7 @@
      ]
     },
     {
-     "n": 11,
+     "n": 12,
      "label": "Settings",
      "slug": "settings",
      "items": [
@@ -17809,7 +19719,7 @@
          "item": "Users and access",
          "crumb": "Settings › Users and access",
          "n": 1,
-         "order": 61,
+         "order": 81,
          "duration": 78.34,
          "steps": [
           {
@@ -17890,7 +19800,7 @@
          "item": "Users and access",
          "crumb": "Settings › Users and access",
          "n": 2,
-         "order": 62,
+         "order": 82,
          "duration": 56.34,
          "steps": [
           {
@@ -17947,6 +19857,87 @@
           "crumb": "Settings › Users and access"
          },
          "next": {
+          "id": "staff-3-new-role",
+          "title": "Make a new role",
+          "path": "/learn/web/minimarts/settings/make-a-new-role/",
+          "crumb": "Settings › Users and access"
+         }
+        },
+        {
+         "id": "staff-3-new-role",
+         "title": "Make a new role",
+         "slug": "make-a-new-role",
+         "path": "/learn/web/minimarts/settings/make-a-new-role/",
+         "area": "Settings",
+         "areaSlug": "settings",
+         "item": "Users and access",
+         "crumb": "Settings › Users and access",
+         "n": 3,
+         "order": 83,
+         "duration": 62.06,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Settings” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Users and access”."
+          },
+          {
+           "t": 11.1,
+           "say": "Tap “Roles and permissions”."
+          },
+          {
+           "t": 14.9,
+           "say": "Tap “+ New role”."
+          },
+          {
+           "t": 18.7,
+           "say": "Name it. Here, “Head Cashier”."
+          },
+          {
+           "t": 22.5,
+           "say": "A short note on what the role does."
+          },
+          {
+           "t": 27.36,
+           "say": "Start from a copy of “Cashier”, so it can already do what a cashier does."
+          },
+          {
+           "t": 34.11,
+           "say": "Tap “Create and set permissions”."
+          },
+          {
+           "t": 37.91,
+           "say": "Open “Selling”."
+          },
+          {
+           "t": 41.71,
+           "say": "Tick “Void sales”: a head cashier may void a sale."
+          },
+          {
+           "t": 47.29,
+           "say": "Tap “Save”."
+          },
+          {
+           "t": 51.09,
+           "say": "Saved. The new role is ready: on a staff member's card, choose “Head Cashier” as their role."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/staff-3-new-role.mp4",
+          "vtt": "training/web/minimarts/staff-3-new-role.vtt",
+          "poster": "training/web/minimarts/staff-3-new-role.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "staff-2-roles",
+          "title": "Change what a role may do",
+          "path": "/learn/web/minimarts/settings/change-what-a-role-may-do/",
+          "crumb": "Settings › Users and access"
+         },
+         "next": {
           "id": "staff-4-sign-in",
           "title": "Your sign-in and email alerts",
           "path": "/learn/web/minimarts/settings/your-sign-in-and-email-alerts/",
@@ -17962,8 +19953,8 @@
          "areaSlug": "settings",
          "item": "Users and access",
          "crumb": "Settings › Users and access",
-         "n": 3,
-         "order": 63,
+         "n": 4,
+         "order": 84,
          "duration": 65.94,
          "steps": [
           {
@@ -18018,9 +20009,9 @@
          },
          "sample": null,
          "prev": {
-          "id": "staff-2-roles",
-          "title": "Change what a role may do",
-          "path": "/learn/web/minimarts/settings/change-what-a-role-may-do/",
+          "id": "staff-3-new-role",
+          "title": "Make a new role",
+          "path": "/learn/web/minimarts/settings/make-a-new-role/",
           "crumb": "Settings › Users and access"
          },
          "next": {
@@ -18045,8 +20036,8 @@
          "areaSlug": "settings",
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
-         "n": 4,
-         "order": 64,
+         "n": 5,
+         "order": 85,
          "duration": 59.99,
          "steps": [
           {
@@ -18110,8 +20101,8 @@
          "areaSlug": "settings",
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
-         "n": 5,
-         "order": 65,
+         "n": 6,
+         "order": 86,
          "duration": 57.36,
          "steps": [
           {
@@ -18179,8 +20170,8 @@
          "areaSlug": "settings",
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
-         "n": 6,
-         "order": 66,
+         "n": 7,
+         "order": 87,
          "duration": 71.87,
          "steps": [
           {
@@ -18260,8 +20251,8 @@
          "areaSlug": "settings",
          "item": "Devices and printers",
          "crumb": "Settings › Devices and printers",
-         "n": 7,
-         "order": 67,
+         "n": 8,
+         "order": 88,
          "duration": 60.66,
          "steps": [
           {
@@ -18343,8 +20334,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 8,
-         "order": 68,
+         "n": 9,
+         "order": 89,
          "duration": 74.16,
          "steps": [
           {
@@ -18424,8 +20415,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 9,
-         "order": 69,
+         "n": 10,
+         "order": 90,
          "duration": 58.24,
          "steps": [
           {
@@ -18497,8 +20488,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 10,
-         "order": 70,
+         "n": 11,
+         "order": 91,
          "duration": 72.31,
          "steps": [
           {
@@ -18578,8 +20569,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 11,
-         "order": 71,
+         "n": 12,
+         "order": 92,
          "duration": 64.3,
          "steps": [
           {
@@ -18651,8 +20642,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 12,
-         "order": 72,
+         "n": 13,
+         "order": 93,
          "duration": 56.2,
          "steps": [
           {
@@ -18716,8 +20707,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 13,
-         "order": 73,
+         "n": 14,
+         "order": 94,
          "duration": 59.5,
          "steps": [
           {
@@ -18785,8 +20776,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 14,
-         "order": 74,
+         "n": 15,
+         "order": 95,
          "duration": 55.11,
          "steps": [
           {
@@ -18854,8 +20845,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 15,
-         "order": 75,
+         "n": 16,
+         "order": 96,
          "duration": 54.93,
          "steps": [
           {
@@ -18912,6 +20903,75 @@
           "crumb": "Settings › Business"
          },
          "next": {
+          "id": "settings-9-scanner",
+          "title": "Scanner and barcodes",
+          "path": "/learn/web/minimarts/settings/scanner-and-barcodes/",
+          "crumb": "Settings › Business"
+         }
+        },
+        {
+         "id": "settings-9-scanner",
+         "title": "Scanner and barcodes",
+         "slug": "scanner-and-barcodes",
+         "path": "/learn/web/minimarts/settings/scanner-and-barcodes/",
+         "area": "Settings",
+         "areaSlug": "settings",
+         "item": "Business",
+         "crumb": "Settings › Business",
+         "n": 17,
+         "order": 97,
+         "duration": 51.49,
+         "steps": [
+          {
+           "t": 3.5,
+           "say": "Open “Settings” on the left."
+          },
+          {
+           "t": 7.3,
+           "say": "Tap “Business”."
+          },
+          {
+           "t": 11.1,
+           "say": "Tap “Minimart setup”."
+          },
+          {
+           "t": 14.9,
+           "say": "How the scanner behaves at every POS."
+          },
+          {
+           "t": 18.8,
+           "say": "Should a cashier need a manager to hold a sale? Switch on “Hold order requires manager PIN”."
+          },
+          {
+           "t": 26.87,
+           "say": "On, and saved."
+          },
+          {
+           "t": 30.07,
+           "say": "Tap “Products & Barcodes”."
+          },
+          {
+           "t": 33.87,
+           "say": "Every product with its barcode and PLU code. Search for one."
+          },
+          {
+           "t": 39.8,
+           "say": "Beef is sold by weight, with PLU 101. “Edit” sets a product's barcode, PLU and how it is sold."
+          }
+         ],
+         "media": {
+          "video": "training/web/minimarts/settings-9-scanner.mp4",
+          "vtt": "training/web/minimarts/settings-9-scanner.vtt",
+          "poster": "training/web/minimarts/settings-9-scanner.jpg"
+         },
+         "sample": null,
+         "prev": {
+          "id": "settings-8-credit",
+          "title": "Who approves credit sales",
+          "path": "/learn/web/minimarts/settings/who-approves-credit-sales/",
+          "crumb": "Settings › Business"
+         },
+         "next": {
           "id": "settings-10-mpesa",
           "title": "M-Pesa payments",
           "path": "/learn/web/minimarts/settings/m-pesa-payments/",
@@ -18927,8 +20987,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 16,
-         "order": 76,
+         "n": 18,
+         "order": 98,
          "duration": 70.93,
          "steps": [
           {
@@ -18983,9 +21043,9 @@
          },
          "sample": null,
          "prev": {
-          "id": "settings-8-credit",
-          "title": "Who approves credit sales",
-          "path": "/learn/web/minimarts/settings/who-approves-credit-sales/",
+          "id": "settings-9-scanner",
+          "title": "Scanner and barcodes",
+          "path": "/learn/web/minimarts/settings/scanner-and-barcodes/",
           "crumb": "Settings › Business"
          },
          "next": {
@@ -19004,8 +21064,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 17,
-         "order": 77,
+         "n": 19,
+         "order": 99,
          "duration": 57.27,
          "steps": [
           {
@@ -19077,8 +21137,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 18,
-         "order": 78,
+         "n": 20,
+         "order": 100,
          "duration": 46.61,
          "steps": [
           {
@@ -19146,8 +21206,8 @@
          "areaSlug": "settings",
          "item": "Business",
          "crumb": "Settings › Business",
-         "n": 19,
-         "order": 79,
+         "n": 21,
+         "order": 101,
          "duration": 55.91,
          "steps": [
           {

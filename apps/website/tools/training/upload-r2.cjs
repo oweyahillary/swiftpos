@@ -149,4 +149,7 @@ async function main() {
   if (done.failed) process.exit(1);
 }
 
-main().catch((e) => { console.error(e.message); process.exit(1); });
+// The signing and the key file are shared with the marketing review upload (../marketing/review.cjs).
+module.exports = { sign, readEnv, why, enc, sha256, NEEDED, ENV_FILE };
+
+if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });

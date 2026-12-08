@@ -1,0 +1,194 @@
+1
+00:00:00,300 --> 00:00:05,300
+Products, scanning and stock
+From the supplier’s delivery to the customer’s bag: every item counted.
+
+2
+00:00:05,800 --> 00:00:09,700
+Chapter 1: Your products, organised
+Departments and categories, the way your shelves are.
+
+3
+00:00:09,900 --> 00:00:17,435
+Departments group your categories: groceries, drinks, household. The POS shows each as a tab.
+
+4
+00:00:17,485 --> 00:00:24,120
+Categories sit inside them, each in its own colour so cashiers find it fast.
+
+5
+00:00:24,170 --> 00:00:31,306
+A new product: its price, and what it costs you. ZapTill shows the margin.
+
+6
+00:00:31,356 --> 00:00:38,861
+Scan the barcode on the pack, and every POS finds it when it is scanned.
+
+7
+00:00:38,911 --> 00:00:45,546
+Prices going up? Change a whole category at once, and check before it applies.
+
+8
+00:00:45,896 --> 00:00:49,796
+Chapter 2: Barcodes, scales and labels
+Fast at the counter, right on the shelf.
+
+9
+00:00:49,996 --> 00:00:57,531
+At the counter, a scan puts the item on the sale at its price.
+
+10
+00:00:57,581 --> 00:01:03,846
+Goods from a local supplier with no barcode? ZapTill makes one for each.
+
+11
+00:01:03,896 --> 00:01:08,809
+Sold by weight: the price is per kilo…
+
+12
+00:01:08,859 --> 00:01:15,494
+…and a label from your shop scale scans in with its weight and price.
+
+13
+00:01:15,544 --> 00:01:22,180
+Each weighed item shows its weight and price on the sale and the receipt.
+
+14
+00:01:22,230 --> 00:01:28,994
+Print shelf and barcode labels for everything that came in on a delivery.
+
+15
+00:01:29,344 --> 00:01:33,244
+Chapter 3: Buying from suppliers
+Order, receive, bill and pay, all in one place.
+
+16
+00:01:33,444 --> 00:01:40,980
+What you owe your suppliers, what is overdue, and what is due this week.
+
+17
+00:01:41,030 --> 00:01:46,183
+A purchase order fills in the last price you paid.
+
+18
+00:01:46,233 --> 00:01:51,517
+The delivery comes: count what arrived against the order.
+
+19
+00:01:51,567 --> 00:01:55,980
+Received. Your stock goes up at this branch.
+
+20
+00:01:56,030 --> 00:02:01,183
+Pay the supplier, and it settles their oldest bill first.
+
+21
+00:02:01,533 --> 00:02:05,433
+Chapter 4: Stock you can trust
+Every sale counts down. Every change has a reason.
+
+22
+00:02:05,633 --> 00:02:12,428
+In stock, low and out of stock, for the branch you pick.
+
+23
+00:02:12,478 --> 00:02:19,113
+Milk is down to 9, under its low level, so it shows in amber.
+
+24
+00:02:19,163 --> 00:02:23,576
+An item’s history: each sale takes stock off…
+
+25
+00:02:23,626 --> 00:02:28,409
+…each delivery puts it back, with who delivered it.
+
+26
+00:02:28,459 --> 00:02:34,724
+A correction after checking the shelf: 12 becomes 11, with the reason kept.
+
+27
+00:02:34,774 --> 00:02:40,298
+On the POS too: cooking oil below its line shows “Critical”.
+
+28
+00:02:40,648 --> 00:02:44,548
+Chapter 5: Counts without guesswork
+Blind counts, checked before they change anything.
+
+29
+00:02:44,748 --> 00:02:52,043
+Counts are blind: whoever counts does not see what the system expects.
+
+30
+00:02:52,093 --> 00:02:57,006
+Count the shelf and type what is there.
+
+31
+00:02:57,056 --> 00:03:01,469
+Then the differences show, with what they cost.
+
+32
+00:03:01,519 --> 00:03:07,783
+Only once you post it does the stock change. The count is kept.
+
+33
+00:03:08,133 --> 00:03:12,033
+Chapter 6: Waste and expiry
+What is lost is written off, not hidden.
+
+34
+00:03:12,233 --> 00:03:19,769
+Batches that expire soon come first, so you sell them before they go off.
+
+35
+00:03:19,819 --> 00:03:24,972
+An expired batch is still on the shelf: 3 milks.
+
+36
+00:03:25,022 --> 00:03:30,917
+Write it off, and it goes in the wastage log as expired.
+
+37
+00:03:30,967 --> 00:03:36,861
+Wastage, at cost: why it happened, and which items cost you most.
+
+38
+00:03:37,211 --> 00:03:41,111
+Chapter 7: Branches that help each other
+Move stock where it sells.
+
+39
+00:03:41,311 --> 00:03:46,994
+Eggs low here? See what the other branch has.
+
+40
+00:03:47,044 --> 00:03:51,587
+Ask them for some, with a note.
+
+41
+00:03:51,637 --> 00:03:56,420
+They accept, and ZapTill makes the transfer for them.
+
+42
+00:03:56,470 --> 00:04:03,235
+At the counter, the delivery is counted in: 22 milks came, not 24.
+
+43
+00:04:03,285 --> 00:04:08,439
+The stock is in, and the shortfall is on record.
+
+44
+00:04:08,789 --> 00:04:18,989
+Every item accounted for
+- Departments, categories, barcodes and margins
+- Scale labels, weighed goods and printed shelf labels
+- Suppliers, purchase orders, deliveries and bills
+- Stock levels with a history for every change
+- Blind counts, expiry and wastage written off
+- Stock moved between branches, counted in
+
+45
+00:04:19,489 --> 00:04:26,989
+See ZapTill in your business
+WhatsApp or call 0717 675 635 · zaptill.co.ke

@@ -1,0 +1,140 @@
+1
+00:00:00,300 --> 00:00:05,300
+ZapTill on the forecourt
+Pumps, fuel by amount or by litres, the shop on the same sale, and a clean shift close.
+
+2
+00:00:05,800 --> 00:00:09,700
+Chapter 1: Your forecourt on one screen
+Every pump, its grade and its price.
+
+3
+00:00:09,900 --> 00:00:18,176
+The POS opens on your pumps: each one with its grade and its price per litre.
+
+4
+00:00:18,226 --> 00:00:23,750
+A gauge for each grade: the litres sold today, against yesterday.
+
+5
+00:00:23,800 --> 00:00:28,713
+A customer at Pump 3? Tap the pump.
+
+6
+00:00:29,063 --> 00:00:32,963
+Chapter 2: Fuel by amount
+Type what the customer asks for. ZapTill does the litres.
+
+7
+00:00:33,163 --> 00:00:39,957
+The fuel keypad opens for that pump, with its grade and price.
+
+8
+00:00:40,007 --> 00:00:44,920
+Quick amounts for the usual asks: tap 2,000.
+
+9
+00:00:44,970 --> 00:00:50,124
+The litres are worked out for you, to the millilitre.
+
+10
+00:00:50,174 --> 00:00:56,069
+Diesel is on the sale, at the amount the customer asked for.
+
+11
+00:00:56,419 --> 00:01:00,319
+Chapter 3: Fuel by litres
+Or sell by the litre, or fill the tank.
+
+12
+00:01:00,519 --> 00:01:05,591
+Asked for litres? Switch to litres…
+
+13
+00:01:05,641 --> 00:01:10,794
+…type 20, and the amount to pay is worked out.
+
+14
+00:01:10,844 --> 00:01:17,109
+“Full tank” is there too, for when the customer says fill it up.
+
+15
+00:01:17,159 --> 00:01:22,072
+Added to the sale. One tap to charge.
+
+16
+00:01:22,422 --> 00:01:26,322
+Chapter 4: The shop on the same sale
+Oil, water and snacks, without a second queue.
+
+17
+00:01:26,522 --> 00:01:31,594
+The shop is one tap away.
+
+18
+00:01:31,644 --> 00:01:34,994
+Scan the engine oil…
+
+19
+00:01:35,044 --> 00:01:40,939
+…and the water. Fuel and shop items on one sale, one total.
+
+20
+00:01:41,289 --> 00:01:45,189
+Chapter 5: Paid any way
+Cash with the change worked out, or M-Pesa with its code.
+
+21
+00:01:45,389 --> 00:01:50,139
+Paying by M-Pesa? Choose it…
+
+22
+00:01:50,189 --> 00:01:56,583
+…and the code from the customer’s message is saved with the sale.
+
+23
+00:01:56,633 --> 00:02:01,417
+Paid. The receipt prints and the attendant is free.
+
+24
+00:02:01,467 --> 00:02:06,380
+Paying cash? Tap the note they hand you…
+
+25
+00:02:06,430 --> 00:02:10,102
+…and ZapTill works out the change.
+
+26
+00:02:10,452 --> 00:02:14,352
+Chapter 6: A clean shift close
+Counted by the attendant, checked against the sales.
+
+27
+00:02:14,552 --> 00:02:23,569
+End of shift: the sales by way of paying, and the cash that should be in the drawer.
+
+28
+00:02:23,619 --> 00:02:29,272
+The attendant counts the cash and types it, float included.
+
+29
+00:02:29,322 --> 00:02:34,846
+Then the M-Pesa and card totals. Green means it all balances.
+
+30
+00:02:34,896 --> 00:02:38,569
+Shift closed, and the Z-report prints.
+
+31
+00:02:38,919 --> 00:02:47,869
+Your forecourt on ZapTill
+- Every pump with its grade and price
+- Fuel sold by amount, by litres or a full tank
+- Shop items on the same sale
+- M-Pesa codes saved, cash change worked out
+- Each shift counted and closed clean
+
+32
+00:02:48,369 --> 00:02:55,869
+See ZapTill in your business
+WhatsApp or call 0717 675 635 · zaptill.co.ke
