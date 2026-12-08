@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZapTill poster — First post (launch)</title>
+<link rel="stylesheet" href="posters.css">
+<style>
+  body{display:flex;flex-wrap:wrap;gap:40px;padding:40px;}
+  /* the launch "signature": the emphasised word in Fraunces italic + teal (poster design system §1) */
+  .h em{font-style:italic;}
+  .block{margin-top:calc(var(--pad)*.26);}
+  .shotwrap{margin-top:calc(var(--pad)*.34);position:relative;}
+  .shot{transform:perspective(1700px) rotateX(2deg) rotateY(-3deg);transform-origin:50% 50%;}
+  .board.square .shot{width:648px;margin:0 auto;}
+  .board.story  .shot{width:940px;margin:0 auto;}
+  .board.square .sub{max-width:24em;}
+  .ticks{margin-top:calc(var(--pad)*.3);}
+  .board.square .ticks{gap:.55em 1.3em;}
+  .foot{margin-top:auto;}
+  /* STORY: a big round food inset warms the lower space; CTA sits in the safe zone above the story UI */
+  .board.story .foodclose{margin:calc(var(--pad)*.7) auto calc(var(--pad)*.4);width:430px;height:430px;flex:0 0 auto;border-radius:50%;
+    overflow:hidden;border:5px solid var(--night);box-shadow:0 40px 80px -28px rgba(0,0,0,.72), 0 0 70px -18px rgba(20,184,166,.5);}
+  .shot{flex:0 0 auto;}
+  .board.story .foodclose img{width:100%;height:100%;object-fit:cover;display:block;}
+  .board.story .foot{margin-top:auto;margin-bottom:calc(var(--pad)*.4);}
+  .tagrow{display:flex;gap:.6em;}
+  .tag.solid{background:var(--teal);color:#042;border-color:transparent;}
+</style>
+</head>
+<body>
+
+<!-- FEED 1080x1080 -->
+<div class="board square">
+  <div class="frame">
+    <div class="row-top">
+      <div class="logo"><img src="assets/logo.png" alt=""><b>Zap<i>Till</i></b></div>
+      <div class="tagrow"><div class="tag solid">Now live</div><div class="tag">Restaurant POS</div></div>
+    </div>
+    <div class="block">
+      <div class="h">Meet the POS built for <em>Kenyan</em> restaurants.</div>
+      <div class="sub">Tables &amp; tabs, M‑Pesa and split bills, kitchen tickets and the daily close — on one screen that keeps selling when the internet drops.</div>
+    </div>
+    <div class="shotwrap">
+      <div class="shot">
+        <span class="statuspill"><span class="d"></span>Offline · 6 orders saved</span>
+        <img src="assets/pos-restaurant.webp" alt="ZapTill restaurant POS">
+        <span class="glare"></span>
+      </div>
+    </div>
+    <div class="ticks">
+      <div class="tick"><span class="c">✓</span>Works offline</div>
+      <div class="tick"><span class="c">✓</span>M‑Pesa &amp; split bills</div>
+      <div class="tick"><span class="c">✓</span>Tables &amp; tabs</div>
+      <div class="tick"><span class="c">✓</span>Kitchen tickets</div>
+    </div>
+    <div class="foot">
+      <div class="cta">Book a demo&nbsp;→</div>
+      <div class="handle">zaptill.co.ke</div>
+    </div>
+  </div>
+</div>
+
+<!-- STORY 1080x1920 -->
+<div class="board story">
+  <div class="frame">
+    <div class="row-top">
+      <div class="logo"><img src="assets/logo.png" alt=""><b>Zap<i>Till</i></b></div>
+      <div class="tagrow"><div class="tag solid">Now live</div><div class="tag">Restaurant POS</div></div>
+    </div>
+    <div class="block">
+      <div class="h">Meet the POS built for <em>Kenyan</em> restaurants.</div>
+      <div class="sub">Tables &amp; tabs, M‑Pesa and split bills, kitchen tickets and the daily close — on one screen that keeps selling when the internet drops.</div>
+    </div>
+    <div class="shotwrap">
+      <div class="shot">
+        <span class="statuspill"><span class="d"></span>Offline · 6 orders saved</span>
+        <img src="assets/pos-restaurant.webp" alt="ZapTill restaurant POS">
+        <span class="glare"></span>
+      </div>
+    </div>
+    <div class="ticks">
+      <div class="tick"><span class="c">✓</span>Works offline</div>
+      <div class="tick"><span class="c">✓</span>M‑Pesa &amp; split bills</div>
+      <div class="tick"><span class="c">✓</span>Tables &amp; tabs</div>
+      <div class="tick"><span class="c">✓</span>Kitchen tickets</div>
+    </div>
+    <div class="foodclose"><img src="assets/food-nyamachoma.webp" alt=""></div>
+    <div class="foot">
+      <div class="cta">Book a demo&nbsp;→</div>
+      <div class="handle">zaptill.co.ke</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
