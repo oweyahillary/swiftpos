@@ -2,6 +2,8 @@
 
 How we design, build and export the ZapTill marketing posters. One system, stamped into many posters so they read as a family. Built 2026‑11‑12, owner‑directed.
 
+**🎨 Designing a poster?** Start with the rules & pre-send checklist → **[POSTER-DESIGN-RULES.md](POSTER-DESIGN-RULES.md)**.
+
 > **Rules that never bend** (see also the marketing memory):
 > - **Restaurant POS only.** Market the tested restaurant POS. No other verticals/modules on public material.
 > - **No pricing on the artwork.** Pricing stays in the sales conversation, never on a poster or the public website.

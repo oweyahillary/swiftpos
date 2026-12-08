@@ -1,0 +1,263 @@
+---
+// Try ZapTill: the visitor rings up a real sale themselves, tap by tap, on pictures of the real point of sale running on
+// demo data, with a "behind the scenes" panel saying what ZapTill did. The steps and words are in src/lib/tryDemo.ts;
+// the pictures and tap points come from scripts/make-try.mjs. Demo businesses are FICTIONAL.
+// Without JavaScript: the first screen and the first instruction, and a note that the demo needs JavaScript.
+import Base from '../layouts/Base.astro';
+import WhatsAppButton from '../components/WhatsAppButton.astro';
+import { WA_MESSAGES } from '../lib/site';
+import { TRY_TRADES, tapFor } from '../lib/tryDemo';
+import taps from '../lib/try.generated.json';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const data = TRY_TRADES.map((t) => ({
+  id: t.id, label: t.label, business: t.business, mark: t.mark, slipAlt: t.slipAlt, slipTitle: t.slipTitle,
+  slip: `/try/slip-${t.id}.webp`,
+  steps: t.steps.map((s, k) => ({ img: `/try/${t.id}-${pad(s.frame)}.webp`, say: s.say, log: s.log ?? [], scan: s.scan ?? null, tap: tapFor(t, k, taps) })),
+}));
+const first = data[0];
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+---
+<Base
+  title="Try ZapTill: ring up a sale yourself"
+  description="Tap through a real sale on the ZapTill point of sale: a shop, a restaurant or a petrol station, on demo data, and see what happens behind the scenes."
+  waMessage={WA_MESSAGES.demo}
+>
+  <section class="page-head">
+    <div class="wrap">
+      <h1>Try ZapTill: ring up a sale yourself</h1>
+      <p class="lede">
+        Pick a business and tap where the cashier would. Every screen is the real ZapTill point of sale, running on a
+        made-up business. On the right, see what ZapTill does with each tap.
+      </p>
+    </div>
+  </section>
+
+  <section class="band band--tight try" aria-label="The demo" data-try>
+    <div class="wrap">
+      <div class="try__tabs" role="group" aria-label="Choose a business">
+        {data.map((t, i) => (
+          <button type="button" class="try__tab" data-trade={t.id} aria-pressed={i === 0 ? 'true' : 'false'}>
+            <img src={t.mark} width="28" height="28" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="try__grid">
+        <div class="try__stage">
+          <div class="try__monitor">
+            <div class="try__screen">
+              <img class="try__img" data-img src={first.steps[0].img} width="1280" height="800" decoding="async" fetchpriority="high"
+                alt={`The ZapTill point of sale at ${first.business}, a demo business: step 1.`} />
+              <button type="button" class="try__hot" data-hot aria-label={first.steps[0].say}
+                style={first.steps[0].tap ? `left:${(first.steps[0].tap.x / 1280) * 100}%;top:${(first.steps[0].tap.y / 800) * 100}%` : 'display:none'}>
+                <span aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="try__bar">
+            <div class="try__progress" aria-hidden="true"><span data-progress></span></div>
+            <p class="try__count" data-count>Step 1 of {first.steps.length}</p>
+            <p class="try__say" data-say aria-live="polite">{first.steps[0].say}</p>
+            <div class="try__actions">
+              <button type="button" class="try__scan" data-scan hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5h2v14H3zm3 0h1v14H6zm2 0h3v14H8zm4 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h1v14h-1z"/></svg>
+                <span data-scan-label>Scan</span>
+              </button>
+              <button type="button" class="try__link" data-skip>Do it for me</button>
+              <button type="button" class="try__link" data-restart>Start again</button>
+            </div>
+            <noscript><p class="try__noscript">The demo needs JavaScript. Turn it on to tap through the sale.</p></noscript>
+          </div>
+        </div>
+
+        <aside class="try__log" aria-labelledby="try-log-h">
+          <h2 id="try-log-h">Behind the scenes</h2>
+          <p class="try__biz">
+            <img data-mark src={first.mark} width="40" height="40" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+            <span><b data-biz>{first.business}</b><small>Demo business: fictional</small></span>
+          </p>
+          <ol class="try__lines" data-lines aria-live="polite">
+            <li class="try__wait">Waiting for your first tap.</li>
+          </ol>
+        </aside>
+      </div>
+
+      <div class="try__done" data-done hidden tabindex="-1">
+        <div class="try__slip">
+          <img data-slip src={first.slip} width="560" height="1172" alt={first.slipAlt} loading="lazy" decoding="async" />
+        </div>
+        <div class="try__end">
+          <h2 data-slip-title>{first.slipTitle}</h2>
+          <p>That is a whole sale on ZapTill, the same on the point of sale in your shop, restaurant or forecourt. See it running on your own products and prices.</p>
+          <div class="try__cta">
+            <WhatsAppButton message={WA_MESSAGES.demo} label="Book a demo on WhatsApp" />
+            <button type="button" class="btn btn--visit" data-another>Try another business</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script type="application/json" id="try-data" set:html={json}></script>
+
+<script>
+  type Step = { img: string; say: string; log: string[]; scan: string | null; tap: { x: number; y: number } | null };
+  type Trade = { id: string; label: string; business: string; mark: string; slip: string; slipAlt: string; slipTitle: string; steps: Step[] };
+  const root = document.querySelector<HTMLElement>('[data-try]');
+  const dataEl = document.getElementById('try-data');
+  if (root && dataEl) {
+    const trades: Trade[] = JSON.parse(dataEl.textContent || '[]');
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
+    const img = $<HTMLImageElement>('[data-img]'), hot = $<HTMLButtonElement>('[data-hot]'), say = $('[data-say]'), count = $('[data-count]');
+    const scan = $<HTMLButtonElement>('[data-scan]'), scanLabel = $('[data-scan-label]'), lines = $('[data-lines]'), progress = $('[data-progress]');
+    const done = $('[data-done]'), slip = $<HTMLImageElement>('[data-slip]'), slipTitle = $('[data-slip-title]');
+    const mark = $<HTMLImageElement>('[data-mark]'), biz = $('[data-biz]');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let trade = trades[0], k = 0, n = 0;
+
+    const preload = (src: string) => { const i = new Image(); i.src = src; };
+    function addLine(text: string, step: number | null) {
+      lines.querySelector('.try__wait')?.remove();
+      const li = document.createElement('li');
+      if (step !== null) { const b = document.createElement('b'); b.textContent = String(step); li.appendChild(b); }
+      li.appendChild(document.createTextNode(text));
+      lines.appendChild(li);
+      lines.scrollTop = lines.scrollHeight;
+    }
+    function show() {
+      const s = trade.steps[k];
+      img.src = s.img;
+      img.alt = `The ZapTill point of sale at ${trade.business}, a demo business: step ${k + 1}.`;
+      say.textContent = s.say;
+      count.textContent = `Step ${k + 1} of ${trade.steps.length}`;
+      progress.style.width = `${(k / trade.steps.length) * 100}%`;
+      if (s.tap) {
+        hot.style.display = ''; hot.style.left = `${(s.tap.x / 1280) * 100}%`; hot.style.top = `${(s.tap.y / 800) * 100}%`;
+        hot.setAttribute('aria-label', s.say);
+      } else hot.style.display = 'none';
+      scan.hidden = !s.scan; scanLabel.textContent = s.scan || '';
+      const next = trade.steps[k + 1]; preload(next ? next.img : trade.slip);
+    }
+    function advance() {
+      const s = trade.steps[k];
+      n += 1;
+      s.log.forEach((t, i) => addLine(t, i === 0 ? n : null));
+      if (k + 1 < trade.steps.length) { k += 1; show(); return; }
+      // The last tap: the slip prints.
+      hot.style.display = 'none'; scan.hidden = true; progress.style.width = '100%';
+      say.textContent = `${trade.slipTitle}. That is the sale done.`;
+      count.textContent = `Step ${trade.steps.length} of ${trade.steps.length}`;
+      slip.src = trade.slip; slip.alt = trade.slipAlt; slip.loading = 'eager';
+      slipTitle.textContent = trade.slipTitle;
+      done.hidden = false;
+      done.classList.remove('try__done--in'); void done.offsetWidth; done.classList.add('try__done--in');
+      done.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      done.focus({ preventScroll: true });
+    }
+    function start(id: string) {
+      trade = trades.find((t) => t.id === id) || trades[0]; k = 0; n = 0;
+      root.querySelectorAll<HTMLButtonElement>('[data-trade]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trade === trade.id)));
+      mark.src = trade.mark; biz.textContent = trade.business;
+      lines.innerHTML = '<li class="try__wait">Waiting for your first tap.</li>';
+      done.hidden = true;
+      show();
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-trade]').forEach((b) => b.addEventListener('click', () => start(b.dataset.trade || 'shop')));
+    hot.addEventListener('click', advance);
+    scan.addEventListener('click', advance);
+    $('[data-skip]').addEventListener('click', () => { if (done.hidden) advance(); });
+    $('[data-restart]').addEventListener('click', () => start(trade.id));
+    $('[data-another]').addEventListener('click', () => {
+      const next = trades[(trades.indexOf(trade) + 1) % trades.length];
+      start(next.id);
+      root.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    });
+    root.classList.add('try--on');
+  }
+</script>
+
+<style>
+  .try { padding-top: 0; }
+  .try__tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-5); }
+  .try__tab {
+    display: inline-flex; align-items: center; gap: 0.55rem; min-height: 48px; padding: 0.45rem 1.1rem 0.45rem 0.5rem;
+    border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--card); color: var(--ink);
+    font: 600 1rem/1 var(--font-text); cursor: pointer;
+  }
+  .try__tab img { border-radius: 8px; background: #fff; }
+  .try__tab:hover { border-color: var(--teal-strong); }
+  .try__tab[aria-pressed='true'] { background: var(--night); border-color: var(--night); color: #fff; }
+  .try__tab:focus-visible, .try__hot:focus-visible, .try__scan:focus-visible, .try__link:focus-visible { outline: 3px solid var(--teal-light); outline-offset: 3px; }
+
+  .try__grid { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: var(--s-5); align-items: start; }
+  @media (max-width: 960px) { .try__grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .try__monitor { background: #121c1f; padding: clamp(6px, 1.2vw, 14px); border-radius: var(--r-lg); box-shadow: var(--shadow-object), inset 0 0 0 1px #2a3a3e; }
+  .try__screen { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; background: #050b0d; }
+  .try__img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  /* The hotspot: where to tap, pulsing */
+  .try__hot {
+    position: absolute; width: clamp(40px, 5vw, 60px); height: clamp(40px, 5vw, 60px); transform: translate(-50%, -50%);
+    border-radius: 50%; border: 3px solid #fff; background: rgba(20, 184, 166, 0.35); cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.9), 0 8px 22px rgba(0, 0, 0, 0.5);
+  }
+  .try__hot span { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--teal-light); animation: try-pulse 1.4s ease-out infinite; }
+  .try__hot:hover { background: rgba(20, 184, 166, 0.6); }
+  @keyframes try-pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.1); opacity: 0; } }
+
+  .try__bar { margin-top: var(--s-4); }
+  .try__progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .try__progress span { display: block; height: 100%; width: 0; background: var(--teal); transition: width 0.3s ease; }
+  .try__count { margin: var(--s-3) 0 0; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .try__say { margin: var(--s-1) 0 0; font: 700 var(--fs-lg)/1.25 var(--font-display); color: var(--ink); min-height: 2.5em; }
+  .try__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin-top: var(--s-3); }
+  .try__scan {
+    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0.6rem 1.2rem; border-radius: var(--r-pill);
+    border: 0; background: var(--teal-strong); color: #fff; font: 700 1rem/1 var(--font-text); cursor: pointer;
+  }
+  .try__scan[hidden] { display: none; }
+  .try__scan svg { width: 1.4em; height: 1.4em; }
+  .try__scan:hover { background: var(--teal-deep); }
+  .try__link { background: none; border: 0; padding: 0.5rem 0; color: var(--teal-strong); font: 600 0.95rem/1 var(--font-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .try__noscript { margin-top: var(--s-3); color: var(--warn-ink); background: var(--warn-bg); padding: var(--s-3); border-radius: var(--r-md); }
+  .try:not(.try--on) .try__link { display: none; }
+
+  /* Behind the scenes */
+  .try__log { background: var(--night); color: var(--night-text); border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--shadow-object); }
+  .try__log h2 { font-size: var(--fs-md); margin: 0; color: #fff; }
+  .try__biz { display: flex; gap: 0.7rem; align-items: center; margin: var(--s-3) 0 var(--s-4); padding-bottom: var(--s-4); border-bottom: 1px solid var(--night-line); }
+  .try__biz img { border-radius: 10px; background: #fff; padding: 3px; }
+  .try__biz b { display: block; color: #fff; }
+  .try__biz small { display: block; color: var(--night-muted); font-size: var(--fs-xs); }
+  .try__lines { list-style: none; margin: 0; padding: 0; max-height: 26rem; overflow-y: auto; display: grid; gap: 0.55rem; }
+  @media (max-width: 960px) { .try__lines { max-height: 16rem; } }
+  .try__lines :global(li) { position: relative; padding-left: 2.1rem; font-size: var(--fs-sm); line-height: 1.45; color: var(--night-text); animation: try-line 0.35s ease-out; }
+  .try__lines :global(li b) {
+    position: absolute; left: 0; top: 0; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--teal); color: #04201d;
+    font-size: 0.75rem; line-height: 1.5rem; text-align: center;
+  }
+  .try__lines :global(li.try__wait) { padding-left: 0; color: var(--night-muted); font-style: italic; }
+  @keyframes try-line { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* The end: the slip prints */
+  .try__done { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-top: var(--s-7); padding-top: var(--s-6); border-top: 1px solid var(--line); outline: none; }
+  .try__done[hidden] { display: none; }
+  @media (max-width: 760px) { .try__done { grid-template-columns: minmax(0, 1fr); } .try__slip { max-width: 20rem; margin-inline: auto; } }
+  .try__slip { overflow: hidden; border-radius: 4px; }
+  .try__slip img { display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 30px rgba(6, 26, 29, 0.3)); }
+  .try__done--in .try__slip img { animation: try-feed 1.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes try-feed { from { transform: translateY(-100%); } to { transform: none; } }
+  .try__end h2 { margin-top: 0; }
+  .try__end p { color: var(--ink-2); max-width: var(--measure); }
+  .try__cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-4); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .try__hot span, .try__lines :global(li), .try__done--in .try__slip img { animation: none; }
+    .try__progress span { transition: none; }
+  }
+</style>

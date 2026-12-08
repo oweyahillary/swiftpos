@@ -12,8 +12,8 @@ module.exports = async (p) => {
   await tap(p.getByText('Pump 3', { exact: true }).first(), 'pump 3');
   await tap(p.getByRole('button', { name: /2,000/ }).first(), '2000');
   await tap(p.getByRole('button', { name: /Add to sale/ }).first(), 'add');
-  await tap(p.getByRole('button', { name: /Shop items/ }).first(), 'shop items');
+  await tap(p.getByTestId('forecourt-tab-shop'), 'shop');
   for (const code of ['6161200000004', '6161200000007']) { await p.keyboard.type(code, { delay: 5 }); await p.keyboard.press('Enter'); await shot('scan ' + code); }
-  await tap(p.getByRole('button', { name: /Pumps/ }).first(), 'back');
+  await tap(p.getByTestId('forecourt-tab-pumps'), 'back');
   fs.writeFileSync(path.join(dir, 'fuel.json'), JSON.stringify(states, null, 1));
 };

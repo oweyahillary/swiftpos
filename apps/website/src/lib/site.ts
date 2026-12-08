@@ -114,4 +114,5 @@ export const NAV = [
   { href: '/features/', label: 'Features' },
   { href: '/who-its-for/', label: "Who it's for" },
   { href: '/analytics/', label: 'Analytics' },
+  { href: '/try/', label: 'Try it' },
 ];
