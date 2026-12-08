@@ -1269,3 +1269,15 @@ pressed, selected or linked uses them: the "See all" links are `text-swift-text`
 the payment split takes each method's colour from `@zaptill/core/paymentColours` (A439), not a palette of its own. The
 phone Products screen (`pages/products/ProductsPhone.tsx`) moved off the client theme too: the Variants tag is
 `bg-swift/15 text-swift-text` and the add button `bg-swift-strong` with a white label — 0 green or blue.
+
+## Addendum 2026-12-08 — the petrol pump monitor on the phone Home (`pages/overview/PumpMonitorPhone.tsx`, baseline 9)
+
+The petrol/parking phone Home was finished (OverviewPage no longer falls back to the desktop Cockpit on the Android owner
+phone — it shows the pump monitor, reflowed from a wide table into stacked cards, or the parking bays). Reviewed: the 9
+hits are **status**, **money** and **data** colours — the exact same ones the desktop pump monitor already keeps
+(`pages/OverviewPage.tsx`, baseline 28): the pump-status pills carry the live state (`bg-blue-500/15 text-blue-400`
+dispensing, `bg-green-500/15 text-green-400` idle; error is red — never colour alone, the state word is always shown), the
+"Pump monitor" live dot (`bg-green-400`), today's revenue totals and per-pump revenue (`text-green-400`, money), and the
+tank-level bar + remaining litres when the tank is healthy (`bg-green-500`, `text-green-400`; amber below 50 %, red when
+low, with a "LOW" badge — status, not decoration). Nothing pressed, selected or linked uses them; there are no action
+colours on this panel.

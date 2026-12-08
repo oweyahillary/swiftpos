@@ -72,8 +72,11 @@ export default function MobileShell(props: MobileShellProps) {
     <div className="flex flex-col h-[100dvh] bg-gray-950 text-white overflow-hidden">
 
       {/* ── App bar ──────────────────────────────────────────────────────────── */}
+      {/* The native shell OWNS the safe-area insets: MainActivity pads the whole WebView below the status bar (and above the
+          nav bar), one place for every screen. So the bar adds only its OWN padding here — NOT env(safe-area-inset-*) on top,
+          which would inset a second time and leave a big empty margin above the logo (owner, 2026-12-08). */}
       {band && <div aria-hidden className="h-1 flex-shrink-0" style={{ background: band }} data-testid="dashboard-brand-band" />}
-      <header className="flex-shrink-0 flex items-center gap-3 px-4 pt-[calc(env(safe-area-inset-top)+10px)] pb-3 bg-gray-900 border-b border-gray-800">
+      <header className="flex-shrink-0 flex items-center gap-3 px-4 pt-2.5 pb-3 bg-gray-900 border-b border-gray-800">
         {look?.logo ? (
           <img src={look.logo} alt="" data-testid="dashboard-brand-logo" className={`h-9 w-9 flex-shrink-0 object-contain rounded-xl p-0.5 ${logoChip}`} />
         ) : (
@@ -107,7 +110,9 @@ export default function MobileShell(props: MobileShellProps) {
       {bellOpen && createPortal(bellPanel, document.body)}
 
       {/* ── Bottom tabs ──────────────────────────────────────────────────────── */}
-      <nav className="flex-shrink-0 flex items-stretch bg-gray-900/95 backdrop-blur border-t border-gray-800 pb-[env(safe-area-inset-bottom)]" data-testid="mobile-tabbar">
+      {/* No env(safe-area-inset-bottom) here: MainActivity already pads the WebView above the nav/gesture bar, so re-adding it
+          would leave a big empty margin under the tabs. Each tab's own py-1.5 is the only padding it needs. */}
+      <nav className="flex-shrink-0 flex items-stretch bg-gray-900/95 backdrop-blur border-t border-gray-800" data-testid="mobile-tabbar">
         <NavLink to="/dashboard" end className={tabClass(onHome)} aria-label="Home">
           <NavIcon name="overview" size={23} /><span>Home</span>
         </NavLink>
@@ -128,7 +133,7 @@ export default function MobileShell(props: MobileShellProps) {
       <div role="dialog" aria-label="More" data-testid="mobile-more-sheet"
         className={`fixed inset-x-0 bottom-0 z-50 max-h-[82dvh] flex flex-col bg-gray-900 border-t border-gray-800 rounded-t-3xl transition-transform duration-300 ${moreOpen ? 'translate-y-0' : 'translate-y-full'}`}>
         <div className="flex-shrink-0 pt-2.5 pb-1"><div className="mx-auto w-9 h-1 rounded-full bg-gray-700" /></div>
-        <div className="flex-1 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <div className="flex-1 overflow-y-auto px-3 pb-4">
           {nav.map((entry) => isGroup(entry) ? (
             <div key={entry.label} className="mt-3 first:mt-1">
               <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500">{entry.label}</p>

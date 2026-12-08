@@ -25,6 +25,7 @@ import ParkingLivePanel from '../components/ParkingLivePanel';   // A608
 import { businessTerms } from '@zaptill/core/businessTerms';   // A608
 import { isNativeApp } from '../lib/config';   // Android owner phone → the native money-hero Home
 import OverviewPhone from './overview/OverviewPhone';
+import PumpMonitorPhone from './overview/PumpMonitorPhone';   // petrol pump monitor, reflowed for the phone
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -300,10 +301,17 @@ export default function OverviewPage() {
 
   if (loading && !sales) return <OverviewSkeleton />;
 
-  // Android owner phone → the native money-hero Home. Gated to the common case for now: petrol (pump monitor) and parking
-  // (live bays) still have data-dense panels not yet reflowed for the phone, so those business types keep the existing Home
-  // on the phone until their phone screens are built. Web and desktop are never on this path (isNativeApp() is false).
-  if (isNativeApp() && !isPetrol && !isParking) {
+  // Android owner phone → the native money-hero Home, for EVERY business type. Petrol shows its pump monitor and parking its
+  // live bays as the hero's live panel (both reflowed for the phone); every other type has no live panel. Web and desktop are
+  // never on this path (isNativeApp() is false) — they keep the Cockpit grid below.
+  if (isNativeApp()) {
+    const livePanel = isPetrol
+      ? (pumpMonitor ? <PumpMonitorPhone pumpMonitor={pumpMonitor} currency={currency} /> : null)
+      : isParking
+        ? <ParkingLivePanel
+            branchId={branches.some(b => b.id === activeBranchId) ? activeBranchId : null}
+            branchName={activeBranch?.name ?? null} currency={currency} />
+        : null;
     return (
       <OverviewPhone
         currency={currency}
@@ -324,12 +332,13 @@ export default function OverviewPage() {
         branchBreakdown={sales?.branchBreakdown}
         showBranchBreakdown={!activeBranchId && !!branches && branches.length > 1}
         hasBranchSelected={!!activeBranchId}
-        isPetrol={false}
-        topLabel="Top sellers today"
-        ordersLabel="Orders today"
-        avgLabel="Avg order"
-        lowStockLabel="Low stock"
-        lowStockLink="/dashboard/inventory"
+        isPetrol={isPetrol}
+        livePanel={livePanel}
+        topLabel={isPetrol ? 'Top grades today' : 'Top sellers today'}
+        ordersLabel={isPetrol ? 'Transactions today' : 'Orders today'}
+        avgLabel={isPetrol ? 'Avg transaction' : 'Avg order'}
+        lowStockLabel={isPetrol ? 'Tank levels' : 'Low stock'}
+        lowStockLink={isPetrol ? '/dashboard/reports?tab=wet_stock' : '/dashboard/inventory'}
       />
     );
   }

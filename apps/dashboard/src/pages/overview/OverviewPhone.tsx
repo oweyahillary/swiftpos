@@ -10,6 +10,7 @@
  * (action-*); green and red only where they mean something (live, up / down on yesterday, all healthy, a shift open);
  * the payment split in each method's own colour (@zaptill/core/paymentColours), the same as the POS and Reports.
  */
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { methodColour } from '@zaptill/core/paymentColours';
 import { money, num, elapsed } from '../../lib/format';
@@ -41,6 +42,9 @@ export interface OverviewPhoneProps {
   showBranchBreakdown: boolean;
   hasBranchSelected: boolean;
   isPetrol: boolean;
+  // A business-type live panel shown under the hero tiles: the pump monitor (petrol) or the parking bays (parking).
+  // Omitted for every other business type. The page owns it so OverviewPhone stays a pure presentation.
+  livePanel?: ReactNode;
   // vocabulary (business-type aware, computed by the page)
   topLabel: string;
   ordersLabel: string;
@@ -147,6 +151,9 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
           <p className="mt-0.5 text-xs font-semibold text-gray-600">per {p.isPetrol ? 'fill' : 'order'}</p>
         </div>
       </div>
+
+      {/* ── Business-type live panel — pumps (petrol) or bays (parking) ──── */}
+      {p.livePanel && <div className="mt-3">{p.livePanel}</div>}
 
       {/* ── Last 60 minutes — live pulse ─────────────────────────────────── */}
       {p.orders60count > 0 && (
