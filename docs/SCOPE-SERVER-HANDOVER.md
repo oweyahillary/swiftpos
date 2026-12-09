@@ -100,11 +100,11 @@ A tablet's Keystore `branch.server` cert goes stale after a handover; server-pri
 
 ---
 
-## 7. Open decisions for the owner
+## 7. Decisions — settled 2026-12-09 (architect recommendation; owner may revisit)
 
-1. **Fingerprint vs escrow (§4).** Ship cloud-attested fingerprint now (covers every planned portal-driven upgrade; needs the cloud reachable at promotion). Add private-key escrow later only if "server dead **and** internet dead at once" is a case you actually hit. *Recommended: fingerprint now, escrow deferred.*
-2. **Decommission as a hard precondition.** Confirm `promoteToNode` should **refuse** unless the portal has opened a handover window (makes the portal gate authoritative, composed with the A22 LAN guard). *Recommended: yes.*
-3. **Test rig.** Handover cannot be verified on one machine. It needs a desktop server + at least one peer till (ideally two tills + a tablet) on a LAN — the same rig as SCOPE-TILL-STAGE-3 §7. Confirm the hardware exists before Slice B device-test.
+1. **DECIDED: cloud-attested fingerprint now; private-key escrow deferred.** It covers every planned portal-driven promotion (the cloud is reachable at promotion by definition), with no TLS private key at rest. Escrow is reconsidered only if "branch server dead **and** internet dead at once" proves to be a real, recurring case.
+2. **DECIDED: yes — `promoteToNode` hard-refuses without an open handover window.** The portal decommission becomes the authoritative gate, composed with (not replacing) the A22 LAN-reachability guard. Belt and suspenders.
+3. **OPEN — owner factual input needed (not an architect call): the test rig.** Handover cannot be verified on one machine; it needs a desktop server + at least one peer till (ideally two tills + a tablet) on a LAN — the SCOPE-TILL-STAGE-3 §7 rig. Confirm the hardware exists before any Slice-B device test. Headless tests of the pure decision logic do not need it.
 
 ---
 
