@@ -168,6 +168,7 @@ const WRITES = [
     items: [{ kind: 'ingredient', id: ING, quantity: 1 }] }],                                                           // what 1.0.19 sends
   ['POST', '/api/changes', { changes: [] }],
   ['POST', '/api/pos/join-code', { device_id: 'dev-T2' }],
+  ['POST', '/api/devices/branch-node-secret', { secret: 'ABCD-2345-EFGH-6789' }],   // SCOPE-SERVER-HANDOVER Slice C: a serving desktop reconciles the branch LAN code under its own token (fails closed to {secret:null}, never a scope refusal)
   ['POST', '/api/support/logs', { text: 'log' }],
   ['POST', '/api/desktop-update/state', { state: 'idle', version: '1.0.20' }],
   ['POST', `/api/credit/sales/${PAID}/replay`, { decision: 'confirm', by: MGR, at: now() }],                            // A545

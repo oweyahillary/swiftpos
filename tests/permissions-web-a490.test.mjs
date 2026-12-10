@@ -71,6 +71,9 @@ await ok('routing: a pre-A490 cashier (no marker — the open keys are added) st
 const ALLOW = [
   // (the one place a role NAME decides — the owner's role is the owner — is packages/core/src/shiftConfirm.ts since
   // shared-components batch D, outside this scan; its lib/shiftConfirm.ts copy is gone, so its entry left this list.)
+  // SCOPE-SERVER-HANDOVER Slice D: the Fleet page reads a DEVICE's serving role ('node'/'office') to show the "Branch
+  // server" badge — device topology, not a person's permission; there is no permission key for "is this box the server".
+  { file: 'pages/FleetPage.tsx', has: "d.role === 'node' || d.role === 'office'" },
 ];
 await ok('no role-name checks remain in apps/dashboard/src (display of the role\'s name is fine)', () => {
   const hits = [];

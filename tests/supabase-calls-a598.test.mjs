@@ -81,12 +81,16 @@ const runAt = async (min) => { mem.calls = []; await W.runWatchdog(new Date(T0 +
 const count = (calls, table, op) => calls.filter((c) => c.table === table && (!op || c.op === op)).length;
 
 log('\nA598 — the watchdog\'s quiet run\n');
-await ok('a quiet run after the first: at most 7 calls (14 before)', async () => {
+// +2 of the budget below is Observability Slice A: the watchdog now persists its load/sync numbers as a time series
+// every run (metrics.sampleAndStore) — one user_devices read for the per-device sync lag + one metrics insert. That is
+// inherent to the feature (there is no persisting a sample without an insert), bounded (2 calls / ~10-min run), and not
+// a billing/active-client read, so the A598 memoisation this file guards (below) is untouched.
+await ok('a quiet run after the first: at most 9 calls (14 before A598; +2 for the metrics time series)', async () => {
   reset();
   await runAt(0);
   const r2 = await runAt(10), r3 = await runAt(20);
-  assert.ok(r2.length <= 8, `2nd run ${r2.length}: ${r2.map((c) => c.key).join(' ')}`);
-  assert.ok(r3.length <= 7, `3rd run ${r3.length}: ${r3.map((c) => c.key).join(' ')}`);
+  assert.ok(r2.length <= 10, `2nd run ${r2.length}: ${r2.map((c) => c.key).join(' ')}`);
+  assert.ok(r3.length <= 9, `3rd run ${r3.length}: ${r3.map((c) => c.key).join(' ')}`);
 });
 await ok('1: the billing facts — no billing read on the 2nd and 3rd run; read again after 30 minutes', async () => {
   reset();
