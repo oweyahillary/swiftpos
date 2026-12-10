@@ -12,7 +12,8 @@ import fs from 'fs';
 import { readSessionTokens, migratePlaintextTokens } from './tokenStore';
 import { getLocalDb, closeLocalDb } from './localDb';
 import { registerIpcHandlers } from './ipcHandlers';
-import { startLiveSync, liveActive, startupCatalogue } from './liveSync';   // A531
+import { startLiveSync, liveActive, startupCatalogue, catchUp as liveCatchUp, liveAppliedSeq } from './liveSync';   // A531
+import { startDoorbellClient, stopDoorbellClient, doorbellHealthy } from './nodeDoorbellClient';   // backlog #2: the LAN doorbell
 import { startLogPull } from './logPull';   // A533
 import { startBranchDrawers } from './branchDrawers';   // A535
 import { startAttendanceDevices } from './attendanceDevice';   // A599
@@ -526,29 +527,37 @@ app.whenReady().then(async () => {
   // A513: the first TLS check is the sequence's last step (it was 8 s after launch).
   setInterval(tlsTick, 60_000);
 
-  // Phase 2a — distribution pull. Every 30s a peer asks the node for every
-  // OTHER device's new rows and runs them through applyPeerRows under each
-  // origin's identity — so the whole branch lives on every till, and the same
-  // refusals that guard the node's ingest guard this direction. 30s, not 15:
-  // replication is not a person watching a screen, and the instruction poll
-  // above already carries the time-critical traffic. Drains has_more in the
-  // same tick (bounded) so a till that was off for a day catches up in
-  // minutes, not hours.
-  setInterval(async () => {
-    const cfg = getDeviceConfig();
-    if (!cfg?.node_url || isNodeRole(cfg.device_role)) return;
-    try {
-      for (let round = 0; round < 10; round++) {
-        const res = await pullNodeDistribution(distributionCursors());
-        if (!res || !res.batches.length) break;
-        applyDistribution(res.batches);
-        if (!res.has_more) break;
-      }
-    } catch (err) {
-      console.error('[distribution] pull:', err);
+  // Phase 2a — distribution pull. A peer asks the node for every OTHER device's new rows and runs them through
+  // applyPeerRows under each origin's identity — so the whole branch lives on every till, and the same refusals that
+  // guard the node's ingest guard this direction. Drains has_more in one go (bounded) so a till that was off for a day
+  // catches up in minutes, not hours.
+  const isPeerNow = (): boolean => { const cfg = getDeviceConfig(); return !!cfg?.node_url && !isNodeRole(cfg.device_role); };
+  const pullDistributionOnce = async (): Promise<void> => {
+    for (let round = 0; round < 10; round++) {
+      const res = await pullNodeDistribution(distributionCursors());
+      if (!res || !res.batches.length) break;
+      applyDistribution(res.batches);
+      if (!res.has_more) break;
     }
-    // A501: rows held back from an earlier pull (refused then, perhaps only for their order) are tried again when due —
-    // every pass, whether or not this pull brought anything new, and whether or not the server answered.
+  };
+  // backlog #2: the LAN doorbell drives the time-critical pulls the instant a change lands (nodeDoorbellClient →
+  // pullConfig = liveCatchUp, pullSales = pullDistributionOnce). While it is healthy the two fallback timers stand down.
+  startDoorbellClient({
+    isPeer: isPeerNow,
+    appliedLiveSeq: liveAppliedSeq,
+    pullConfig: () => liveCatchUp('the branch server rang'),
+    pullSales: pullDistributionOnce,
+  });
+  // The 30 s safety net: it runs the distribution pull ONLY while the doorbell is down (an older server with no
+  // /doorbell, a restart, the LAN dropping) — 30s, not 15, because replication is not a person watching a screen and the
+  // instruction poll above already carries the time-critical traffic. The quarantine retry is local-only (no server
+  // call), so it runs every pass regardless — rows held back from an earlier pull (refused then, perhaps only for their
+  // order) are tried again when due, whether or not anything new arrived.
+  setInterval(async () => {
+    if (!isPeerNow()) return;
+    if (!doorbellHealthy()) {
+      try { await pullDistributionOnce(); } catch (err) { console.error('[distribution] pull:', err); }
+    }
     try { retryPeerQuarantine(); } catch (err) { console.error('[distribution] quarantine:', err); }
   }, 30_000);
   };
@@ -644,7 +653,7 @@ async function logStartupLine(how: string, windowless: boolean): Promise<void> {
   logLine('startup', line);
 }
 
-app.on('before-quit', () => { markQuitting(); });   // A427: a real quit (tray, update, shutdown) is let through
+app.on('before-quit', () => { markQuitting(); stopDoorbellClient(); });   // A427: a real quit (tray, update, shutdown) is let through; backlog #2: drop the long-poll
 
 app.on('window-all-closed', () => {
   if (isServing()) return;   // A427: the branch server keeps running in the tray

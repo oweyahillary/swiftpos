@@ -29,6 +29,7 @@ import { refreshTechConfig } from './techService';
 import { hasNode, pushRowsToNode, measureNodeClock, refreshViaNode, ackViaNode, fetchReferenceFromNode, fetchNodeCursors, checkNodeHealth } from './nodeClient';
 import { tillPin, securityCode } from './lanTls';   // A501
 import { followMovedServer } from './nodeFollow';   // A501
+import { bumpSales } from './nodeDoorbell';   // #2 LAN doorbell: wake peers when this server makes new sales rows
 import { nodeRefusal, cloudFetch } from './cloudGateway';
 import { setReceiptPay } from './receiptPay';   // A450   // A410
 import { readPending as readPendingWaste, pushPendingWastage, type WasteOutcome } from './tillWastage';   // A414
@@ -3866,9 +3867,11 @@ export async function nodeReplicationTick(): Promise<void> {
       if (!_nodeBeatStarted) {
         _nodeBeatStarted = true;
         const n = backfillOwnSeq();   // F9: once — the rows this server made before it numbered its own
-        if (n) logLine('node', `numbered ${n} of this server's own rows so the branch's tills receive them`);
+        if (n) { logLine('node', `numbered ${n} of this server's own rows so the branch's tills receive them`); bumpSales(); }
       }
-      numberOwnRows(500);
+      // #2 LAN doorbell: this server's own sales (made on the office POS) only become distributable once numbered.
+      // When a beat numbers any, wake peers waiting on the sales doorbell so they pull now, not at the next 30s tick.
+      if (numberOwnRows(500) > 0) bumpSales();
       emitRefundEvents();
       applyPendingEvents();
       if (pruneDue) { _nodePrunedAt = Date.now(); pruneNodeInstructions(7); }

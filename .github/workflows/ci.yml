@@ -1805,6 +1805,15 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/lan-tls.test.mjs
 
+      # Reliability backlog #2 — the branch-server LAN doorbell (server→peer). A peer holds ONE long-poll (/node/doorbell)
+      # instead of the 20 s /node/live and 30 s /node/since timers; the server answers the instant a config change
+      # (live_log) or another till's sale lands, and holds it to a keepalive otherwise. Proves the server core (two
+      # independent cursors, the keepalive, a held request freed on hang-up) and the peer loop (pulls only the leg that
+      # moved, a failed sales pull is retried, a down doorbell drops health so the old timers take over). Mutation-checked.
+      - name: Desktop branch server — LAN doorbell (server→peer instant updates)
+        working-directory: apps/desktop
+        run: node --no-warnings test/lan-doorbell.test.mjs
+
       # A599 — attendance from a ZKTeco device (premium; owner 2026-10-27: ZKTeco first, the K90 Pro): the device client
       # against an in-process simulated device — connect and comm key, users and punches in every record size across
       # chunked reads, the device clock, user writes (never an admin), timeouts and dropped connections. Mutation-checked.
