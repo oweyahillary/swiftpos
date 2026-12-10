@@ -20,6 +20,7 @@ import { C, S } from "./theme";
 import AdminPager, { usePageSize } from "./AdminPager";
 import { pageCount, type Paged } from "@zaptill/core/paginate";
 import { ago } from "./AlertsPage";
+import MetricsCharts from "./MetricsCharts";   // Observability Slice A2: the live-metrics dashboard
 
 type Req = (method: string, path: string, body?: unknown) => Promise<any>;
 
@@ -347,6 +348,8 @@ export default function SystemPage({ req }: { req: Req }) {
         <button onClick={() => { loadSummary(); loadList(); }} style={{ ...S.btn, ...S.btnGhost }}>Refresh</button>
       </div>
       {summaryError && <div style={{ fontSize: 13, color: C.danger, marginBottom: 12 }}>{summaryError}</div>}
+
+      <MetricsCharts req={req} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 16 }}>
         <div style={{ ...S.card, marginBottom: 0 }} data-testid="card-server">
