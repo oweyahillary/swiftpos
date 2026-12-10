@@ -196,7 +196,12 @@ export async function syncPushHandler(req: Request, res: Response): Promise<void
           // fails, never trade. A machine refused here keeps selling, keeps
           // syncing and keeps serving its own tills over the LAN.
           if (!isNodeRole(reportedRole)) return;
-          void confirmServingRole(req.businessId as string, deviceId, reportedRole)
+          // Slice B: a serving device reports its TLS certificate fingerprint (SHA-256 hex) so
+          // confirmServingRole can attest it on the branch — the value a promoted node's peers
+          // re-pin against. Public (the certificate is handed to anyone on /node/tls); a claim,
+          // recorded only once the device is the branch's confirmed server.
+          const nodeCertFp = String(req.header('X-Node-Cert-Fp') ?? '').trim().slice(0, 64) || null;
+          void confirmServingRole(req.businessId as string, deviceId, reportedRole, nodeCertFp)
             .then((verdict) => {
               if (!verdict.confirmed && verdict.code === 'conflict') {
                 console.warn(
