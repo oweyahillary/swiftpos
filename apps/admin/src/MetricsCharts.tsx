@@ -127,9 +127,9 @@ function FleetPanel({ points }: { points: SeriesPoint[] }) {
   const max = rows.length ? Math.max(...rows.map((r) => r.value), 1) : 1;
   return (
     <div style={{ ...S.card, marginBottom: 0 }}>
-      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Per-till sync lag (now)</div>
-      <div style={{ fontSize: 11, color: C.muted, marginBottom: 10 }}>Each active till, since its last sync — the furthest behind first.</div>
-      {!rows.length ? <div style={{ fontSize: 12, color: C.muted }}>No active tills reporting yet.</div> : rows.map((r) => {
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Per-POS sync lag (now)</div>
+      <div style={{ fontSize: 11, color: C.muted, marginBottom: 10 }}>Each active POS, since its last sync — the furthest behind first.</div>
+      {!rows.length ? <div style={{ fontSize: 12, color: C.muted }}>No active POS devices reporting yet.</div> : rows.map((r) => {
         const col = HEALTH_COLOR[healthOf(spec, r.value)];
         return (
           <div key={r.device_id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 0" }}>
@@ -269,7 +269,7 @@ export default function MetricsCharts({ req }: { req: Req }) {
         <div>
           <div style={{ fontSize: 15, fontWeight: 700 }}>Live metrics</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 2, maxWidth: 560, lineHeight: 1.5 }}>
-            What the watchdog measures every ~10 minutes — how fast the server answers, how far behind the tills are. Headline: sync lag p95 under 60 s.
+            What the watchdog measures every ~10 minutes — how fast the server answers, how far behind the POS devices are. Headline: sync lag p95 under 60 s.
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

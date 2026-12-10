@@ -141,10 +141,13 @@ console.log('\n3. The budget bounds a pull and has_more is honest');
 console.log('\n4. The pull loop is actually wired, on the peer, bounded');
 {
   ok('peers pull every 30s', /30_000\)/.test(SRC_IX) && SRC_IX.includes('pullNodeDistribution(distributionCursors())'));
-  // Same invariant as the instruction poll: SERVING roles (node or office)
-  // never pull from themselves.
+  // Same invariant as the instruction poll: SERVING roles (node or office) never pull from themselves. The guard is now
+  // isPeerNow() — a node role is excluded (!isNodeRole) — and BOTH drivers gate on it: the LAN doorbell (isPeer:
+  // isPeerNow) and the 30 s fallback timer (if (!isPeerNow()) return; before pullDistributionOnce).
   ok('serving roles do not pull from themselves',
-     /isNodeRole\(cfg\.device_role\)\) return;[\s\S]{0,600}pullNodeDistribution/.test(SRC_IX));
+     /isPeerNow\s*=\s*\(\)[^=]*=>[\s\S]{0,160}!isNodeRole\(cfg\.device_role\)/.test(SRC_IX) &&
+     /if \(!isPeerNow\(\)\) return;[\s\S]{0,400}pullDistributionOnce/.test(SRC_IX) &&
+     /isPeer:\s*isPeerNow\b/.test(SRC_IX));
   ok('has_more drains in bounded rounds', /round < 10/.test(SRC_IX));
   ok('node serves /node/since behind the pre-routing auth', SRC_NS.includes("url === '/node/since'"));
   ok('branch mismatch refused on the endpoint',

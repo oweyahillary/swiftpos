@@ -73,7 +73,7 @@ export async function selfDemoteIfYielded(deps: SelfDemoteDeps): Promise<boolean
     if (!decideSelfDemote({ localRole: cfg?.device_role, myDeviceId: cfg?.device_id, status })) return false;
     deps.log(
       `branch server standing down: the cloud now names ${status!.confirmedServerDeviceId} as this ` +
-      `branch's server, not this machine — stopping serving and becoming a till (it will find the current server).`,
+      `branch's server, not this machine — stopping serving and becoming a POS (it will find the current server).`,
     );
     deps.stopServer();                  // closes the LAN listener AND the beacon (stopNodeServer → stopBeacon)
     deps.saveConfig({ device_role: 'till' });

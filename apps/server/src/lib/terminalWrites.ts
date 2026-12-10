@@ -56,6 +56,10 @@ export const TILL_WRITES: RegExp[] = [
   // A427: the branch server asks for one enrolment code for a till someone at the server allowed to join. The route
   // itself admits only a confirmed branch server, for its own licensed branch, a few times an hour (routes/pos.ts).
   /^\/api\/pos\/join-code$/,
+  // SCOPE-SERVER-HANDOVER Slice C: a serving desktop reconciles the branch's LAN access code with the cloud under its
+  // own device token (reconcileBranchNodeSecret — node-only, once a session). The route (claimBranchNodeSecret) is
+  // self-scoped and refuses a non-serving device to SET a code; this gate only admits the path for the device session.
+  /^\/api\/devices\/branch-node-secret$/,
   // A519: "Send logs to support" — the till's own log, under its own session only (routes/support.ts refuses a person's
   // token, caps the size and the rate).
   /^\/api\/support\/logs$/,

@@ -49,7 +49,7 @@ const count = (v: number): string => Math.round(v).toLocaleString();
  * but trip amber earlier, so a trend is visible before it becomes an alert.
  */
 export const METRIC_SPECS: readonly MetricSpec[] = [
-  { key: "sync.lag_p95_seconds", label: "Sync lag (p95)", format: secs, kind: "area", thresholds: [60, 120], target: 60, hint: "The headline SLI: 95% of active tills are within this of the cloud. Target under 60 s." },
+  { key: "sync.lag_p95_seconds", label: "Sync lag (p95)", format: secs, kind: "area", thresholds: [60, 120], target: 60, hint: "The headline SLI: 95% of active POS devices are within this of the cloud. Target under 60 s." },
   { key: "server.p95_ms", label: "Answer time (p95)", format: ms, kind: "area", thresholds: [2000, 5000], target: 5000, hint: "95th-percentile server response time. The overload alert trips at 5 s." },
   { key: "server.loop_lag_ms", label: "Event-loop lag", format: ms, kind: "area", thresholds: [250, 1000], target: 1000, hint: "How long the server was blocked. The overload alert trips at 1 s." },
   { key: "server.db_ping_ms", label: "Database ping", format: ms, kind: "area", thresholds: [500, 4000], target: 4000, hint: "A round trip to Supabase. The overload alert trips at 4 s." },
