@@ -166,6 +166,60 @@ function HostPanel() {
   );
 }
 
+interface FleetRow { businessId: string; name: string; standing: string; devices: number; lastSeenAt: string | null; lastSyncAt: string | null; appVersion: string | null; daysTraded: number }
+const STANDING_COLOR: Record<string, string> = { Web: C.accent, Trial: C.violet, "Desktop-only": C.green, Locked: C.danger, Unknown: C.muted };
+const agoLabel = (iso: string | null) => {
+  if (!iso) return "never";
+  const msAgo = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(msAgo)) return "—";
+  const m = Math.round(msAgo / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+};
+
+/** Every client with a POS — desktop-only (non-web) included. Last-seen is the signal that works without a web licence. */
+function DesktopFleetTable({ rows, windowDays }: { rows: FleetRow[]; windowDays: number }) {
+  return (
+    <div style={{ ...S.card, marginBottom: 0, marginTop: 12, overflowX: "auto" }} data-testid="metrics-fleet">
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Desktop &amp; POS fleet</div>
+      <div style={{ fontSize: 11, color: C.muted, marginBottom: 10 }}>
+        Every client with a point of sale, including desktop-only (no web licence). Last seen moves whenever the app is used;
+        last sync and days traded only reach the cloud for clients that back up.
+      </div>
+      {!rows.length ? <div style={{ fontSize: 12, color: C.muted }}>No points of sale reporting yet.</div> : (
+        <table style={{ ...S.table, minWidth: 560 }}>
+          <thead>
+            <tr>
+              <th style={S.th}>Client</th><th style={S.th}>Plan</th><th style={{ ...S.th, textAlign: "right" }}>POS</th>
+              <th style={S.th}>Last seen</th><th style={S.th}>Last sync</th>
+              <th style={{ ...S.th, textAlign: "right" }}>Days traded ({windowDays}d)</th><th style={S.th}>Version</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const col = STANDING_COLOR[r.standing] ?? C.muted;
+              return (
+                <tr key={r.businessId}>
+                  <td style={{ ...S.td, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.name}>{r.name}</td>
+                  <td style={S.td}><span style={{ ...S.badge, color: col, background: `${col}22`, border: `1px solid ${col}55` }}>{r.standing}</span></td>
+                  <td style={{ ...S.td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.devices}</td>
+                  <td style={{ ...S.td, color: C.muted }} title={r.lastSeenAt ?? ""}>{agoLabel(r.lastSeenAt)}</td>
+                  <td style={{ ...S.td, color: C.muted }} title={r.lastSyncAt ?? ""}>{agoLabel(r.lastSyncAt)}</td>
+                  <td style={{ ...S.td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.daysTraded}</td>
+                  <td style={{ ...S.td, color: C.muted, fontVariantNumeric: "tabular-nums" }}>{r.appVersion ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 type Load = "loading" | "ok" | "empty" | "unavailable" | "error";
 
 export default function MetricsCharts({ req }: { req: Req }) {
@@ -173,7 +227,17 @@ export default function MetricsCharts({ req }: { req: Req }) {
   const [data, setData] = useState<Record<string, SeriesPoint[]>>({});
   const [state, setState] = useState<Load>("loading");
   const [err, setErr] = useState("");
+  const [fleet, setFleet] = useState<{ rows: FleetRow[]; windowDays: number } | null>(null);
   const keys = useMemo(() => [...METRIC_SPECS.map((s) => s.key), FLEET_METRIC], []);
+
+  // The desktop/POS fleet is a 30-day snapshot, independent of the chart range (and of the metrics table, so it shows
+  // even before migration 210 is applied).
+  const loadFleet = useCallback(() => {
+    req("GET", "/metrics/fleet?days=30")
+      .then((r: any) => setFleet({ rows: (r?.rows ?? []) as FleetRow[], windowDays: Number(r?.windowDays ?? 30) }))
+      .catch(() => setFleet(null));
+  }, [req]);
+  useEffect(() => { loadFleet(); }, [loadFleet]);
 
   const load = useCallback(() => {
     setState("loading"); setErr("");
@@ -215,7 +279,7 @@ export default function MetricsCharts({ req }: { req: Req }) {
                 style={{ ...S.tab, ...(hours === Number(h) ? S.tabActive : {}) }}>{label}</button>
             ))}
           </div>
-          <button onClick={load} style={{ ...S.btn, ...S.btnGhost }}>Refresh</button>
+          <button onClick={() => { load(); loadFleet(); }} style={{ ...S.btn, ...S.btnGhost }}>Refresh</button>
         </div>
       </div>
 
@@ -246,6 +310,8 @@ export default function MetricsCharts({ req }: { req: Req }) {
           )}
         </>
       )}
+      {/* The fleet reads devices, not the metrics table — so it shows even when the series are unavailable. */}
+      {fleet && fleet.rows.length > 0 && <DesktopFleetTable rows={fleet.rows} windowDays={fleet.windowDays} />}
     </div>
   );
 }
