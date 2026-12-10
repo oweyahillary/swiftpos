@@ -1,0 +1,125 @@
+# Observability Slice B (docs/SCOPE-OBSERVABILITY.md §4): a synthetic checkout canary, from OUTSIDE the cloud.
+#
+# Every 15 minutes it exercises the REAL order path on a dedicated test business: sign in, create a tiny CASH test order,
+# re-POST the SAME idempotency key (confirm dedup), void it (best effort). It alerts if checkout BREAKS or the run fails
+# twice in a row — so a broken checkout is caught before a client calls. Cash only — no money ever moves.
+#
+# Environment-agnostic: CANARY_API_URL points it at dev now, prod later — no code change. The uptime check
+# (uptime-check.yml) already watches that the server answers; this watches that a sale can actually go through.
+#
+# State lives in ONE GitHub issue labelled "checkout-down", so the admin is told once, not every 15 minutes (the same
+# pattern as uptime-check.yml): fail with no open issue → open + alert; fail with one open → nothing; ok with one open →
+# close + alert "recovered"; ok with none → nothing. Each change also records a `canary` event on the System page.
+#
+# ── ONE-TIME SETUP (Settings → Secrets and variables → Actions) ──────────────
+#   Variable: CANARY_API_URL   e.g. the DEV API (dev-first dry run), later the prod API.
+#   Secrets:  CANARY_EMAIL, CANARY_PASSWORD   the owner of a DEDICATED test business (never a real client). CANARY_PIN
+#             (optional) lets the canary auto-void its test order; without it the order is left for pruning.
+#             ADMIN_ALERT_EMAIL, RESEND_API_KEY (or SENDGRID_API_KEY), optional ALERT_FROM_EMAIL, TELEGRAM_BOT_TOKEN,
+#             TELEGRAM_CHAT_ID, OPS_INGEST_TOKEN (the same values the uptime check uses).
+# GitHub turns a schedule off after 60 days without a commit — re-enable it on the Actions tab. Skips cleanly until
+# CANARY_API_URL is set.
+
+name: Checkout canary
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: checkout-canary
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  canary:
+    name: Checkout works
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CANARY_API_URL: ${{ vars.CANARY_API_URL }}
+      CANARY_EMAIL: ${{ secrets.CANARY_EMAIL }}
+      CANARY_PASSWORD: ${{ secrets.CANARY_PASSWORD }}
+      CANARY_PIN: ${{ secrets.CANARY_PIN }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      ADMIN_ALERT_EMAIL: ${{ secrets.ADMIN_ALERT_EMAIL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+      ALERT_FROM_EMAIL: ${{ secrets.ALERT_FROM_EMAIL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      OPS_INGEST_TOKEN: ${{ secrets.OPS_INGEST_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ops
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run the canary, open or close the "checkout-down" issue, tell the admin, record the event
+        shell: bash
+        run: |
+          set -uo pipefail
+          . scripts/ops/alert-format.sh   # eat_stamp, eat_day, eat_time, human_minutes
+          if [ -z "${CANARY_API_URL:-}" ]; then echo "::warning::CANARY_API_URL not set — skipping the checkout canary."; exit 0; fi
+          API="${CANARY_API_URL%/}"
+          LABEL=checkout-down
+
+          # One run; the failed step (if any) on stdout as CANARY_RESULT=<json>. Retry once after 30 s so a single blip
+          # (a cold start, one dropped request) is not reported as a broken checkout.
+          run_once() { node scripts/ops/canary.mjs 2>&1; }
+          OUT=$(run_once); CODE=$?
+          echo "$OUT"
+          if [ "$CODE" -ne 0 ]; then
+            echo "First canary run failed (exit $CODE) — retrying in 30 s."
+            sleep 30
+            OUT=$(run_once); CODE=$?
+            echo "$OUT"
+          fi
+          RESULT=$(printf '%s\n' "$OUT" | grep '^CANARY_RESULT=' | tail -1 | sed 's/^CANARY_RESULT=//')
+          [ -n "$RESULT" ] || RESULT='{}'
+          LINE=$(printf '%s' "$RESULT" | jq -r '.line // "checkout canary"' 2>/dev/null || echo "checkout canary")
+          MS=$(printf '%s' "$RESULT" | jq -r '(.elapsedMs // 0)|floor' 2>/dev/null || echo 0)
+
+          record() {   # record(status, title) → a `canary` event on the System page (best effort)
+            [ -n "${OPS_INGEST_TOKEN:-}" ] || return 0
+            local status="$1" title="$2"
+            local ev; ev=$(jq -cn --arg s "$status" --arg t "$title" --argjson ms "$MS" --arg u "$RUN_URL" --arg l "$LINE" \
+              '{kind:"canary",status:$s,title:$t,details:{elapsed_ms:$ms,line:$l,run_url:$u},source:"github"}')
+            local code; code=$(printf 'header = "Authorization: Bearer %s"\n' "$OPS_INGEST_TOKEN" | curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -K - \
+              -X POST "$API/api/ops/events" -H 'Content-Type: application/json' --data "$ev") || code=000
+            [ "$code" = "201" ] || echo "::warning::the canary event was not recorded (HTTP $code)"
+          }
+
+          OPEN=$(gh issue list --label "$LABEL" --state open --limit 1 --json number,createdAt --jq '.[0] // empty')
+
+          if [ "$CODE" -ne 0 ]; then
+            if [ -n "$OPEN" ]; then echo "Already reported (issue #$(jq -r .number <<<"$OPEN")) — not told again."; exit 1; fi
+            gh label create "$LABEL" --color B60205 --description "Slice B: the checkout canary failed (canary.yml)" --force >/dev/null 2>&1 || true
+            gh issue create --label "$LABEL" --title "Checkout broken — $(date -u -d "@$(( $(date -u +%s) + 10800 ))" '+%d %b %H:%M') Nairobi" \
+              --body "$(printf 'The checkout canary failed twice, 30 s apart:\n\n- %s\n\nRun: %s\n\nThis issue closes by itself when checkout works again. It exercises create → idempotent dedup → void on the test business.' "$LINE" "$RUN_URL")" >/dev/null
+            bash scripts/ops/notify-admin.sh --tone critical --subject "🔴 Checkout broken · $(eat_day)" \
+              --fact "What failed|$LINE" --fact "Checked|twice, 30 s apart, at $(eat_time)" \
+              --action "A test sale could not go through. Points of sale may be failing to record sales. Check the API and the recent deploy. You will be told once more when it recovers." \
+              --button "Open run|$RUN_URL" "Checkout broken — $(eat_stamp)" || true
+            record fail "Checkout canary failed"
+            exit 1
+          fi
+
+          if [ -n "$OPEN" ]; then
+            NUM=$(jq -r .number <<<"$OPEN")
+            gh issue close "$NUM" --comment "Recovered — $LINE. Run: $RUN_URL" >/dev/null
+            bash scripts/ops/notify-admin.sh --tone resolved --subject "✅ Checkout back · $(eat_day)" \
+              --fact "Back at|$(eat_stamp)" --fact "Check|$LINE" --button "Open run|$RUN_URL" \
+              "Checkout back · $LINE" || true
+            record ok "Checkout canary recovered"
+          fi
+          echo "Checkout canary ok ($LINE)."
