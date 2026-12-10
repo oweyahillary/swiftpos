@@ -116,6 +116,9 @@ console.log('\n1. The gateway: trading only (an allowlist)\n');
     // A599: the branch server's attendance job (device config, state, action acks, punches) — background, never trading
     ['GET', 'attendance/node/config', B], ['POST', 'attendance/node/devices/d-1/state', B], ['POST', 'attendance/node/actions/a-1/ack', B],
     ['POST', 'attendance/node/punches', B],
+    // SCOPE-SERVER-HANDOVER (Slice A gate 3 / B / C): a serving desktop's direct cloud reconcile of its serving status,
+    // the branch cert fingerprint and the branch LAN access code — background, never a till trading at the gateway.
+    ['GET', 'devices/serving-status', B], ['GET', 'devices/branch-server-fingerprint', B], ['POST', 'devices/branch-node-secret', B],
     // A607: the desktop POS's M-Pesa prompt (config, the push, its status) — background: the sale itself marks trading
     ['GET', 'mpesa/config', B], ['POST', 'mpesa/stk-push-pos', B], ['GET', 'mpesa/status/ws_CO_1', B],
     // A621: the payments received at the branch's number (the list, a tap, giving one back) — background, as the prompt is
