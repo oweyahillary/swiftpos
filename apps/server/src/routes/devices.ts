@@ -125,7 +125,7 @@ router.get('/fleet', requirePermission('devices.view'), async (req, res) => {   
       last_seen_at, last_sync_at,
       terminal_code, device_role, branch_id, mac_address, retired_at, retired_by,
       disabled_at, away_state, away_since, away_last_at, away_seen,
-      role_conflict_at, role_conflict_with, device_secret_hash,
+      role_conflict_at, role_conflict_with, role_confirmed_at, role_change_allowed_until, device_secret_hash,
       users!user_devices_user_id_fkey ( name )
     `)
     .eq('business_id', req.businessId)
@@ -209,6 +209,11 @@ router.get('/fleet', requirePermission('devices.view'), async (req, res) => {   
     // the server console.
     servingConflict: !!d.role_conflict_at,
     conflictAt:      d.role_conflict_at ?? null,
+    // SCOPE-SERVER-HANDOVER Slice D: which serving device the cloud CONFIRMS as this branch's server
+    // (roleConfirmedAt set), and whether a handover window the owner opened is still running — so the
+    // Fleet page can mark the server, offer "Hand over", and show the open window and its expiry.
+    roleConfirmedAt: d.role_confirmed_at ?? null,
+    handoverUntil:   d.role_change_allowed_until ?? null,
     // A477: a till with no device secret cannot sign itself back in if its session is ever refused (it is handed one on
     // its next renewal). Only whether it has one — never the hash.
     noDeviceSecret:  !!d.device_id && !d.device_secret_hash,

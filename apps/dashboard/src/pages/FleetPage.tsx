@@ -55,6 +55,9 @@ interface FleetDevice {
   // A22 — split-brain: two servers on this branch
   servingConflict?: boolean;
   conflictAt?: string | null;
+  // SCOPE-SERVER-HANDOVER Slice D — the cloud-confirmed branch server and an open handover window.
+  roleConfirmedAt?: string | null;
+  handoverUntil?: string | null;
   // A477 — holds no device secret (cannot sign itself back in until its next renewal hands one over)
   noDeviceSecret?: boolean;
   // Branch-server bind (migration 192) — the owner kill-switch and the tablet's last branch-server presence report.
@@ -104,6 +107,15 @@ function awayTitle(d: FleetDevice): string {
     return `${belongs} but is on a network with a different branch server${where ? ` (${where})` : ''}. It may have moved branch. Sales still reach the cloud — disable it if this is not allowed.`;
   }
   return `${belongs} but its branch server is not on its network. It may have moved branch. Sales still reach the cloud — disable it if this is not allowed.`;
+}
+
+/** SCOPE-SERVER-HANDOVER Slice D — this device is the branch's cloud-confirmed server. */
+function isBranchServer(d: FleetDevice): boolean {
+  return (d.role === 'node' || d.role === 'office') && !!d.roleConfirmedAt;
+}
+/** A handover window the owner opened is still running (a replacement may be promoted until then). */
+function handoverOpen(d: FleetDevice): boolean {
+  return !!d.handoverUntil && new Date(d.handoverUntil).getTime() > Date.now();
 }
 
 export default function FleetPage() {
@@ -159,6 +171,33 @@ export default function FleetPage() {
         : prev);
     } catch (e: any) {
       setError(e?.message ?? (disable ? 'Could not disable the tablet' : 'Could not enable the tablet'));
+    } finally {
+      setBusyId(null);
+    }
+  }, []);
+
+  // SCOPE-SERVER-HANDOVER Slice D — decommission the current branch server. It opens a handover
+  // window (about an hour) during which another POS at the branch can be promoted to replace it
+  // (Tech → Promote to branch server, on that machine). The row stays; we refetch so the open
+  // window and its expiry show at once. Nothing on the server itself changes until the replacement
+  // confirms — if nobody does, the window lapses and this machine keeps the role.
+  const authoriseHandover = useCallback(async (id: string, name: string) => {
+    if (!confirm(
+      `Hand over the branch server role from ${name}?\n\n` +
+      `This opens a handover window (about an hour). Within it, promote another POS at this branch ` +
+      `to take over (on that machine: Tech → Promote to branch server). After the window closes, ` +
+      `this machine keeps the role.\n\n` +
+      `Use this when you are replacing the branch server, or it has died.`,
+    )) return;
+    setBusyId(id);
+    setError('');
+    try {
+      const r = await api.post<{ expiresAt: string }>(`/api/devices/${id}/authorise-handover`, {});
+      setData(prev => prev
+        ? { ...prev, fleet: prev.fleet.map(f => f.id === id ? { ...f, handoverUntil: r.expiresAt } : f) }
+        : prev);
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not authorise the handover');
     } finally {
       setBusyId(null);
     }
@@ -359,6 +398,19 @@ export default function FleetPage() {
                           ⚠ Split-brain — two servers on this branch. Demote one.
                         </div>
                       )}
+                      {/* SCOPE-SERVER-HANDOVER Slice D — the cloud-confirmed branch server, and an open handover window. */}
+                      {isBranchServer(d) && (
+                        <div className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-swift-primary/10 text-swift-primary border border-swift-primary/30"
+                          title={`This machine is this branch's server. Confirmed ${d.roleConfirmedAt ? dateTime(d.roleConfirmedAt) : '—'}.`}>
+                          Branch server{d.roleConfirmedAt ? ` · since ${dateTime(d.roleConfirmedAt)}` : ''}
+                        </div>
+                      )}
+                      {handoverOpen(d) && (
+                        <div className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/40"
+                          title={`A replacement POS may be promoted to take over until ${dateTime(d.handoverUntil!)}. After that this machine keeps the role.`}>
+                          Handover open — promote a replacement until {dateTime(d.handoverUntil!)}
+                        </div>
+                      )}
                       {d.noDeviceSecret && (
                         <div className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/40"
                           title="This POS holds no device secret, so it cannot sign itself back in if its session is refused. It is given one on its next renewal.">
@@ -411,6 +463,17 @@ export default function FleetPage() {
                         >{busyId === d.id ? '…' : 'Restore'}</button>
                       ) : (
                         <div className="flex items-center justify-end gap-3">
+                          {/* SCOPE-SERVER-HANDOVER Slice D — decommission the branch server: open a handover window so a
+                              replacement POS can be promoted. Shown only on the confirmed server, and only while no window
+                              is already running. */}
+                          {isBranchServer(d) && !handoverOpen(d) && (
+                            <button
+                              onClick={() => void authoriseHandover(d.id, d.label ?? d.terminalCode ?? 'this branch server')}
+                              disabled={busyId === d.id}
+                              className="text-xs text-gray-400 hover:text-amber-500 disabled:opacity-40"
+                              title="Authorise replacing this branch server. Opens a handover window during which another POS can be promoted to take over."
+                            >{busyId === d.id ? '…' : 'Hand over'}</button>
+                          )}
                           <button
                             onClick={() => void setDisabled(d.id, !d.disabled, d.label ?? d.terminalCode ?? 'this tablet')}
                             disabled={busyId === d.id}

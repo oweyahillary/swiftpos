@@ -303,6 +303,34 @@ export async function fetchBranchServerFingerprint(): Promise<{ fingerprint: str
   } catch { return null; }
 }
 
+/**
+ * SCOPE-SERVER-HANDOVER Slice D (gate 1). The branch's serving status read DIRECT over cloud HTTPS,
+ * NOT through the branch-server gateway. promoteToNode calls this before it promotes a till, and a
+ * promotion typically happens because the branch server is DOWN — exactly when a gatewayed read
+ * (fetchServingStatus) would fail, since it routes through that same dead server. A direct read
+ * answers as long as this machine itself can reach the cloud. Returns null on any doubt (offline,
+ * timeout, a non-OK answer), and the gate then falls back to today's behaviour (promotion guarded by
+ * the A22 LAN check alone), so it never locks a branch out worse than today.
+ */
+export async function fetchServingStatusDirect(): Promise<
+  { branchId: string | null; confirmedServerDeviceId: string | null; handoverWindowOpen: boolean } | null
+> {
+  if (!_serverUrl || !_accessToken || !isOnline()) return null;
+  const url = `${_serverUrl}/api/devices/serving-status`;
+  const go = (): Promise<Response> => globalThis.fetch(url, { headers: authHeaders(), signal: AbortSignal.timeout(6000) });
+  try {
+    let res = await go();
+    if (res.status === 401 && await refreshAccessToken()) res = await go();
+    if (!res.ok) return null;
+    const j: any = await res.json();
+    return {
+      branchId: typeof j?.branchId === 'string' ? j.branchId : null,
+      confirmedServerDeviceId: typeof j?.confirmedServerDeviceId === 'string' ? j.confirmedServerDeviceId : null,
+      handoverWindowOpen: !!j?.handoverWindowOpen,
+    };
+  } catch { return null; }
+}
+
 // ── SCOPE-SERVER-HANDOVER Slice C: adopt the branch's cloud-held LAN access code ──────────────────
 // The branch's /node/* access code (X-Node-Secret) is a cloud-held, establish-once branch fact. A
 // server POSTs its own local code once; the cloud returns the branch's CANONICAL code — its own, if

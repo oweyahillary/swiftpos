@@ -11,7 +11,8 @@ import { machineLogSections } from '../machineLogs';   // A622
 import { lastStartupLine } from '../lowImpactStart';
 import fs from 'fs';
 import path from 'path';   // A516
-import { getSyncStatus, testConnection, reconcileBranchNodeSecret, resetBranchSecretReconcile } from '../syncEngine';   // SCOPE-SERVER-HANDOVER Slice C
+import { getSyncStatus, testConnection, reconcileBranchNodeSecret, resetBranchSecretReconcile, fetchServingStatusDirect } from '../syncEngine';   // SCOPE-SERVER-HANDOVER Slices C/D
+import { decidePromotionAllowed } from '../nodePromoteGate';   // SCOPE-SERVER-HANDOVER Slice D, gate 1
 import { liveStatus } from '../liveSync';   // A531
 import { getDeviceConfig, saveDeviceConfig } from '../deviceConfig';
 import { takeSnapshot, setBackupDir, maintenanceStatus } from '../maintenance';
@@ -119,6 +120,19 @@ export function registerTechHandlers(ctx: IpcShared) {
         };
       }
     }
+    // Gate 1 (SCOPE-SERVER-HANDOVER Slice D): a promotion must be AUTHORISED in the cloud — the owner
+    // decommissions the current server from the dashboard (Fleet → Hand over), opening a handover
+    // window on the branch. Without one, refuse: this stops an unplanned SECOND server (a mistaken
+    // promotion while the branch is online and already served), and composes with the A22 LAN guard
+    // above. Read DIRECT from the cloud (fetchServingStatusDirect), because a promotion usually
+    // happens with the branch server down — a gatewayed read would route through that dead box. On
+    // no cloud answer the gate ALLOWS (today's behaviour: A22 is the only guard, and the Slice A
+    // self-demote stands a returning old box down), so this never blocks an offline replacement.
+    const gate = decidePromotionAllowed({
+      serving: await fetchServingStatusDirect(),
+      myDeviceId: getDeviceConfig()?.device_id ?? null,
+    });
+    if (!gate.ok) return { ok: false, code: gate.code, error: gate.reason };
     // A20 backstop: pull a fresh roster from the CURRENT node before we stop being
     // a peer, so the promoted node can authenticate cashiers the instant it serves.
     // Best-effort and guarded (unpackRosterSnapshot refuses an empty/pinless pull,

@@ -1855,6 +1855,17 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/node-secret-adopt.test.mjs
 
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice D, gate 1: a promotion must be AUTHORISED (the owner
+      # decommissions the current server in the dashboard, opening a handover window) before a till may be promoted to the
+      # branch server — stopping an unplanned second server (split-brain). Proves the pure decision (allow first-setup /
+      # it's-us / window-open / cloud-unreachable; refuse a different incumbent with no window) and the wiring
+      # (promoteToNode reads the status DIRECT from the cloud and refuses before the role flip; the fleet carries
+      # roleConfirmedAt + handoverUntil; the Fleet page offers "Hand over"). The server handover window is proven by
+      # tests/device-role-confirmation.test.mjs and tests/serving-status-read.test.mjs.
+      - name: Desktop branch server — promotion requires an authorised handover (gate 1)
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-promote-gate.test.mjs
+
       # A599 — attendance from a ZKTeco device (premium; owner 2026-10-27: ZKTeco first, the K90 Pro): the device client
       # against an in-process simulated device — connect and comm key, users and punches in every record size across
       # chunked reads, the device clock, user writes (never an admin), timeouts and dropped connections. Mutation-checked.

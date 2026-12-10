@@ -65,7 +65,7 @@
 
 ## Part B — Branch-server failover baseline (added 2026-12-09)
 
-This part is **not** about shared tables — it proves, on real hardware, that the branch keeps selling when the **server itself** goes down, and reconciles with **no double-count** when it returns. It is the baseline the server-handover work builds on (`docs/SCOPE-SERVER-HANDOVER.md`); run it on the same rig while it is set up. **Promoting a till to server without re-pinning is a separate, later pass — it is not built yet, so do not test it here.**
+This part is **not** about shared tables — it proves, on real hardware, that the branch keeps selling when the **server itself** goes down, and reconciles with **no double-count** when it returns. It is the baseline the server-handover work builds on (`docs/SCOPE-SERVER-HANDOVER.md`); run it on the same rig while it is set up. **Promoting a till to server without re-pinning is a separate pass. Its pieces are now built (handover Slices A–D: self-demote, cloud-attested certificate, the branch access code from the cloud, and the dashboard "Hand over" control that gates promotion), but it needs two DESKTOP peers on the LAN — not these tablets, which are push-only buffers and are never promoted — so do not test it on this rig.** The flow, when you run it on a two-desktop rig: on the dashboard, Terminals → the current branch server → **Hand over** (opens the window), then on the replacement desktop, Technician → **Promote to branch server**; the other peers re-pin and re-key by themselves.
 
 ### Test B1 — Server down mid-service: the tills keep selling
 - Both tablets signed in with a **shift open** on each, and selling. Note each tablet's current sales count (Tech › Sync, or the shift total).
