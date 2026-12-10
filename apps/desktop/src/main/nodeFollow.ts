@@ -16,11 +16,12 @@
  * not proof — the Tech page says where the server was heard, for a person to confirm.
  */
 import { getDeviceConfig, saveDeviceConfig, isNodeRole } from './deviceConfig';
-import { tillPin, securityCode, readServerCert, certDer, pinnedFetch } from './lanTls';
+import { tillPin, securityCode, readServerCert, certDer, pinnedFetch, setTillPin, certFingerprint } from './lanTls';   // Slice B: re-pin a cloud-attested new cert
 import { listenForServers, type FoundServer } from './serverBeacon';
 import { nodeHeaders } from './nodeClient';
-import { adoptNodeTarget, nodeTargetKey } from './nodeIngest';
+import { adoptNodeTarget, nodeTargetKey, rearmNodeOutbox } from './nodeIngest';   // Slice B: a promoted machine is a new source of truth
 import { channelState, serverInfo, noteServerInfo } from './nodeHealth';
+import { decideCertAdoption } from './nodeCertAdopt';   // Slice B: the pure "keep / adopt / refuse" decision
 import { logLine } from './logFile';
 
 /** How long the server must have been silent before the till looks for it elsewhere (failed health checks in a row). */
@@ -42,13 +43,20 @@ export interface FollowDeps {
   listen?: (ms: number) => Promise<FoundServer[]>;
   now?: number;
   force?: boolean;
+  /**
+   * Slice B: read the branch's cloud-attested server-certificate fingerprint (DIRECT from the
+   * cloud — see syncEngine.fetchBranchServerFingerprint). Injected by the caller so nodeFollow does
+   * not import syncEngine (which imports it). Absent → the cloud-attested re-pin path is skipped and
+   * only the same-certificate follow (A501) runs, i.e. exactly today's behaviour.
+   */
+  fetchCloudFp?: () => Promise<{ fingerprint: string | null } | null>;
 }
 
 /**
  * One look, when it is due: the server has failed its last health checks, this till pins it, and two minutes passed
  * since the last look. Returns what happened. Never throws.
  */
-export async function followMovedServer(deps: FollowDeps = {}): Promise<{ outcome: 'followed' | 'not_heard' | 'not_due' | 'not_pinned' | 'none'; url?: string }> {
+export async function followMovedServer(deps: FollowDeps = {}): Promise<{ outcome: 'followed' | 'adopted' | 'not_heard' | 'not_due' | 'not_pinned' | 'none'; url?: string }> {
   try {
     const cfg = getDeviceConfig();
     if (!cfg?.node_url || isNodeRole(cfg.device_role)) return { outcome: 'none' };
@@ -88,6 +96,44 @@ export async function followMovedServer(deps: FollowDeps = {}): Promise<{ outcom
         logLine('node', `A501: the branch server moved from ${before} to ${f.url} — the same server (security code ${code}, proven over its encrypted connection); this till follows it`);
         return { outcome: 'followed', url: f.url };
       } catch { continue; }
+    }
+
+    // ── Slice B: a server with a NEW certificate, vouched for by the cloud ──────────────────────
+    // After a failover the promoted machine presents a FRESH certificate (a different security
+    // code), so the same-certificate loop above never matches it and today a human must re-pin each
+    // till. Re-pin by ourselves ONLY when the cloud attests that certificate for this branch
+    // (decideCertAdoption). The attested fingerprint is read DIRECT from the cloud (deps.fetchCloudFp)
+    // because this till's own server is exactly what is unreachable here; no cloud answer → refuse,
+    // leaving the manual path untouched, so this can never silently trust a wrong certificate.
+    const newCertHeard = heard.filter((f) => norm(f.url) !== current && !!f.fp && f.fp !== code);
+    if (deps.fetchCloudFp && newCertHeard.length) {
+      const attested = await deps.fetchCloudFp().catch(() => null);
+      const cloudFp = attested?.fingerprint ?? null;
+      const pinnedFp = certFingerprint(pin);
+      for (const f of newCertHeard) {
+        const got = await readServerCert(f.url, 3000);
+        if (!got.cert) continue;
+        const candidateFp = certFingerprint(got.cert);
+        if (decideCertAdoption({ candidateFp, pinnedFp, cloudFp }) !== 'adopt') continue;
+        // The cloud vouches for this certificate — still prove the server answers ENCRYPTED with it
+        // before trusting it (the cloud read says what to trust; the TLS proof says it is really there).
+        // No same-device check here, unlike the A501 path: a promotion is BY definition a new machine.
+        try {
+          const res = await pinnedFetch(`${f.url}/node/health`, { headers: nodeHeaders(), signal: AbortSignal.timeout(4000) }, got.cert);
+          if (!res.ok) { await res.body?.cancel().catch(() => {}); continue; }
+          const body: any = await res.json().catch(() => null);
+          const before = cfg.node_url;
+          setTillPin(got.cert, { confirmed: true });   // cloud-attested: trusted with no human comparing codes
+          saveDeviceConfig({ node_url: f.url });
+          // A DIFFERENT machine (a promoted peer), not the same server at a new address — so the branch's
+          // new source of truth is offered every row again (idempotent, A21), unlike the A501 follow above.
+          rearmNodeOutbox();
+          noteServerInfo(body, now);
+          lastHeard = { url: f.url, at: new Date(now).toISOString(), proven: true };
+          logLine('node', `Slice B: the branch server was promoted to a new machine at ${f.url} with a new certificate (security code ${securityCode(got.cert)}); the cloud attests it, so this till re-pins and follows it`);
+          return { outcome: 'adopted', url: f.url };
+        } catch { continue; }
+      }
     }
     return { outcome: 'not_heard' };
   } catch (e: any) {

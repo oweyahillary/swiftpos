@@ -27,7 +27,7 @@ import { storeBranchStaff, applyBranchStaffChanges, rosterAsUsers, type BranchSt
 import { notePushOk } from './distributionLag';   // A534 (A23): the branch server's distribution lag
 import { refreshTechConfig } from './techService';
 import { hasNode, pushRowsToNode, measureNodeClock, refreshViaNode, ackViaNode, fetchReferenceFromNode, fetchNodeCursors, checkNodeHealth } from './nodeClient';
-import { tillPin, securityCode } from './lanTls';   // A501
+import { tillPin, securityCode, serverCertFingerprint } from './lanTls';   // A501; Slice B: certFp report
 import { followMovedServer } from './nodeFollow';   // A501
 import { bumpSales } from './nodeDoorbell';   // #2 LAN doorbell: wake peers when this server makes new sales rows
 import { nodeRefusal, cloudFetch } from './cloudGateway';
@@ -249,6 +249,57 @@ export async function rosterCloudGet(path: string): Promise<Response> {
   let res = await syncFetch(`${_serverUrl}${path}`, { headers: authHeaders() });
   if (res.status === 401 && await refreshAccessToken()) res = await syncFetch(`${_serverUrl}${path}`, { headers: authHeaders() });
   return res;
+}
+
+/**
+ * SCOPE-SERVER-HANDOVER Slice A, gate 3. The cloud's current serving facts for this branch — who
+ * it confirms as the branch server, and whether a handover window is open. A branch server (node)
+ * reads this to decide whether to stand itself down (nodeSelfDemote.ts). Returns null on anything
+ * uncertain — offline, not signed in, a non-200, a parse error — so the caller's safe default
+ * (keep serving) holds; a transient blip must never demote a branch's only server.
+ */
+export async function fetchServingStatus(): Promise<
+  { branchId: string | null; confirmedServerDeviceId: string | null; handoverWindowOpen: boolean } | null
+> {
+  if (!_serverUrl || !_accessToken || !isOnline()) return null;
+  try {
+    const res = await rosterCloudGet('/api/devices/serving-status');
+    if (!res.ok) return null;
+    const j: any = await res.json();
+    return {
+      branchId: j?.branchId ?? null,
+      confirmedServerDeviceId: j?.confirmedServerDeviceId ?? null,
+      handoverWindowOpen: !!j?.handoverWindowOpen,
+    };
+  } catch { return null; }
+}
+
+/**
+ * SCOPE-SERVER-HANDOVER Slice B: the branch's cloud-attested server-certificate fingerprint, so a
+ * peer can decide whether to re-pin a server presenting a new certificate (nodeFollow.ts). Returns
+ * null on any doubt (offline, not signed in, a non-200, a parse error) → the peer keeps today's
+ * behaviour (refuse the new certificate).
+ *
+ * This goes DIRECT to the cloud over HTTPS, NOT through the branch-server gateway (cloudFetch),
+ * because it is needed exactly when this peer's own branch server is unreachable — the moment a
+ * replacement has been promoted. A direct HTTPS call validates the cloud's own domain certificate,
+ * so a man-in-the-middle on the shop LAN cannot forge the attested fingerprint; a peer with no
+ * independent internet simply gets null and falls back to the manual re-pin (today's behaviour).
+ */
+export async function fetchBranchServerFingerprint(): Promise<{ fingerprint: string | null; generation: number } | null> {
+  if (!_serverUrl || !_accessToken || !isOnline()) return null;
+  const url = `${_serverUrl}/api/devices/branch-server-fingerprint`;
+  const go = (): Promise<Response> => globalThis.fetch(url, { headers: authHeaders(), signal: AbortSignal.timeout(6000) });
+  try {
+    let res = await go();
+    if (res.status === 401 && await refreshAccessToken()) res = await go();
+    if (!res.ok) return null;
+    const j: any = await res.json();
+    return {
+      fingerprint: typeof j?.fingerprint === 'string' ? j.fingerprint : null,
+      generation: Number(j?.generation ?? 0),
+    };
+  } catch { return null; }
 }
 
 export function configureStaffSession(staffToken: string, staffRefresh = '') {
@@ -592,9 +643,14 @@ function liveStaffToken(): string {
 // otherwise falls back to the till's own token (no one signed in online).
 function pushAuthHeaders() {
   const token = liveStaffToken() || _accessToken;   // A504: never a staff token whose renewal was refused
+  // Slice B: a branch server reports its TLS certificate fingerprint so the cloud attests it
+  // (deviceRole.confirmServingRole), the value a promoted node's peers re-pin against. Only a
+  // serving role has a certificate to attest; a plain till sends nothing.
+  const nodeCertFp = isNodeRole(getDeviceConfig()?.device_role) ? serverCertFingerprint() : null;
   return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,
+    ...(nodeCertFp ? { 'X-Node-Cert-Fp': nodeCertFp } : {}),
     // Which local schema this build carries. Tills are updated by installing an
     // .exe by hand, so one is always behind; sending this lets the server say so
     // instead of the mismatch surfacing as an opaque column error mid-service.
@@ -3884,8 +3940,10 @@ export async function nodeReplicationTick(): Promise<void> {
     if (msg && msg !== _lastNodeError) logLine('node', `branch replication: ${msg}`);
     _lastNodeError = msg;
     // A501: the server stopped answering — it may have moved (DHCP, the port fallback). Its own beacon, proven over TLS.
-    const f = await followMovedServer();
-    if (f.outcome === 'followed') { _healthCheckedAt = 0; void replicateToNode(); }
+    // Slice B: or it was replaced by a promoted machine with a new certificate — re-pinned here only if the cloud attests
+    // it (fetchBranchServerFingerprint, injected so nodeFollow need not import this module).
+    const f = await followMovedServer({ fetchCloudFp: fetchBranchServerFingerprint });
+    if (f.outcome === 'followed' || f.outcome === 'adopted') { _healthCheckedAt = 0; void replicateToNode(); }
     if (pruneDue) { _nodePrunedAt = Date.now(); pruneNodeQueue(7); }
   } catch (err: any) {
     logLine('node', `branch replication beat failed: ${err?.message ?? err}`);

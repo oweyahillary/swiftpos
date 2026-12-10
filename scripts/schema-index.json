@@ -280,7 +280,11 @@
     "mode_switched_by": "\"text\"",
     "web_sync_enabled": "\"boolean\" NOT NULL",
     "tech_reveal_code": "\"text\"",
-    "kds_version": "\"integer\" NOT NULL"
+    "kds_version": "\"integer\" NOT NULL",
+    "server_cert_fp": "\"text\"",
+    "server_cert_fp_generation": "\"integer\" NOT NULL",
+    "server_cert_fp_updated_at": "\"timestamp with time zone\"",
+    "server_cert_fp_device": "\"text\""
   },
   "business_branding": {
     "business_id": "\"uuid\" NOT NULL",

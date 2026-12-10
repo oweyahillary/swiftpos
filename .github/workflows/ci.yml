@@ -1824,6 +1824,27 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/node-tabs-mirror.test.mjs
 
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice A, gate 3: a decommissioned branch server that reconnects
+      # stands itself down instead of fighting the new one (split-brain). Proves the pure decision (yield ONLY when the
+      # cloud names a DIFFERENT device as the branch's server with no handover window open — never on a blip, never while
+      # a takeover is in flight) and the wired tick (a yielding node stops serving and becomes a till; a till makes no
+      # cloud call). Drives the REAL compiled nodeSelfDemote.js, IO shimmed; mutation-checked. (The cloud read it polls,
+      # deviceRole.readServingStatus / servingStatus.computeServingStatus, is covered by tests/serving-status-read.test.mjs.)
+      - name: Desktop branch server — self-demote on handover (split-brain backstop)
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-self-demote.test.mjs
+
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice B: a peer re-pins a PROMOTED machine's new certificate by
+      # itself, but ONLY when the cloud attests it. Proves the pure decision (keep same / adopt what the cloud vouches /
+      # refuse when the cloud is down or the cert is not attested) and the nodeFollow re-pin path (adopt → re-pin + rearm
+      # the outbox as a new source of truth; refuse otherwise; skip entirely with no cloud reader wired). Drives the REAL
+      # compiled nodeCertAdopt.js / nodeFollow.js, IO shimmed; mutation-checked. (The cloud attest/read,
+      # deviceRole.confirmServingRole / readBranchServerFingerprint, is covered by tests/branch-cert-fingerprint.test.mjs;
+      # the migration by scripts/test-migration-208.mjs.)
+      - name: Desktop branch server — cloud-attested cert re-pin on promotion
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-cert-adopt.test.mjs
+
       # A599 — attendance from a ZKTeco device (premium; owner 2026-10-27: ZKTeco first, the K90 Pro): the device client
       # against an in-process simulated device — connect and comm key, users and punches in every record size across
       # chunked reads, the device clock, user writes (never an admin), timeouts and dropped connections. Mutation-checked.

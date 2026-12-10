@@ -368,7 +368,7 @@ console.log('\n4 — a till follows its OWN server to a new address, never anoth
   ok('4: the beacon carries the fingerprint (and still no secret, no ids)', f?.fp === codeA && !/secret|token|device|branch_id|business_id/i.test(msg.toString()), msg.toString());
   ok('…a malformed fingerprint is dropped', B.parseBeacon(Buffer.from(JSON.stringify({ magic: B.BEACON_MAGIC, port: 4100, fp: 'nope' })), '192.168.1.20')?.fp === null);
   ok('…the server announces its own', /fp: tlsCert \? securityCode\(tlsCert\) : null/.test(read('src/main/nodeServer.ts')));
-  ok('…the till looks on its replication beat, only after failures', /const f = await followMovedServer\(\);/.test(read('src/main/syncEngine.ts')));
+  ok('…the till looks on its replication beat, only after failures (cloud-attested cert injected)', /const f = await followMovedServer\(\{ fetchCloudFp: fetchBranchServerFingerprint \}\);/.test(read('src/main/syncEngine.ts')));
   Bsrv.close(); Odd.close();
 }
 

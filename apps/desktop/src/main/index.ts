@@ -15,6 +15,7 @@ import { registerIpcHandlers } from './ipcHandlers';
 import { startLiveSync, liveActive, startupCatalogue, catchUp as liveCatchUp, liveAppliedSeq } from './liveSync';   // A531
 import { startDoorbellClient, stopDoorbellClient, doorbellHealthy } from './nodeDoorbellClient';   // backlog #2: the LAN doorbell
 import { pullTabsOnce } from './nodeTabsMirror';   // backlog #5: mirror the branch's open tabs for a promoted peer
+import { nodeSelfDemoteTick, SELF_DEMOTE_CHECK_MS } from './nodeSelfDemote';   // backlog #6: a decommissioned server stands down
 import { startLogPull } from './logPull';   // A533
 import { startBranchDrawers } from './branchDrawers';   // A535
 import { startAttendanceDevices } from './attendanceDevice';   // A599
@@ -527,6 +528,14 @@ app.whenReady().then(async () => {
   setInterval(() => { void nodeReplicationTick(); }, 15_000);
   // A513: the first TLS check is the sequence's last step (it was 8 s after launch).
   setInterval(tlsTick, 60_000);
+  // backlog #6 (SCOPE-SERVER-HANDOVER Slice A, gate 3): a decommissioned old branch server that
+  // reconnects finds the cloud now names a DIFFERENT device as this branch's server and stands
+  // itself down — stops serving, drops its beacon, becomes a plain till — instead of fighting the
+  // new server (split-brain). Node-only and fail-safe: it demotes ONLY on an authoritative cloud
+  // answer that another device holds the role with no handover window open; a read failure, being
+  // offline, or being merely unconfirmed leaves it serving (a branch is never left serverless by a
+  // blip). The tick makes no cloud call unless this PC is actually a node.
+  setInterval(() => { void nodeSelfDemoteTick(); }, SELF_DEMOTE_CHECK_MS);
 
   // Phase 2a — distribution pull. A peer asks the node for every OTHER device's new rows and runs them through
   // applyPeerRows under each origin's identity — so the whole branch lives on every till, and the same refusals that
