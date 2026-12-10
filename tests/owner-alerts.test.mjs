@@ -106,6 +106,7 @@ const to = (m) => m.to.split(',').map((s) => s.trim()).sort();
 
 const J = require(path.join(DIST, 'jobs/ownerAlerts.js'));
 const DS = require(path.join(DIST, 'jobs/dailySummary.js'));
+const CP = require(path.join(DIST, 'lib/cloudPlan.js'));   // A627: forget the cloud-standing cache between fixtures
 
 // ── a business ────────────────────────────────────────────────────────────────
 const BZ = '11111111-1111-4111-8111-111111111111', BZ2 = '99999999-9999-4999-8999-999999999999';
@@ -113,7 +114,9 @@ const OWNER = '00000000-0000-4000-8000-000000000001', OWNER2 = '00000000-0000-40
 const BR1 = 'br-1', BR2 = 'br-2';
 OWNER_EMAILS[OWNER] = 'owner@biz.test';
 OWNER_EMAILS[OWNER2] = 'owner2@biz.test';
-const biz = { id: BZ, name: 'Mama Ngina Foods', owner_id: OWNER, currency: 'KES' };
+// A627: the business that gets owner alerts is a web/cloud client (a web-access date in the future) — a desktop-only
+// client with no licence is not alerted about sync at all (tested below).
+const biz = { id: BZ, name: 'Mama Ngina Foods', owner_id: OWNER, currency: 'KES', web_access_expires_at: '2027-12-31T00:00:00Z' };
 const at = (s) => new Date(s);
 // 14 Oct 2026: 21:05 EAT = 18:05 UTC
 const EVENING = at('2026-10-14T18:05:00Z');
@@ -404,6 +407,22 @@ await ok('a till not syncing: the owner, the addresses and that branch\'s manage
   assert.equal(D.readAlertState(setting('owner_alerts_state')).not_syncing.d1, undefined, 'recovered: forgotten');
   await J.alertsForBusiness(biz, schedule(), at('2026-10-14T18:00:00Z'));
   assert.equal(SENT.length, 1, 'a new incident after recovering');
+});
+await ok('A627: a desktop-only business (no web licence) gets NO "not syncing" alert; the cloud_backup flag keeps it watched', async () => {
+  reset();
+  db.businesses[0].web_access_expires_at = null;   // desktop only: no plan, no date, no trial, no web access
+  CP.forgetStanding?.();
+  db.business_settings.push({ id: 'st', business_id: BZ, key: 'owner_alerts_state', value: { seeded: true, sent: {}, not_syncing: {} } });
+  db.shifts.push(openShift({}));
+  db.user_devices.push({ id: 'd1', business_id: BZ, device_id: 'dev-1', branch_id: BR1, terminal_code: 'Front Counter', device_label: null,
+    status: 'approved', retired_at: null, last_seen_at: '2026-10-14T06:00:00Z', last_sync_at: '2026-10-14T07:00:00Z', session_lost_at: null });
+  await J.alertsForBusiness(biz, schedule(), NOW);
+  assert.equal(SENT.length, 0, 'no web licence → the owner is not told it stopped syncing');
+  // the cloud_backup flag keeps a chosen desktop-only business watched (the owner's escape hatch)
+  db.feature_flags = [{ business_id: BZ, key: 'cloud_backup', enabled: true }];
+  CP.forgetStanding?.();
+  await J.alertsForBusiness(biz, schedule(), NOW);
+  assert.equal(SENT.length, 1, 'cloud_backup on → still watched, so the alert fires');
 });
 await ok('the threshold is the owner\'s: 6 h → not yet at 5 h; switched off → nothing', async () => {
   reset();

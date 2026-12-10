@@ -60,6 +60,8 @@ import { applyChangeEntries, liveCloudGet, liveSocketTarget, liveWholePull, refr
 import { readBranchStaffForServe } from './branchStaff';
 import { refreshStaffRosterNow, setRosterLive } from './staffRoster';
 import { isCriticalTopic, NON_CRITICAL_WAIT_MS, SYNC_TOPICS, DRAWERS_TOPIC, type ChangeEntry, type ChangesAnswer } from '@zaptill/core/syncTopics';
+import { ringConfig } from './nodeDoorbell';            // backlog #2: ring the LAN doorbell when the server's live_log advances
+import { doorbellHealthy } from './nodeDoorbellClient';  // backlog #2: a peer skips the 20 s poll while the doorbell is live
 
 export const SOCKET_DOWN_POLL_MS = 5 * 60_000;
 export const BUSY_POLL_MS = 20_000;
@@ -508,7 +510,10 @@ export async function liveTick(now = Date.now()): Promise<void> {
   applyWaitingIfDue(now, { shiftEvent });
 
   if (mode === 'peer') {
-    if (now - lastPollAt >= PEER_POLL_MS) await catchUp('the branch server');
+    // backlog #2: the LAN doorbell (nodeDoorbellClient) carries the time-critical signal and takes the change the instant
+    // it lands. This 20 s poll is only the safety net for while the doorbell is down (an older server, a restart, the LAN
+    // dropping) — so it stands down while the doorbell is healthy, which cuts the branch server's calls, not adds to them.
+    if (!doorbellHealthy(now) && now - lastPollAt >= PEER_POLL_MS) await catchUp('the branch server');
   } else {
     openSocket(now);
     if (!socketOpen) {
@@ -606,11 +611,18 @@ function appendLiveLog(entries: ChangeEntry[]): void {
         ins.run(e.seq, e.topic, e.table, e.id, e.op, row === null ? null : JSON.stringify(row), at);
       }
     })();
+    // backlog #2: the live_log just advanced — ring the LAN doorbell so this server's peer tills take the config change
+    // at once (they hold GET /node/doorbell) instead of waiting out their 20 s poll.
+    ringConfig();
   } catch (err: any) { logLine('node', `A531: could not log a change for the tills: ${err?.message ?? err}`); }
 }
 function maxLseq(): number {
   try { return Number((getLocalDb().prepare(`SELECT COALESCE(MAX(lseq), 0) AS m FROM live_log`).get() as { m: number }).m) || 0; } catch { return 0; }
 }
+/** backlog #2: the branch server's live_log max lseq — the doorbell endpoint's `live` cursor (what a peer must catch up to). */
+export function liveLogSeq(): number { return maxLseq(); }
+/** backlog #2: the live_log lseq this (peer) till has applied — what the doorbell client sends so the server holds until past it. */
+export function liveAppliedSeq(): number { return Number(getKv(K.seq) ?? 0) || 0; }
 /** After the server took the whole catalogue: its tills further back than this take the server's whole copy too. */
 function markLiveLogResync(): void {
   try {

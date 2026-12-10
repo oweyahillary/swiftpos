@@ -20,10 +20,11 @@ import { C, S } from "./theme";
 import AdminPager, { usePageSize } from "./AdminPager";
 import { pageCount, type Paged } from "@zaptill/core/paginate";
 import { ago } from "./AlertsPage";
+import MetricsCharts from "./MetricsCharts";   // Observability Slice A2: the live-metrics dashboard
 
 type Req = (method: string, path: string, body?: unknown) => Promise<any>;
 
-type Kind = "boot" | "deploy_check" | "vuln_scan" | "backup" | "uptime";   // A589: backup, uptime
+type Kind = "boot" | "deploy_check" | "vuln_scan" | "backup" | "uptime" | "canary";   // A589: backup, uptime; Slice B: canary
 type Status = "ok" | "warn" | "fail";
 interface OpsEvent {
   id: string; kind: Kind; status: Status; commit: string | null; title: string;
@@ -61,7 +62,7 @@ interface Pkg {
 }
 interface AppScan { error?: string; counts?: Record<string, number>; total?: number; packages?: Pkg[]; truncated?: boolean }
 
-const KIND_LABEL: Record<Kind, string> = { boot: "Server start", deploy_check: "Deploy check", vuln_scan: "Dependency scan", backup: "Weekly backup", uptime: "Outage" };
+const KIND_LABEL: Record<Kind, string> = { boot: "Server start", deploy_check: "Deploy check", vuln_scan: "Dependency scan", backup: "Weekly backup", uptime: "Outage", canary: "Checkout canary" };
 const mb = (b: unknown) => (typeof b === "number" && Number.isFinite(b) ? `${(b / 1048576).toFixed(1)} MB` : "—");
 const STATUS_COLOUR: Record<Status, string> = { ok: C.green, warn: "#f59e0b", fail: C.danger };
 const SEV_COLOUR: Record<string, string> = { critical: C.danger, high: "#ff8a5c", moderate: "#f59e0b", low: C.muted, info: C.muted };
@@ -348,6 +349,8 @@ export default function SystemPage({ req }: { req: Req }) {
       </div>
       {summaryError && <div style={{ fontSize: 13, color: C.danger, marginBottom: 12 }}>{summaryError}</div>}
 
+      <MetricsCharts req={req} />
+
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 16 }}>
         <div style={{ ...S.card, marginBottom: 0 }} data-testid="card-server">
           {cardTitle("Production server")}
@@ -403,7 +406,7 @@ export default function SystemPage({ req }: { req: Req }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>History</div>
           <div className="sp-tab-bar" style={{ marginBottom: 0 }}>
-            {([["", "All"], ["deploy_check", "Deploy checks"], ["vuln_scan", "Dependency scans"], ["backup", "Backups"], ["uptime", "Outages"], ["boot", "Server starts"]] as const).map(([k, l]) => (
+            {([["", "All"], ["deploy_check", "Deploy checks"], ["vuln_scan", "Dependency scans"], ["backup", "Backups"], ["uptime", "Outages"], ["canary", "Checkout canary"], ["boot", "Server starts"]] as const).map(([k, l]) => (
               <button key={k || "all"} data-testid={`ops-filter-${k || "all"}`} onClick={() => { setKind(k); setPage(1); }}
                 style={{ ...S.tab, ...(kind === k ? S.tabActive : {}) }}>{l}</button>
             ))}

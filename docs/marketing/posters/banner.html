@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZapTill — every-business banner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,700&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal:#14b8a6; --teal-light:#2dd4bf; --ink:#07181c;
+    --font-display:'Fraunces',Georgia,serif; --font-text:'Figtree',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#0a0f1e;font-family:var(--font-text);display:flex;flex-wrap:wrap;gap:40px;padding:40px;}
+
+  /* ---- a colourful artboard ---- */
+  .board{position:relative;overflow:hidden;color:#f4faf9;isolation:isolate;
+    background:
+      radial-gradient(60% 90% at 12% 8%, rgba(45,212,191,.42), transparent 60%),
+      radial-gradient(55% 85% at 92% 18%, rgba(168,85,247,.40), transparent 60%),
+      radial-gradient(70% 95% at 82% 108%, rgba(251,113,133,.38), transparent 60%),
+      radial-gradient(55% 80% at 30% 118%, rgba(56,189,248,.34), transparent 60%),
+      linear-gradient(140deg, #0d2a44 0%, #122038 46%, #1b1536 100%);}
+  .board::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(5,10,24,.55));}
+  .board.cover{width:1640px;height:624px;--pad:70px;}
+  .board.feed {width:1080px;height:1080px;--pad:84px;}
+
+  .frame{position:absolute;inset:var(--pad);z-index:3;display:flex;flex-direction:column;}
+  .cover .frame{justify-content:center;align-items:flex-start;max-width:1180px;}
+  .feed  .frame{justify-content:space-between;align-items:flex-start;}
+
+  /* ---- logo + tag ---- */
+  .row-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
+  .logo{display:flex;align-items:center;gap:14px;}
+  .badge{display:grid;place-items:center;border-radius:26%;background:linear-gradient(150deg,#0b3b3a,#06211f);
+    box-shadow:0 10px 30px -10px rgba(0,0,0,.6), inset 0 0 0 1px rgba(45,212,191,.35);}
+  .badge b{font-family:var(--font-display);font-weight:800;color:var(--teal-light);line-height:1;}
+  .logo .wm{font-family:var(--font-display);font-weight:800;letter-spacing:-.02em;}
+  .logo .wm i{font-style:normal;color:var(--teal-light);}
+  .tag{font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#07181c;
+    background:linear-gradient(90deg,var(--teal-light),#7dd3fc);border-radius:999px;padding:.55em 1.1em;}
+
+  /* ---- headline ---- */
+  .h{font-family:var(--font-display);font-weight:800;line-height:1.01;letter-spacing:-.022em;text-wrap:balance;margin-top:.5em;}
+  .h em{font-style:normal;background:linear-gradient(90deg,var(--teal-light),#a78bfa 60%,#fb7185);
+    -webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{line-height:1.5;color:#cfe0e7;font-weight:500;margin-top:.7em;}
+
+  /* ---- colourful business chips ---- */
+  .chips{display:flex;flex-wrap:wrap;gap:.6em .6em;margin-top:1.1em;}
+  .chip{display:inline-flex;align-items:center;gap:.45em;font-weight:700;border-radius:999px;
+    padding:.5em .95em;background:rgba(255,255,255,.06);border:1.5px solid var(--cc);color:#fff;
+    box-shadow:0 8px 22px -14px var(--cc);}
+  .chip .e{filter:saturate(1.2);}
+
+  /* ---- feature ticks ---- */
+  .ticks{display:flex;flex-wrap:wrap;gap:.6em 1.4em;margin-top:1.1em;}
+  .tick{display:inline-flex;align-items:center;gap:.5em;font-weight:600;color:#eafaf8;}
+  .tick .c{display:grid;place-items:center;border-radius:50%;background:rgba(45,212,191,.2);color:var(--teal-light);font-weight:900;}
+
+  /* ---- footer / CTA ---- */
+  .foot{display:flex;align-items:center;gap:1em;flex-wrap:wrap;margin-top:1.3em;}
+  .cta{display:inline-flex;align-items:center;gap:.5em;font-weight:800;color:#052;border-radius:13px;
+    background:linear-gradient(90deg,var(--teal-light),#34d399);box-shadow:0 14px 34px -14px rgba(45,212,191,.8);}
+  .handle{color:#bcd;font-weight:700;}
+
+  /* ---- sizes per board ---- */
+  .cover .badge{width:62px;height:62px;} .cover .badge b{font-size:38px;}
+  .cover .logo .wm{font-size:40px;} .cover .tag{font-size:15px;}
+  .cover .h{font-size:76px;max-width:16ch;} .cover .sub{font-size:25px;max-width:30ch;}
+  .cover .chip{font-size:20px;} .cover .tick{font-size:21px;} .cover .tick .c{width:1.5em;height:1.5em;font-size:.82em;}
+  .cover .cta{font-size:22px;padding:.7em 1.25em;} .cover .handle{font-size:19px;}
+
+  .feed .badge{width:72px;height:72px;} .feed .badge b{font-size:44px;}
+  .feed .logo .wm{font-size:46px;} .feed .tag{font-size:16px;}
+  .feed .h{font-size:82px;max-width:12ch;margin-top:.35em;} .feed .sub{font-size:28px;max-width:24ch;}
+  .feed .chip{font-size:23px;} .feed .tick{font-size:24px;} .feed .tick .c{width:1.5em;height:1.5em;font-size:.82em;}
+  .feed .cta{font-size:26px;padding:.72em 1.3em;} .feed .handle{font-size:22px;}
+  .feed .frame > .mid{margin-top:auto;margin-bottom:auto;}
+</style>
+</head>
+<body>
+
+<!-- ============ FACEBOOK COVER (1640x624) ============ -->
+<div class="board cover">
+  <div class="frame">
+    <div class="row-top">
+      <div class="logo"><span class="badge"><b>Z</b></span><span class="wm">Zap<i>Till</i></span></div>
+      <span class="tag">Now live · Point of sale for Kenya</span>
+    </div>
+    <h1 class="h">One POS for <em>every</em> Kenyan business.</h1>
+    <p class="sub">Shops, restaurants, bars, salons, fuel &amp; more — run the counter, the stock and the cash from one screen.</p>
+    <div class="chips">
+      <span class="chip" style="--cc:#f59e0b"><span class="e">🛍️</span>Shops</span>
+      <span class="chip" style="--cc:#84cc16"><span class="e">🏪</span>Minimarts</span>
+      <span class="chip" style="--cc:#fb7185"><span class="e">🍽️</span>Restaurants</span>
+      <span class="chip" style="--cc:#f97316"><span class="e">☕</span>Cafés</span>
+      <span class="chip" style="--cc:#a78bfa"><span class="e">🍺</span>Bars</span>
+      <span class="chip" style="--cc:#ec4899"><span class="e">💇</span>Salons</span>
+      <span class="chip" style="--cc:#f43f5e"><span class="e">🥩</span>Butcheries</span>
+      <span class="chip" style="--cc:#38bdf8"><span class="e">⛽</span>Fuel</span>
+      <span class="chip" style="--cc:#facc15"><span class="e">🔥</span>Gas &amp; cylinders</span>
+      <span class="chip" style="--cc:#818cf8"><span class="e">🅿️</span>Parking</span>
+      <span class="chip" style="--cc:#34d399"><span class="e">💊</span>Pharmacies</span>
+      <span class="chip" style="--cc:#94a3b8"><span class="e">➕</span>&amp; more</span>
+    </div>
+    <div class="ticks">
+      <span class="tick"><span class="c">✓</span>M‑Pesa &amp; cash</span>
+      <span class="tick"><span class="c">✓</span>Works offline</span>
+      <span class="tick"><span class="c">✓</span>Stock &amp; daily close</span>
+      <span class="tick"><span class="c">✓</span>Reports you can trust</span>
+    </div>
+    <div class="foot">
+      <span class="cta">Book a free demo →</span>
+      <span class="handle">zaptill.co.ke · @zaptill_ke</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ IG / FB SQUARE (1080x1080) ============ -->
+<div class="board feed">
+  <div class="frame">
+    <div class="row-top">
+      <div class="logo"><span class="badge"><b>Z</b></span><span class="wm">Zap<i>Till</i></span></div>
+      <span class="tag">Now live</span>
+    </div>
+    <div class="mid">
+      <h1 class="h">One POS for <em>every</em> Kenyan business.</h1>
+      <p class="sub">Shops, restaurants, bars, salons, fuel &amp; more — one screen for the counter, the stock and the cash.</p>
+      <div class="chips">
+        <span class="chip" style="--cc:#f59e0b"><span class="e">🛍️</span>Shops</span>
+        <span class="chip" style="--cc:#84cc16"><span class="e">🏪</span>Minimarts</span>
+        <span class="chip" style="--cc:#fb7185"><span class="e">🍽️</span>Restaurants</span>
+        <span class="chip" style="--cc:#f97316"><span class="e">☕</span>Cafés</span>
+        <span class="chip" style="--cc:#a78bfa"><span class="e">🍺</span>Bars</span>
+        <span class="chip" style="--cc:#ec4899"><span class="e">💇</span>Salons</span>
+        <span class="chip" style="--cc:#f43f5e"><span class="e">🥩</span>Butcheries</span>
+        <span class="chip" style="--cc:#38bdf8"><span class="e">⛽</span>Fuel</span>
+        <span class="chip" style="--cc:#facc15"><span class="e">🔥</span>Gas &amp; cylinders</span>
+        <span class="chip" style="--cc:#818cf8"><span class="e">🅿️</span>Parking</span>
+        <span class="chip" style="--cc:#34d399"><span class="e">💊</span>Pharmacies</span>
+        <span class="chip" style="--cc:#94a3b8"><span class="e">➕</span>&amp; more</span>
+      </div>
+      <div class="ticks">
+        <span class="tick"><span class="c">✓</span>M‑Pesa &amp; cash</span>
+        <span class="tick"><span class="c">✓</span>Works offline</span>
+        <span class="tick"><span class="c">✓</span>Stock &amp; daily close</span>
+      </div>
+    </div>
+    <div class="foot">
+      <span class="cta">Book a free demo →</span>
+      <span class="handle">zaptill.co.ke · @zaptill_ke</span>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

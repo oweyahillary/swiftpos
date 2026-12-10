@@ -50,7 +50,9 @@ ok('client: a Refunds tab calls the refunds report', () => {
   assert.match(page, /api\.get<RefundsReport>\(`\/api\/reports\/refunds/,
     'RefundsTab must fetch /api/reports/refunds');
   assert.match(page, /\{ id: 'refunds',\s*label: 'Refunds' \}/, 'Refunds must be in TAB_LIST');
-  assert.match(page, /activeTab === 'refunds'\s*&&\s*<RefundsTab/, 'the switch must render RefundsTab');
+  // The report bodies are one switch, renderBody(tab), that the desktop tabs and the owner phone's list both call.
+  assert.match(page, /tab === 'refunds'\s*&&\s*<RefundsTab/, 'the switch must render RefundsTab');
+  assert.match(page, /\{renderBody\(activeTab\)\}/, 'the desktop tabs must render the shared switch');
 });
 
 // ── A143 inventory ──
@@ -58,7 +60,9 @@ ok('client: an Inventory tab renders the existing inventory endpoint', () => {
   assert.match(page, /api\.get<InventoryReport>\(`\/api\/reports\/inventory/,
     'InventoryTab must fetch /api/reports/inventory');
   assert.match(page, /\{ id: 'inventory',\s*label: 'Inventory' \}/, 'Inventory must be in TAB_LIST');
-  assert.match(page, /activeTab === 'inventory'\s*&&\s*<InventoryTab/, 'the switch must render InventoryTab');
+  // The report bodies are one switch, renderBody(tab), that the desktop tabs and the owner phone's list both call.
+  assert.match(page, /tab === 'inventory'\s*&&\s*<InventoryTab/, 'the switch must render InventoryTab');
+  assert.match(page, /\{renderBody\(activeTab\)\}/, 'the desktop tabs must render the shared switch');
 });
 
 // ── A143 exports hub ──

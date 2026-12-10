@@ -8,7 +8,8 @@ import { businessDateEAT, businessRangeEAT } from '@zaptill/core/businessDay';
 import { REQUIRED_DESKTOP_SCHEMA } from '../lib/desktopSchema';
 import { notifyRendered, alertChannels, alertLinks } from '../lib/alertNotify';   // A592: laid out by lib/alertFormat.ts
 import { recentErrors, digestCounters, recentSignInFailures, recentSyncAttempts, syncQueueReports, requestLoad } from '../lib/watchdogCounters';
-import { lapsedBusinessIds, billingDigestLines, billingStandingRows } from '../lib/cloudPlan';   // A581, A584, A589
+import { sampleAndStore, pruneMetrics } from '../lib/metrics';   // Observability Slice A: keep the load/sync signals as a time series
+import { lapsedBusinessIds, desktopOnlyUnwatchedIds, billingDigestLines, billingStandingRows } from '../lib/cloudPlan';   // A581, A584, A589, A627
 import { startLoopMonitor, takeLoopLag } from '../lib/serverLoad';                                // A589
 import { readAlertSettings, addAdminNotifications, readDigestDate, writeDigestDate } from '../lib/adminAlerts';   // A589
 import {
@@ -205,7 +206,12 @@ export async function collectAlerts(now = new Date(), opts: { load?: boolean } =
   const ping = await dbPing();
   await step('database', async () => databaseUnreachable(ping));
   if (opts.load !== false) {
-    await step('load', async () => serverOverload({ ...requestLoad(10, now.getTime()), loopLagMs: takeLoopLag(), dbPingMs: ping.ok ? ping.ms : null }));
+    const load = { ...requestLoad(10, now.getTime()), loopLagMs: takeLoopLag(), dbPingMs: ping.ok ? ping.ms : null };
+    await step('load', async () => serverOverload(load));
+    // Observability Slice A: serverOverload only reads a yes/no from these numbers and then they are gone. Keep them as a
+    // time series in public.metrics (migration 210) — plus one sync-lag sample per active device. Best-effort, never throws.
+    await sampleAndStore({ ...load, errors: recentErrors().times.length }, now.getTime());
+    if (now.getMinutes() < 10) await pruneMetrics();   // ~once an hour: drop samples past the retention window
   } else for (const k of CHECK_KEYS.load) failed.add(k);   // the digest's read: the overload alert stays as it is
   await step('ops checks', async () => {
     if (!ping.ok) throw new Error('database unreachable');
@@ -277,8 +283,14 @@ export async function collectAlerts(now = new Date(), opts: { load?: boolean } =
     if (error) throw error;
     // A581: a business whose cloud plan lapsed past its grace has its tills' sync refused on purpose — not "not syncing".
     // A601: and from the desktop-only cut-off, a desktop-only business's POSs (they send no backup on purpose).
-    const lapsed = await lapsedBusinessIds(now.getTime(), ((data ?? []) as any[]).map((d) => d.business_id));
-    const devices = ((data ?? []) as any[]).filter(inActive).filter((d) => !lapsed.has(d.business_id));
+    const biz = ((data ?? []) as any[]).map((d) => d.business_id);
+    const lapsed = await lapsedBusinessIds(now.getTime(), biz);
+    // A627 (owner, 2026-12-10: "if the web licence is not there I should not get notifications that the business has
+    // stopped syncing"): a desktop-only client never owed the cloud a sync — leave it out of these sync-health checks
+    // regardless of the desktop-only cut-off (the cloud_backup flag keeps a chosen one in). Separate set so the billing
+    // ladder in lapsedBusinessIds is untouched.
+    const unwatched = await desktopOnlyUnwatchedIds(now.getTime(), biz);
+    const devices = ((data ?? []) as any[]).filter(inActive).filter((d) => !lapsed.has(d.business_id) && !unwatched.has(d.business_id));
     // A579: the queue each 1.0.20 till reported, and — for an older till that is on and quiet — whether it traded.
     const queues = syncQueueReports();
     const evidence = await tradeEvidence(quietCandidates(devices, now, queues), now);

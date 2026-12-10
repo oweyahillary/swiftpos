@@ -5,6 +5,8 @@ import DevicesTab from './settings/DevicesTab';
 import RolesTab from './settings/RolesTab';
 import WebhooksTab from './settings/WebhooksTab';
 import { useConfirm } from '../components/ConfirmModal';
+import { isNativeApp } from '../lib/config';   // Android owner phone → native Settings (list → detail); email schedule lives here (#4)
+import SettingsPhone from './settings/SettingsPhone';
 
 interface Branch { id: string; name: string; is_main: boolean; }
 
@@ -164,6 +166,24 @@ export default function SettingsPage() {
       .catch(console.error);
   }, []);
 
+  // The selected section's body — one implementation, shared by the desktop sidebar and the phone's list → detail.
+  const renderBody = (key: string) => (
+    <>
+      {key === 'staff'     && <StaffTab branches={branches} />}
+      {key === 'devices'   && <DevicesTab />}
+      {key === 'roles'     && <RolesTab />}
+      {key === 'scheduler' && <ReportSchedulerTab />}
+      {key === 'webhooks'  && <WebhooksTab />}
+    </>
+  );
+
+  // Android owner phone → a native Settings list that opens each section full-screen (list → detail). The Email schedule
+  // (Report Scheduler) is one of the rows here — the owner's #4 (it is no longer under Reports on the phone). Web and
+  // desktop keep the sidebar layout below.
+  if (isNativeApp()) {
+    return <SettingsPhone sections={TABS} activeKey={activeTab} setActiveKey={setActiveTab} renderBody={renderBody} />;
+  }
+
   return (
     <div className="flex flex-col h-full">
       <div className="px-6 pt-6 pb-4 border-b border-gray-800 flex-shrink-0">
@@ -186,11 +206,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
-          {activeTab === 'staff'     && <StaffTab branches={branches} />}
-          {activeTab === 'devices'   && <DevicesTab />}
-          {activeTab === 'roles'     && <RolesTab />}
-          {activeTab === 'scheduler' && <ReportSchedulerTab />}
-          {activeTab === 'webhooks'  && <WebhooksTab />}
+          {renderBody(activeTab)}
         </div>
       </div>
     </div>

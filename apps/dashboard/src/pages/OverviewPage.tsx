@@ -23,6 +23,9 @@ import { money, litres, time, elapsed } from '../lib/format';
 import { whenVisible, refreshOnShow } from '../lib/visiblePoll';   // A591
 import ParkingLivePanel from '../components/ParkingLivePanel';   // A608
 import { businessTerms } from '@zaptill/core/businessTerms';   // A608
+import { isNativeApp } from '../lib/config';   // Android owner phone → the native money-hero Home
+import OverviewPhone from './overview/OverviewPhone';
+import PumpMonitorPhone from './overview/PumpMonitorPhone';   // petrol pump monitor, reflowed for the phone
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -294,8 +297,51 @@ export default function OverviewPage() {
   });
 
   const isPetrol = business?.type === 'petrol_station';
+  const isParking = businessTerms(business?.type).type === 'parking';
 
   if (loading && !sales) return <OverviewSkeleton />;
+
+  // Android owner phone → the native money-hero Home, for EVERY business type. Petrol shows its pump monitor and parking its
+  // live bays as the hero's live panel (both reflowed for the phone); every other type has no live panel. Web and desktop are
+  // never on this path (isNativeApp() is false) — they keep the Cockpit grid below.
+  if (isNativeApp()) {
+    const livePanel = isPetrol
+      ? (pumpMonitor ? <PumpMonitorPhone pumpMonitor={pumpMonitor} currency={currency} /> : null)
+      : isParking
+        ? <ParkingLivePanel
+            branchId={branches.some(b => b.id === activeBranchId) ? activeBranchId : null}
+            branchName={activeBranch?.name ?? null} currency={currency} />
+        : null;
+    return (
+      <OverviewPhone
+        currency={currency}
+        branchLabel={activeBranch?.name ?? allLabel}
+        todayLabel={todayLabel}
+        loading={loading}
+        onRefresh={load}
+        rev={rev} ydRev={ydRev}
+        orders={orders} ydOrders={ydOrders}
+        avg={avg}
+        mpesa={mpesa}
+        orders60rev={orders60rev} orders60count={orders60count}
+        dailySeries={sales?.dailySeries ?? []}
+        paymentMethods={sales?.paymentMethods ?? {}}
+        topProducts={topProducts}
+        lowStock={lowStock}
+        openShifts={openShifts}
+        branchBreakdown={sales?.branchBreakdown}
+        showBranchBreakdown={!activeBranchId && !!branches && branches.length > 1}
+        hasBranchSelected={!!activeBranchId}
+        isPetrol={isPetrol}
+        livePanel={livePanel}
+        topLabel={isPetrol ? 'Top grades today' : 'Top sellers today'}
+        ordersLabel={isPetrol ? 'Transactions today' : 'Orders today'}
+        avgLabel={isPetrol ? 'Avg transaction' : 'Avg order'}
+        lowStockLabel={isPetrol ? 'Tank levels' : 'Low stock'}
+        lowStockLink={isPetrol ? '/dashboard/reports?tab=wet_stock' : '/dashboard/inventory'}
+      />
+    );
+  }
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-950">

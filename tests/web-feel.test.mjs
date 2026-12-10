@@ -67,7 +67,13 @@ ok('one teal focus ring; the web POS uses its action colour',
   /button:focus-visible[^{]*\{\s*outline: 2px solid rgb\(var\(--swift\)/.test(css) && /\[data-pos-theme\] button:focus-visible[^{]*\{\s*outline-color: rgb\(var\(--act-fill/.test(css));
 
 // ── dialogs, sheet, toast ──
-ok('ConfirmModal: the backdrop fades, the panel pops', /z-\[9999\] p-4 animate-fade-in/.test(C('ConfirmModal.tsx')) && /space-y-4 animate-pop-in/.test(C('ConfirmModal.tsx')));
+// 2026-12-08: the back-office modals draw through the shared Sheet (89d8aab1). Its scrim fades; its panel pops on the
+// web and desktop and slides up as a bottom sheet on the Android phone. ConfirmModal must go through it, above every overlay.
+const sheet = C('Sheet.tsx');
+ok('Sheet: the backdrop fades; the panel pops on web/desktop and slides up on the phone',
+  /\$\{z\} animate-fade-in/.test(sheet) && /rounded-2xl animate-pop-in/.test(sheet) && /rounded-t-2xl animate-slide-up/.test(sheet));
+ok('ConfirmModal: drawn through the Sheet (so it fades and pops), above every overlay',
+  /import Sheet from '\.\/Sheet'/.test(C('ConfirmModal.tsx')) && /<Sheet [^>]*z="z-\[9999\]"/.test(C('ConfirmModal.tsx')) && !/animate-/.test(C('ConfirmModal.tsx')));
 ok('CountedCloseModal fades and pops', /animate-fade-in" data-testid="counted-close"/.test(C('CountedCloseModal.tsx')) && /overflow-y-auto animate-pop-in/.test(C('CountedCloseModal.tsx')));
 ok('ShiftConfirmations\' dialog fades and pops', /p-4 animate-fade-in/.test(C('ShiftConfirmations.tsx')) && /overflow-y-auto animate-pop-in/.test(C('ShiftConfirmations.tsx')));
 ok('the Toast slides in (not the dead tailwindcss-animate classes)', /animate-slide-down/.test(C('Toast.tsx')) && !/slide-in-from-top/.test(C('Toast.tsx')));

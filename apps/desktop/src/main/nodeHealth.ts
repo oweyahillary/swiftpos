@@ -16,7 +16,7 @@ import { getLocalDb } from './localDb';
 import { logLine } from './logFile';
 
 /** The conversations a till has with its branch server. */
-export const NODE_CHANNELS = ['health', 'sync', 'since', 'poll', 'roster', 'reference', 'gateway', 'tls'] as const;
+export const NODE_CHANNELS = ['health', 'sync', 'since', 'poll', 'roster', 'reference', 'tabs', 'gateway', 'tls'] as const;
 export type NodeChannel = typeof NODE_CHANNELS[number];
 
 export interface ChannelHealth {

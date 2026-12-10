@@ -24,6 +24,10 @@
 #   • abcdef0123456789abcdef0123456789         — a made-up token in an updater.log line in
 #                                               apps/desktop/test/a622-install-first.test.mjs (A622, commit 6fa0819),
 #                                               fed in to prove the extra support-log sections are redacted.
+#   • ABCD-2345-EFGH-6789                       — a made-up branch LAN access code (branches.node_secret) in
+#                                               scripts/test-migration-209.mjs (SCOPE-SERVER-HANDOVER Slice C, commit
+#                                               ecf71c48): never a credential; allowlisted so scans over that commit
+#                                               (e.g. a merge to main) pass.
 # Matched on the exact benign strings (regexTarget = match), so real secrets are
 # untouched and the suppression survives line/commit changes.
 
@@ -45,4 +49,5 @@ regexes = [
   '''kilimani-consumer-key-0042''',
   '''abcdef0123456789abcdef0123456789''',
   '''abcdefghijklmnopqrstuvwxyz012345''',  # A354 Stage 0 (bc3b088): made-up HS256 JWT in tests/android-stage0.test.mjs, fed to cleanErrorReport to prove redaction
+  '''ABCD-2345-EFGH-6789''',               # SCOPE-SERVER-HANDOVER Slice C (ecf71c48): made-up branch LAN access code in scripts/test-migration-209.mjs
 ]

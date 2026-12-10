@@ -36,6 +36,18 @@ function ensureInstalled(): void {
   window.addEventListener(BACK_EVENT, onBack);
 }
 
+/**
+ * Imperative variant for a NON-React overlay (e.g. the in-app print view, built with plain DOM in lib/printDocument.ts):
+ * register a close() on the same LIFO stack and get an unregister fn back. Pushed last, it is the first thing a hardware
+ * back closes — exactly like a React overlay opened on top. Inert on web/desktop (nothing dispatches the event).
+ */
+export function registerBack(close: () => void): () => void {
+  ensureInstalled();
+  const entry: Entry = { close };
+  stack.push(entry);
+  return () => { const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1); };
+}
+
 export function useBackDismiss(close: () => void, active: boolean): void {
   // The latest close() is kept in a ref, so a back press always runs the current closure (fresh props/state).
   const closeRef = useRef(close);

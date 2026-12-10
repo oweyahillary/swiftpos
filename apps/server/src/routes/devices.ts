@@ -17,7 +17,7 @@ import { requireAuth } from '../middleware/auth';
 import { requirePermission, assertBranchAccess, inBranchSet } from '../middleware/rbac';
 import { worksAtBranch } from '../lib/branchAccess';   // A494
 import { isNodeRole } from '../lib/deviceRegistry';
-import { ROLE_HANDOVER_WINDOW_MINUTES } from '../lib/deviceRole';
+import { ROLE_HANDOVER_WINDOW_MINUTES, readServingStatus, readBranchServerFingerprint, claimBranchNodeSecret } from '../lib/deviceRole';
 import { supabase }    from '../lib/supabase';
 import { REQUIRED_DESKTOP_SCHEMA } from '../lib/desktopSchema';
 
@@ -125,7 +125,7 @@ router.get('/fleet', requirePermission('devices.view'), async (req, res) => {   
       last_seen_at, last_sync_at,
       terminal_code, device_role, branch_id, mac_address, retired_at, retired_by,
       disabled_at, away_state, away_since, away_last_at, away_seen,
-      role_conflict_at, role_conflict_with, device_secret_hash,
+      role_conflict_at, role_conflict_with, role_confirmed_at, role_change_allowed_until, device_secret_hash,
       users!user_devices_user_id_fkey ( name )
     `)
     .eq('business_id', req.businessId)
@@ -209,6 +209,11 @@ router.get('/fleet', requirePermission('devices.view'), async (req, res) => {   
     // the server console.
     servingConflict: !!d.role_conflict_at,
     conflictAt:      d.role_conflict_at ?? null,
+    // SCOPE-SERVER-HANDOVER Slice D: which serving device the cloud CONFIRMS as this branch's server
+    // (roleConfirmedAt set), and whether a handover window the owner opened is still running — so the
+    // Fleet page can mark the server, offer "Hand over", and show the open window and its expiry.
+    roleConfirmedAt: d.role_confirmed_at ?? null,
+    handoverUntil:   d.role_change_allowed_until ?? null,
     // A477: a till with no device secret cannot sign itself back in if its session is ever refused (it is handed one on
     // its next renewal). Only whether it has one — never the hash.
     noDeviceSecret:  !!d.device_id && !d.device_secret_hash,
@@ -501,6 +506,70 @@ router.post('/:id/authorise-handover', requirePermission('devices.retire'), asyn
       `The replacement machine must sync within ${ROLE_HANDOVER_WINDOW_MINUTES} minutes to take over as ` +
       `this branch's server. After that the window closes and the current machine keeps the role.`,
   });
+});
+
+// ── GET /api/devices/serving-status ───────────────────────────────────────────
+// SCOPE-SERVER-HANDOVER Slice A, gate 3. A desktop branch server polls this to learn whether the
+// cloud still names IT as this branch's server. When a DIFFERENT device now holds the role (a peer
+// was promoted while this one was gone) and no handover window is open, the caller stands itself
+// down — stops serving, drops its beacon, becomes a plain till (apps/desktop/src/main/
+// nodeSelfDemote.ts) — instead of fighting the new server (split-brain). It composes with the A22
+// promote-time guard: that stops a SECOND promotion while the old box answers on the LAN; this is
+// how the old box itself yields once it can reach the cloud again.
+//
+// Self-scoped and READ-ONLY: the branch and role are read from the caller's OWN device row (by its
+// X-Device-Id, as the sync path confirms serving roles), never from the request, and it reveals
+// only this branch's confirmed-server device id plus whether a handover is in flight. No
+// `requirePermission` — a branch server authenticates with its signed-in session, not an owner
+// grant. Fails closed to "nothing known", so a blip never demotes a lone server.
+router.get('/serving-status', async (req, res) => {
+  const deviceId = String(req.header('X-Device-Id') ?? '').split(',')[0].trim().slice(0, 64);
+  const status = deviceId
+    ? await readServingStatus(req.businessId as string, deviceId)
+    : { branchId: null, confirmedServerDeviceId: null, handoverWindowOpen: false };
+  res.json(status);
+});
+
+// ── GET /api/devices/branch-server-fingerprint ────────────────────────────────
+// SCOPE-SERVER-HANDOVER Slice B. The branch's cloud-attested server-certificate fingerprint. A peer
+// whose branch server starts presenting a NEW certificate (a promoted machine after a failover)
+// reads this and re-pins by itself ONLY if that server's actual certificate hashes to this value
+// (apps/desktop/src/main/nodeFollow.ts) — cloud-attested TOFU in place of a hand re-pin. With the
+// cloud unreachable the peer gets nothing and keeps today's behaviour (refuse the new certificate),
+// so this can never make it trust a wrong one.
+//
+// Self-scoped and READ-ONLY: the branch is read from the caller's OWN device row (by X-Device-Id),
+// never the request; the fingerprint is public (the certificate is served to anyone on /node/tls).
+// A peer calls this DIRECTLY over HTTPS (not through the branch-server gateway) — see
+// syncEngine.fetchBranchServerFingerprint — because it needs the answer exactly when its own server
+// is unreachable; HTTPS to the cloud's own domain makes a LAN man-in-the-middle unable to forge it.
+router.get('/branch-server-fingerprint', async (req, res) => {
+  const deviceId = String(req.header('X-Device-Id') ?? '').split(',')[0].trim().slice(0, 64);
+  const fp = deviceId
+    ? await readBranchServerFingerprint(req.businessId as string, deviceId)
+    : { fingerprint: null, generation: 0 };
+  res.json(fp);
+});
+
+// ── POST /api/devices/branch-node-secret ───────────────────────────────────────
+// SCOPE-SERVER-HANDOVER Slice C. The branch's shared LAN access code (X-Node-Secret) as a
+// cloud-held, establish-ONCE branch fact. A server calls this at start (syncEngine.
+// reconcileBranchNodeSecret) with its own local code:
+//   - the branch already holds a code → it is returned, and the caller ADOPTS it, so a promoted or
+//     brand-new replacement server uses the branch's existing code and the tills need no re-key.
+//   - the branch holds none and the caller is a serving device → the presented code is established
+//     (first-writer-wins) and returned.
+// Self-scoped: the branch and the caller's role are read from the caller's OWN device row (by
+// X-Device-Id), never the request. Establish-only — it never rotates a code already set (that would
+// strand every peer mid-trade). Fails closed to {secret:null}: the server keeps its own code, which
+// is exactly today's behaviour, so this can never lock a branch out worse than today.
+router.post('/branch-node-secret', async (req, res) => {
+  const deviceId = String(req.header('X-Device-Id') ?? '').split(',')[0].trim().slice(0, 64);
+  const presented = typeof req.body?.secret === 'string' ? req.body.secret : null;
+  const out = deviceId
+    ? await claimBranchNodeSecret(req.businessId as string, deviceId, presented)
+    : { secret: null };
+  res.json(out);
 });
 
 export default router;

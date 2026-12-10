@@ -12,7 +12,7 @@ import type { NodeSyncHealth, NodeChannelHealth } from '../lib/posApi';
 
 const LABEL: Record<NodeChannelHealth['channel'], string> = {
   health: 'Reachable', sync: 'Send records', since: 'Receive records', poll: 'Instructions', roster: 'Staff list',
-  reference: 'Menu & prices', gateway: 'Cloud via server', tls: 'Encryption',
+  reference: 'Menu & prices', tabs: 'Open tables', gateway: 'Cloud via server', tls: 'Encryption',
 };
 
 /** "12 s ago", "4 min ago", "3 h ago", or "never". */

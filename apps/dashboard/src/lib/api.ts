@@ -123,6 +123,25 @@ export function signalSessionExpired() {
 /** The cloud's renewal answer — the new pair, and (A490) the person's current permission map. */
 export interface RefreshAnswer { accessToken: string; refreshToken?: string; permissions?: Record<string, boolean>; [k: string]: unknown }
 
+/**
+ * A renewal that yielded no new token. `definitive` tells the two apart — the whole point of this class:
+ *  • definitive  — the cloud refused the refresh token itself (HTTP 401: TOKEN_*, SIGN_IN_AGAIN, DEVICE_*,
+ *                  PERMISSIONS_CHANGED). The session is genuinely over — sign out.
+ *  • transient   — no connection, or the cloud having a moment (503 DB_UNAVAILABLE, any 5xx). The refresh token is
+ *                  untouched; the session must be KEPT and the next attempt retries.
+ * Before this split both call sites (request() here, POSAuthContext.posRequest) treated EVERY failure as the end of
+ * the session, so one flaky-network blip during a 15-minute access-token renewal dropped every user to the PIN pad
+ * "after a while". The native till (shop/tillSession.renew) already keeps its session on any non-401 — this mirrors it.
+ */
+export class RefreshFailed extends Error {
+  readonly definitive: boolean;
+  constructor(message: string, definitive: boolean) {
+    super(message);
+    this.name = 'RefreshFailed';
+    this.definitive = definitive;
+  }
+}
+
 /** In flight, by the refresh token presented — one renewal per token at a time. */
 const refreshInFlight = new Map<string, Promise<RefreshAnswer>>();
 /** This page's renewals: a refresh token → the one it was renewed into. */
@@ -147,13 +166,23 @@ export function refreshSession(fromToken?: string | null): Promise<RefreshAnswer
   if (running) return running;
 
   const p = (async () => {
-    const res = await fetch(`${BASE_URL}/api/auth/refresh`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ refreshToken }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${BASE_URL}/api/auth/refresh`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ refreshToken }),
+      });
+    } catch {
+      // No connection at all (mobile-data drop, wifi handoff, the Android webview resuming before the radio is back).
+      // Transient — the refresh token is untouched. Keep the session; the caller retries on the next attempt.
+      throw new RefreshFailed('Could not reach the cloud to renew the sign-in', false);
+    }
 
-    if (!res.ok) throw new Error('Refresh failed');
+    // Only a 401 means the refresh token itself is finished (TOKEN_*, SIGN_IN_AGAIN, DEVICE_*, PERMISSIONS_CHANGED) —
+    // that is the sole case that ends the session. 503 DB_UNAVAILABLE / any 5xx is the cloud having a moment, NOT the
+    // token: keep the session and let the next attempt retry. (Mirrors tillSession.renew, which escalates only on 401.)
+    if (!res.ok) throw new RefreshFailed('Refresh failed', res.status === 401);
 
     const data = await res.json() as RefreshAnswer;
     if (data.refreshToken) renewedInto.set(refreshToken, data.refreshToken);
@@ -240,7 +269,16 @@ async function request<T>(
       try {
         await refreshAccessToken();
         return request<T>(method, path, body, true);
-      } catch {
+      } catch (e) {
+        // A transient renewal failure (no connection, 503) is NOT the end of the session — the refresh token is still
+        // good. Surface a retryable error and keep the session; the next request renews once the cloud is reachable.
+        // Only a definitive refusal (the token is genuinely dead — a 401) signs the user out to the login/PIN screen.
+        if (e instanceof RefreshFailed && !e.definitive) {
+          const err = new Error('Could not reach the cloud — please try again') as Error & { code?: string; status?: number };
+          err.code   = 'REFRESH_UNAVAILABLE';
+          err.status = 503;
+          throw err;
+        }
         signalSessionExpired();
         return new Promise(() => {}); // halt — sign-out is in flight
       }
@@ -321,7 +359,11 @@ export async function downloadFile(path: string, filename: string, isRetry = fal
       try {
         await refreshAccessToken();
         return downloadFile(path, filename, true);
-      } catch {
+      } catch (e) {
+        // Keep the session on a transient renewal failure (no connection, 503) — only a definitive 401 signs out.
+        if (e instanceof RefreshFailed && !e.definitive) {
+          throw new Error('Could not reach the cloud — please try again');
+        }
         signalSessionExpired();
         return new Promise(() => {}); // halt — sign-out is in flight
       }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import Sheet from '../../components/Sheet';
 import { useBranch } from '../../context/BranchContext';
 import { useBusiness } from '../../context/BusinessContext';   // A573
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
@@ -249,10 +250,10 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
             return (
               <div key={s.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-800/50 border border-gray-700 rounded-xl px-4 py-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center text-white font-semibold text-sm">
+                  <div className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
                     {s.name.charAt(0).toUpperCase()}
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-white text-sm font-medium">{s.name}</span>
                       {s.roles && (
@@ -289,7 +290,7 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
                         </span>
                       )}
                     </div>
-                    <p className="text-gray-500 text-xs mt-0.5">
+                    <p className="text-gray-500 text-xs mt-0.5 truncate">
                       {s.email ?? s.phone ?? 'PIN only'} · {branchNames.length ? branchNames.join(', ') : 'All branches'}
                     </p>
                   </div>
@@ -633,8 +634,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-2xl p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+    <Sheet onClose={onClose} maxWidth="2xl" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-700 p-6 space-y-5">
         <h2 className="text-white font-semibold text-lg">{editing ? 'Edit Staff Member' : 'Add Staff Member'}</h2>
 
         {/* A608: no choice between a PIN sign-in and an e-mail invite any more — the role decides what the card asks (lib/staffSignIn.ts). */}
@@ -904,7 +904,6 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
             {loading ? 'Saving…' : editing ? 'Save Changes' : isPartner ? 'Add Partner' : sendsInvite ? 'Add and send invite' : 'Add Staff'}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

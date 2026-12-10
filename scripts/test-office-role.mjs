@@ -64,8 +64,13 @@ console.log('\n2. An office machine serves the branch');
   ok('boot starts the server via isNodeRole', /if \(isNodeRole\(cfg\?\.device_role\)\) startNodeServer\(\)/.test(IX));
   ok('instruction poll excludes ALL serving roles (no self-poll)',
      /pendingAcks\]\) \{[\s\S]{0,120}/.test(IX) ? /isNodeRole\(cfg\.device_role\)\) return;[\s\S]{0,900}pollNodeInstructions/.test(IX) : false);
+  // The distribution pull guard was refactored into isPeerNow() — a serving role (isNodeRole = node OR office, pinned
+  // above) is excluded by !isNodeRole, and BOTH drivers gate on it: the LAN doorbell (isPeer: isPeerNow) and the 30 s
+  // fallback timer (if (!isPeerNow()) return; before pullDistributionOnce).
   ok('distribution pull excludes ALL serving roles',
-     /isNodeRole\(cfg\.device_role\)\) return;[\s\S]{0,600}pullNodeDistribution/.test(IX));
+     /isPeerNow\s*=\s*\(\)[^=]*=>[\s\S]{0,160}!isNodeRole\(cfg\.device_role\)/.test(IX) &&
+     /if \(!isPeerNow\(\)\) return;[\s\S]{0,400}pullDistributionOnce/.test(IX) &&
+     /isPeer:\s*isPeerNow\b/.test(IX));
   // A600: every PC backs itself up now (a POS on its own too) — so a serving role certainly does: no role gate at all.
   ok('snapshots run on any serving role (A600: on every role)',
      // A600 follow-up: the function's own body only (standalonePos below it reads isNodeRole, for the shift-close copy).

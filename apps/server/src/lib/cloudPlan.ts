@@ -766,6 +766,35 @@ export async function lapsedBusinessIds(now: number = Date.now(), candidates?: r
   return out;
 }
 
+/**
+ * A627 (owner, 2026-12-10: "if the web licence is not there I should not get notifications that the business has stopped
+ * syncing"): the businesses the watchdog must NOT raise a sync-health alert for because they are not paying for the cloud
+ * at all — desktop-only (not_on_plan: no plan, no date, no trial, web access not on) and NOT exempt. The `cloud_backup`
+ * flag keeps a chosen one watched (the owner's escape hatch). UNLIKE the A601 clause inside lapsedBusinessIds this does
+ * NOT wait for DESKTOP_ONLY_CUTOFF_AT — a desktop-only client never owed the cloud a sync, cut-off or not. Kept SEPARATE
+ * from lapsedBusinessIds so the billing ladder, the backup cut and their tests are untouched (the watchdog unions them).
+ *
+ * Caution mirrors lapsed: a failed/empty governed read leaves NOBODY out (never silence a real paying client on a read
+ * error). `candidates` are the businesses the watchdog is about to check.
+ */
+export async function desktopOnlyUnwatchedIds(now: number = Date.now(), candidates: readonly string[] = []): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!candidates.length) return out;
+  try {
+    const facts = await governedFacts(now);
+    if (facts.size === 0) return out;                       // a failed/empty read: take nobody as desktop-only
+    const exempt = await backupExemptIds(now);              // cloud_backup on → keep watching it
+    for (const id of new Set(candidates)) {
+      if (!id || exempt.has(id)) continue;
+      const f = facts.get(id);
+      if (!f) { out.add(id); continue; }                    // not governed at all = pure desktop-only
+      if (f.suspended) continue;                            // a hard off-switch — not this rule
+      if (cloudStanding(f, now).desktopOnly.is) out.add(id);
+    }
+  } catch (e) { console.warn('[cloud-plan] desktop-only (sync-unwatched) not read:', (e as Error)?.message ?? e); }
+  return out;
+}
+
 /** A601: the businesses whose cloud_backup flag is on — kept like governedFacts (30 minutes while nothing is written). */
 let exemptKept: { at: number; gen: string; fg: number; ids: Set<string> } | null = null;
 async function backupExemptIds(now: number): Promise<Set<string>> {

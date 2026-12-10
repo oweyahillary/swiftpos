@@ -48,11 +48,18 @@ public class MainActivity extends BridgeActivity {
         final View content = findViewById(android.R.id.content);
         content.setBackgroundColor(0xFF050D12);   // the app background (styles.css --bg), shown behind the status/nav bars
         ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            // System bars + the camera cutout only. The keyboard is handled by the WebView (adjustResize + interactive-widget),
-            // never here. We do NOT consume the insets, so the IME inset still reaches the WebView for its own resize.
+            final int barTypes = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+            Insets bars = insets.getInsets(barTypes);
+            // Inset the WebView below the status bar and above the nav bar / camera cutout — ONE place, every screen.
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
+            // CONSUME the system-bar + cutout insets (zero them in what we hand to the WebView). We have ALREADY applied
+            // them as padding above, so the WebView must NOT also see them as CSS env(safe-area-inset-*) and inset a SECOND
+            // time — that double margin is what left a big empty band above the owner-phone app bar, below its tab bar, and
+            // under every bottom sheet (owner, 2026-12-08). The IME (keyboard) inset is copied through untouched, so the
+            // WebView still resizes its own layout when the keyboard opens (adjustResize + interactive-widget).
+            return new WindowInsetsCompat.Builder(insets)
+                .setInsets(barTypes, Insets.NONE)
+                .build();
         });
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), content);
         controller.setAppearanceLightStatusBars(false);        // light icons, for our dark status strip

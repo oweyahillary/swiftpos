@@ -5,6 +5,7 @@ import { TOKEN_KEYS } from '../lib/api';
 import { helpTopicsFor, HOW_TO, WHO_TO_CALL_TITLE, whoToCallSteps } from '@zaptill/core/helpTopics';
 import { isFoodService } from '@zaptill/core/businessTerms';
 import { supportContact, displayPhone, whatsappNumber, type SupportContact } from '@zaptill/core/support';
+import { trainingVideosUrl, TRAINING_VIDEOS_TITLE, TRAINING_VIDEOS_BLURB } from '@zaptill/core/trainingVideos';
 
 /**
  * HelpPage — 0.6.35 (A384): "What to do when", on the web (/help). The same owner-approved words as the till's Help
@@ -13,6 +14,10 @@ import { supportContact, displayPhone, whatsappNumber, type SupportContact } fro
  * Open to anyone — a locked-out owner or cashier needs it most. Signed in, it shows the shop's own tech (allocated in the
  * admin portal); otherwise, or when the shop has none, SwiftPOS support's numbers (shared/support.ts). A plain fetch, not
  * `api`: a missing or expired session here must never bounce to the sign-in page.
+ *
+ * "Training videos" opens the web series of the public video library for the business's type (packages/core
+ * trainingVideos.ts; signed out: the library home) in a new tab. The web POS opens this page from its own Help, and the
+ * Android app opens the library in the phone's browser (Capacitor sends a link off the app's own address outside).
  */
 export default function HelpPage() {
   const [contact, setContact] = useState<SupportContact>(() => supportContact(null));
@@ -80,6 +85,19 @@ export default function HelpPage() {
             </a>
           )}
         </div>
+
+        {/* The video library, for this business's type: the same tasks shown on screen, step by step. */}
+        <a href={trainingVideosUrl('web', businessType)} target="_blank" rel="noopener noreferrer" data-testid="help-training-videos"
+          className="flex items-center gap-4 rounded-xl border border-swift/50 bg-swift/10 px-5 py-4 hover:bg-swift/15">
+          <span aria-hidden className="flex-shrink-0 w-11 h-11 rounded-full bg-swift-strong text-white flex items-center justify-center">
+            <svg viewBox="0 0 24 24" className="w-5 h-5 ml-0.5" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-semibold text-white">{TRAINING_VIDEOS_TITLE}</span>
+            <span className="block text-sm text-gray-300 mt-0.5">{TRAINING_VIDEOS_BLURB}</span>
+          </span>
+          <span className="flex-shrink-0 text-sm font-medium text-swift-text">Watch ↗</span>
+        </a>
 
         {/* A422: step by step — the everyday tasks, then "What to do when" below. */}
         {zoom && (

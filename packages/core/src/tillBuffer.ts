@@ -157,12 +157,15 @@ export function nextBatch(rows: readonly BufferRow[], max: number = BATCH_MAX): 
 }
 
 /** The server's word on one replayed row. `ok` means accepted (idempotent upsert); `conflict` carries a contested
- *  linkage to ask a person about; `retry` means try again later (transport/5xx); `failed` means a permanent refusal. */
+ *  linkage to ask a person about; `retry` means try again later (transport/5xx); `failed` means a permanent refusal;
+ *  `renumber` means an order was refused for a cross-client order-number collision (server 409 ORDER_NUMBER_CONFLICT) and
+ *  must be resent under a FRESH order_number — the replay layer (which can mint one) handles it via renumberOrderRow; it
+ *  never reaches applyAcks (which has no minter), so applyAcks treats it as a no-op. */
 export interface Ack {
   orderUuid: string;
   /** The row id, when the server echoes it; else matched by orderUuid + kind. */
   id?: string;
-  result: 'ok' | 'conflict' | 'retry' | 'failed';
+  result: 'ok' | 'conflict' | 'retry' | 'failed' | 'renumber';
   at?: string | null;        // server time of acknowledgement (the retention clock)
   conflict?: Conflict | null;
 }
@@ -189,10 +192,76 @@ export function applyAcks(rows: readonly BufferRow[], acks: readonly Ack[], now:
       }
       case 'failed':
         return { ...r, state: 'failed' as SyncState, tries: Math.max(r.tries + 1, MAX_TRIES) };
+      // 'renumber' is handled by the replay layer (it mints the new number); here it is a no-op, so a row that somehow
+      // carries one is left untouched and simply retried on the next pass rather than being lost or wrongly marked.
       default:
         return r;
     }
   });
+}
+
+// ── batch atomicity: a dependent must not be parked while its order is still in flight (§4.7) ─────────────────────────
+
+/** The writes that act on an order already made — a void, refund, payment or a non-financial order op. Their orderUuid is
+ *  the PARENT order's uuid, so the server can only apply them once that order exists (routes/orders.ts resolves the id by
+ *  idempotency_key; until the order is there it answers 404 "Order not found"). An expense / wastage / shift event stands
+ *  alone (its orderUuid is its OWN id) and is never held. */
+export function dependsOnOrder(kind: BufferKind): boolean {
+  return kind === 'void' || kind === 'refund' || kind === 'payment' || kind === 'order_op';
+}
+
+/**
+ * §4.7: "the server accepts [a void] in the SAME batch as its order." A dependent write can only succeed once its order
+ * has reached the server. If the order did NOT this pass (a transport blip retried it, or it is still queued ahead), a
+ * 'failed' ack for the dependent is almost always "order not found YET" — a timing artefact, not a permanent refusal — so
+ * parking it 'failed' would strand a real void/refund/payment forever. This coerces such a dependent's ack to 'retry' so
+ * it rides the next batch, right after its order. Pure: returns a NEW acks array (unchanged acks pass through).
+ *
+ * A dependent is held ONLY while its order is still live — present in the buffer, not yet 'synced', not already parked at
+ * MAX_TRIES, and not confirmed (ok/conflict) in THIS pass. If the order is confirmed, the dependent's 'failed' is a real
+ * refusal and is left to park. If the order is absent or permanently parked, the dependent can never apply either, so it
+ * is also left (both surface to a manager). The MAX_TRIES ceiling still bounds a held dependent, so it cannot retry forever.
+ *
+ * Acks are matched to rows by id (the replay stamps ack.id = row.id); the order row shares the dependent's orderUuid but
+ * is told apart by kind === 'order'.
+ */
+export function holdDependentsForOrder(rows: readonly BufferRow[], acks: readonly Ack[]): Ack[] {
+  const byId = new Map<string, BufferRow>();
+  const orderByUuid = new Map<string, BufferRow>();
+  for (const r of rows) {
+    byId.set(r.id, r);
+    if (r.kind === 'order') orderByUuid.set(r.orderUuid, r);
+  }
+  // Which orders the server confirmed in THIS pass (an ok/conflict ack whose row is the order row).
+  const confirmedNow = new Set<string>();
+  for (const a of acks) {
+    if (a.result !== 'ok' && a.result !== 'conflict') continue;
+    const r = a.id ? byId.get(a.id) : undefined;
+    if (r && r.kind === 'order') confirmedNow.add(r.orderUuid);
+  }
+  return acks.map((a) => {
+    if (a.result !== 'failed') return a;
+    const r = a.id ? byId.get(a.id) : undefined;
+    if (!r || !dependsOnOrder(r.kind)) return a;
+    if (confirmedNow.has(r.orderUuid)) return a;             // order went in this pass → a real refusal
+    const order = orderByUuid.get(r.orderUuid);
+    if (!order) return a;                                     // no order to wait for (e.g. made online earlier)
+    if (order.state === 'synced') return a;                  // order already in → a real refusal
+    if (order.state === 'failed' && order.tries >= MAX_TRIES) return a;  // order will never land → let the dependent fail too
+    return { ...a, result: 'retry' as const };               // order still in flight → hold the dependent with it
+  });
+}
+
+// ── re-numbering a collided order (Crack 2 / server 409 ORDER_NUMBER_CONFLICT) ───────────────────────────────────────
+
+/** Resolve a cross-client order-number collision by RE-NUMBERING and resending. The order's idempotency_key (its own
+ *  uuid) is UNCHANGED — the server still dedupes the sale — only the display order_number changes to clear the
+ *  (business_id, branch_id, order_number) unique index. Pure: returns a NEW row reset to 'pending' (so the next batch
+ *  resends it) with tries+1, so the MAX_TRIES ceiling still bounds a pathological run of collisions. */
+export function renumberOrderRow(row: BufferRow, newNumber: string): BufferRow {
+  const body = (row.req.body && typeof row.req.body === 'object') ? { ...(row.req.body as Record<string, unknown>) } : {};
+  body.order_number = newNumber;
+  return { ...row, req: { ...row.req, body }, state: 'pending' as SyncState, tries: row.tries + 1, syncedAt: null };
 }
 
 // ── conflicts (§4.7) ─────────────────────────────────────────────────────────────────────────────────────────────────

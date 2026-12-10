@@ -80,7 +80,8 @@ import { startBeacon, stopBeacon } from './serverBeacon';   // A427
 import { createJoinRequest, readJoin, JOIN_PROOF_HEADER } from './serverJoin';   // A427, A503
 import { NODE_PROTOCOL, NODE_CAPABILITIES, MIN_TILL_PROTOCOL } from './nodeHealth';   // A501
 import { noteGatewayCall, noteTillSync } from './activityTracker';   // A508
-import { liveMode, liveActive, serveLiveLog } from './liveSync';   // A531
+import { liveMode, liveActive, serveLiveLog, liveLogSeq } from './liveSync';   // A531; backlog #2 liveLogSeq
+import { waitForChange, bumpSales, bumpTabs } from './nodeDoorbell';   // backlog #2: the LAN doorbell; #5: the tabs leg
 import { answerDrawers } from './branchDrawers';   // A535
 import { answerCreditCustomers } from './creditSale';   // A552
 
@@ -592,6 +593,10 @@ export function startNodeServer(): void {
           const now = results[table].rejected.length;
           if (now < before) { logLine('node', `A501: ${before - now} ${table} row(s) from ${peerDeviceId.slice(0, 8)} taken after the event sweep (they came ahead of the event they needed)`); applyPendingEvents(); }
         }
+        // A peer till just pushed sales that landed here. Wake any desktop peer
+        // waiting on the sales doorbell so it pulls the distribution now instead
+        // of at the next 30s tick. Rows that were only duplicates do not count.
+        if (Object.values(results).some((r: any) => (r?.applied ?? 0) > 0)) bumpSales();
         return json(res, 200, { ok: true, results });
       }
 
@@ -703,6 +708,7 @@ export function startNodeServer(): void {
             delivery_person: body.delivery_person != null ? String(body.delivery_person) : null,
             cart: body.cart ?? [], opened_by: String(body.opened_by ?? ''),   // the staff display name, for the floor
           });
+          bumpTabs();   // backlog #5: a tab opened/changed — wake peers to re-mirror the branch's open tabs
           return json(res, 200, { tab });
         }
         // Per-tab actions: /node/tabs/:id (edit) · /:id/claim · /:id/force-claim · /:id/release · /:id/delete
@@ -765,10 +771,12 @@ export function startNodeServer(): void {
             const r = deleteTab(getLocalDb(), id, who, reason);
             if (!r.ok) return json(res, r.code, { ok: false, code: r.code, lockedBy: r.lockedBy });
             if (r.audit) logLine('node', `/node/tabs: ${who} CLEARED tab ${id} (opened by ${r.audit.opened_by}, last changed by ${r.audit.last_changed_by ?? '—'})`);
+            bumpTabs();   // backlog #5: the tab is gone (charged or cleared) — peers drop it from their mirror
             return json(res, 200, { ok: true, audit: r.audit });
           }
           if (!action) {   // POST /node/tabs/:id → save edits (renews the lease; holder only)
             const r = updateTab(getLocalDb(), id, who, body?.cart ?? [], body?.label != null ? String(body.label) : undefined);
+            if (r.ok) bumpTabs();   // backlog #5: the tab's cart/label changed — wake peers to re-mirror
             return json(res, r.ok ? 200 : r.code, r.ok ? { ok: true, tab: r.tab } : { ok: false, code: r.code, lockedBy: r.lockedBy });
           }
           return json(res, 404, { error: `unknown tab action '${action}'` });
@@ -855,6 +863,22 @@ export function startNodeServer(): void {
         const since = raw === null || raw === '' ? null : Number(raw);
         // A535: the asking till (proven) — a ZapTill log request for it rides this answer.
         return json(res, 200, serveLiveLog(since, getDeviceConfig()?.branch_id ?? null, changeVersion(getLocalDb()), me.device));
+      }
+      // backlog #2 — the LAN doorbell: a peer holds this ONE long-poll instead of the 20 s /node/live and 30 s /node/since
+      // timers. It returns the instant a config change (live_log) or a sale from another till lands, else it is held until
+      // the keepalive and returns the cursors unchanged. The peer then pulls ONLY the leg that moved and re-opens. Held
+      // requests are freed when the peer hangs up (req 'close'), so none leaks. Owner, 2026-12-10: "very few server calls
+      // unless it's important, not every 10 sec" — an idle peer is one held request per ~50 s, fewer than the old pair.
+      if (req.method === 'GET' && url === '/node/doorbell') {
+        if (!requireProven(req, res, '/node/doorbell')) return;
+        const q = new URL(req.url ?? '', 'http://node').searchParams;
+        const sinceLive = Number(q.get('live')) || 0;
+        const sinceSales = Number(q.get('sales')) || 0;
+        const sinceTabs = Number(q.get('tabs')) || 0;
+        const { promise, cancel } = waitForChange(sinceLive, sinceSales, sinceTabs, liveLogSeq);
+        req.on('close', cancel);   // the peer timed the request out or hung up — free the slot and its timer now
+        const cursors = await promise;
+        return json(res, 200, cursors);
       }
       // A535: a till's drawer checks — the web's sales on its drawer, whether the web closed or a manager confirmed it, and
       // what its 90 s beat needs — answered from this server's ONE branch-level poll of the cloud (branchDrawers.ts), never

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZapTill — Social media handover</title>
+<style>
+  body{font-family:'Segoe UI',Calibri,Arial,sans-serif;max-width:860px;margin:36px auto;padding:0 28px;color:#13232a;line-height:1.55;}
+  h1{font-size:28px;margin:0 0 4px;color:#0f766e;}
+  h2{font-size:19px;margin:30px 0 8px;border-bottom:2px solid #d7ece8;padding-bottom:5px;color:#0b5a53;}
+  .meta{color:#5a6f6c;font-size:13px;margin-bottom:8px;}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px;}
+  th,td{border:1px solid #cfe0dc;padding:8px 10px;text-align:left;vertical-align:top;}
+  th{background:#eaf6f3;}
+  code{background:#f1f6f5;border:1px solid #dbe9e6;border-radius:4px;padding:1px 5px;font-size:13px;}
+  pre{background:#0b2529;color:#e4efee;border-radius:8px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.5;}
+  .warn{background:#fff6e6;border:1px solid #f0d089;border-radius:8px;padding:12px 14px;}
+  ol li,ul li{margin:4px 0;}
+  .ok{color:#0f766e;font-weight:700;}
+</style>
+</head>
+<body>
+  <h1>ZapTill — Social media handover</h1>
+  <p class="meta">Prepared overnight 27 Nov 2026 · everything is a local file in the repo (<code>docs\marketing\social-ready\</code>) · nothing was posted or committed — it's all here for you to upload.</p>
+
+  <h2>What's ready</h2>
+  <table>
+    <tr><th>Folder</th><th>What</th><th>Where it goes</th><th>Status</th></tr>
+    <tr><td><b>01-profile-picture</b></td><td>The teal "Z" avatar</td><td>IG + FB profile photo</td><td class="ok">Already set</td></tr>
+    <tr><td><b>02-first-post</b></td><td>"Meet the POS for Kenyan restaurants" + story</td><td>IG/FB feed + story</td><td class="ok">Already posted (restaurant-first)</td></tr>
+    <tr><td><b>03-every-business-banner</b></td><td>"One POS for <b>every</b> Kenyan business" — square + FB cover</td><td>IG feed (square) · FB page cover (wide)</td><td>Ready to post</td></tr>
+    <tr><td><b>04-ig-grid-banner</b></td><td>The same, sliced into a 3-tile IG grid banner</td><td>IG feed — 3 posts in a row</td><td>Ready to post</td></tr>
+  </table>
+  <p>Each folder has its own <code>README.md</code> with the exact files and where to use them.</p>
+
+  <h2>Suggested plan for this morning</h2>
+  <ol>
+    <li><b>Set the FB page cover</b> → <code>03-every-business-banner/zaptill-banner-fb-cover.png</code>.</li>
+    <li><b>Update the IG + FB bio</b> to the broad one (in <code>..\social\launch-kit.md</code> → "Profile bio"): "⚡ The POS for every Kenyan business…". Add a <code>wa.me/&lt;number&gt;</code> WhatsApp link in the website field; make IG a Professional account, category "Software".</li>
+    <li><b>Post the every-business message</b> — pick ONE:
+      <ul>
+        <li><b>Simple (recommended):</b> post <code>03/zaptill-banner-square.png</code> to IG + FB feed and <b>pin it</b>. Zero upkeep.</li>
+        <li><b>Grid banner:</b> post the 3 tiles from folder <code>04</code> in order <code>3-right → 2-mid → 1-left</code> so your IG grid top row becomes one banner. Looks great; only stays aligned if later posts come in 3s.</li>
+      </ul>
+    </li>
+    <li><b>Captions</b> for all of the above are copy-paste ready in <code>..\social\launch-kit.md</code>.</li>
+  </ol>
+
+  <h2>⚠️ IG grid posting order (if you do folder 04)</h2>
+  <div class="warn">
+    Instagram puts your <b>newest</b> post at the <b>top-left</b>, so post the tiles in <b>reverse</b> so the row reads left→middle→right:
+    <ol>
+      <li>Post <code>zaptill-ig-grid-3-right.png</code> <b>FIRST</b></li>
+      <li>then <code>zaptill-ig-grid-2-mid.png</code></li>
+      <li>then <code>zaptill-ig-grid-1-left.png</code> <b>LAST</b></li>
+    </ol>
+    Post all three back-to-back so nothing lands between them.
+  </div>
+
+  <h2>Scope note</h2>
+  <p>The marketing direction was <b>broadened to every business type</b> (not restaurants only). The banners (03, 04) and the new bio reflect that; the first post (02) was the earlier restaurant-first piece. Keep new material broad, keep claims to things true for any business (M-Pesa, offline, one screen, stock, daily close), and <b>no pricing</b> on public posts.</p>
+
+  <h2>To save all of this into git (optional)</h2>
+  <p>Nothing is committed. One command for the whole social set:</p>
+  <pre>cd /c/swiftpos/pos-print &amp;&amp; git add docs/marketing/social-ready docs/marketing/posters/banner.html docs/marketing/posters/grid-banner.html docs/marketing/posters/_render-banner.cjs docs/marketing/posters/_render-grid.cjs docs/marketing/posters/first-post.html docs/marketing/posters/pfp.html docs/marketing/posters/_render-social.cjs docs/marketing/social/launch-kit.md docs/marketing/posters/exports/zaptill-pfp*.png docs/marketing/posters/exports/first-post-*.png docs/marketing/posters/exports/zaptill-banner-*.png docs/marketing/posters/exports/zaptill-ig-grid-*.png &amp;&amp; git commit -m "Marketing: social-ready kit (profile, first post, every-business banner, IG grid) + captions"</pre>
+  <p style="color:#5a6f6c;font-size:13px;">Don't commit <code>docs/marketing/posters/node_modules/</code> — it's the throwaway render install. · <b>To open this in Word:</b> Word → File → Open → this .html file.</p>
+</body>
+</html>

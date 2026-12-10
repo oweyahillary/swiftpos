@@ -107,5 +107,62 @@ eq('stuck counts parked rows', st.stuck, 1);
 eq('last synced is the newest ack', st.lastSynced, 't5');
 ok('offline is reported', st.online === false);
 
+console.log('\n8. Batch atomicity: a dependent is not parked while its order is in flight (Crack 1)');
+_seq = 0;
+const ho = row('order', 'HO', { seq: 1, state: 'pending' });          // id row-HO-order
+const hv = row('void', 'HO', { seq: 2, state: 'pending' });           // id row-HO-void (a void of HO)
+const ackVoidFailed = { orderUuid: 'HO', id: hv.id, result: 'failed' };
+const resultOf = (held, id) => held.find((a) => a.id === id).result;
+
+let held = B.holdDependentsForOrder([ho, hv], [{ orderUuid: 'HO', id: ho.id, result: 'retry' }, ackVoidFailed]);
+eq('a void is held (retry) when its order only retried this pass', resultOf(held, hv.id), 'retry');
+eq('the order ack itself is untouched', resultOf(held, ho.id), 'retry');
+
+held = B.holdDependentsForOrder([ho, hv], [{ orderUuid: 'HO', id: ho.id, result: 'ok', at: 't' }, ackVoidFailed]);
+eq('a void that fails AFTER its order went in this pass is a real refusal', resultOf(held, hv.id), 'failed');
+
+held = B.holdDependentsForOrder([{ ...ho, state: 'synced', syncedAt: 't' }, hv], [ackVoidFailed]);
+eq('a void failing against an already-synced order is a real refusal', resultOf(held, hv.id), 'failed');
+
+held = B.holdDependentsForOrder([{ ...ho, state: 'failed', tries: B.MAX_TRIES }, hv], [ackVoidFailed]);
+eq('a void is not held forever once its order is permanently parked', resultOf(held, hv.id), 'failed');
+
+held = B.holdDependentsForOrder([hv], [ackVoidFailed]);
+eq('a dependent with no buffered order is left as-is (made online earlier)', resultOf(held, hv.id), 'failed');
+
+const hx = row('expense', 'EX', { seq: 3 });
+held = B.holdDependentsForOrder([hx], [{ orderUuid: 'EX', id: hx.id, result: 'failed' }]);
+eq('a standalone expense is never treated as a dependent', resultOf(held, hx.id), 'failed');
+
+held = B.holdDependentsForOrder([ho, hv], [{ orderUuid: 'HO', id: ho.id, result: 'retry' }, { orderUuid: 'HO', id: hv.id, result: 'retry' }]);
+eq('a non-failed dependent ack is passed straight through', resultOf(held, hv.id), 'retry');
+
+eq('dependsOnOrder marks the four order-acting writes only',
+  ['void', 'refund', 'payment', 'order_op', 'order', 'expense', 'wastage', 'shift_event'].map(B.dependsOnOrder),
+  [true, true, true, true, false, false, false, false]);
+
+console.log('\n9. Re-numbering a collided order (Crack 2)');
+_seq = 0;
+const ro = row('order', 'RO', { seq: 1, state: 'syncing', tries: 1,
+  req: { method: 'POST', path: '/api/orders', body: { uuid: 'RO', idempotency_key: 'RO', order_number: 'ORD-A', total: 500 } } });
+const rn = B.renumberOrderRow(ro, 'ORD-B');
+eq('the order_number is rewritten', rn.req.body.order_number, 'ORD-B');
+eq('the idempotency_key is unchanged (the sale is still deduped)', rn.req.body.idempotency_key, 'RO');
+eq('other body fields are kept', rn.req.body.total, 500);
+eq('the row is reset to pending so the next batch resends it', rn.state, 'pending');
+eq('a try is counted (MAX_TRIES still bounds a collision run)', rn.tries, 2);
+ok('renumber does not mutate the input row', ro.req.body.order_number === 'ORD-A');
+ok('renumber does not mutate the input body object',
+  (() => { const b = { order_number: 'X' }; const rr = B.renumberOrderRow({ ...ro, req: { method: 'POST', path: '/x', body: b } }, 'Y'); return b.order_number === 'X' && rr.req.body.order_number === 'Y'; })());
+
+const stray = B.applyAcks([ro], [{ orderUuid: 'RO', id: ro.id, result: 'renumber' }], now);
+eq('applyAcks leaves a stray renumber ack untouched (the replay layer owns it)', [stray[0].state, stray[0].tries], ['syncing', 1]);
+
+console.log('\n10. The shared order-number minter (@zaptill/core/orderNumber)');
+const ON = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/orderNumber.ts')).href);
+const nums = Array.from({ length: 5000 }, () => ON.generateOrderNumber());
+ok('every minted number has the ORD-<ts>-<suffix> shape', nums.every((n) => /^ORD-[0-9A-Z]+-[0-9A-Z]+$/.test(n)));
+eq('5000 numbers minted in one process are all unique (per-process counter)', new Set(nums).size, 5000);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -11,7 +11,8 @@ import { machineLogSections } from '../machineLogs';   // A622
 import { lastStartupLine } from '../lowImpactStart';
 import fs from 'fs';
 import path from 'path';   // A516
-import { getSyncStatus, testConnection } from '../syncEngine';
+import { getSyncStatus, testConnection, reconcileBranchNodeSecret, resetBranchSecretReconcile, fetchServingStatusDirect } from '../syncEngine';   // SCOPE-SERVER-HANDOVER Slices C/D
+import { decidePromotionAllowed } from '../nodePromoteGate';   // SCOPE-SERVER-HANDOVER Slice D, gate 1
 import { liveStatus } from '../liveSync';   // A531
 import { getDeviceConfig, saveDeviceConfig } from '../deviceConfig';
 import { takeSnapshot, setBackupDir, maintenanceStatus } from '../maintenance';
@@ -22,6 +23,7 @@ import { broadcastTechToken, fetchNodeTechToken, probeNode, fetchRosterFromNode 
 import { storeBranchStaff } from '../branchStaff';
 import { unpackRosterSnapshot } from '../rosterSnapshot';
 import { startNodeServer } from '../nodeServer';
+import { clearAllLocks } from '../nodeTabs';   // backlog #5: free inherited tab locks on promotion
 import os from 'os';
 import { type IpcShared } from './shared';
 
@@ -118,6 +120,19 @@ export function registerTechHandlers(ctx: IpcShared) {
         };
       }
     }
+    // Gate 1 (SCOPE-SERVER-HANDOVER Slice D): a promotion must be AUTHORISED in the cloud — the owner
+    // decommissions the current server from the dashboard (Fleet → Hand over), opening a handover
+    // window on the branch. Without one, refuse: this stops an unplanned SECOND server (a mistaken
+    // promotion while the branch is online and already served), and composes with the A22 LAN guard
+    // above. Read DIRECT from the cloud (fetchServingStatusDirect), because a promotion usually
+    // happens with the branch server down — a gatewayed read would route through that dead box. On
+    // no cloud answer the gate ALLOWS (today's behaviour: A22 is the only guard, and the Slice A
+    // self-demote stands a returning old box down), so this never blocks an offline replacement.
+    const gate = decidePromotionAllowed({
+      serving: await fetchServingStatusDirect(),
+      myDeviceId: getDeviceConfig()?.device_id ?? null,
+    });
+    if (!gate.ok) return { ok: false, code: gate.code, error: gate.reason };
     // A20 backstop: pull a fresh roster from the CURRENT node before we stop being
     // a peer, so the promoted node can authenticate cashiers the instant it serves.
     // Best-effort and guarded (unpackRosterSnapshot refuses an empty/pinless pull,
@@ -135,7 +150,16 @@ export function registerTechHandlers(ctx: IpcShared) {
     saveDeviceConfig({ device_role: 'node', node_url: null });
     setTillPin(null);   // A489: a server pins no server
     startNodeServer();
+    // backlog #5: this peer has been mirroring the branch's open tabs (nodeTabsMirror), so node_tabs already holds the
+    // branch's floor orders — promotion does NOT lose them. The holders were tills of the server that just failed, so
+    // free every lock: the tables are claimable at once instead of waiting out each 90 s lease. The tabs are untouched.
+    try { clearAllLocks(getLocalDb()); } catch (e: any) { logTechAction('tabs.clearLocks.failed', { error: String(e?.message ?? e) }); }
     const secret = ensureNodeSecret();
+    // Slice C: converge on the branch's cloud-held LAN code at once, so a promotion that was NOT a
+    // former peer (a brand-new box) adopts the code the tills already hold instead of this fresh one
+    // — before any POS repoints here. A fresh server session, so clear the once-per-session guard.
+    resetBranchSecretReconcile();
+    void reconcileBranchNodeSecret();
     return { ok: true, role: 'node', secret,
              note: 'Now repoint each remaining POS at this machine (Tech → branch server address).' };
   });

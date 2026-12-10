@@ -26,7 +26,8 @@ import {
 const STARTED_AT = new Date().toISOString();
 
 // A589: 'backup' (.github/workflows/nightly-backup.yml) and 'uptime' (.github/workflows/uptime-check.yml) — migration 174.
-export const OPS_KINDS = ['boot', 'deploy_check', 'vuln_scan', 'backup', 'uptime'] as const;
+// Observability Slice B: 'canary' (.github/workflows/canary.yml) — a failed/recovered checkout canary.
+export const OPS_KINDS = ['boot', 'deploy_check', 'vuln_scan', 'backup', 'uptime', 'canary'] as const;
 export const OPS_STATUSES = ['ok', 'warn', 'fail'] as const;
 export const MIN_TOKEN_LENGTH = 32;
 export const MAX_DETAILS_BYTES = 64 * 1024;

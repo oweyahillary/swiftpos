@@ -17,6 +17,7 @@ import type { Product } from '../../types';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money, pct } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
+import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the drawer
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ interface Props {
 }
 
 export default function RecipeDrawer({ product, onClose }: Props) {
+  useBackDismiss(onClose, true);   // Android hardware back closes the drawer (mounted only while open). Inert on web/desktop.
   const currency = useBusiness().business?.currency ?? 'KES';   // A471: the business currency, not a hard-coded KES
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);

@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '../context/PermissionsContext';
 import { useBusiness } from '../context/BusinessContext';
 import { visibleDestinations, rankDestinations } from '../lib/commandDestinations';
+import { useBackDismiss } from '../hooks/useBackDismiss';
 
 export default function CommandPalette() {
   const navigate = useNavigate();
@@ -32,6 +33,10 @@ export default function CommandPalette() {
 
   const close = useCallback(() => { setOpen(false); setQuery(''); setSel(0); }, []);
   const go = useCallback((to: string) => { close(); navigate(to); }, [close, navigate]);
+
+  // Android hardware back closes the palette (LIFO stack, apps/dashboard hooks/useBackDismiss) instead of
+  // stepping back a screen. Inert on web/desktop — nothing dispatches `zaptill:back` there, so Esc still rules.
+  useBackDismiss(close, open);
 
   // Open on Cmd/Ctrl-K anywhere, and on the sidebar Search button's event. Esc closes.
   useEffect(() => {

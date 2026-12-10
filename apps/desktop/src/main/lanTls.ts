@@ -103,6 +103,19 @@ export function securityCode(pem: string | null | undefined): string | null {
   return `${h.slice(0, 4)}-${h.slice(4, 8)}-${h.slice(8, 12)}`;
 }
 
+/**
+ * SCOPE-SERVER-HANDOVER Slice B: the certificate's FULL SHA-256, as 64 lowercase hex — the
+ * cloud-attested branch-server fingerprint. The 48-bit `securityCode` above is a human-comparison
+ * code, far too short to be a trust anchor; this is the whole hash, so the cloud attesting it and a
+ * peer re-pinning against it is as strong as a byte-for-byte certificate match.
+ */
+export function certFingerprint(pem: string | null | undefined): string | null {
+  const der = certDer(pem);
+  return der ? crypto.createHash('sha256').update(der).digest('hex') : null;
+}
+/** This branch server's OWN certificate fingerprint, to report to the cloud (null before it has one). */
+export function serverCertFingerprint(): string | null { return certFingerprint(readState('node_tls_cert')); }
+
 const samePem = (a: string | null | undefined, b: string | null | undefined): boolean => {
   const x = certDer(a), y = certDer(b);
   return !!x && !!y && x.length === y.length && crypto.timingSafeEqual(x, y);

@@ -74,6 +74,7 @@ import tillsDaysRoutes     from './tills-days';      // A523: the owner's Tills 
 import tillsDaysAdminRoutes from './tillsDaysAdmin'; // A523: the same page in the admin portal
 import opsRoutes           from './ops';            // A525: the GitHub workflows post the deploy check and the scan
 import opsAdminRoutes      from './opsAdmin';       // A525: the admin portal's System page reads them
+import metricsAdminRoutes  from './metricsAdmin';   // Observability Slice A: the System page's metrics charts
 import adminInstallerRoutes from './adminInstaller';   // A570: Download ZapTill, through the cloud
 import adminAndroidRoutes from './adminAndroid';   // Android Stage 0: approve and download the Android app
 import appUpdateRoutes from './appUpdate';         // Android Stage 0: the app's update feed, per business and surface
@@ -182,6 +183,7 @@ router.use('/admin/billing-details', billingDetailsAdminRoutes);   // A612
 router.use('/admin/cloud-billing', cloudBillingAdminRoutes);   // A626: before /admin, which takes the rest of /admin/*
 router.use('/admin/tills-days', tillsDaysAdminRoutes);   // A523: before /admin, which takes the rest of /admin/*
 router.use('/admin/ops',      opsAdminRoutes);   // A525: before /admin, which takes the rest of /admin/*
+router.use('/admin/metrics',  metricsAdminRoutes);   // Observability Slice A: before /admin, which takes the rest of /admin/*
 router.use('/admin/desktop',  adminInstallerRoutes);   // A570: before /admin, which takes the rest of /admin/*
 router.use('/admin/android',  adminAndroidRoutes);   // Android Stage 0: before /admin, which takes the rest of /admin/*
 router.use('/admin',          adminRoutes);

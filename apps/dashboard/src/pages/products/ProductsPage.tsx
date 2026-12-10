@@ -5,12 +5,15 @@ import { useBusiness } from '../../context/BusinessContext';
 import { uploadImage } from '../../lib/upload';
 import type { Product, Category } from '../../types';
 import VariantsDrawer from './VariantsDrawer';
+import { isNativeApp } from '../../lib/config';   // Android owner phone → the native Menu (rows + action sheet)
+import ProductsPhone from './ProductsPhone';
 // A469: the menu import (and its ~400 KB spreadsheet reader) loads only when it is opened.
 const MenuUpload = lazy(() => import('./MenuUpload'));
 import BulkImageUpload from './BulkImageUpload';
 import BulkPriceEditor from './BulkPriceEditor';
 import RecipeDrawer from './RecipeDrawer';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
+import Sheet from '../../components/Sheet';   // bottom sheet on the phone, centred card on web/desktop
 import { ProductTableSkeleton } from '../pos/cashier/POSSkeletons';
 import { cleanShowDays, showDaysLabel, DAY_SHORT } from '@zaptill/core/productDays';
 import { DESK, useRowMore, ViewMore, MoreRow } from '../../components/RowMore';   // A464
@@ -377,7 +380,25 @@ export default function ProductsPage() {
   const isPetrol = bizType === 'petrol_station';
 
   return (
-    <div className="p-4 sm:p-6">
+    <div>
+      {/* Android owner phone → the native Menu (rows + action sheet). The edit modal and the Variants / Recipe drawers
+          below stay mounted for BOTH, so every action runs the one implementation. Web and desktop keep the table. */}
+      {isNativeApp() ? (
+        <ProductsPhone
+          products={filtered}
+          categories={categories}
+          currency={currency}
+          search={search} setSearch={setSearch}
+          filterCategory={filterCategory} setFilterCategory={setFilterCategory}
+          productRecipes={productRecipes}
+          isFood={isFood} isPetrol={isPetrol}
+          termProducts={term('products')}
+          onAdd={openNew} onEdit={openEdit} onDelete={handleDelete}
+          onVariants={setDrawerProduct} onRecipe={setRecipeProduct}
+          onToggleStatus={toggleStatus}
+        />
+      ) : (
+      <div className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-white">{term('products')}<span className="text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5 ml-2 align-middle">All branches</span></h1>
@@ -620,6 +641,8 @@ export default function ProductsPage() {
           <Pager paged={paged} noun="products" onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
         </div>
       )}
+      </div>
+      )}
 
       {/* Variants Drawer */}
       {drawerProduct && (
@@ -639,8 +662,7 @@ export default function ProductsPage() {
 
       {/* Product Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4">
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
+        <Sheet onClose={() => setShowModal(false)} maxWidth="md" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
             <h2 className="text-white font-semibold text-lg">{editing ? `Edit ${lower('product')}` : `New ${lower('product')}`}</h2>
 
             {/* Image upload */}
@@ -927,8 +949,7 @@ export default function ProductsPage() {
                 {uploading ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
               </button>
             </div>
-          </div>
-        </div>
+        </Sheet>
       )}
       {flash && (
         <div className="fixed bottom-6 left-4 sm:left-auto right-6 z-50 bg-gray-800 border border-gray-700 text-sm text-white px-4 py-2 rounded-lg shadow-lg">

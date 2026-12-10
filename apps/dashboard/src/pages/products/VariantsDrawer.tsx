@@ -4,6 +4,8 @@ import type { Product, VariantGroup, VariantOption, ModifierGroup } from '../../
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
+import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the drawer
+import Sheet from '../../components/Sheet';   // sub-modals as bottom sheets on the phone
 
 interface Props {
   product: Product;
@@ -278,8 +280,7 @@ function AddGroupModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md space-y-4 max-h-[85vh] overflow-y-auto">
+    <Sheet onClose={onClose} maxWidth="md" z="z-[60]" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
         <h3 className="text-white font-semibold">
           New {mode === 'variant' ? 'variant' : 'modifier'} group
         </h3>
@@ -384,8 +385,7 @@ function AddGroupModal({
             {saving ? 'Saving…' : 'Save group'}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -423,8 +423,7 @@ function EditOptionModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md space-y-4 max-h-[85vh] overflow-y-auto">
+    <Sheet onClose={onClose} maxWidth="md" z="z-[60]" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
         <h3 className="text-white font-semibold">Edit option</h3>
 
         <div className="flex gap-2 items-start">
@@ -461,14 +460,16 @@ function EditOptionModal({
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
 // ── Main drawer ─────────────────────────────────────────────
 
 export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
+  // Android hardware back closes the drawer. A sub-modal (add group / edit option) opened on top closes first — it
+  // registers later on the LIFO stack. Inert on web/desktop.
+  useBackDismiss(onClose, true);
   const [variantGroups, setVariantGroups] = useState<VariantGroup[]>([]);
   const [modifierGroups, setModifierGroups] = useState<ModifierGroup[]>([]);
   const [products, setProducts] = useState<Product[]>([]);

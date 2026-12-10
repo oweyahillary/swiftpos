@@ -380,9 +380,32 @@ try {
     AFTER(); CP.forgetStanding();
     assert.deepEqual([...await CP.lapsedBusinessIds(Date.now(), all)].sort(), [ID.LK, ID.D, ID.U].sort());
     assert.deepEqual([...await CP.lapsedBusinessIds(Date.now())].sort(), [ID.LK], 'no candidates named: as before A601');
-    assert.match(read('apps/server/src/jobs/watchdog.ts'), /lapsedBusinessIds\(now\.getTime\(\), \(\(data \?\? \[\]\) as any\[\]\)\.map\(\(d\) => d\.business_id\)\)/);
-    assert.match(read('apps/server/src/jobs/watchdog.ts'), /filter\(\(d\) => !lapsed\.has\(d\.business_id\)\)/);
+    const wd = read('apps/server/src/jobs/watchdog.ts');
+    assert.match(wd, /const biz = \(\(data \?\? \[\]\) as any\[\]\)\.map\(\(d\) => d\.business_id\)/);
+    assert.match(wd, /lapsedBusinessIds\(now\.getTime\(\), biz\)/);
+    assert.match(wd, /filter\(\(d\) => !lapsed\.has\(d\.business_id\) && !unwatched\.has\(d\.business_id\)\)/);
     assert.match(read('apps/server/src/jobs/ownerAlerts.ts'), /planStanding\?\.desktopOnly\?\.backupOff === true/);
+  });
+  await ok('A627: a desktop-only client is left out of the sync checks even with NO cut-off (decoupled from A601); exempt / paying / trial / locked are not', async () => {
+    reset();
+    const all = Object.values(ID);
+    setCutoff(null); CP.forgetStanding();
+    assert.deepEqual([...await CP.lapsedBusinessIds(Date.now(), all)].sort(), [ID.LK], 'lapsed still names only the A581-locked one with no cut-off');
+    assert.deepEqual([...await CP.desktopOnlyUnwatchedIds(Date.now(), all)].sort(), [ID.D, ID.U].sort(), 'the desktop-only, non-exempt ones are unwatched regardless of the cut-off');
+    const un = await CP.desktopOnlyUnwatchedIds(Date.now(), all);
+    assert.ok(!un.has(ID.X), 'the cloud_backup-exempt desktop-only one stays watched');
+    assert.ok(!un.has(ID.P) && !un.has(ID.TR) && !un.has(ID.LK), 'paying, trial and locked are not desktop-only');
+    AFTER(); CP.forgetStanding();
+    assert.deepEqual([...await CP.desktopOnlyUnwatchedIds(Date.now(), all)].sort(), [ID.D, ID.U].sort(), 'unchanged after the cut — the cut never widens or narrows this set');
+    setCutoff(null);
+    assert.equal((await CP.desktopOnlyUnwatchedIds(Date.now())).size, 0, 'no candidates named → nothing to leave out');
+    assert.match(read('apps/server/src/jobs/watchdog.ts'), /desktopOnlyUnwatchedIds\(now\.getTime\(\), biz\)/);
+  });
+  await ok('A627: a failed governed/exempt read leaves nobody out of the sync-unwatched set (never silence a paying client)', async () => {
+    reset(); setCutoff(null); CP.forgetStanding();
+    mem.fail = (table, op, filters) => (table === 'feature_flags' && filters.key === 'cloud_backup' ? { message: 'timeout', code: '57014' } : null);
+    assert.equal((await CP.desktopOnlyUnwatchedIds(Date.now(), Object.values(ID))).size, 0);
+    mem.fail = () => null;
   });
   await ok('a failed read of the exempt list leaves nobody out on it (only A581\'s)', async () => {
     CP.forgetStanding();

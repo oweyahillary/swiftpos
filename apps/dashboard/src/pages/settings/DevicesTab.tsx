@@ -202,12 +202,12 @@ export default function DevicesTab() {
             </span>
           </div>
           {pending.map(d => (
-            <div key={d.id} className="flex items-center justify-between gap-4 py-2 border-t border-amber-500/20">
+            <div key={d.id} className="flex flex-col gap-2 py-2 border-t border-amber-500/20 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <p className="text-white text-sm font-medium truncate">
                   {d.users?.name ?? 'Unknown staff'} · {deviceLabelShown(d.device_label) ?? 'Unknown device'}
                 </p>
-                <p className="text-amber-400/70 text-xs mt-0.5">
+                <p className="text-amber-400/70 text-xs mt-0.5 truncate">
                   {d.users?.roles?.name} · {d.ip_address ?? 'Unknown IP'} · {relative(d.requested_at)}
                 </p>
               </div>
@@ -271,8 +271,10 @@ export default function DevicesTab() {
           {paged.items.map(d => (
             <div
               key={d.id}
-              className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center gap-4"
+              className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
             >
+              {/* Icon + info — one row on its own so the actions can drop below it on a phone */}
+              <div className="flex items-start gap-4 min-w-0 sm:flex-1 sm:items-center">
               {/* Device icon */}
               <div className="w-9 h-9 rounded-lg bg-gray-800 flex items-center justify-center flex-shrink-0 text-gray-500 text-base">
                 {(d.device_label ?? '').includes('iPhone') || (d.device_label ?? '').includes('iPad')
@@ -338,8 +340,9 @@ export default function DevicesTab() {
                   {d.created_at     && <span>Enrolled {dateShort(d.created_at)}</span>}
                 </div>
               </div>
+              </div>
 
-              {/* Actions */}
+              {/* Actions — full-width row under the info on a phone, pinned right on a wider screen */}
               <div className="flex gap-2 flex-shrink-0">
                 {d.status === 'pending' && (
                   <>

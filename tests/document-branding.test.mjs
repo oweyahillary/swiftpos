@@ -4,9 +4,11 @@
  * Owner, 2026-09-30: "also add the logo in all documents being generated from the system beautify the documents make them
  * bit cooporate".
  *
- *   node tests/document-branding.test.mjs
+ *   node tests/document-branding.test.mjs        (needs apps/dashboard's npm ci: esbuild, react)
  *
- * RUNS the real A4 engine (apps/dashboard/src/lib/printDocument.ts buildDocumentHtml, type-stripped); pins the thermal
+ * RUNS the real A4 engine (apps/dashboard/src/lib/printDocument.ts buildDocumentHtml, bundled with esbuild: since the phone's
+ * in-app document view (2026-12-08) the module imports './config' and '../hooks/useBackDismiss' without an extension, as
+ * the app builds it, which plain Node cannot resolve; './api' stays external, it is loaded only when a logo is fetched); pins the thermal
  * Z-report line (its runtime check is shared/printing/test/shift-report-logo.test.ts) and the callers that fetch the logo.
  *
  * MUTATIONS TO CONFIRM BITE: the Branding logo ignored (logo_url only) → "the Branding logo is used" fails; the footer
@@ -16,21 +18,25 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [maj, min] = process.versions.node.split('.').map(Number);
-if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.DOC_BRAND_TS) {
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', fileURLToPath(import.meta.url)],
-    { stdio: 'inherit', env: { ...process.env, DOC_BRAND_TS: '1' } });
-  process.exit(r.status ?? 1);
-}
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 let pass = 0, fail = 0;
 const ok = (n, f) => { try { f(); pass++; console.log(`  ok   ${n}`); } catch (e) { fail++; console.log(`  FAIL ${n}\n       ${e.message}`); } };
 
-const D = await import(pathToFileURL(path.join(ROOT, 'apps/dashboard/src/lib/printDocument.ts')).href);
+const D = await (async () => {
+  const DASH = path.join(ROOT, 'apps/dashboard');
+  let esbuild;
+  try { esbuild = createRequire(path.join(DASH, 'package.json'))('esbuild'); }
+  catch { throw new Error('esbuild not installed (npm ci in apps/dashboard)'); }
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'doc-brand-')), 'printDocument.mjs');
+  await esbuild.build({ entryPoints: [path.join(DASH, 'src/lib/printDocument.ts')], bundle: true, format: 'esm', platform: 'node',
+    external: ['./api'], outfile: out, logLevel: 'silent' });
+  return import(pathToFileURL(out).href);
+})();
 const spec = {
   docType: 'PURCHASE ORDER', number: 'PO-0001', dateLabel: '30 Sep 2026', statusLabel: 'sent', accent: D.DOC_ACCENT.po,
   business: { name: 'B Foods <&>', phone: '0712', tax_pin: 'P05', logo_url: 'https://old.example/logo.png' },

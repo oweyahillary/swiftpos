@@ -988,6 +988,14 @@ jobs:
       - name: ZapTill for Android, Till stage 2 (keeps selling offline)
         run: node --no-warnings tests/android-till-stage2.test.mjs
 
+      # Till stage 2 idempotency hardening (docs/RELIABILITY-BACKLOG.md #3, #4) — the real shop/replay.ts (bundled with
+      # esbuild, Capacitor stubbed) over the core buffer rules: batch atomicity (a void is HELD while its order is still
+      # in flight, never stranded 'failed') and the 409 ORDER_NUMBER_CONFLICT renumber (a collided sale is re-numbered,
+      # same idempotency_key, and resends). Ends with a 20-clients × 3-tills stress drain (~1,200 captured writes) against
+      # a model cloud enforcing both real unique indexes: every sale lands once, nothing double-counted, nothing stranded.
+      - name: ZapTill for Android, Till stage 2 idempotency (batch atomicity, 409 renumber, 20×3 stress)
+        run: node --no-warnings tests/android-till-idempotency.test.mjs
+
       # Till stage 3 Slice A (docs/SCOPE-TILL-STAGE-3.md, docs/BUILD-TILL-STAGE-3A.md) — the branch-server GATEWAY: a
       # joined Shop POS sends its cloud calls through the branch server (`<server>/node/cloud/api/…`, A410) over pinned
       # TLS and falls back to its own cloud on any server problem (preference, not lock-in). Hermetic (native neighbours
@@ -1797,6 +1805,67 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/lan-tls.test.mjs
 
+      # Reliability backlog #2 — the branch-server LAN doorbell (server→peer). A peer holds ONE long-poll (/node/doorbell)
+      # instead of the 20 s /node/live and 30 s /node/since timers; the server answers the instant a config change
+      # (live_log) or another till's sale lands, and holds it to a keepalive otherwise. Proves the server core (two
+      # independent cursors, the keepalive, a held request freed on hang-up) and the peer loop (pulls only the leg that
+      # moved, a failed sales pull is retried, a down doorbell drops health so the old timers take over). Mutation-checked.
+      - name: Desktop branch server — LAN doorbell (server→peer instant updates)
+        working-directory: apps/desktop
+        run: node --no-warnings test/lan-doorbell.test.mjs
+
+      # Reliability backlog #5 — the open-tabs MIRROR. A desktop peer keeps a read-only shadow of the branch's open held
+      # orders (fed by the doorbell's `tabs` cursor), so a peer PROMOTED after the server crashes already holds the floor
+      # orders instead of coming up empty — promotion can't pull them (the old server is unreachable by the split-brain
+      # guard). Proves the pure persistence (replaceBranchTabs keeps cart verbatim, replaces, is branch-scoped; clearAllLocks
+      # frees inherited locks) and the peer orchestration (mirror only for a peer; never wipe the shadow on a failed pull).
+      # Drives the REAL compiled nodeTabs.js/nodeTabsMirror.js on better-sqlite3; mutation-checked.
+      - name: Desktop branch server — open-tabs mirror (promotion backstop)
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-tabs-mirror.test.mjs
+
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice A, gate 3: a decommissioned branch server that reconnects
+      # stands itself down instead of fighting the new one (split-brain). Proves the pure decision (yield ONLY when the
+      # cloud names a DIFFERENT device as the branch's server with no handover window open — never on a blip, never while
+      # a takeover is in flight) and the wired tick (a yielding node stops serving and becomes a till; a till makes no
+      # cloud call). Drives the REAL compiled nodeSelfDemote.js, IO shimmed; mutation-checked. (The cloud read it polls,
+      # deviceRole.readServingStatus / servingStatus.computeServingStatus, is covered by tests/serving-status-read.test.mjs.)
+      - name: Desktop branch server — self-demote on handover (split-brain backstop)
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-self-demote.test.mjs
+
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice B: a peer re-pins a PROMOTED machine's new certificate by
+      # itself, but ONLY when the cloud attests it. Proves the pure decision (keep same / adopt what the cloud vouches /
+      # refuse when the cloud is down or the cert is not attested) and the nodeFollow re-pin path (adopt → re-pin + rearm
+      # the outbox as a new source of truth; refuse otherwise; skip entirely with no cloud reader wired). Drives the REAL
+      # compiled nodeCertAdopt.js / nodeFollow.js, IO shimmed; mutation-checked. (The cloud attest/read,
+      # deviceRole.confirmServingRole / readBranchServerFingerprint, is covered by tests/branch-cert-fingerprint.test.mjs;
+      # the migration by scripts/test-migration-208.mjs.)
+      - name: Desktop branch server — cloud-attested cert re-pin on promotion
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-cert-adopt.test.mjs
+
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice C: a server adopts the branch's cloud-held LAN access code
+      # (X-Node-Secret) instead of minting a divergent one, so a promoted or brand-new replacement server converges on the
+      # code the tills already hold and nobody is re-keyed. Proves the pure decision (adopt a different cloud code / keep
+      # when in step / ignore when the cloud answered nothing) and the wiring (node-only, once per server session, run on
+      # the branch beat, re-reconciled on promotion). The cloud claim/adopt/first-writer-wins and "a till can never
+      # establish" are covered by tests/branch-node-secret.test.mjs; the migration by scripts/test-migration-209.mjs.
+      - name: Desktop branch server — adopt the cloud-held LAN access code on handover
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-secret-adopt.test.mjs
+
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice D, gate 1: a promotion must be AUTHORISED (the owner
+      # decommissions the current server in the dashboard, opening a handover window) before a till may be promoted to the
+      # branch server — stopping an unplanned second server (split-brain). Proves the pure decision (allow first-setup /
+      # it's-us / window-open / cloud-unreachable; refuse a different incumbent with no window) and the wiring
+      # (promoteToNode reads the status DIRECT from the cloud and refuses before the role flip; the fleet carries
+      # roleConfirmedAt + handoverUntil; the Fleet page offers "Hand over"). The server handover window is proven by
+      # tests/device-role-confirmation.test.mjs and tests/serving-status-read.test.mjs.
+      - name: Desktop branch server — promotion requires an authorised handover (gate 1)
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-promote-gate.test.mjs
+
       # A599 — attendance from a ZKTeco device (premium; owner 2026-10-27: ZKTeco first, the K90 Pro): the device client
       # against an in-process simulated device — connect and comm key, users and punches in every record size across
       # chunked reads, the device clock, user writes (never an admin), timeouts and dropped connections. Mutation-checked.
@@ -2341,6 +2410,12 @@ jobs:
       - name: Desktop and web help pictures
         working-directory: apps/desktop
         run: node --no-warnings test/help-images.test.mjs
+
+      # Help › Training videos — the website's video library for the business's type, from the desktop POS's Help (system
+      # browser) and the web's /help (dashboard, web POS, Android) in a new tab.
+      - name: Desktop and web Help links the training videos
+        working-directory: apps/desktop
+        run: node --no-warnings test/training-videos.test.mjs
 
       # A417 part 2 — ZapTill's own on-screen keyboard, never over the field being typed in.
       - name: Desktop on-screen keyboard

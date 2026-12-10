@@ -280,7 +280,14 @@
     "mode_switched_by": "\"text\"",
     "web_sync_enabled": "\"boolean\" NOT NULL",
     "tech_reveal_code": "\"text\"",
-    "kds_version": "\"integer\" NOT NULL"
+    "kds_version": "\"integer\" NOT NULL",
+    "server_cert_fp": "\"text\"",
+    "server_cert_fp_generation": "\"integer\" NOT NULL",
+    "server_cert_fp_updated_at": "\"timestamp with time zone\"",
+    "server_cert_fp_device": "\"text\"",
+    "node_secret": "\"text\"",
+    "node_secret_set_at": "\"timestamp with time zone\"",
+    "node_secret_device": "\"text\""
   },
   "business_branding": {
     "business_id": "\"uuid\" NOT NULL",
@@ -895,6 +902,15 @@
     "updated_at": "\"timestamp with time zone\" NOT NULL",
     "deleted_at": "\"timestamp with time zone\"",
     "availability": "\"jsonb\""
+  },
+  "metrics": {
+    "id": "\"bigint\" NOT NULL",
+    "ts": "\"timestamp with time zone\" NOT NULL",
+    "metric": "\"text\" NOT NULL",
+    "value": "\"double precision\" NOT NULL",
+    "business_id": "\"uuid\"",
+    "device_id": "\"text\"",
+    "labels": "\"jsonb\""
   },
   "mode_switch_requests": {
     "id": "\"uuid\" NOT NULL",

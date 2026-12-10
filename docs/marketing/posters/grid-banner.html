@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZapTill — IG 3-tile grid banner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,700&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--teal-light:#2dd4bf;--font-display:'Fraunces',Georgia,serif;--font-text:'Figtree',system-ui,sans-serif;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:#0a0f1e;}
+
+  /* one continuous 3240x1080 panorama; the render script clips it into 3 squares */
+  .pano{position:relative;width:3240px;height:1080px;overflow:hidden;color:#f4faf9;font-family:var(--font-text);
+    background:
+      radial-gradient(38% 120% at 8% 10%, rgba(45,212,191,.46), transparent 60%),
+      radial-gradient(34% 120% at 40% 100%, rgba(56,189,248,.40), transparent 60%),
+      radial-gradient(40% 130% at 64% 2%, rgba(168,85,247,.44), transparent 60%),
+      radial-gradient(40% 130% at 95% 106%, rgba(251,113,133,.42), transparent 60%),
+      linear-gradient(90deg, #0d2a44 0%, #122038 34%, #1a1636 66%, #241334 100%);}
+  .pano::after{content:'';position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(130% 130% at 50% 50%, transparent 60%, rgba(5,10,24,.5));}
+
+  /* seam guides so content stays inside its tile */
+  .pano{display:flex;}
+  .sec{width:1080px;height:1080px;position:relative;z-index:2;padding:96px 80px;display:flex;flex-direction:column;justify-content:center;}
+
+  /* logo — top-left of tile 1 */
+  .logo{position:absolute;top:84px;left:80px;z-index:3;display:flex;align-items:center;gap:16px;}
+  .badge{width:76px;height:76px;display:grid;place-items:center;border-radius:26%;background:linear-gradient(150deg,#0b3b3a,#06211f);
+    box-shadow:0 10px 30px -10px rgba(0,0,0,.6), inset 0 0 0 1px rgba(45,212,191,.35);}
+  .badge b{font-family:var(--font-display);font-weight:800;color:var(--teal-light);font-size:46px;line-height:1;}
+  .logo .wm{font-family:var(--font-display);font-weight:800;letter-spacing:-.02em;font-size:48px;}
+  .logo .wm i{font-style:normal;color:var(--teal-light);}
+
+  /* tile 1: the headline */
+  .h{font-family:var(--font-display);font-weight:800;line-height:1.0;letter-spacing:-.022em;font-size:96px;max-width:11ch;}
+  .h em{font-style:normal;background:linear-gradient(90deg,var(--teal-light),#a78bfa 60%,#fb7185);
+    -webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{font-size:30px;line-height:1.45;color:#cfe0e7;font-weight:500;margin-top:.7em;max-width:17ch;}
+
+  /* tile 2: colourful business chips */
+  .mid{align-items:center;text-align:center;}
+  .midlabel{font-size:22px;letter-spacing:.2em;text-transform:uppercase;font-weight:800;color:var(--teal-light);margin-bottom:28px;}
+  .chips{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;max-width:920px;}
+  .chip{display:inline-flex;align-items:center;gap:.45em;font-size:26px;font-weight:700;border-radius:999px;
+    padding:.5em .95em;background:rgba(255,255,255,.06);border:1.5px solid var(--cc);color:#fff;box-shadow:0 8px 22px -14px var(--cc);}
+
+  /* tile 3: features + CTA */
+  .ticks{display:flex;flex-direction:column;gap:18px;}
+  .tick{display:inline-flex;align-items:center;gap:.55em;font-size:30px;font-weight:600;color:#eafaf8;}
+  .tick .c{width:1.5em;height:1.5em;display:grid;place-items:center;border-radius:50%;background:rgba(45,212,191,.2);color:var(--teal-light);font-size:.8em;font-weight:900;}
+  .cta{display:inline-flex;align-items:center;gap:.5em;font-size:30px;font-weight:800;color:#052;border-radius:15px;padding:.72em 1.3em;margin-top:40px;
+    background:linear-gradient(90deg,var(--teal-light),#34d399);box-shadow:0 16px 36px -14px rgba(45,212,191,.8);align-self:flex-start;}
+  .handle{position:absolute;bottom:84px;right:80px;font-size:26px;color:#bcd;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="pano">
+  <div class="logo"><span class="badge"><b>Z</b></span><span class="wm">Zap<i>Till</i></span></div>
+
+  <!-- TILE 1 (left) -->
+  <div class="sec left">
+    <h1 class="h">One POS for <em>every</em> Kenyan business.</h1>
+    <p class="sub">One screen for the counter, the stock and the cash.</p>
+  </div>
+
+  <!-- TILE 2 (middle) -->
+  <div class="sec mid">
+    <div class="midlabel">Built for every kind</div>
+    <div class="chips">
+      <span class="chip" style="--cc:#f59e0b">🛍️ Shops</span>
+      <span class="chip" style="--cc:#84cc16">🏪 Minimarts</span>
+      <span class="chip" style="--cc:#fb7185">🍽️ Restaurants</span>
+      <span class="chip" style="--cc:#f97316">☕ Cafés</span>
+      <span class="chip" style="--cc:#a78bfa">🍺 Bars</span>
+      <span class="chip" style="--cc:#ec4899">💇 Salons</span>
+      <span class="chip" style="--cc:#f43f5e">🥩 Butcheries</span>
+      <span class="chip" style="--cc:#38bdf8">⛽ Fuel</span>
+      <span class="chip" style="--cc:#facc15">🔥 Gas &amp; cylinders</span>
+      <span class="chip" style="--cc:#818cf8">🅿️ Parking</span>
+      <span class="chip" style="--cc:#34d399">💊 Pharmacies</span>
+      <span class="chip" style="--cc:#94a3b8">➕ &amp; more</span>
+    </div>
+  </div>
+
+  <!-- TILE 3 (right) -->
+  <div class="sec right">
+    <div class="ticks">
+      <span class="tick"><span class="c">✓</span>M‑Pesa &amp; cash</span>
+      <span class="tick"><span class="c">✓</span>Works offline</span>
+      <span class="tick"><span class="c">✓</span>Stock &amp; daily close</span>
+      <span class="tick"><span class="c">✓</span>Reports you can trust</span>
+    </div>
+    <span class="cta">Book a free demo →</span>
+  </div>
+
+  <div class="handle">zaptill.co.ke · @zaptill_ke</div>
+</div>
+</body>
+</html>
