@@ -175,8 +175,8 @@ console.log('\n1 — a refusal of the TILL never fails its rows; a changed ident
   const r = await H['node:retryFailed'](null, undefined);
   ok('1: Retry failed records — a technician re-arms every failed record', r.requeued === 3 && qrow('r-1').status === 'pending', JSON.stringify(r));
   const health = await H['node:syncHealth'](null, undefined);
-  ok('5: the Tech page reads every channel, the backlog and the server', health.role === 'till' && health.channels.length === 8
-    && health.channels.map((c) => c.channel).join(',') === 'health,sync,since,poll,roster,reference,gateway,tls'
+  ok('5: the Tech page reads every channel, the backlog and the server', health.role === 'till' && health.channels.length === 9
+    && health.channels.map((c) => c.channel).join(',') === 'health,sync,since,poll,roster,reference,tabs,gateway,tls'
     && typeof health.backlog.pending === 'number' && health.server?.device_id === 'srv-1' && health.branch.mismatch === false, JSON.stringify(health).slice(0, 400));
   await SE.replicateToNode();
 

@@ -14,6 +14,7 @@ import { getLocalDb, closeLocalDb } from './localDb';
 import { registerIpcHandlers } from './ipcHandlers';
 import { startLiveSync, liveActive, startupCatalogue, catchUp as liveCatchUp, liveAppliedSeq } from './liveSync';   // A531
 import { startDoorbellClient, stopDoorbellClient, doorbellHealthy } from './nodeDoorbellClient';   // backlog #2: the LAN doorbell
+import { pullTabsOnce } from './nodeTabsMirror';   // backlog #5: mirror the branch's open tabs for a promoted peer
 import { startLogPull } from './logPull';   // A533
 import { startBranchDrawers } from './branchDrawers';   // A535
 import { startAttendanceDevices } from './attendanceDevice';   // A599
@@ -547,6 +548,7 @@ app.whenReady().then(async () => {
     appliedLiveSeq: liveAppliedSeq,
     pullConfig: () => liveCatchUp('the branch server rang'),
     pullSales: pullDistributionOnce,
+    pullTabs: pullTabsOnce,   // backlog #5: re-mirror the branch's open tabs on a tabs-cursor ring (and once on connect)
   });
   // The 30 s safety net: it runs the distribution pull ONLY while the doorbell is down (an older server with no
   // /doorbell, a restart, the LAN dropping) — 30s, not 15, because replication is not a person watching a screen and the
@@ -557,6 +559,9 @@ app.whenReady().then(async () => {
     if (!isPeerNow()) return;
     if (!doorbellHealthy()) {
       try { await pullDistributionOnce(); } catch (err) { console.error('[distribution] pull:', err); }
+      // backlog #5: the doorbell carries tab changes; while it is down, mirror the open tabs here so a promoted peer
+      // still comes up with them. A full snapshot, so a periodic pull is safe; pullTabsOnce no-ops if nothing changed-worthy.
+      try { await pullTabsOnce(); } catch (err) { console.error('[tabs] mirror:', err); }
     }
     try { retryPeerQuarantine(); } catch (err) { console.error('[distribution] quarantine:', err); }
   }, 30_000);

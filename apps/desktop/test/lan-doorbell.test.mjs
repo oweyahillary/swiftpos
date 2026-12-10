@@ -64,9 +64,9 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   D._resetDoorbell();
   liveNow = 5;
   {
-    const { promise } = D.waitForChange(3, 0, liveSeqNow, 10_000);
+    const { promise } = D.waitForChange(3, 0, 0, liveSeqNow, 10_000);
     const c = await promise;
-    ok(c.live === 5 && c.sales === 0, 'returns at once when ahead on live');
+    ok(c.live === 5 && c.sales === 0 && c.tabs === 0, 'returns at once when ahead on live');
     ok(D._waiterCount() === 0, 'an immediate answer registers no waiter');
   }
 
@@ -75,7 +75,7 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   liveNow = 0;
   D.bumpSales();   // salesSeq → 1
   {
-    const { promise } = D.waitForChange(0, 0, liveSeqNow, 10_000);
+    const { promise } = D.waitForChange(0, 0, 0, liveSeqNow, 10_000);
     const c = await promise;
     ok(c.sales === 1, 'returns at once when ahead on sales');
   }
@@ -84,7 +84,7 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   D._resetDoorbell();
   liveNow = 2;
   {
-    const { promise } = D.waitForChange(2, 0, liveSeqNow, 10_000);
+    const { promise } = D.waitForChange(2, 0, 0, liveSeqNow, 10_000);
     await waitFor(() => D._waiterCount() === 1, 1_000, 'the request to be held');
     ok(D._waiterCount() === 1, 'a request with nothing new is held');
     D.bumpSales();   // salesSeq → 1
@@ -97,13 +97,13 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   D._resetDoorbell();
   liveNow = 4;
   {
-    const { promise } = D.waitForChange(4, 0, liveSeqNow, 10_000);
+    const { promise } = D.waitForChange(4, 0, 0, liveSeqNow, 10_000);
     await waitFor(() => D._waiterCount() === 1, 1_000, 'the request to be held');
     liveNow = 7;         // the server applied config changes
     D.ringConfig();
     const c = await promise;
     ok(c.live === 7, 'a config ring wakes a held request with the new live cursor');
-    ok(c.sales === 0, 'the sales cursor is unchanged by a config ring (independent cursors)');
+    ok(c.sales === 0 && c.tabs === 0, 'sales and tabs cursors are unchanged by a config ring (independent cursors)');
   }
 
   // 5) Nothing happens → the keepalive returns the unchanged cursors after holdMs.
@@ -111,10 +111,10 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   liveNow = 9;
   {
     const t0 = Date.now();
-    const { promise } = D.waitForChange(9, 0, liveSeqNow, 60);
+    const { promise } = D.waitForChange(9, 0, 0, liveSeqNow, 60);
     const c = await promise;
     ok(Date.now() - t0 >= 50, 'the keepalive waits out holdMs');
-    ok(c.live === 9 && c.sales === 0, 'the keepalive returns the cursors unchanged');
+    ok(c.live === 9 && c.sales === 0 && c.tabs === 0, 'the keepalive returns the cursors unchanged');
     ok(D._waiterCount() === 0, 'the keepalive frees its slot');
   }
 
@@ -122,13 +122,36 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   D._resetDoorbell();
   liveNow = 1;
   {
-    const { cancel } = D.waitForChange(1, 0, liveSeqNow, 10_000);
+    const { cancel } = D.waitForChange(1, 0, 0, liveSeqNow, 10_000);
     await waitFor(() => D._waiterCount() === 1, 1_000, 'the request to be held');
     cancel();
     ok(D._waiterCount() === 0, 'cancel frees a held request (hang-up never leaks)');
     // A later ring must not touch the cancelled waiter.
     D.bumpSales();
     ok(D._waiterCount() === 0, 'a ring after cancel touches nothing');
+  }
+
+  // 7) backlog #5 — the tabs leg: a tab change wakes a held request on the tabs cursor alone, independent of live/sales.
+  D._resetDoorbell();
+  liveNow = 3;
+  {
+    const { promise } = D.waitForChange(3, 0, 0, liveSeqNow, 10_000);
+    await waitFor(() => D._waiterCount() === 1, 1_000, 'the request to be held');
+    D.bumpTabs();   // tabsSeq → 1
+    const c = await promise;
+    ok(c.tabs === 1, 'a tab change wakes a held request on the tabs cursor');
+    ok(c.live === 3 && c.sales === 0, 'a tab change leaves live and sales untouched (three independent cursors)');
+    ok(D._waiterCount() === 0, 'waking on tabs frees the slot');
+  }
+
+  // 8) Already ahead on tabs → returns at once.
+  D._resetDoorbell();
+  liveNow = 0;
+  D.bumpTabs();   // tabsSeq → 1
+  {
+    const { promise } = D.waitForChange(0, 0, 0, liveSeqNow, 10_000);
+    const c = await promise;
+    ok(c.tabs === 1, 'returns at once when ahead on tabs');
   }
 
   D._resetDoorbell();
@@ -139,7 +162,7 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
 {
   // A scripted lanFetch: each call records the parsed query and returns the next scripted answer (the last repeats).
   const fetchCalls = [];
-  let script = [];     // [{ ok, status, live, sales }]
+  let script = [];     // [{ ok, status, live, sales, tabs }]
   let fetchGate = null; // when set, each fetch awaits it (so the test can step the loop)
   const lanTlsShim = w('lanTls.cjs', `
     module.exports = {
@@ -153,10 +176,12 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   globalThis.__doorbellLog = (_tag, line) => logLines.push(line);
   globalThis.__doorbellFetch = async (url, _init) => {
     const u = new URL(String(url));
-    fetchCalls.push({ live: Number(u.searchParams.get('live')), sales: Number(u.searchParams.get('sales')) });
+    fetchCalls.push({ live: Number(u.searchParams.get('live')), sales: Number(u.searchParams.get('sales')),
+                      tabs: Number(u.searchParams.get('tabs')) });
     if (fetchGate) await fetchGate;
-    const s = script[Math.min(fetchCalls.length - 1, script.length - 1)] ?? { ok: true, status: 200, live: 0, sales: 0 };
-    return { ok: s.ok !== false, status: s.status ?? 200, json: async () => ({ live: s.live ?? 0, sales: s.sales ?? 0 }) };
+    const s = script[Math.min(fetchCalls.length - 1, script.length - 1)] ?? { ok: true, status: 200, live: 0, sales: 0, tabs: 0 };
+    return { ok: s.ok !== false, status: s.status ?? 200,
+             json: async () => ({ live: s.live ?? 0, sales: s.sales ?? 0, tabs: s.tabs ?? 0 }) };
   };
 
   const map = { './lanTls': lanTlsShim, './nodeClient': nodeClientShim, './logFile': logFileShim };
@@ -172,16 +197,18 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   // Deps the loop orchestrates.
   let peer = true;
   let applied = 0;
-  const pulls = { config: 0, sales: 0 };
+  const pulls = { config: 0, sales: 0, tabs: 0 };
   let salesThrows = false;
+  let tabsThrows = false;
   const deps = {
     isPeer: () => peer,
     appliedLiveSeq: () => applied,
     pullConfig: async () => { pulls.config++; applied = Math.max(applied, lastServedLive); },
     pullSales: async () => { pulls.sales++; if (salesThrows) throw new Error('pull failed'); },
+    pullTabs: async () => { pulls.tabs++; if (tabsThrows) throw new Error('tabs pull failed'); },
   };
   let lastServedLive = 0;
-  const resetCounters = () => { fetchCalls.length = 0; pulls.config = 0; pulls.sales = 0; };
+  const resetCounters = () => { fetchCalls.length = 0; pulls.config = 0; pulls.sales = 0; pulls.tabs = 0; };
   // After stop, an iteration already past the while-check can still finish one fetch+pull and then its MIN_GAP sleep
   // (500 ms) before it exits — settle past that so the next case's counters are not polluted by stale activity.
   const stopAndSettle = async () => { C.stopDoorbellClient(); await sleep(650); };
@@ -255,6 +282,47 @@ async function waitFor(pred, ms = 2_000, label = 'condition') {
   const n = fetchCalls.length;
   await sleep(300);
   ok(fetchCalls.length <= n + 1, 'stop ends the loop (at most one in-flight request finishes)');
+  await stopAndSettle();
+
+  // 7) backlog #5 — the tabs mirror is SEEDED once on connect (even when the cursor never moves), then not re-pulled
+  //    while it stays put: a promoted peer must hold the open tabs even if none changed while it was up.
+  peer = true; applied = 4; lastServedLive = 4;
+  resetCounters();
+  script = [{ ok: true, live: 4, sales: 0, tabs: 0 }];
+  C._resetDoorbellClient();
+  C.startDoorbellClient(deps);
+  await waitFor(() => pulls.tabs >= 1, 2_000, 'the seed tabs pull');
+  ok(pulls.tabs >= 1, 'the open-tabs mirror is seeded once on connect');
+  await sleep(700);   // several more keepalives
+  ok(pulls.tabs === 1, 'a settled tabs cursor is not re-pulled (seed once, then only on a change)');
+  ok(pulls.config === 0 && pulls.sales === 0, 'seeding tabs pulls neither config nor sales');
+  await stopAndSettle();
+
+  // 8) A tab change (tabs cursor advances past the seeded value) → pullTabs again, and lastTabs advances so the next
+  //    request carries it.
+  peer = true; applied = 9; lastServedLive = 9;
+  resetCounters();
+  script = [{ ok: true, live: 9, sales: 0, tabs: 5 }, { ok: true, live: 9, sales: 0, tabs: 5 }, { ok: true, live: 9, sales: 0, tabs: 6 }];
+  C._resetDoorbellClient();
+  C.startDoorbellClient(deps);
+  await waitFor(() => pulls.tabs >= 2, 3_000, 'a tabs re-pull after the cursor advanced');
+  ok(pulls.tabs >= 2, 'a tabs cursor ahead of the seeded value re-pulls the mirror');
+  await waitFor(() => fetchCalls.some((c) => c.tabs === 6), 2_000, 'the next request to carry tabs=6');
+  ok(fetchCalls.some((c) => c.tabs === 6), 'a successful tabs pull advances lastTabs (next request carries it)');
+  ok(pulls.sales === 0, 'a tab change does not pull sales');
+  await stopAndSettle();
+
+  // 9) A tabs pull that THROWS never advances lastTabs (and never marks the mirror seeded) — the snapshot is retried,
+  //    so a crash-promoted peer cannot be left holding a half-missed mirror.
+  peer = true; applied = 9; lastServedLive = 9; tabsThrows = true;
+  resetCounters();
+  script = [{ ok: true, live: 9, sales: 0, tabs: 2 }];
+  C._resetDoorbellClient();
+  C.startDoorbellClient(deps);
+  await waitFor(() => pulls.tabs >= 2, 3_000, 'the tabs pull to be retried');
+  ok(fetchCalls.every((c) => c.tabs === 0), 'a failed tabs pull is retried (lastTabs never advances past the unpulled snapshot)');
+  await stopAndSettle();
+  tabsThrows = false;
 
   Module._resolveFilename = origResolve;
   C._resetDoorbellClient();

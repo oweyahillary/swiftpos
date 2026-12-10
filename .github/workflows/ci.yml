@@ -1814,6 +1814,16 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/lan-doorbell.test.mjs
 
+      # Reliability backlog #5 — the open-tabs MIRROR. A desktop peer keeps a read-only shadow of the branch's open held
+      # orders (fed by the doorbell's `tabs` cursor), so a peer PROMOTED after the server crashes already holds the floor
+      # orders instead of coming up empty — promotion can't pull them (the old server is unreachable by the split-brain
+      # guard). Proves the pure persistence (replaceBranchTabs keeps cart verbatim, replaces, is branch-scoped; clearAllLocks
+      # frees inherited locks) and the peer orchestration (mirror only for a peer; never wipe the shadow on a failed pull).
+      # Drives the REAL compiled nodeTabs.js/nodeTabsMirror.js on better-sqlite3; mutation-checked.
+      - name: Desktop branch server — open-tabs mirror (promotion backstop)
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-tabs-mirror.test.mjs
+
       # A599 — attendance from a ZKTeco device (premium; owner 2026-10-27: ZKTeco first, the K90 Pro): the device client
       # against an in-process simulated device — connect and comm key, users and punches in every record size across
       # chunked reads, the device clock, user writes (never an admin), timeouts and dropped connections. Mutation-checked.

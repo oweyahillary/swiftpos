@@ -81,7 +81,7 @@ import { createJoinRequest, readJoin, JOIN_PROOF_HEADER } from './serverJoin';  
 import { NODE_PROTOCOL, NODE_CAPABILITIES, MIN_TILL_PROTOCOL } from './nodeHealth';   // A501
 import { noteGatewayCall, noteTillSync } from './activityTracker';   // A508
 import { liveMode, liveActive, serveLiveLog, liveLogSeq } from './liveSync';   // A531; backlog #2 liveLogSeq
-import { waitForChange, bumpSales } from './nodeDoorbell';   // backlog #2: the LAN doorbell
+import { waitForChange, bumpSales, bumpTabs } from './nodeDoorbell';   // backlog #2: the LAN doorbell; #5: the tabs leg
 import { answerDrawers } from './branchDrawers';   // A535
 import { answerCreditCustomers } from './creditSale';   // A552
 
@@ -708,6 +708,7 @@ export function startNodeServer(): void {
             delivery_person: body.delivery_person != null ? String(body.delivery_person) : null,
             cart: body.cart ?? [], opened_by: String(body.opened_by ?? ''),   // the staff display name, for the floor
           });
+          bumpTabs();   // backlog #5: a tab opened/changed — wake peers to re-mirror the branch's open tabs
           return json(res, 200, { tab });
         }
         // Per-tab actions: /node/tabs/:id (edit) · /:id/claim · /:id/force-claim · /:id/release · /:id/delete
@@ -770,10 +771,12 @@ export function startNodeServer(): void {
             const r = deleteTab(getLocalDb(), id, who, reason);
             if (!r.ok) return json(res, r.code, { ok: false, code: r.code, lockedBy: r.lockedBy });
             if (r.audit) logLine('node', `/node/tabs: ${who} CLEARED tab ${id} (opened by ${r.audit.opened_by}, last changed by ${r.audit.last_changed_by ?? '—'})`);
+            bumpTabs();   // backlog #5: the tab is gone (charged or cleared) — peers drop it from their mirror
             return json(res, 200, { ok: true, audit: r.audit });
           }
           if (!action) {   // POST /node/tabs/:id → save edits (renews the lease; holder only)
             const r = updateTab(getLocalDb(), id, who, body?.cart ?? [], body?.label != null ? String(body.label) : undefined);
+            if (r.ok) bumpTabs();   // backlog #5: the tab's cart/label changed — wake peers to re-mirror
             return json(res, r.ok ? 200 : r.code, r.ok ? { ok: true, tab: r.tab } : { ok: false, code: r.code, lockedBy: r.lockedBy });
           }
           return json(res, 404, { error: `unknown tab action '${action}'` });
@@ -871,7 +874,8 @@ export function startNodeServer(): void {
         const q = new URL(req.url ?? '', 'http://node').searchParams;
         const sinceLive = Number(q.get('live')) || 0;
         const sinceSales = Number(q.get('sales')) || 0;
-        const { promise, cancel } = waitForChange(sinceLive, sinceSales, liveLogSeq);
+        const sinceTabs = Number(q.get('tabs')) || 0;
+        const { promise, cancel } = waitForChange(sinceLive, sinceSales, sinceTabs, liveLogSeq);
         req.on('close', cancel);   // the peer timed the request out or hung up — free the slot and its timer now
         const cursors = await promise;
         return json(res, 200, cursors);

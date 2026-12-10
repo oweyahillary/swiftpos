@@ -103,7 +103,7 @@ export interface TechSession {
 
 /** A501: one of a till's conversations with its branch server (main/nodeHealth.ts). */
 export interface NodeChannelHealth {
-  channel: 'health' | 'sync' | 'since' | 'poll' | 'roster' | 'reference' | 'gateway' | 'tls';
+  channel: 'health' | 'sync' | 'since' | 'poll' | 'roster' | 'reference' | 'tabs' | 'gateway' | 'tls';
   lastOkAt: string | null; lastErrorAt: string | null; lastError: string | null; lastStatus: number | null; failures: number;
 }
 /** A501: what node:syncHealth answers — on a server or a till without one, only `role`. */

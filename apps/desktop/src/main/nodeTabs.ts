@@ -236,6 +236,51 @@ export function deleteTab(db: DB, id: string, who: string, reason: 'charged' | '
   return { ok: true, audit };
 }
 
+/**
+ * Reliability backlog #5 — the PEER MIRROR. Promotion only runs when the old server is UNREACHABLE (the A22 split-brain
+ * guard), so a promoted peer can't pull tabs at that moment — it must already hold them, exactly as it already holds the
+ * roster via continuous sync. So a desktop peer keeps a read-only SHADOW of the branch's open tabs here (fed by the LAN
+ * doorbell's `tabs` cursor), and on promotion that shadow IS the node's authoritative store. This writes a whole-branch
+ * snapshot verbatim: the rows come from the node's own `listOpenTabs`, so `cart` is already the stored JSON text and is
+ * NOT re-encoded. One transaction (delete-then-insert) so a reader never sees a half-applied branch. Lock columns are
+ * carried as-is; a promoted node clears them (clearAllLocks) so inherited tables are claimable at once.
+ */
+export function replaceBranchTabs(db: DB, branchId: string, rows: TabRow[]): void {
+  ensureNodeTabs(db);
+  const ins = db.prepare(`
+    INSERT INTO node_tabs (id, branch_id, order_number, label, order_type, table_number, delivery_person,
+                           cart, opened_by, opened_at, last_changed_by, last_changed_at, locked_by, lock_expires)
+    VALUES (@id, @branch_id, @order_number, @label, @order_type, @table_number, @delivery_person,
+            @cart, @opened_by, @opened_at, @last_changed_by, @last_changed_at, @locked_by, @lock_expires)`);
+  db.transaction(() => {
+    db.prepare(`DELETE FROM node_tabs WHERE branch_id = ?`).run(branchId);
+    for (const r of rows) {
+      ins.run({
+        id: String(r.id), branch_id: branchId, order_number: String(r.order_number ?? ''),
+        label: String(r.label ?? ''), order_type: String(r.order_type ?? 'dine_in'),
+        table_number: r.table_number != null ? String(r.table_number) : '',
+        delivery_person: r.delivery_person != null ? String(r.delivery_person) : null,
+        // cart arrives as the node's stored JSON TEXT; keep it verbatim (never re-stringify) so a mirror round-trips
+        // byte-for-byte. A non-string (an older node, or a test passing an object) is encoded once as a fallback.
+        cart: typeof r.cart === 'string' ? r.cart : JSON.stringify(r.cart ?? []),
+        opened_by: String(r.opened_by ?? ''), opened_at: String(r.opened_at ?? now()),
+        last_changed_by: r.last_changed_by ?? null, last_changed_at: r.last_changed_at ?? null,
+        locked_by: r.locked_by ?? null, lock_expires: r.lock_expires ?? null,
+      });
+    }
+  })();
+}
+
+/**
+ * On PROMOTION: drop every lock so a table a now-gone till was holding is immediately claimable — the holders were peers
+ * of the server that just failed, and their leases would otherwise block the table for up to the 90 s lease. The tabs
+ * themselves (the floor's open orders) are untouched; only the lock columns are cleared.
+ */
+export function clearAllLocks(db: DB): void {
+  ensureNodeTabs(db);
+  db.prepare(`UPDATE node_tabs SET locked_by = NULL, lock_expires = NULL WHERE locked_by IS NOT NULL`).run();
+}
+
 /** For the steal-audit: build the record when claimTab reported stole=true. */
 export function stealAudit(before: TabRow, who: string): Record<string, unknown> {
   return {

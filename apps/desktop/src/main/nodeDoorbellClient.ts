@@ -30,6 +30,9 @@ export interface DoorbellClientDeps {
   pullConfig: () => Promise<unknown>;
   /** Pull the branch's new rows (the distribution pull). Called only when the sales flag advanced. */
   pullSales: () => Promise<unknown>;
+  /** Re-pull the open-tabs snapshot into the local mirror (nodeTabsMirror). Called when the tabs flag advanced, and
+   *  ONCE on each (re)connect to seed the mirror — a full snapshot, so it is safe to pull more often than strictly needed. */
+  pullTabs: () => Promise<unknown>;
 }
 
 /** A little over the server's hold, so the keepalive always returns before the client times the request out. */
@@ -47,6 +50,8 @@ let running = false;
 let loopToken = 0;
 let healthyUntil = 0;
 let lastSales = 0;
+let lastTabs = 0;
+let seededTabs = false;   // the mirror is pulled once on each (re)connect, then on every tabs-cursor advance
 let tries = 0;
 let loggedDown = false;
 
@@ -69,7 +74,7 @@ export function startDoorbellClient(d: DoorbellClientDeps): void {
 export function stopDoorbellClient(): void {
   running = false;
   loopToken++;               // any in-flight loop sees a stale token and exits
-  healthyUntil = 0; lastSales = 0; tries = 0; loggedDown = false;
+  healthyUntil = 0; lastSales = 0; lastTabs = 0; seededTabs = false; tries = 0; loggedDown = false;
 }
 
 async function loop(token: number): Promise<void> {
@@ -81,10 +86,11 @@ async function loop(token: number): Promise<void> {
 
     const startedAt = Date.now();
     try {
-      const url = `${base}/node/doorbell?live=${encodeURIComponent(String(d.appliedLiveSeq()))}&sales=${encodeURIComponent(String(lastSales))}`;
+      const url = `${base}/node/doorbell?live=${encodeURIComponent(String(d.appliedLiveSeq()))}`
+        + `&sales=${encodeURIComponent(String(lastSales))}&tabs=${encodeURIComponent(String(lastTabs))}`;
       const res = await lanFetch(url, { headers: nodeHeaders(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) } as never);
       if (!res.ok) { await onDown(`HTTP ${res.status}`); continue; }
-      const body = await res.json().catch(() => null) as { live?: unknown; sales?: unknown } | null;
+      const body = await res.json().catch(() => null) as { live?: unknown; sales?: unknown; tabs?: unknown } | null;
       if (tries > 0 || loggedDown) { logLine('node', 'the branch server\'s instant updates are on (doorbell)'); tries = 0; loggedDown = false; }
       healthyUntil = Date.now() + HEALTHY_FOR_MS;
 
@@ -93,8 +99,14 @@ async function loop(token: number): Promise<void> {
       // succeeded — a thrown pull leaves lastSales behind and the next answer (a change or the keepalive) retries it.
       const live = Number(body?.live);
       const sales = Number(body?.sales);
+      const tabs = Number(body?.tabs);
       if (Number.isFinite(live) && live > d.appliedLiveSeq()) { try { await d.pullConfig(); } catch { /* the next ring */ } }
       if (Number.isFinite(sales) && sales > lastSales) { try { await d.pullSales(); lastSales = sales; } catch { /* the next ring */ } }
+      // Tabs: seed the mirror ONCE per connect (the server may hold open tabs whose cursor never moves while we are up —
+      // after a node restart its flag resets to 0), then re-pull whenever the flag advances. lastTabs advances only on a
+      // successful pull, same as sales. A re-connect (onDown) clears the seed so the shadow is refreshed when it returns.
+      if (!seededTabs) { try { await d.pullTabs(); seededTabs = true; if (Number.isFinite(tabs)) lastTabs = tabs; } catch { /* retry next answer */ } }
+      else if (Number.isFinite(tabs) && tabs > lastTabs) { try { await d.pullTabs(); lastTabs = tabs; } catch { /* the next ring */ } }
 
       const gap = MIN_GAP_MS - (Date.now() - startedAt);
       if (gap > 0) await sleep(gap);
@@ -107,6 +119,7 @@ async function loop(token: number): Promise<void> {
 
 async function onDown(why: string): Promise<void> {
   healthyUntil = 0;   // the fallback timers take over until a long-poll answers again
+  seededTabs = false; // re-seed the open-tabs mirror when the doorbell returns (the server may have restarted)
   if (!loggedDown) { logLine('node', `the branch server's instant updates paused (${why}) — checking the old way until it is back`); loggedDown = true; }
   await sleep(BACKOFF_MS[Math.min(tries++, BACKOFF_MS.length - 1)]);
 }

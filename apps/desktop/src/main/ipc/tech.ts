@@ -22,6 +22,7 @@ import { broadcastTechToken, fetchNodeTechToken, probeNode, fetchRosterFromNode 
 import { storeBranchStaff } from '../branchStaff';
 import { unpackRosterSnapshot } from '../rosterSnapshot';
 import { startNodeServer } from '../nodeServer';
+import { clearAllLocks } from '../nodeTabs';   // backlog #5: free inherited tab locks on promotion
 import os from 'os';
 import { type IpcShared } from './shared';
 
@@ -135,6 +136,10 @@ export function registerTechHandlers(ctx: IpcShared) {
     saveDeviceConfig({ device_role: 'node', node_url: null });
     setTillPin(null);   // A489: a server pins no server
     startNodeServer();
+    // backlog #5: this peer has been mirroring the branch's open tabs (nodeTabsMirror), so node_tabs already holds the
+    // branch's floor orders — promotion does NOT lose them. The holders were tills of the server that just failed, so
+    // free every lock: the tables are claimable at once instead of waiting out each 90 s lease. The tabs are untouched.
+    try { clearAllLocks(getLocalDb()); } catch (e: any) { logTechAction('tabs.clearLocks.failed', { error: String(e?.message ?? e) }); }
     const secret = ensureNodeSecret();
     return { ok: true, role: 'node', secret,
              note: 'Now repoint each remaining POS at this machine (Tech → branch server address).' };

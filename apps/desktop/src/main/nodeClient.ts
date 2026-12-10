@@ -589,6 +589,37 @@ export async function fetchRosterFromNode(timeoutMs = 6000): Promise<any | null>
   }
 }
 
+/**
+ * Reliability backlog #5: pull the branch's open held orders (tabs) from the node — peers only, for the promotion mirror
+ * (nodeTabsMirror.ts). Mirrors fetchRosterFromNode: null for a node device, no node_url, or any node problem, so the
+ * caller leaves its shadow untouched. A well-formed answer is `{ tabs: TabRow[] }`; the caller replaces the whole branch.
+ */
+export async function fetchTabsFromNode(timeoutMs = 6000): Promise<any[] | null> {
+  const base = nodeUrl();
+  if (!base) return null;
+  const cfg = getDeviceConfig();
+  const branchId = cfg?.branch_id ?? '';
+  if (!branchId) return null;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await lanFetch(`${base}/node/tabs?branch_id=${encodeURIComponent(branchId)}`, {
+      method: 'GET',
+      headers: nodeHeaders(),
+      signal: ctrl.signal,
+    });
+    await noteKeyedAnswer('tabs', '/node/tabs', res);   // A501
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null as any);
+    return Array.isArray(data?.tabs) ? data.tabs : null;
+  } catch (e: any) {
+    noteChannelError('tabs', null, describeFetchError(e));   // A501
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 // ── Phase 3 — promotion support ──────────────────────────────────────────────
 /** Probe a CANDIDATE node address (not the configured one) with this till's
  *  branch secret. Used by the repoint flow: test before save, because writing
