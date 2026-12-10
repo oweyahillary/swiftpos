@@ -11,7 +11,7 @@ import { machineLogSections } from '../machineLogs';   // A622
 import { lastStartupLine } from '../lowImpactStart';
 import fs from 'fs';
 import path from 'path';   // A516
-import { getSyncStatus, testConnection } from '../syncEngine';
+import { getSyncStatus, testConnection, reconcileBranchNodeSecret, resetBranchSecretReconcile } from '../syncEngine';   // SCOPE-SERVER-HANDOVER Slice C
 import { liveStatus } from '../liveSync';   // A531
 import { getDeviceConfig, saveDeviceConfig } from '../deviceConfig';
 import { takeSnapshot, setBackupDir, maintenanceStatus } from '../maintenance';
@@ -141,6 +141,11 @@ export function registerTechHandlers(ctx: IpcShared) {
     // free every lock: the tables are claimable at once instead of waiting out each 90 s lease. The tabs are untouched.
     try { clearAllLocks(getLocalDb()); } catch (e: any) { logTechAction('tabs.clearLocks.failed', { error: String(e?.message ?? e) }); }
     const secret = ensureNodeSecret();
+    // Slice C: converge on the branch's cloud-held LAN code at once, so a promotion that was NOT a
+    // former peer (a brand-new box) adopts the code the tills already hold instead of this fresh one
+    // — before any POS repoints here. A fresh server session, so clear the once-per-session guard.
+    resetBranchSecretReconcile();
+    void reconcileBranchNodeSecret();
     return { ok: true, role: 'node', secret,
              note: 'Now repoint each remaining POS at this machine (Tech → branch server address).' };
   });

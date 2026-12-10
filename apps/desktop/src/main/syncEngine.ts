@@ -20,7 +20,8 @@ import { readSessionTokens, readStaffTokens, writeSessionTokens, writeStaffToken
 import { deviceGrantBody } from './sessionRecovery';   // A407
 import { cleanNote, ORDER_NOTE_MAX } from '@zaptill/core/orderNotes';
 import { cleanDeliveryFee, riderPayoutReason, isFreeDelivery } from '@zaptill/core/delivery';
-import { getDeviceConfig, saveDeviceConfig, getCloudUrl, canSell, isNodeRole, setWebPosEnabled, setOrderNotePicks, setScaleBarcodes, setPosFeatures, setAttendanceFlag, setEtimsFlag, setThemesPremium, setReversalRules, setBusinessDayCutoff, setSupportContact, setStockCountFreeze, setPaymentMethodsEnabled, setPlatformPricing, setCategoryLayout, setOnscreenKeyboard } from './deviceConfig';
+import { getDeviceConfig, saveDeviceConfig, getCloudUrl, canSell, isNodeRole, ensureNodeSecret, setWebPosEnabled, setOrderNotePicks, setScaleBarcodes, setPosFeatures, setAttendanceFlag, setEtimsFlag, setThemesPremium, setReversalRules, setBusinessDayCutoff, setSupportContact, setStockCountFreeze, setPaymentMethodsEnabled, setPlatformPricing, setCategoryLayout, setOnscreenKeyboard } from './deviceConfig';
+import { decideSecretAdoption } from './nodeSecretAdopt';   // SCOPE-SERVER-HANDOVER Slice C
 import { cleanOwnPrices } from '@zaptill/core/platformPrices';   // A619
 import { selectPushRefresh, lastCloudAnswerAt, cloudUnreachableNow } from './authTransport';   // A529
 import { storeBranchStaff, applyBranchStaffChanges, rosterAsUsers, type BranchStaffRow } from './branchStaff';   // A531: one person at a time; A534: names
@@ -300,6 +301,46 @@ export async function fetchBranchServerFingerprint(): Promise<{ fingerprint: str
       generation: Number(j?.generation ?? 0),
     };
   } catch { return null; }
+}
+
+// ── SCOPE-SERVER-HANDOVER Slice C: adopt the branch's cloud-held LAN access code ──────────────────
+// The branch's /node/* access code (X-Node-Secret) is a cloud-held, establish-once branch fact. A
+// server POSTs its own local code once; the cloud returns the branch's CANONICAL code — its own, if
+// the branch had none and it just established it, or the one an earlier server established. A
+// promoted or brand-new replacement server ADOPTS that, so the tills already holding it need no
+// re-key. This is the NODE's own cloud call (a node has its own internet), so it goes DIRECT to the
+// cloud like fetchBranchServerFingerprint. Node-only, and converges ONCE per server session (the
+// flag) so it is not an extra cloud call every tick — a change would strand peers, so it never
+// repeats needlessly. Any doubt (not a node, offline, a refusal) is a no-op: the server keeps its
+// own code (today's behaviour), and the next tick retries if the cloud was simply down.
+export const SECRET_RECONCILE_MS = 60_000;
+let _secretReconciled = false;
+/** A role change (promotion/demotion) must re-check the branch code: clear the once-per-session guard. */
+export function resetBranchSecretReconcile(): void { _secretReconciled = false; }
+
+export async function reconcileBranchNodeSecret(): Promise<void> {
+  if (_secretReconciled) return;
+  if (!isNodeRole(getDeviceConfig()?.device_role)) return;    // only a server holds the branch code
+  if (!_serverUrl || !_accessToken || !isOnline()) return;    // retry next tick when the cloud is reachable
+  const local = ensureNodeSecret();
+  const url = `${_serverUrl}/api/devices/branch-node-secret`;
+  const go = (): Promise<Response> => globalThis.fetch(url, {
+    method: 'POST', headers: authHeaders(), body: JSON.stringify({ secret: local }), signal: AbortSignal.timeout(6000),
+  });
+  try {
+    let res = await go();
+    if (res.status === 401 && await refreshAccessToken()) res = await go();
+    if (!res.ok) return;                                       // not converged — a later tick tries again
+    const j: any = await res.json();
+    const canonical = typeof j?.secret === 'string' ? j.secret : null;
+    const decision = decideSecretAdoption({ canonical, local });
+    if (decision === 'ignore') return;                        // nothing established — keep ours, retry later
+    if (decision === 'adopt' && canonical) {
+      saveDeviceConfig({ node_secret: canonical });
+      logLine('node', 'adopted the branch access code the cloud already held — a joined POS keeps its key through a server handover');
+    }
+    _secretReconciled = true;                                 // in step with the branch for this server session
+  } catch { /* offline / timeout — retry on the next tick */ }
 }
 
 export function configureStaffSession(staffToken: string, staffRefresh = '') {

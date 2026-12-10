@@ -284,7 +284,10 @@
     "server_cert_fp": "\"text\"",
     "server_cert_fp_generation": "\"integer\" NOT NULL",
     "server_cert_fp_updated_at": "\"timestamp with time zone\"",
-    "server_cert_fp_device": "\"text\""
+    "server_cert_fp_device": "\"text\"",
+    "node_secret": "\"text\"",
+    "node_secret_set_at": "\"timestamp with time zone\"",
+    "node_secret_device": "\"text\""
   },
   "business_branding": {
     "business_id": "\"uuid\" NOT NULL",

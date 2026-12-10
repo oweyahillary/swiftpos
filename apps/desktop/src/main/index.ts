@@ -36,6 +36,7 @@ import { ensureNodeTls } from './lanTls';   // A489
 import { reportDayState, executeCloseDay, executeConfirmShift, executeShiftMoney } from './branchClose';   // A520: reportDayState — never skips the poll
 import { applyDistribution, distributionCursors, retryPeerQuarantine } from './nodeIngest';   // A501: the quarantine
 import { nodeReplicationTick } from './syncEngine';   // F10: branch replication on its own beat
+import { reconcileBranchNodeSecret, SECRET_RECONCILE_MS } from './syncEngine';   // SCOPE-SERVER-HANDOVER Slice C: adopt the branch's cloud-held LAN code
 import { pruneIfDue, snapshotIfDue, wireCloseBackups } from './maintenance';
 import { noteRestoreDone } from './backupService';   // A600
 import { initAutoUpdate } from './autoUpdate';
@@ -536,6 +537,15 @@ app.whenReady().then(async () => {
   // offline, or being merely unconfirmed leaves it serving (a branch is never left serverless by a
   // blip). The tick makes no cloud call unless this PC is actually a node.
   setInterval(() => { void nodeSelfDemoteTick(); }, SELF_DEMOTE_CHECK_MS);
+
+  // backlog #6 (SCOPE-SERVER-HANDOVER Slice C): a server adopts the branch's cloud-held LAN access
+  // code at start, so a promoted or brand-new replacement machine converges on the code the tills
+  // already hold instead of minting a divergent one that would force every POS to be re-keyed. Runs
+  // once immediately (converges a replacement server fast, before peers repoint) and then retries on
+  // this beat only until it succeeds (the flag short-circuits it — not a cloud call every tick). It
+  // makes no cloud call unless this PC is actually a node.
+  void reconcileBranchNodeSecret();
+  setInterval(() => { void reconcileBranchNodeSecret(); }, SECRET_RECONCILE_MS);
 
   // Phase 2a — distribution pull. A peer asks the node for every OTHER device's new rows and runs them through
   // applyPeerRows under each origin's identity — so the whole branch lives on every till, and the same refusals that

@@ -1845,6 +1845,16 @@ jobs:
         working-directory: apps/desktop
         run: node --no-warnings test/node-cert-adopt.test.mjs
 
+      # Reliability backlog #6 — SCOPE-SERVER-HANDOVER Slice C: a server adopts the branch's cloud-held LAN access code
+      # (X-Node-Secret) instead of minting a divergent one, so a promoted or brand-new replacement server converges on the
+      # code the tills already hold and nobody is re-keyed. Proves the pure decision (adopt a different cloud code / keep
+      # when in step / ignore when the cloud answered nothing) and the wiring (node-only, once per server session, run on
+      # the branch beat, re-reconciled on promotion). The cloud claim/adopt/first-writer-wins and "a till can never
+      # establish" are covered by tests/branch-node-secret.test.mjs; the migration by scripts/test-migration-209.mjs.
+      - name: Desktop branch server — adopt the cloud-held LAN access code on handover
+        working-directory: apps/desktop
+        run: node --no-warnings test/node-secret-adopt.test.mjs
+
       # A599 — attendance from a ZKTeco device (premium; owner 2026-10-27: ZKTeco first, the K90 Pro): the device client
       # against an in-process simulated device — connect and comm key, users and punches in every record size across
       # chunked reads, the device clock, user writes (never an admin), timeouts and dropped connections. Mutation-checked.
