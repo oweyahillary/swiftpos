@@ -53,22 +53,7 @@ export function extractTaxes(bill: number, vatRate: number, ctlRate = 0): { vat:
   return { vat: r2(net * (vatRate / 100)), ctl: r2(net * (ctlRate / 100)) };
 }
 
-let __orderSeq = 0;
-
-export function generateOrderNumber(): string {
-  // Collision resistance (finding #20). The old form was a 6-digit time slice
-  // plus 3 random digits — two sales in the same 100ms with the same random
-  // draw collided, and the unique index (business_id, branch_id, order_number)
-  // then rejected the second sale. Three defences now, in order of strength:
-  //   1. a per-process monotonic counter, so two calls on the SAME client in the
-  //      same millisecond cannot produce the same number by construction;
-  //   2. a wide random suffix, so two DIFFERENT clients are astronomically
-  //      unlikely to collide even within one millisecond;
-  //   3. the server's unique index as the final backstop, with the atomic-order
-  //      path returning a clean 409 (retry) on the rare cross-client collision.
-  const ts = Date.now().toString(36).toUpperCase();
-  __orderSeq = (__orderSeq + 1) % 0xffff;
-  const seq = __orderSeq.toString(36).toUpperCase().padStart(3, '0');
-  const rand = Math.floor(Math.random() * 0xfff).toString(36).toUpperCase().padStart(2, '0');
-  return `ORD-${ts}-${seq}${rand}`;
-}
+// The order-number minter is a shared rule (one POS, both POS): it lives in @zaptill/core so the Android Shop POS's
+// offline replay re-numbers a 409-collided sale with the SAME algorithm the selling screens mint with. Re-exported here
+// so every existing `import { generateOrderNumber } from '…/lib/cart'` keeps working unchanged.
+export { generateOrderNumber } from '@zaptill/core/orderNumber';

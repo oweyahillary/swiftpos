@@ -988,6 +988,14 @@ jobs:
       - name: ZapTill for Android, Till stage 2 (keeps selling offline)
         run: node --no-warnings tests/android-till-stage2.test.mjs
 
+      # Till stage 2 idempotency hardening (docs/RELIABILITY-BACKLOG.md #3, #4) — the real shop/replay.ts (bundled with
+      # esbuild, Capacitor stubbed) over the core buffer rules: batch atomicity (a void is HELD while its order is still
+      # in flight, never stranded 'failed') and the 409 ORDER_NUMBER_CONFLICT renumber (a collided sale is re-numbered,
+      # same idempotency_key, and resends). Ends with a 20-clients × 3-tills stress drain (~1,200 captured writes) against
+      # a model cloud enforcing both real unique indexes: every sale lands once, nothing double-counted, nothing stranded.
+      - name: ZapTill for Android, Till stage 2 idempotency (batch atomicity, 409 renumber, 20×3 stress)
+        run: node --no-warnings tests/android-till-idempotency.test.mjs
+
       # Till stage 3 Slice A (docs/SCOPE-TILL-STAGE-3.md, docs/BUILD-TILL-STAGE-3A.md) — the branch-server GATEWAY: a
       # joined Shop POS sends its cloud calls through the branch server (`<server>/node/cloud/api/…`, A410) over pinned
       # TLS and falls back to its own cloud on any server problem (preference, not lock-in). Hermetic (native neighbours
