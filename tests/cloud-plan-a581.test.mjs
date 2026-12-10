@@ -380,7 +380,7 @@ try {
     reset();
     const ids = await CP.lapsedBusinessIds();
     assert.deepEqual([...ids].sort(), [B, T].sort());
-    assert.match(read('apps/server/src/jobs/watchdog.ts'), /filter\(\(d\) => !lapsed\.has\(d\.business_id\)\)/);
+    assert.match(read('apps/server/src/jobs/watchdog.ts'), /filter\(\(d\) => !lapsed\.has\(d\.business_id\) && !unwatched\.has\(d\.business_id\)\)/);
     assert.match(read('apps/server/src/jobs/ownerAlerts.ts'), /if \(planLapsed\) continue;/);
   });
   await ok('no cashier surface: the server words are only on the till\'s manager notice (syncNotice, canSeeSync) and the owner\'s', () => {

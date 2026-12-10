@@ -359,8 +359,13 @@ export async function alertsForBusiness(biz: Biz, schedule: any, now: Date): Pro
     // plan's reminders, never as "till not syncing".
     // (not remembered: a grace period runs out by the clock, with no write)
     // A601: and a desktop-only business from the cut-off — its POSs send no backup on purpose.
+    // A627 (owner, 2026-12-10: "if the web licence is not there I should not get notifications that the business has
+    // stopped syncing"): a desktop-only client (not_on_plan) never owed the cloud a sync — never "till not syncing",
+    // whatever the cut-off; the cloud_backup flag's exemption keeps a chosen one watched.
     const planStanding = await standingFor(biz.id).catch(() => null);
-    const planLapsed = planStanding?.syncRefused === true || planStanding?.desktopOnly?.backupOff === true;
+    const dOnly = planStanding?.desktopOnly;
+    const planLapsed = planStanding?.syncRefused === true || planStanding?.desktopOnly?.backupOff === true
+      || (dOnly?.is === true && dOnly?.exempt !== true);
     devicesSeen = seen ?? { rows: devices, open: openBranches, at: now.getTime() };
     for (const d of devices) {
       // A477: the till's sign-in used from another computer — to the owner, once per incident.
