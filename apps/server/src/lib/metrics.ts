@@ -117,7 +117,7 @@ const SERIES_CAP = 6000;
 export async function readSeries(
   metric: string,
   sinceISO: string,
-  opts: { deviceId?: string | null; limit?: number } = {},
+  opts: { deviceId?: string | null; businessId?: string | null; limit?: number } = {},
 ): Promise<SeriesPoint[]> {
   if (!METRIC_KEYS.includes(metric)) return [];
   let q = supabase
@@ -128,6 +128,8 @@ export async function readSeries(
     .order('ts', { ascending: true })
     .limit(Math.min(opts.limit ?? SERIES_CAP, SERIES_CAP));
   if (opts.deviceId) q = q.eq('device_id', opts.deviceId);
+  // The per-device sync-lag rows carry business_id (metricsSample.ts), so the drill-down can read one client's lag.
+  if (opts.businessId) q = q.eq('business_id', opts.businessId);
   const { data, error } = await q;
   if (error) throw error;
   return (data ?? []) as SeriesPoint[];

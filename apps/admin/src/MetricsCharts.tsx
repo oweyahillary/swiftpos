@@ -203,13 +203,13 @@ const agoLabel = (iso: string | null) => {
 };
 
 /** Every client with a POS — desktop-only (non-web) included. Last-seen is the signal that works without a web licence. */
-function DesktopFleetTable({ rows, windowDays }: { rows: FleetRow[]; windowDays: number }) {
+function DesktopFleetTable({ rows, windowDays, selected, onSelect }: { rows: FleetRow[]; windowDays: number; selected: string | null; onSelect: (id: string) => void }) {
   return (
     <div style={{ ...S.card, marginBottom: 0, marginTop: 12, overflowX: "auto" }} data-testid="metrics-fleet">
       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Desktop &amp; POS fleet</div>
       <div style={{ fontSize: 11, color: C.muted, marginBottom: 10 }}>
         Every client with a point of sale, including desktop-only (no web licence). Last seen moves whenever the app is used;
-        last sync and days traded only reach the cloud for clients that back up.
+        last sync and days traded only reach the cloud for clients that back up. Select a client to see its devices and sync lag.
       </div>
       {!rows.length ? <div style={{ fontSize: 12, color: C.muted }}>No points of sale reporting yet.</div> : (
         <table style={{ ...S.table, minWidth: 560 }}>
@@ -223,9 +223,11 @@ function DesktopFleetTable({ rows, windowDays }: { rows: FleetRow[]; windowDays:
           <tbody>
             {rows.map((r) => {
               const col = STANDING_COLOR[r.standing] ?? C.muted;
+              const isSel = selected === r.businessId;
               return (
-                <tr key={r.businessId}>
-                  <td style={{ ...S.td, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.name}>{r.name}</td>
+                <tr key={r.businessId} data-testid="fleet-row" onClick={() => onSelect(r.businessId)}
+                  style={{ cursor: "pointer", background: isSel ? "rgba(56,225,255,0.08)" : undefined }}>
+                  <td style={{ ...S.td, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: isSel ? C.accent : undefined, fontWeight: isSel ? 600 : undefined }} title={r.name}>{r.name}</td>
                   <td style={S.td}><span style={{ ...S.badge, color: col, background: `${col}22`, border: `1px solid ${col}55` }}>{r.standing}</span></td>
                   <td style={{ ...S.td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.devices}</td>
                   <td style={{ ...S.td, color: C.muted }} title={r.lastSeenAt ?? ""}>{agoLabel(r.lastSeenAt)}</td>
@@ -287,6 +289,120 @@ function FleetStats({ s }: { s: FleetSummary }) {
   );
 }
 
+// ── #4: version adoption ──────────────────────────────────────────────────────────────────────────────────────────
+interface VersionCount { version: string; count: number }
+interface VersionAdoption { byPlatform: Record<"desktop" | "android" | "web", VersionCount[]>; total: number }
+
+/** Which app build each active device runs, split by client kind — so a stalled roll-out is visible at a glance. */
+function VersionAdoptionPanel({ v }: { v: VersionAdoption }) {
+  if (!v.total) return null;
+  return (
+    <div style={{ ...S.card, marginBottom: 0, marginTop: 12 }} data-testid="version-adoption">
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>
+        Version adoption <span style={{ fontWeight: 400, color: C.muted, fontSize: 12 }}>· by app version</span>
+      </div>
+      <div style={{ fontSize: 11, color: C.muted, marginBottom: 12 }}>
+        The app build each active device runs, by client kind. Web points of sale are browsers and report no version.
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
+        {PLATFORM_META.map((p) => {
+          const list = v.byPlatform[p.key] ?? [];
+          const sub = list.reduce((s, r) => s + r.count, 0);
+          return (
+            <div key={p.key}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                <span style={{ width: 8, height: 8, borderRadius: 2, background: p.color, flexShrink: 0 }} />
+                <span style={{ fontSize: 12, fontWeight: 600 }}>{p.label}</span>
+                <span style={{ fontSize: 12, color: C.muted, fontVariantNumeric: "tabular-nums" }}>{sub}</span>
+              </div>
+              {!list.length ? <div style={{ fontSize: 12, color: C.muted }}>none</div> : list.map((r) => (
+                <div key={r.version} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}>
+                  <span style={{ ...mono, flex: 1, minWidth: 0, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.version}</span>
+                  <div style={{ width: 80, height: 6, borderRadius: 3, background: "rgba(255,255,255,0.06)", flexShrink: 0 }}>
+                    <div style={{ width: `${Math.max(4, (r.count / Math.max(sub, 1)) * 100)}%`, height: "100%", borderRadius: 3, background: p.color }} />
+                  </div>
+                  <span style={{ width: 28, textAlign: "right", fontSize: 12, color: C.muted, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{r.count}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── #3: per-client drill-down ─────────────────────────────────────────────────────────────────────────────────────
+interface FleetDetailDevice { deviceId: string; platform: string; appVersion: string | null; lastSeenAt: string | null; lastSyncAt: string | null; status: string | null; retired: boolean; active: boolean }
+interface FleetDetail { businessId: string; name: string; standing: string; devices: FleetDetailDevice[]; activeDevices: number; daysTraded: number }
+
+/** One client, opened from the fleet table: its devices and its sync-lag over the last week. Fetched on open only. */
+function FleetDetailPanel({ req, businessId, windowDays }: { req: Req; businessId: string; windowDays: number }) {
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  const [detail, setDetail] = useState<FleetDetail | null>(null);
+  const [lag, setLag] = useState<SeriesPoint[]>([]);
+  useEffect(() => {
+    let live = true;
+    setState("loading"); setDetail(null); setLag([]);
+    req("GET", `/metrics/fleet/${encodeURIComponent(businessId)}?hours=168`)
+      .then((r: any) => { if (!live) return; setDetail((r?.detail ?? null) as FleetDetail | null); setLag((r?.lag ?? []) as SeriesPoint[]); setState("ok"); })
+      .catch(() => { if (live) setState("error"); });
+    return () => { live = false; };
+  }, [req, businessId]);
+
+  const spec = METRIC_SPECS[0];   // the sync-lag formatter + thresholds
+  const spark = bucketSeries(lag, 80);
+  const col = STANDING_COLOR[detail?.standing ?? "Unknown"] ?? C.muted;
+
+  return (
+    <div style={{ ...S.card, marginBottom: 0, marginTop: 10, borderColor: `${C.accent}44` }} data-testid="fleet-detail">
+      {state === "loading" ? <div style={{ fontSize: 12, color: C.muted }}>Loading client…</div>
+        : state === "error" || !detail ? <div style={{ fontSize: 13, color: C.danger }}>Couldn’t load this client’s detail.</div>
+        : (
+          <>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 2 }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }} title={detail.name}>{detail.name}</div>
+              <span style={{ ...S.badge, color: col, background: `${col}22`, border: `1px solid ${col}55` }}>{detail.standing}</span>
+              <span style={{ fontSize: 12, color: C.muted }}>{detail.activeDevices} active · {detail.devices.length} total · {detail.daysTraded} days traded ({windowDays}d)</span>
+            </div>
+            <div style={{ height: 70, margin: "10px 0 4px" }}>
+              {spark.length > 1 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={spark} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+                    <defs>
+                      <linearGradient id="fleet-detail-lag" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={C.accent} stopOpacity={0.4} />
+                        <stop offset="100%" stopColor={C.accent} stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <YAxis tick={axisTick} width={48} tickFormatter={(n) => spec.format(Number(n))} />
+                    <Tooltip content={<ChartTooltip spec={spec} />} cursor={{ stroke: C.border, strokeWidth: 1 }} isAnimationActive={false} wrapperStyle={{ outline: "none" }} />
+                    <Area type="monotone" dataKey="v" stroke={C.accent} strokeWidth={1.6} fill="url(#fleet-detail-lag)" isAnimationActive={false} dot={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : <div style={{ height: "100%", display: "grid", placeItems: "center", fontSize: 11, color: C.muted }}>No sync-lag samples in the last 7 days (needs migration 210 and a backing-up client).</div>}
+            </div>
+            <table style={{ ...S.table, minWidth: 420 }}>
+              <thead><tr><th style={S.th}>Device</th><th style={S.th}>Kind</th><th style={S.th}>Version</th><th style={S.th}>Last seen</th><th style={S.th}>Last sync</th><th style={S.th}>Status</th></tr></thead>
+              <tbody>
+                {detail.devices.map((d) => (
+                  <tr key={d.deviceId} style={{ opacity: d.active ? 1 : 0.55 }}>
+                    <td style={{ ...S.td, ...mono, color: C.muted }} title={d.deviceId}>{shortDevice(d.deviceId)}</td>
+                    <td style={S.td}>{d.platform}</td>
+                    <td style={{ ...S.td, ...mono, color: C.muted }}>{d.appVersion ?? "—"}</td>
+                    <td style={{ ...S.td, color: C.muted }} title={d.lastSeenAt ?? ""}>{agoLabel(d.lastSeenAt)}</td>
+                    <td style={{ ...S.td, color: C.muted }} title={d.lastSyncAt ?? ""}>{agoLabel(d.lastSyncAt)}</td>
+                    <td style={{ ...S.td, color: d.retired ? C.danger : d.active ? C.green : C.muted }}>{d.retired ? "retired" : d.active ? "active" : (d.status ?? "idle")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+    </div>
+  );
+}
+
 type Load = "loading" | "ok" | "empty" | "unavailable" | "error";
 
 export default function MetricsCharts({ req }: { req: Req }) {
@@ -294,14 +410,15 @@ export default function MetricsCharts({ req }: { req: Req }) {
   const [data, setData] = useState<Record<string, SeriesPoint[]>>({});
   const [state, setState] = useState<Load>("loading");
   const [err, setErr] = useState("");
-  const [fleet, setFleet] = useState<{ rows: FleetRow[]; windowDays: number; summary: FleetSummary | null } | null>(null);
+  const [fleet, setFleet] = useState<{ rows: FleetRow[]; windowDays: number; summary: FleetSummary | null; versions: VersionAdoption | null } | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);   // #3: the opened fleet row
   const keys = useMemo(() => [...METRIC_SPECS.map((s) => s.key), ...RESOURCE_SPECS.map((s) => s.key), FLEET_METRIC], []);
 
   // The desktop/POS fleet is a 30-day snapshot, independent of the chart range (and of the metrics table, so it shows
   // even before migration 210 is applied).
   const loadFleet = useCallback(() => {
     req("GET", "/metrics/fleet?days=30")
-      .then((r: any) => setFleet({ rows: (r?.rows ?? []) as FleetRow[], windowDays: Number(r?.windowDays ?? 30), summary: (r?.summary ?? null) as FleetSummary | null }))
+      .then((r: any) => setFleet({ rows: (r?.rows ?? []) as FleetRow[], windowDays: Number(r?.windowDays ?? 30), summary: (r?.summary ?? null) as FleetSummary | null, versions: (r?.versions ?? null) as VersionAdoption | null }))
       .catch(() => setFleet(null));
   }, [req]);
   useEffect(() => { loadFleet(); }, [loadFleet]);
@@ -381,7 +498,12 @@ export default function MetricsCharts({ req }: { req: Req }) {
       )}
       {/* The fleet reads devices, not the metrics table — so it shows even when the series are unavailable. */}
       {fleet?.summary && fleet.summary.activePos > 0 && <FleetStats s={fleet.summary} />}
-      {fleet && fleet.rows.length > 0 && <DesktopFleetTable rows={fleet.rows} windowDays={fleet.windowDays} />}
+      {fleet?.versions && fleet.versions.total > 0 && <VersionAdoptionPanel v={fleet.versions} />}
+      {fleet && fleet.rows.length > 0 && (
+        <DesktopFleetTable rows={fleet.rows} windowDays={fleet.windowDays} selected={selected}
+          onSelect={(id) => setSelected((cur) => (cur === id ? null : id))} />
+      )}
+      {selected && <FleetDetailPanel req={req} businessId={selected} windowDays={fleet?.windowDays ?? 30} />}
     </div>
   );
 }

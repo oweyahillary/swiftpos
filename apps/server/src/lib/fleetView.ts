@@ -83,6 +83,19 @@ export const ONLINE_FLEET_MIN = 15;
 export const ACTIVE_FLEET_DAYS = 30;
 
 /**
+ * The device's last_seen_at IF it counts as active — approved, not retired, and seen within ACTIVE_FLEET_DAYS;
+ * else null. One definition of "active", shared by the summary, the version adoption and the drill-down, so they
+ * can never disagree. Pure.
+ */
+function activeSeen(d: FleetDeviceRow, now: number): string | null {
+  if (d.retired_at || (d.status && d.status !== 'approved')) return null;
+  const seen = isoOrNull(d.last_seen_at ?? null);
+  if (!seen) return null;                                        // approved but never reported — not active
+  if (now - Date.parse(seen) > ACTIVE_FLEET_DAYS * 86_400_000) return null;   // dark for over a month — not active
+  return seen;
+}
+
+/**
  * Fold the raw device rows into the stat-row counts. Pure. Counts only APPROVED, non-retired devices that reported a
  * last_seen_at within the active window — a device registered-but-never-used, or dark for a month, is not "active".
  */
@@ -90,20 +103,117 @@ export function buildFleetSummary(devices: readonly FleetDeviceRow[], now: numbe
   const byPlatform: Record<Platform, number> = { desktop: 0, android: 0, web: 0 };
   const bizs = new Set<string>();
   const onlineMs = ONLINE_FLEET_MIN * 60_000;
-  const activeMs = ACTIVE_FLEET_DAYS * 86_400_000;
   let activePos = 0, onlineNow = 0;
   for (const d of devices) {
-    if (d.retired_at || (d.status && d.status !== 'approved')) continue;
-    const seen = isoOrNull(d.last_seen_at ?? null);
-    if (!seen) continue;                               // approved but never reported — not active
-    const sinceSeen = now - Date.parse(seen);
-    if (sinceSeen > activeMs) continue;                // dark for over a month — not active
+    const seen = activeSeen(d, now);
+    if (!seen) continue;
     activePos += 1;
     if (d.business_id) bizs.add(d.business_id);
-    if (sinceSeen <= onlineMs) onlineNow += 1;
+    if (now - Date.parse(seen) <= onlineMs) onlineNow += 1;
     byPlatform[classifyPlatform(d.app_version)] += 1;
   }
   return { activePos, onlineNow, businesses: bizs.size, byPlatform };
+}
+
+// ── #4: version adoption ────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface VersionCount { version: string; count: number }
+/** How the active fleet is spread across app versions, split by client kind (classifyPlatform). */
+export interface VersionAdoption {
+  /** Per platform, the versions in use, most-adopted first. Web has no version → one 'browser' bucket. */
+  byPlatform: Record<Platform, VersionCount[]>;
+  /** Active devices counted (desktop + android + web versions sum to this). */
+  total: number;
+}
+
+/**
+ * Count the active fleet by app version within each platform. Pure, folded from the SAME device rows the summary uses
+ * (the route passes the array it already read — no extra query). A desktop/android device with no recorded version is
+ * 'unknown'; a web POS reports none, so every web device shares the 'browser' bucket. Each platform's list is sorted
+ * most-adopted first (ties by version string), so the dashboard reads newest-uptake at a glance.
+ */
+export function buildVersionAdoption(devices: readonly FleetDeviceRow[], now: number): VersionAdoption {
+  const maps: Record<Platform, Map<string, number>> = { desktop: new Map(), android: new Map(), web: new Map() };
+  let total = 0;
+  for (const d of devices) {
+    if (!activeSeen(d, now)) continue;
+    const platform = classifyPlatform(d.app_version);
+    const version = platform === 'web' ? 'browser' : (String(d.app_version ?? '').trim() || 'unknown');
+    maps[platform].set(version, (maps[platform].get(version) ?? 0) + 1);
+    total += 1;
+  }
+  const fold = (m: Map<string, number>): VersionCount[] =>
+    [...m.entries()]
+      .map(([version, count]) => ({ version, count }))
+      .sort((a, b) => b.count - a.count || (a.version < b.version ? -1 : a.version > b.version ? 1 : 0));
+  return { byPlatform: { desktop: fold(maps.desktop), android: fold(maps.android), web: fold(maps.web) }, total };
+}
+
+// ── #3: per-client drill-down ───────────────────────────────────────────────────────────────────────────────────────
+
+/** A device row for the drill-down — like FleetDeviceRow but carrying its id (the series key). */
+export interface FleetDeviceDetailRow extends FleetDeviceRow { id: string }
+
+export interface FleetDetailDevice {
+  deviceId: string;
+  platform: Platform;
+  appVersion: string | null;
+  lastSeenAt: string | null;
+  lastSyncAt: string | null;
+  status: string | null;
+  retired: boolean;
+  /** Approved, not retired, seen within the active window. */
+  active: boolean;
+}
+export interface FleetDetail {
+  businessId: string;
+  name: string;
+  standing: StandingLabel;
+  /** Active devices first, then most-recently-seen first. */
+  devices: FleetDetailDevice[];
+  activeDevices: number;
+  daysTraded: number;
+}
+
+/**
+ * Fold one business's devices (the route scopes the read to that business) into its drill-down detail. Pure. The
+ * sync-lag time series is read separately (metrics.readSeries by business_id) and shaped on the client — this is the
+ * device roster and the plan/standing header.
+ */
+export function buildFleetDetail(
+  business: FleetBusiness,
+  devices: readonly FleetDeviceDetailRow[],
+  days: readonly FleetDayRow[],
+  standing: FleetStanding | null,
+  now: number,
+): FleetDetail {
+  const rows: FleetDetailDevice[] = [];
+  for (const d of devices) {
+    if (!d.id) continue;
+    rows.push({
+      deviceId: d.id,
+      platform: classifyPlatform(d.app_version),
+      appVersion: d.app_version ?? null,
+      lastSeenAt: isoOrNull(d.last_seen_at ?? null),
+      lastSyncAt: isoOrNull(d.last_sync_at ?? null),
+      status: d.status ?? null,
+      retired: !!d.retired_at,
+      active: !!activeSeen(d, now),
+    });
+  }
+  rows.sort((a, b) => (Number(b.active) - Number(a.active)) || ((Date.parse(b.lastSeenAt ?? '') || 0) - (Date.parse(a.lastSeenAt ?? '') || 0)));
+
+  const distinctDays = new Set<string>();
+  for (const r of days) if (r.business_id === business.id && r.business_date) distinctDays.add(r.business_date);
+
+  return {
+    businessId: business.id,
+    name: business.name ?? '—',
+    standing: fleetStandingLabel(standing),
+    devices: rows,
+    activeDevices: rows.filter((r) => r.active).length,
+    daysTraded: distinctDays.size,
+  };
 }
 
 const isoOrNull = (s: string | null | undefined): string | null => (s && Number.isFinite(Date.parse(s)) ? s : null);
