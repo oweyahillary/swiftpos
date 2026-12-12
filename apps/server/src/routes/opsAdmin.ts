@@ -1,7 +1,9 @@
 /**
  * opsAdmin.ts — A525: the admin portal's System page reads the ops events (public.ops_events, migration 149).
  *
- *   GET /api/admin/ops/events?kind=&status=&page=&size=   newest first, a page at a time ({ events, total, page, size })
+ *   GET /api/admin/ops/events?kind=&status=&page=&size=   newest first, a page at a time
+ *                                                         ({ events, total, page, size, statusCounts }); statusCounts is
+ *                                                         the OK/WARN/FAIL breakdown for the kind group (ignores status)
  *   GET /api/admin/ops/summary                            the latest start, deploy check and dependency scan, and what
  *                                                         this server runs now (live: commit, started_at); A528: traffic
  *                                                         since start (lib/trafficStats.ts)
@@ -17,7 +19,7 @@ import { trafficSnapshot } from '../lib/trafficStats';   // A528
 
 const router = safeRouter();
 const COLS = 'id, kind, status, commit, title, details, source, created_at';
-const SIZES = [25, 50, 100];
+const SIZES = [10, 20, 25, 50, 100];   // 10/20 added so the System page's History can default to a short list
 const unavailable = { error: 'Ops events are not available right now (migration 149?).', code: 'OPS_EVENTS_UNAVAILABLE' };
 
 router.use(requireAdmin, requireSuperAdmin);
@@ -32,20 +34,30 @@ router.get('/events', async (req, res) => {
   const pageIn = Math.floor(Number(req.query.page));
   const page = Number.isFinite(pageIn) && pageIn >= 1 ? Math.min(pageIn, 10_000) : 1;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const filtered = (q: any) => {
+  // The breakdown by status for THIS group (the kind tab), ignoring the status sub-filter — so the System page
+  // can show "OK / WARN / FAIL" counts per group and let the user drill into one. Three head reads (counts only,
+  // no rows), run with the page read. The pager's total is derived from them: the group's sum, or the chosen
+  // status's count when one is selected — so no separate total read is needed.
+  const countFor = (st: string) => {
+    let q = supabase.from('ops_events').select('id', { count: 'exact', head: true }).eq('status', st);
     if (kind) q = q.eq('kind', kind);
-    if (status) q = q.eq('status', status);
     return q;
   };
-  // The total on its own (head) read, the page on another: the pager needs the total, not the page's length.
-  const counted = await filtered(supabase.from('ops_events').select('id', { count: 'exact', head: true }));
-  if (counted.error) { res.status(503).json(unavailable); return; }
   const from = (page - 1) * size;
-  const { data, error } = await filtered(supabase.from('ops_events').select(COLS))
-    .order('created_at', { ascending: false }).range(from, from + size - 1);
-  if (error) { res.status(503).json(unavailable); return; }
-  res.json({ events: data ?? [], total: Number(counted.count ?? 0), page, size });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let pageQuery: any = supabase.from('ops_events').select(COLS);
+  if (kind) pageQuery = pageQuery.eq('kind', kind);
+  if (status) pageQuery = pageQuery.eq('status', status);
+  const [okc, warnc, failc, pageRes] = await Promise.all([
+    countFor('ok'), countFor('warn'), countFor('fail'),
+    pageQuery.order('created_at', { ascending: false }).range(from, from + size - 1),
+  ]);
+  if (okc.error || warnc.error || failc.error || pageRes.error) { res.status(503).json(unavailable); return; }
+  const statusCounts = { ok: Number(okc.count ?? 0), warn: Number(warnc.count ?? 0), fail: Number(failc.count ?? 0) };
+  const total = status
+    ? (statusCounts[status as keyof typeof statusCounts] ?? 0)
+    : statusCounts.ok + statusCounts.warn + statusCounts.fail;
+  res.json({ events: pageRes.data ?? [], total, page, size, statusCounts });
 });
 
 router.get('/summary', async (_req, res) => {

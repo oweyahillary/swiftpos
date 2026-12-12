@@ -17,10 +17,11 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { C, S } from "./theme";
-import AdminPager, { usePageSize } from "./AdminPager";
+import AdminPager from "./AdminPager";
 import { pageCount, type Paged } from "@zaptill/core/paginate";
 import { ago } from "./AlertsPage";
 import MetricsCharts from "./MetricsCharts";   // Observability Slice A2: the live-metrics dashboard
+import { appTier, fixSummary, splitTotals, hasSevere, countsLabel, sortPkgs, type Tier, type Counts } from "./depsView";
 
 type Req = (method: string, path: string, body?: unknown) => Promise<any>;
 
@@ -71,6 +72,19 @@ const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("en-KE
 const short = (c?: string | null) => (c ? c.slice(0, 12) : null);
 const mono = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 } as const;
 
+/** The History feed keeps its own short page sizes (owner: "10 or 20"), apart from the shared 25/50/100. */
+const OPS_SIZES = [10, 20, 50] as const;
+const OPS_SIZE_KEY = "swiftpos.admin.pageSize.ops.v2";   // .v2: start at 10 even where the old key remembered 50
+const cleanOpsSize = (v: unknown) => ((OPS_SIZES as readonly number[]).includes(Number(v)) ? Number(v) : 10);
+function useOpsSize(): [number, (n: number) => void] {
+  const [size, setSize] = useState<number>(() => { try { return cleanOpsSize(localStorage.getItem(OPS_SIZE_KEY)); } catch { return 10; } });
+  const set = useCallback((n: number) => {
+    const c = cleanOpsSize(n); setSize(c);
+    try { localStorage.setItem(OPS_SIZE_KEY, String(c)); } catch { /* not remembered — still applied */ }
+  }, []);
+  return [size, set];
+}
+
 function StatusBadge({ status }: { status: Status }) {
   const col = STATUS_COLOUR[status] ?? C.muted;
   return <span style={{ ...S.badge, color: col, background: "rgba(255,255,255,0.06)", border: `1px solid ${col}55`, textTransform: "uppercase" }}>{status}</span>;
@@ -120,46 +134,80 @@ function DeployDetails({ ev }: { ev: OpsEvent }) {
   );
 }
 
-function fixText(f: Fix | boolean): ReactNode {
-  if (f && typeof f === "object") {
-    return <span>upgrade <span style={mono}>{f.name}@{f.version}</span>{f.isSemVerMajor && <b style={{ color: "#f59e0b" }}> — a major upgrade, test before release</b>}</span>;
-  }
-  return f ? <span>npm audit fix</span> : <span style={{ color: C.danger }}>no fix yet</span>;
+/** A small tag saying where an app's dependencies run — so a build-time critical isn't read as a production fire. */
+function TierBadge({ tier }: { tier: Tier }) {
+  const runtime = tier === "runtime";
+  const col = runtime ? (C.text ?? "#dbe3f0") : C.muted;
+  return (
+    <span title={runtime ? "Runs in production or ships to the browser" : "Only the build toolchain — never on a client"}
+      style={{ ...S.badge, fontSize: 10, letterSpacing: 0.3, color: col, background: "rgba(255,255,255,0.05)", border: `1px solid ${col}33` }}>
+      {runtime ? "Runtime" : "Build-time"}
+    </span>
+  );
 }
 
-/** A scan: per app, each vulnerable package — what it is, how bad, which versions, the fix, the advisories. */
+function fixText(f: Fix | boolean): ReactNode {
+  const s = fixSummary(f);
+  const col = s.kind === "major" ? "#f59e0b" : s.kind === "none" ? C.danger : C.green;
+  return <span style={{ color: col }}>{s.target
+    ? <>upgrade <span style={{ ...mono, color: C.text }}>{s.target}</span> — {s.label}</>
+    : s.label}</span>;
+}
+
+/** One line of the Dependencies card's Runtime / Build-time split. */
+function TierLine({ tier, counts }: { tier: Tier; counts: Counts }) {
+  const severe = hasSevere(counts);
+  // A runtime critical/high is a real fire (red); a build-time one is worth noting but muted — it is not in production.
+  const col = severe ? (tier === "runtime" ? C.danger : "#f59e0b") : C.green;
+  return (
+    <div style={{ display: "flex", gap: 8, fontSize: 12, alignItems: "baseline" }}>
+      <TierBadge tier={tier} />
+      <span style={{ color: col, fontVariantNumeric: "tabular-nums" }}>{countsLabel(counts)}</span>
+      {severe && tier === "build" && <span style={{ color: C.muted, fontSize: 11 }}>— build tooling only, not on a client</span>}
+    </div>
+  );
+}
+
+/** A scan: per app, each vulnerable package — what it is, how bad, which versions, the fix, the advisories.
+ *  Packages are ordered worst-first (critical→low, direct deps ahead of transitive) and each app carries a
+ *  Runtime / Build-time tag; a build-time app's severity accents are muted, since none of it reaches a client. */
 function ScanDetails({ ev }: { ev: OpsEvent }) {
   const apps = (ev.details?.apps ?? {}) as Record<string, AppScan>;
   return (
     <div>
-      {Object.entries(apps).map(([app, s]) => (
-        <div key={app} style={{ marginTop: 10 }}>
-          <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap", fontSize: 12 }}>
-            <b style={{ fontSize: 13 }}>{app}</b>
-            {s.error ? <span style={{ color: C.danger }}>not scanned: {s.error}</span> : <Counts counts={s.counts} />}
-          </div>
-          {(s.packages ?? []).map((p) => (
-            <div key={`${app}-${p.name}`} data-testid="vuln-package" style={{ padding: "8px 0 8px 12px", borderLeft: `2px solid ${SEV_COLOUR[p.severity] ?? C.border}`, margin: "6px 0" }}>
-              <div style={{ fontSize: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
-                <span style={{ ...mono, fontWeight: 600 }}>{p.name}</span>
-                <span style={{ color: SEV_COLOUR[p.severity] ?? C.muted, textTransform: "uppercase", fontSize: 10, fontWeight: 700 }}>{p.severity}</span>
-                {p.isDirect && <span style={{ color: C.muted, fontSize: 11 }}>direct dependency</span>}
-                {p.range && <span style={{ color: C.muted, fontSize: 11 }}>affected: <span style={mono}>{p.range}</span></span>}
-              </div>
-              <div style={{ fontSize: 12, marginTop: 3 }}>Fix: {fixText(p.fixAvailable)}</div>
-              {!!p.through?.length && <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>through {p.through.join(", ")}</div>}
-              {p.advisories.map((a, i) => (
-                <div key={i} style={{ fontSize: 11, marginTop: 2 }}>
-                  {a.url && /^https:\/\//.test(a.url)
-                    ? <a href={a.url} target="_blank" rel="noreferrer" style={{ color: C.accent }}>{a.title ?? a.url}</a>
-                    : <span style={{ color: C.muted }}>{a.title}</span>}
-                </div>
-              ))}
+      {Object.entries(apps).map(([app, s]) => {
+        const tier = appTier(app);
+        const sevCol = (sev: string) => (tier === "build" ? C.muted : (SEV_COLOUR[sev] ?? C.muted));
+        return (
+          <div key={app} style={{ marginTop: 10 }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap", fontSize: 12 }}>
+              <b style={{ fontSize: 13 }}>{app}</b>
+              <TierBadge tier={tier} />
+              {s.error ? <span style={{ color: C.danger }}>not scanned: {s.error}</span> : <Counts counts={s.counts} />}
             </div>
-          ))}
-          {s.truncated && <div style={{ fontSize: 11, color: C.muted }}>… and more (the run on GitHub has the full report).</div>}
-        </div>
-      ))}
+            {sortPkgs(s.packages ?? []).map((p) => (
+              <div key={`${app}-${p.name}`} data-testid="vuln-package" style={{ padding: "8px 0 8px 12px", borderLeft: `2px solid ${sevCol(p.severity) ?? C.border}`, margin: "6px 0" }}>
+                <div style={{ fontSize: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+                  <span style={{ ...mono, fontWeight: 600 }}>{p.name}</span>
+                  <span style={{ color: sevCol(p.severity) ?? C.muted, textTransform: "uppercase", fontSize: 10, fontWeight: 700 }}>{p.severity}</span>
+                  {p.isDirect && <span style={{ color: C.muted, fontSize: 11 }}>direct dependency</span>}
+                  {p.range && <span style={{ color: C.muted, fontSize: 11 }}>affected: <span style={mono}>{p.range}</span></span>}
+                </div>
+                <div style={{ fontSize: 12, marginTop: 3 }}>Fix: {fixText(p.fixAvailable)}</div>
+                {!!p.through?.length && <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>through {p.through.join(", ")}</div>}
+                {p.advisories.map((a, i) => (
+                  <div key={i} style={{ fontSize: 11, marginTop: 2 }}>
+                    {a.url && /^https:\/\//.test(a.url)
+                      ? <a href={a.url} target="_blank" rel="noreferrer" style={{ color: C.accent }}>{a.title ?? a.url}</a>
+                      : <span style={{ color: C.muted }}>{a.title}</span>}
+                  </div>
+                ))}
+              </div>
+            ))}
+            {s.truncated && <div style={{ fontSize: 11, color: C.muted }}>… and more (the run on GitHub has the full report).</div>}
+          </div>
+        );
+      })}
       <div style={{ marginTop: 8 }}><RunLink url={ev.details?.run_url} /></div>
     </div>
   );
@@ -296,9 +344,10 @@ export default function SystemPage({ req }: { req: Req }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryError, setSummaryError] = useState("");
   const [kind, setKind] = useState<"" | Kind>("");
+  const [opsStatus, setOpsStatus] = useState<"" | Status>("");
   const [page, setPage] = useState(1);
-  const [size, setSize] = usePageSize("swiftpos.admin.pageSize.ops");
-  const [list, setList] = useState<{ events: OpsEvent[]; total: number } | null>(null);
+  const [size, setSize] = useOpsSize();
+  const [list, setList] = useState<{ events: OpsEvent[]; total: number; statusCounts?: Record<Status, number> } | null>(null);
   const [listError, setListError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
 
@@ -311,10 +360,10 @@ export default function SystemPage({ req }: { req: Req }) {
   }, [req]);
   const loadList = useCallback(() => {
     setListError("");
-    const q = new URLSearchParams({ page: String(page), size: String(size), ...(kind ? { kind } : {}) });
-    req("GET", `/ops/events?${q}`).then((d) => setList({ events: d?.events ?? [], total: Number(d?.total ?? 0) }))
+    const q = new URLSearchParams({ page: String(page), size: String(size), ...(kind ? { kind } : {}), ...(opsStatus ? { status: opsStatus } : {}) });
+    req("GET", `/ops/events?${q}`).then((d) => setList({ events: d?.events ?? [], total: Number(d?.total ?? 0), statusCounts: d?.statusCounts }))
       .catch((e: any) => setListError(e?.message || "Couldn't load the events."));
-  }, [req, page, size, kind]);
+  }, [req, page, size, kind, opsStatus]);
   useEffect(() => { loadSummary(); }, [loadSummary]);
   useEffect(() => { loadList(); }, [loadList]);
 
@@ -374,12 +423,18 @@ export default function SystemPage({ req }: { req: Req }) {
           {cardTitle("Dependencies", scan?.status)}
           {!scan ? <div style={{ fontSize: 12, color: C.muted }}>No scan yet — GitHub scans every morning at 08:00 (OPS_INGEST_TOKEN).</div> : (
             <>
-              <div style={{ fontSize: 12, marginBottom: 4 }}>{scan.title}</div>
-              {Object.entries(scanApps).map(([app, s]) => (
-                <Line key={app} k={app} v={s.error ? <span style={{ color: C.danger }}>not scanned</span> : <Counts counts={s.counts} />} />
-              ))}
+              <div style={{ fontSize: 12, marginBottom: 6 }}>{scan.title}</div>
+              {(() => {
+                const split = splitTotals(scanApps);
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 4 }}>
+                    <TierLine tier="runtime" counts={split.runtime} />
+                    <TierLine tier="build" counts={split.build} />
+                  </div>
+                );
+              })()}
               <Line k="When" v={`${when(scan.created_at)} · ${ago(scan.created_at)}`} />
-              <button onClick={() => { setKind("vuln_scan"); setPage(1); setOpen(scan.id); }} style={{ ...S.btn, ...S.btnGhost, fontSize: 12, padding: "5px 10px", marginTop: 6 }}>
+              <button onClick={() => { setKind("vuln_scan"); setOpsStatus(""); setPage(1); setOpen(scan.id); }} style={{ ...S.btn, ...S.btnGhost, fontSize: 12, padding: "5px 10px", marginTop: 6 }}>
                 What needs fixing →
               </button>
             </>
@@ -412,6 +467,34 @@ export default function SystemPage({ req }: { req: Req }) {
             ))}
           </div>
         </div>
+        {(() => {
+          // A status breakdown for the selected group (counts stay by-kind, so they don't collapse when a status is picked),
+          // doubling as a filter: tap OK / Warn / Fail to narrow the list to that status within the group.
+          const sc = list?.statusCounts;
+          const all = sc ? (sc.ok ?? 0) + (sc.warn ?? 0) + (sc.fail ?? 0) : null;
+          const chips: Array<["" | Status, string, number | null, string]> = [
+            ["", "All", all, C.text ?? "#dbe3f0"],
+            ["ok", "OK", sc?.ok ?? null, STATUS_COLOUR.ok],
+            ["warn", "Warn", sc?.warn ?? null, STATUS_COLOUR.warn],
+            ["fail", "Fail", sc?.fail ?? null, STATUS_COLOUR.fail],
+          ];
+          return (
+            <div data-testid="ops-status-chips" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+              {chips.map(([st, label, n, col]) => {
+                const sel = opsStatus === st;
+                return (
+                  <button key={st || "all"} data-testid={`ops-status-${st || "all"}`} onClick={() => { setOpsStatus(st); setPage(1); }}
+                    aria-pressed={sel}
+                    style={{ fontSize: 12, padding: "4px 11px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit",
+                      border: `1px solid ${sel ? col : C.border}`, background: sel ? `${col}22` : "transparent",
+                      color: sel ? col : C.muted, fontWeight: sel ? 600 : 400, fontVariantNumeric: "tabular-nums" }}>
+                    {label}{n != null ? ` ${n}` : ""}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
         {listError && <div style={{ fontSize: 13, color: C.danger, marginTop: 10 }}>{listError}</div>}
         {!list && !listError && <div style={{ color: C.muted, fontSize: 13, marginTop: 10 }}>Loading…</div>}
         {list && !items.length && <div style={{ color: C.muted, fontSize: 13, marginTop: 10 }}>Nothing recorded yet.</div>}
@@ -435,7 +518,7 @@ export default function SystemPage({ req }: { req: Req }) {
             )}
           </div>
         ))}
-        <AdminPager paged={paged} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} />
+        <AdminPager paged={paged} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} sizes={OPS_SIZES} />
       </div>
     </div>
   );

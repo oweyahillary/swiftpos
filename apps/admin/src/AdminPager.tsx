@@ -33,10 +33,12 @@ const btn = (on: boolean, disabled = false) => ({
   ...(disabled ? { opacity: 0.4, cursor: "not-allowed" } : {}),
 });
 
-export default function AdminPager({ paged, onPage, onSize }: {
+export default function AdminPager({ paged, onPage, onSize, sizes = PAGE_SIZES }: {
   paged: Paged<unknown>;
   onPage: (page: number) => void;
   onSize: (size: number) => void;
+  /** The per-page options; defaults to the shared PAGE_SIZES. A list with its own sizes (e.g. the ops feed) passes its own. */
+  sizes?: readonly number[];
 }) {
   const { page, pages, size } = paged;
   // Owner, 2026-10-17: the pager shows only when there is more than one page — not "Showing 1–4 of 4" under a short list.
@@ -51,7 +53,7 @@ export default function AdminPager({ paged, onPage, onSize }: {
           Per page
           <select data-testid="pager-size" value={size} onChange={e => onSize(Number(e.target.value))}
             style={{ ...S.input, width: "auto", padding: "4px 8px", fontSize: 12 }}>
-            {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
+            {sizes.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
       </div>
