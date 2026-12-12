@@ -340,6 +340,82 @@ function Details({ ev }: { ev: OpsEvent }) {
   );
 }
 
+/** In-house error details (public.error_events, migration 211) — one row per fault, counting up. */
+interface ErrorEvent {
+  fingerprint: string; first_seen: string; last_seen: string; count: number;
+  message: string; stack: string | null; path: string | null; method: string | null; status: number | null;
+}
+
+/** The recent 5xx faults the server kept — message, path and count, each opening to its sample stack. Private to the
+ *  cloud (not a third-party error service): the server stores only the message, stack, path, method and status. */
+function ErrorsPanel({ req }: { req: Req }) {
+  const [state, setState] = useState<"loading" | "ok" | "unavailable" | "error">("loading");
+  const [rows, setRows] = useState<ErrorEvent[]>([]);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setState("loading"); setErr("");
+    req("GET", "/errors?limit=100").then((d: any) => {
+      setRows((d?.errors ?? []) as ErrorEvent[]);
+      setState("ok");
+    }).catch((e: any) => {
+      if (e?.code === "ERRORS_UNAVAILABLE" || e?.status === 503) setState("unavailable");
+      else { setErr(e?.message || "Couldn't load the errors."); setState("error"); }
+    });
+  }, [req]);
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <div style={S.card} data-testid="card-errors">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>Recent errors</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 2, maxWidth: 620, lineHeight: 1.5 }}>
+            Server faults (5xx), kept here — not sent to any outside service. The same fault counts up on one line; open it for the stack. Message, stack, path, method and status only — never a request body, header or token.
+          </div>
+        </div>
+        <button onClick={load} style={{ ...S.btn, ...S.btnGhost }}>Refresh</button>
+      </div>
+      {state === "unavailable" ? (
+        <div style={{ fontSize: 12, color: C.muted }}>
+          Error details aren’t available on this server yet — apply migration 211 (<span style={mono}>public.error_events</span>) and faults will start to collect here.
+        </div>
+      ) : state === "error" ? (
+        <div style={{ fontSize: 13, color: C.danger }}>{err}</div>
+      ) : state === "loading" ? (
+        <div style={{ fontSize: 12, color: C.muted }}>Loading…</div>
+      ) : !rows.length ? (
+        <div style={{ fontSize: 12, color: C.muted }}>No server faults recorded. 🎉</div>
+      ) : rows.map((e) => (
+        <div key={e.fingerprint} data-testid="error-event" style={{ borderTop: `1px solid ${C.border}`, padding: "10px 0" }}>
+          <button onClick={() => setOpen(open === e.fingerprint ? null : e.fingerprint)} aria-expanded={open === e.fingerprint}
+            style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", background: "transparent", border: "none", color: C.text, cursor: "pointer", textAlign: "left", fontFamily: "inherit", padding: 0 }}>
+            <span style={{ ...S.badge, color: C.danger, background: "rgba(255,92,108,0.12)", border: `1px solid rgba(255,92,108,0.3)`, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>×{e.count}</span>
+            {e.path && <span style={{ ...mono, color: C.muted, flexShrink: 0, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${e.method ?? ""} ${e.path}`}>{e.method ? `${e.method} ` : ""}{e.path}</span>}
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.message}>{e.message}</span>
+            <span style={{ fontSize: 11, color: C.muted, whiteSpace: "nowrap" }} title={when(e.last_seen)}>{ago(e.last_seen)}</span>
+            <span style={{ color: C.muted, fontSize: 11 }}>{open === e.fingerprint ? "▲" : "▼"}</span>
+          </button>
+          {open === e.fingerprint && (
+            <div style={{ padding: "8px 0 4px 4px" }}>
+              <Line k="Message" v={e.message} />
+              {e.path && <Line k="Path" v={<span style={mono}>{e.method ? `${e.method} ` : ""}{e.path}</span>} />}
+              {e.status != null && <Line k="Status" v={<span style={{ color: C.danger }}>{e.status}</span>} />}
+              <Line k="First seen" v={`${when(e.first_seen)} · ${ago(e.first_seen)}`} />
+              <Line k="Last seen" v={`${when(e.last_seen)} · ${ago(e.last_seen)}`} />
+              <Line k="Seen" v={<span style={{ fontVariantNumeric: "tabular-nums" }}>{e.count.toLocaleString()} time{e.count === 1 ? "" : "s"}</span>} />
+              {e.stack && (
+                <pre style={{ ...mono, marginTop: 6, padding: "10px 12px", borderRadius: 10, background: "rgba(0,0,0,0.25)", border: `1px solid ${C.border}`, color: C.muted, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 280, overflow: "auto", lineHeight: 1.5 }}>{e.stack}</pre>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function SystemPage({ req }: { req: Req }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryError, setSummaryError] = useState("");
@@ -399,6 +475,8 @@ export default function SystemPage({ req }: { req: Req }) {
       {summaryError && <div style={{ fontSize: 13, color: C.danger, marginBottom: 12 }}>{summaryError}</div>}
 
       <MetricsCharts req={req} />
+
+      <ErrorsPanel req={req} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 16 }}>
         <div style={{ ...S.card, marginBottom: 0 }} data-testid="card-server">

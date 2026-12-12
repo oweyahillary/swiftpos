@@ -25,6 +25,7 @@ import { startOwnerAlertsJob }  from './jobs/ownerAlerts';       // A476
 import { startLossAlertsJob }   from './jobs/lossAlerts';        // A576
 import { startCloudPlanRemindersJob } from './jobs/cloudPlanReminders';   // A581
 import { recordServerError, recordFailedSignIn, isSignInFailure, isTillSync, recordSyncAttempt, recordSyncQueue, parseQueueCount, recordRequestDuration } from './lib/watchdogCounters';
+import { recordError } from './lib/errorEvents';   // Observability: keep the real 5xx faults (message/stack/path) in our own DB
 import { reportSeededAdmins }   from './lib/adminSeedGuard';
 import { ensurePermissionsRegistered } from './lib/permissionCatalogue';
 import { refreshPermissionsState } from './lib/permissionsState';   // A490
@@ -316,12 +317,12 @@ app.use('/api', apiRoutes);
 // Last-resort catch for anything thrown/passed to next(err).
 // Returns consistent { error: string } — never leaks stack traces.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   log.error('Unhandled route error', { message: err.message, stack: isProd ? undefined : err.stack });
 
   // express.json() throws this when body exceeds the limit
   if ((err as any).type === 'entity.too.large') {
-    res.status(413).json({ error: `Payload too large (max ${/^\/api\/sync\/backfill/.test(_req.originalUrl ?? '') ? BACKFILL_JSON_LIMIT.toUpperCase() : '1MB'})`, code: 'PAYLOAD_TOO_LARGE' });
+    res.status(413).json({ error: `Payload too large (max ${/^\/api\/sync\/backfill/.test(req.originalUrl ?? '') ? BACKFILL_JSON_LIMIT.toUpperCase() : '1MB'})`, code: 'PAYLOAD_TOO_LARGE' });
     return;
   }
 
@@ -329,6 +330,10 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     res.status(403).json({ error: err.message });
     return;
   }
+  // Observability: this is a genuine server fault (a thrown/next(err) error → 500). Keep it — message, stack and
+  // path (query dropped) — deduped by fingerprint in public.error_events (migration 211). Best-effort, fire and
+  // forget: never block or change the response, and no-op until the migration is applied.
+  void recordError({ message: err.message, stack: err.stack ?? null, path: (req.originalUrl || req.url || '').split('?')[0], method: req.method, status: 500 });
   res.status(500).json({ error: 'Internal server error' });
 });
 
