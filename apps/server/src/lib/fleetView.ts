@@ -48,6 +48,64 @@ export function fleetStandingLabel(s: FleetStanding | null | undefined): Standin
   return 'Web';
 }
 
+export type Platform = 'desktop' | 'android' | 'web';
+
+/**
+ * A device's client kind, from the only signal user_devices carries — the app version it reports on sign-in:
+ *   • the DESKTOP (Electron) app reports its version, currently 1.x (e.g. "1.1.1");
+ *   • the ANDROID app reports its APK versionName, currently 0.x (e.g. "0.5.0");
+ *   • the WEB point of sale is a browser and sends no X-App-Version, so app_version is null → 'web'.
+ * There is no platform column, so this reads the CURRENT version scheme (desktop 1.x, Android 0.x). It is the one
+ * place to revisit if the lines ever cross (e.g. Android reaches 2.0); the admin label says "by app version" so the
+ * split is never read as a hard fact. A pre-migration-36 desktop with no recorded version would read as 'web' — rare,
+ * and the active-window filter in buildFleetSummary drops long-dormant rows.
+ */
+export function classifyPlatform(appVersion: string | null | undefined): Platform {
+  const v = String(appVersion ?? '').trim();
+  if (!v) return 'web';
+  return /^0\./.test(v) ? 'android' : 'desktop';
+}
+
+/** At-a-glance fleet counts for the admin stat row. Every count is over ACTIVE devices (approved, seen in the window). */
+export interface FleetSummary {
+  /** Approved, non-retired POS devices seen in the last ACTIVE_FLEET_DAYS. */
+  activePos: number;
+  /** Of those, seen in the last ONLINE_FLEET_MIN minutes — a live pulse. */
+  onlineNow: number;
+  /** Distinct businesses with at least one active POS. */
+  businesses: number;
+  /** The active POS by client kind (classifyPlatform); desktop + android + web === activePos. */
+  byPlatform: Record<Platform, number>;
+}
+
+/** "Online now" and "active" windows — kept here so the server, the label and the test agree. */
+export const ONLINE_FLEET_MIN = 15;
+export const ACTIVE_FLEET_DAYS = 30;
+
+/**
+ * Fold the raw device rows into the stat-row counts. Pure. Counts only APPROVED, non-retired devices that reported a
+ * last_seen_at within the active window — a device registered-but-never-used, or dark for a month, is not "active".
+ */
+export function buildFleetSummary(devices: readonly FleetDeviceRow[], now: number): FleetSummary {
+  const byPlatform: Record<Platform, number> = { desktop: 0, android: 0, web: 0 };
+  const bizs = new Set<string>();
+  const onlineMs = ONLINE_FLEET_MIN * 60_000;
+  const activeMs = ACTIVE_FLEET_DAYS * 86_400_000;
+  let activePos = 0, onlineNow = 0;
+  for (const d of devices) {
+    if (d.retired_at || (d.status && d.status !== 'approved')) continue;
+    const seen = isoOrNull(d.last_seen_at ?? null);
+    if (!seen) continue;                               // approved but never reported — not active
+    const sinceSeen = now - Date.parse(seen);
+    if (sinceSeen > activeMs) continue;                // dark for over a month — not active
+    activePos += 1;
+    if (d.business_id) bizs.add(d.business_id);
+    if (sinceSeen <= onlineMs) onlineNow += 1;
+    byPlatform[classifyPlatform(d.app_version)] += 1;
+  }
+  return { activePos, onlineNow, businesses: bizs.size, byPlatform };
+}
+
 const isoOrNull = (s: string | null | undefined): string | null => (s && Number.isFinite(Date.parse(s)) ? s : null);
 /** The later of two ISO instants (nulls ignored). */
 function maxIso(a: string | null, b: string | null): string | null {

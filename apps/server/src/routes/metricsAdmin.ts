@@ -19,7 +19,7 @@ import { supabase } from '../lib/supabase';
 import { readSeries } from '../lib/metrics';
 import { METRIC_KEYS } from '../lib/metricsSample';
 import { readCloudFacts, cloudStanding } from '../lib/cloudPlan';
-import { buildFleetRows, type FleetDeviceRow, type FleetDayRow, type FleetBusiness, type FleetStanding } from '../lib/fleetView';
+import { buildFleetRows, buildFleetSummary, type FleetDeviceRow, type FleetDayRow, type FleetBusiness, type FleetStanding } from '../lib/fleetView';
 
 const router = safeRouter();
 const unavailable = { error: 'Metrics are not available right now (migration 210?).', code: 'METRICS_UNAVAILABLE' };
@@ -64,7 +64,8 @@ router.get('/fleet', async (req, res) => {
     }
 
     const rows = buildFleetRows((bizRes.data ?? []) as FleetBusiness[], devices, (dayRes.data ?? []) as FleetDayRow[], standings);
-    res.json({ since: sinceDate, windowDays, rows });
+    // The stat row (active POS, online now, device kind by app version) is folded from the SAME device rows — no extra read.
+    res.json({ since: sinceDate, windowDays, rows, summary: buildFleetSummary(devices, now) });
   } catch {
     res.status(503).json(unavailable);
   }

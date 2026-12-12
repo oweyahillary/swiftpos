@@ -14,6 +14,10 @@
  *   - appVersion taken from any device, not the most-recently-seen  → "app version is the most-recently-seen device's" fails
  *   - fleetStandingLabel returning Web before checking desktopOnly   → "a desktop-only client tags Desktop-only" fails
  *   - buildFleetRows sorting least-recent first                      → "most-recently-seen client is first" fails
+ *   - classifyPlatform not treating a null version as web            → "no version → web" fails
+ *   - classifyPlatform treating 0.x as desktop                       → "0.x → android" fails
+ *   - buildFleetSummary counting dark (30-day+) or never-seen rows   → "active POS = 3 of 7" fails
+ *   - buildFleetSummary's online window wider than 15 min            → "online now = 1" fails
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -81,6 +85,30 @@ const run = () => {
   ok("a client with no devices: 0 devices, never seen", by.idle.devices === 0 && by.idle.lastSeenAt === null);
   ok("most-recently-seen client is first; a never-seen one is last", rows[0].businessId === "web" && rows[rows.length - 1].businessId === "idle");
 
+  console.log("\nclassifyPlatform (by app version — the only signal user_devices carries)");
+  ok("no version → web (a browser POS sends no X-App-Version)", F.classifyPlatform(null) === "web" && F.classifyPlatform("") === "web");
+  ok("0.x → android (the APK versionName)", F.classifyPlatform("0.5.0") === "android");
+  ok("1.x → desktop (the Electron app)", F.classifyPlatform("1.1.1") === "desktop" && F.classifyPlatform("1.0.20") === "desktop");
+
+  console.log("\nbuildFleetSummary");
+  {
+    const devs = [
+      { business_id: "a", last_seen_at: ago(5),   last_sync_at: null, app_version: "1.1.1", retired_at: null, status: "approved" },           // desktop, online now
+      { business_id: "a", last_seen_at: ago(60),  last_sync_at: null, app_version: "0.5.0", retired_at: null, status: "approved" },           // android, active but not online
+      { business_id: "b", last_seen_at: ago(120), last_sync_at: null, app_version: null,    retired_at: null, status: "approved" },           // web POS, active
+      { business_id: "c", last_seen_at: ago(50 * 24 * 60), last_sync_at: null, app_version: "1.0.20", retired_at: null, status: "approved" }, // 50 days dark → not active
+      { business_id: "d", last_seen_at: null,     last_sync_at: null, app_version: "1.0.0", retired_at: null, status: "approved" },           // never seen → not active
+      { business_id: "e", last_seen_at: ago(1),   last_sync_at: null, app_version: "9.9.9", retired_at: ago(0), status: "approved" },         // retired → skip
+      { business_id: "f", last_seen_at: ago(1),   last_sync_at: null, app_version: "9.9.9", retired_at: null, status: "pending" },            // pending → skip
+    ];
+    const s = F.buildFleetSummary(devs, base);
+    ok("active POS = approved, non-retired, seen within 30 days (3 of 7)", s.activePos === 3, `activePos=${s.activePos}`);
+    ok("online now = seen within 15 min (1)", s.onlineNow === 1, `onlineNow=${s.onlineNow}`);
+    ok("businesses = distinct active clients (a, b)", s.businesses === 2, `businesses=${s.businesses}`);
+    ok("device mix by app version: 1 desktop, 1 android, 1 web", s.byPlatform.desktop === 1 && s.byPlatform.android === 1 && s.byPlatform.web === 1, JSON.stringify(s.byPlatform));
+    ok("the platform counts sum to active POS", s.byPlatform.desktop + s.byPlatform.android + s.byPlatform.web === s.activePos);
+  }
+
   console.log("\nwiring (source pins)");
   {
     const route = read("apps/server/src/routes/metricsAdmin.ts");
@@ -88,11 +116,14 @@ const run = () => {
     ok("it reads the POS devices, businesses and business_days", /\.from\('user_devices'\)/.test(route) && /\.from\('businesses'\)/.test(route) && /\.from\('business_days'\)/.test(route));
     ok("it tags with readCloudFacts of the fleet's own ids (covers desktop-only clients)", /readCloudFacts\(bizIds\)/.test(route) && /cloudStanding\(f, now\)/.test(route));
     ok("it folds with buildFleetRows", /buildFleetRows\(/.test(route));
+    ok("it folds the stat-row summary from the same device rows (no extra read)", /buildFleetSummary\(devices, now\)/.test(route));
   }
   {
     const comp = read("apps/admin/src/MetricsCharts.tsx");
     ok("the dashboard fetches the fleet", /\/metrics\/fleet\?days=/.test(comp));
     ok("the dashboard renders the fleet table", /<DesktopFleetTable /.test(comp));
+    ok("the dashboard renders the fleet stat row", /<FleetStats /.test(comp));
+    ok("the charts use the custom dark tooltip, not recharts' default box", /content=\{<ChartTooltip spec=\{spec\} \/>\}/.test(comp));
   }
 
   console.log(`\n${pass} passed, ${fail} failed\n`);

@@ -20,7 +20,6 @@ type Req = (method: string, path: string, body?: unknown) => Promise<any>;
 
 const RANGES = [["6", "6 h"], ["24", "24 h"], ["168", "7 d"], ["336", "14 d"]] as const;
 const axisTick = { fill: C.muted, fontSize: 10 } as const;
-const tooltipStyle = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12 } as const;
 const mono = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12 } as const;
 const gid = (key: string) => "mg-" + key.replace(/[^a-z0-9]/gi, "-");
 const shortDevice = (id: string) => (id.length > 10 ? id.slice(0, 8) + "…" : id);
@@ -37,6 +36,29 @@ const axisTimeFmt = (hours: number) => (t: number) => {
     : d.toLocaleDateString("en-KE", { day: "2-digit", month: "2-digit" });
 };
 const fullTimeFmt = (t: number) => new Date(t).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" });
+
+/** A clean dark-glass tooltip shared by every chart — the value in its health colour, then the metric and the moment.
+ *  Replaces recharts' default white box (unreadable on this theme) and its heavy grey cursor. */
+function ChartTooltip({ active, payload, label, spec }: {
+  active?: boolean; payload?: Array<{ value?: number | string }>; label?: number | string; spec: MetricSpec;
+}) {
+  if (!active || !payload?.length) return null;
+  const raw = payload[0]?.value;
+  const v = typeof raw === "number" ? raw : Number(raw);
+  const has = Number.isFinite(v);
+  const col = colourFor(spec, has ? v : null);
+  const t = Number(label);
+  return (
+    <div style={{
+      background: "rgba(8,13,24,0.94)", backdropFilter: "blur(10px) saturate(140%)", WebkitBackdropFilter: "blur(10px) saturate(140%)",
+      border: `1px solid ${C.border}`, borderRadius: 10, padding: "8px 11px", boxShadow: "0 10px 28px rgba(2,6,16,0.55)", pointerEvents: "none",
+    }}>
+      <div style={{ fontSize: 16, fontWeight: 700, color: col, fontVariantNumeric: "tabular-nums", lineHeight: 1.15 }}>{has ? spec.format(v) : "—"}</div>
+      <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{spec.label}</div>
+      {Number.isFinite(t) && <div style={{ fontSize: 11, color: C.muted, marginTop: 1 }}>{fullTimeFmt(t)}</div>}
+    </div>
+  );
+}
 
 /** A current-value KPI with a sparkline; the SLI tile is emphasised. */
 function StatTile({ spec, points, emphasise }: { spec: MetricSpec; points: SeriesPoint[]; emphasise?: boolean }) {
@@ -101,7 +123,7 @@ function TimeChart({ spec, points, hours }: { spec: MetricSpec; points: SeriesPo
               <CartesianGrid strokeDasharray="3 3" stroke={C.border} vertical={false} />
               <XAxis dataKey="t" tick={axisTick} tickFormatter={tickTime} minTickGap={34} />
               <YAxis tick={axisTick} width={48} tickFormatter={(n) => spec.format(Number(n))} />
-              <Tooltip contentStyle={tooltipStyle} labelFormatter={(t) => fullTimeFmt(Number(t))} formatter={(val) => [spec.format(Number(val)), spec.label]} />
+              <Tooltip content={<ChartTooltip spec={spec} />} cursor={{ stroke: C.border, strokeWidth: 1 }} isAnimationActive={false} wrapperStyle={{ outline: "none" }} />
               {spec.target != null && <ReferenceLine y={spec.target} stroke={HEALTH_COLOR.warn} strokeDasharray="4 4" />}
               <Area type="monotone" dataKey="v" stroke={col} strokeWidth={1.8} fill={`url(#${gid(spec.key)})`} isAnimationActive={false} dot={false} />
             </AreaChart>
@@ -110,7 +132,7 @@ function TimeChart({ spec, points, hours }: { spec: MetricSpec; points: SeriesPo
               <CartesianGrid strokeDasharray="3 3" stroke={C.border} vertical={false} />
               <XAxis dataKey="t" tick={axisTick} tickFormatter={tickTime} minTickGap={34} />
               <YAxis tick={axisTick} width={48} allowDecimals={false} tickFormatter={(n) => spec.format(Number(n))} />
-              <Tooltip contentStyle={tooltipStyle} labelFormatter={(t) => fullTimeFmt(Number(t))} formatter={(val) => [spec.format(Number(val)), spec.label]} />
+              <Tooltip content={<ChartTooltip spec={spec} />} cursor={{ fill: "rgba(255,255,255,0.05)" }} isAnimationActive={false} wrapperStyle={{ outline: "none" }} />
               <Bar dataKey="v" fill={col} radius={[3, 3, 0, 0]} isAnimationActive={false} />
             </BarChart>
           )}
@@ -220,6 +242,51 @@ function DesktopFleetTable({ rows, windowDays }: { rows: FleetRow[]; windowDays:
   );
 }
 
+interface FleetSummary { activePos: number; onlineNow: number; businesses: number; byPlatform: { desktop: number; android: number; web: number } }
+const PLATFORM_META = [
+  { key: "desktop", label: "Desktop app", color: C.accent },
+  { key: "android", label: "Android", color: C.violet },
+  { key: "web", label: "Web POS", color: C.green },
+] as const;
+
+/** The fleet at a glance — active POS, how many are online now, the device mix (by app version), and client count.
+ *  Reads the /metrics/fleet summary, which is folded from the device rows the table already loads (no extra read). */
+function FleetStats({ s }: { s: FleetSummary }) {
+  const total = Math.max(s.byPlatform.desktop + s.byPlatform.android + s.byPlatform.web, 1);
+  const Tile = ({ label, value, sub, color }: { label: string; value: number; sub: string; color?: string }) => (
+    <div style={{ ...S.card, marginBottom: 0, flex: "1 1 150px", minWidth: 0, padding: "14px 16px" }}>
+      <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: "0.04em" }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 700, color: color ?? C.text, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>{value.toLocaleString()}</div>
+      <div style={{ fontSize: 11, color: C.muted, marginTop: 1 }}>{sub}</div>
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12 }} data-testid="fleet-stats">
+      <Tile label="Active POS" value={s.activePos} sub="used in the last 30 days" />
+      <Tile label="Online now" value={s.onlineNow} sub="seen in the last 15 min" color={s.onlineNow > 0 ? C.green : C.muted} />
+      <Tile label="Businesses" value={s.businesses} sub="with an active POS" />
+      <div style={{ ...S.card, marginBottom: 0, flex: "2 1 250px", minWidth: 0, padding: "14px 16px" }}>
+        <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: "0.04em" }}>
+          Device mix <span style={{ fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>· by app version</span>
+        </div>
+        <div style={{ display: "flex", height: 8, borderRadius: 4, overflow: "hidden", marginTop: 11, background: "rgba(255,255,255,0.06)" }}>
+          {PLATFORM_META.map((p) => s.byPlatform[p.key] > 0 && (
+            <div key={p.key} title={`${p.label}: ${s.byPlatform[p.key]}`} style={{ width: `${(s.byPlatform[p.key] / total) * 100}%`, background: p.color }} />
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10 }}>
+          {PLATFORM_META.map((p) => (
+            <span key={p.key} style={{ fontSize: 12, color: C.muted, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: p.color, flexShrink: 0 }} />
+              {p.label} <span style={{ color: C.text, fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{s.byPlatform[p.key]}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type Load = "loading" | "ok" | "empty" | "unavailable" | "error";
 
 export default function MetricsCharts({ req }: { req: Req }) {
@@ -227,14 +294,14 @@ export default function MetricsCharts({ req }: { req: Req }) {
   const [data, setData] = useState<Record<string, SeriesPoint[]>>({});
   const [state, setState] = useState<Load>("loading");
   const [err, setErr] = useState("");
-  const [fleet, setFleet] = useState<{ rows: FleetRow[]; windowDays: number } | null>(null);
+  const [fleet, setFleet] = useState<{ rows: FleetRow[]; windowDays: number; summary: FleetSummary | null } | null>(null);
   const keys = useMemo(() => [...METRIC_SPECS.map((s) => s.key), FLEET_METRIC], []);
 
   // The desktop/POS fleet is a 30-day snapshot, independent of the chart range (and of the metrics table, so it shows
   // even before migration 210 is applied).
   const loadFleet = useCallback(() => {
     req("GET", "/metrics/fleet?days=30")
-      .then((r: any) => setFleet({ rows: (r?.rows ?? []) as FleetRow[], windowDays: Number(r?.windowDays ?? 30) }))
+      .then((r: any) => setFleet({ rows: (r?.rows ?? []) as FleetRow[], windowDays: Number(r?.windowDays ?? 30), summary: (r?.summary ?? null) as FleetSummary | null }))
       .catch(() => setFleet(null));
   }, [req]);
   useEffect(() => { loadFleet(); }, [loadFleet]);
@@ -311,6 +378,7 @@ export default function MetricsCharts({ req }: { req: Req }) {
         </>
       )}
       {/* The fleet reads devices, not the metrics table — so it shows even when the series are unavailable. */}
+      {fleet?.summary && fleet.summary.activePos > 0 && <FleetStats s={fleet.summary} />}
       {fleet && fleet.rows.length > 0 && <DesktopFleetTable rows={fleet.rows} windowDays={fleet.windowDays} />}
     </div>
   );
