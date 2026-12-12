@@ -2,7 +2,7 @@
  * MetricsCharts — Observability Slice A2 (docs/SCOPE-OBSERVABILITY.md §4): the System page's live-metrics
  * dashboard. The watchdog stores a sample every ~10 min (public.metrics, migration 210); this reads the
  * series (GET /api/admin/metrics/series) and draws them — the headline sync-lag SLI, server health over time,
- * each till's current lag, and a host-hardware panel that lights up once ZapTill runs on its own VPS.
+ * each till's current lag, and the server/host resources (process memory, uptime and host load).
  *
  * All data shaping is in metricsView.ts (pure, tested); this file is only recharts + the dark glass theme.
  */
@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { C, S } from "./theme";
 import {
-  METRIC_SPECS, FLEET_METRIC, HEALTH_COLOR, bucketSeries, latestValue, latestByDevice, healthOf,
+  METRIC_SPECS, RESOURCE_SPECS, FLEET_METRIC, HEALTH_COLOR, bucketSeries, latestValue, latestByDevice, healthOf,
   type SeriesPoint, type MetricSpec,
 } from "./metricsView";
 
@@ -167,23 +167,23 @@ function FleetPanel({ points }: { points: SeriesPoint[] }) {
   );
 }
 
-/** Dark until the VPS move: Render doesn't expose the host to the app. */
-function HostPanel() {
-  const gauges = ["CPU", "Memory", "Disk"];
+/** Server & host resources — real now, not "dark until the VPS". The process figures are exact on any host; the
+ *  host figures are the machine on the VPS and the shared instance on the managed host, said plainly. */
+function ResourcePanel({ data }: { data: Record<string, SeriesPoint[]> }) {
+  const hasAny = RESOURCE_SPECS.some((s) => (data[s.key] ?? []).length);
   return (
-    <div style={{ ...S.card, marginBottom: 0 }}>
-      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Host hardware</div>
-      <div style={{ fontSize: 11, color: C.muted, marginBottom: 16, lineHeight: 1.5 }}>
-        CPU, memory and disk show here once ZapTill runs on its own VPS. On Render the platform doesn’t expose the host to the app, so these stay dark.
+    <div style={{ ...S.card, marginBottom: 0 }} data-testid="resource-panel">
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Server &amp; host</div>
+      <div style={{ fontSize: 11, color: C.muted, marginBottom: 12, lineHeight: 1.5 }}>
+        The server process’s own memory, heap and uptime are exact on any host. Host load and memory are the machine once ZapTill runs on its VPS; on the current managed host they reflect the shared instance.
       </div>
-      <div style={{ display: "flex", gap: 16, opacity: 0.4 }} aria-hidden>
-        {gauges.map((label) => (
-          <div key={label} style={{ flex: 1, textAlign: "center" }}>
-            <div style={{ width: 60, height: 60, margin: "0 auto", borderRadius: "50%", border: `4px solid ${C.border}`, borderTopColor: C.muted, display: "grid", placeItems: "center", fontSize: 12, color: C.muted }}>—</div>
-            <div style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>{label}</div>
-          </div>
-        ))}
-      </div>
+      {!hasAny ? (
+        <div style={{ fontSize: 12, color: C.muted }}>No samples in this window yet — the server records these every ~10 minutes.</div>
+      ) : (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {RESOURCE_SPECS.map((s) => <StatTile key={s.key} spec={s} points={data[s.key] ?? []} />)}
+        </div>
+      )}
     </div>
   );
 }
@@ -295,7 +295,7 @@ export default function MetricsCharts({ req }: { req: Req }) {
   const [state, setState] = useState<Load>("loading");
   const [err, setErr] = useState("");
   const [fleet, setFleet] = useState<{ rows: FleetRow[]; windowDays: number; summary: FleetSummary | null } | null>(null);
-  const keys = useMemo(() => [...METRIC_SPECS.map((s) => s.key), FLEET_METRIC], []);
+  const keys = useMemo(() => [...METRIC_SPECS.map((s) => s.key), ...RESOURCE_SPECS.map((s) => s.key), FLEET_METRIC], []);
 
   // The desktop/POS fleet is a 30-day snapshot, independent of the chart range (and of the metrics table, so it shows
   // even before migration 210 is applied).
@@ -368,7 +368,9 @@ export default function MetricsCharts({ req }: { req: Req }) {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
             <FleetPanel points={data[FLEET_METRIC] ?? []} />
-            <HostPanel />
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <ResourcePanel data={data} />
           </div>
           {state === "empty" && (
             <div style={{ fontSize: 12, color: C.muted, marginTop: 12 }}>

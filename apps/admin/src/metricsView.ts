@@ -42,6 +42,19 @@ const secs = (v: number): string => {
   return `${(v / 86_400).toFixed(1)} d`;
 };
 const count = (v: number): string => Math.round(v).toLocaleString();
+const bytes = (v: number): string => {
+  if (v >= 1 << 30) return `${(v / (1 << 30)).toFixed(2)} GB`;
+  if (v >= 1 << 20) return `${(v / (1 << 20)).toFixed(0)} MB`;
+  if (v >= 1 << 10) return `${(v / (1 << 10)).toFixed(0)} KB`;
+  return `${Math.round(v)} B`;
+};
+const uptime = (v: number): string => {
+  if (v < 3600) return `${Math.round(v / 60)} min`;
+  if (v < 86_400) return `${(v / 3600).toFixed(1)} h`;
+  return `${(v / 86_400).toFixed(1)} d`;
+};
+const pct = (v: number): string => `${Math.round(v)}%`;
+const num = (v: number): string => (Math.round(v * 100) / 100).toLocaleString();
 
 /**
  * The cloud-wide series the dashboard charts, in display order. The headline SLI (sync-lag p95) is first.
@@ -55,6 +68,19 @@ export const METRIC_SPECS: readonly MetricSpec[] = [
   { key: "server.db_ping_ms", label: "Database ping", format: ms, kind: "area", thresholds: [500, 4000], target: 4000, hint: "A round trip to Supabase. The overload alert trips at 4 s." },
   { key: "server.errors", label: "Errors / sample", format: count, kind: "bar", thresholds: [0, 3], hint: "5xx responses counted in the sample window (~10 min)." },
   { key: "server.requests", label: "Requests / sample", format: count, kind: "bar", hint: "Requests answered in the sample window (~10 min)." },
+] as const;
+
+/**
+ * The server process's and the host's resources — what replaces the dead "Host hardware" gauges. The process
+ * numbers (memory, heap, uptime) are exact on any host; the host numbers (load, memory share) are the machine on
+ * the VPS and the shared instance on a managed host, so the panel says so rather than passing one off as the other.
+ */
+export const RESOURCE_SPECS: readonly MetricSpec[] = [
+  { key: "server.rss_bytes", label: "Server memory (RSS)", format: bytes, kind: "area", hint: "The Node server process's resident memory — exact on any host." },
+  { key: "server.heap_used_bytes", label: "Heap in use", format: bytes, kind: "area", hint: "The V8 heap the server process is using — exact on any host." },
+  { key: "server.uptime_seconds", label: "Process uptime", format: uptime, kind: "area", hint: "How long the current server process has run; it resets to zero on every deploy or restart." },
+  { key: "host.load1", label: "Host load (1 min)", format: num, kind: "area", hint: "The host's 1-minute load average. On the VPS this is the machine; on the managed host it reflects the shared instance." },
+  { key: "host.mem_used_pct", label: "Host memory used", format: pct, kind: "area", thresholds: [75, 90], target: 90, hint: "Share of the host's RAM in use. On the VPS this is the machine; on the managed host it reflects the shared instance." },
 ] as const;
 
 /** The metric key whose per-device points drive the fleet panel. */

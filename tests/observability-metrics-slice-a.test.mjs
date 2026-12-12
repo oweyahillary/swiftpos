@@ -17,6 +17,8 @@
  *   - buildMetricRows skipping the fleet p95 row                                → "a fleet sync-lag p95 row is emitted" fails
  *   - buildMetricRows ignoring excludeBusiness (counting a locked till)          → "an excluded business gets no per-device row" / "the fleet p95 ignores excluded devices" fail
  *   - metrics.ts dropping the lapsed/unwatched exclusion (sampler counts locked) → "the sampler reuses the alert path's lock/licence exclusion" fails
+ *   - buildMetricRows emitting a resource row for a null value (host load)        → "a null resource value makes no row" fails
+ *   - metrics.ts not passing readProcess() to buildMetricRows                     → "the sampler stores the server/host resources" fails
  *   - p95 index off by one (Math.floor instead of ceil-1)                        → "p95 matches requestLoad's index" fails
  *   - readSeries not allow-listing against METRIC_KEYS (metrics.ts)             → "readSeries allow-lists the metric key" fails
  *   - the /admin/metrics mount placed AFTER the catch-all /admin (index.ts)      → "metrics mounts before the /admin catch-all" fails
@@ -113,9 +115,32 @@ const run = () => {
     ok('the fleet p95 ignores excluded devices (one locked POS does not read as the whole fleet 8 d behind)', fleet?.value === 60, String(fleet?.value));
   }
 
+  console.log('\nbuildMetricRows (pure) — server/host resource rows');
+  {
+    const proc = { rssBytes: 123_456_789, heapUsedBytes: 23_456_789, uptimeSeconds: 3600, hostLoad1: 0.42, hostMemUsedPct: 61.5 };
+    const rows = M.buildMetricRows({ requests: 0, p95Ms: null, loopLagMs: null, dbPingMs: null, errors: 0 }, [], NOW, new Set(), proc);
+    const by = Object.fromEntries(rows.map((r) => [r.metric, r]));
+    ok('a cloud-wide row per finite resource value', by['server.rss_bytes']?.value === 123_456_789 && by['server.heap_used_bytes']?.value === 23_456_789
+      && by['server.uptime_seconds']?.value === 3600 && by['host.load1']?.value === 0.42 && by['host.mem_used_pct']?.value === 61.5);
+    ok('resource rows carry no business/device', ['server.rss_bytes', 'server.heap_used_bytes', 'server.uptime_seconds', 'host.load1', 'host.mem_used_pct']
+      .every((k) => by[k] && by[k].businessId === null && by[k].deviceId === null));
+  }
+  {
+    const proc = { rssBytes: 100, heapUsedBytes: null, uptimeSeconds: 10, hostLoad1: null, hostMemUsedPct: null };
+    const keys = M.buildMetricRows({ requests: 0, p95Ms: null, loopLagMs: null, dbPingMs: null, errors: 0 }, [], NOW, new Set(), proc).map((r) => r.metric);
+    ok('a null resource value makes no row (host load on a platform without one)',
+      !keys.includes('host.load1') && !keys.includes('server.heap_used_bytes') && !keys.includes('host.mem_used_pct'), keys.join(','));
+    ok('finite resource values are still recorded', keys.includes('server.rss_bytes') && keys.includes('server.uptime_seconds'));
+  }
+  {
+    const rows = M.buildMetricRows({ requests: 1, p95Ms: null, loopLagMs: null, dbPingMs: null, errors: 0 }, [], NOW);
+    ok('no resource rows when no proc reading is passed', !rows.some((r) => r.metric === 'server.rss_bytes' || r.metric.startsWith('host.')), rows.map((r) => r.metric).join(','));
+  }
+
   console.log('\nMETRIC_KEYS (the read allow-list)');
-  ok('exactly the seven keys this slice writes', new Set(M.METRIC_KEYS).size === 7
-    && ['server.requests', 'server.p95_ms', 'server.loop_lag_ms', 'server.db_ping_ms', 'server.errors', 'sync.lag_seconds', 'sync.lag_p95_seconds'].every((k) => M.METRIC_KEYS.includes(k)),
+  ok('exactly the twelve keys this slice writes', new Set(M.METRIC_KEYS).size === 12
+    && ['server.requests', 'server.p95_ms', 'server.loop_lag_ms', 'server.db_ping_ms', 'server.errors', 'sync.lag_seconds', 'sync.lag_p95_seconds',
+        'server.rss_bytes', 'server.heap_used_bytes', 'server.uptime_seconds', 'host.load1', 'host.mem_used_pct'].every((k) => M.METRIC_KEYS.includes(k)),
     M.METRIC_KEYS.join(','));
 
   console.log('\nwiring (source pins)');
@@ -135,6 +160,8 @@ const run = () => {
     ok('the fleet read is scoped to recently-active devices', /last_seen_at/.test(m) && /ACTIVE_WINDOW_DAYS/.test(m));
     ok('the sampler reuses the alert path\'s lock/licence exclusion (A581/A627)',
       /lapsedBusinessIds\(/.test(m) && /desktopOnlyUnwatchedIds\(/.test(m) && /buildMetricRows\([^;]*excludeBusiness/.test(m));
+    ok('the sampler stores the server/host resources (readProcess passed to buildMetricRows)',
+      /function readProcess\(/.test(m) && /process\.memoryUsage\(\)/.test(m) && /buildMetricRows\([^;]*readProcess\(\)\)/.test(m));
   }
   {
     const r = read('apps/server/src/routes/metricsAdmin.ts');

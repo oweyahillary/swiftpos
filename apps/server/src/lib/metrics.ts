@@ -9,8 +9,9 @@
  * Nothing here throws into the watchdog loop — a metrics hiccup must never take down the alert run. Every
  * path logs and returns.
  */
+import os from 'node:os';
 import { supabase } from './supabase';
-import { buildMetricRows, METRIC_KEYS, type LoadReading, type DeviceSync, type MetricRow } from './metricsSample';
+import { buildMetricRows, METRIC_KEYS, type LoadReading, type DeviceSync, type MetricRow, type ProcReading } from './metricsSample';
 import { lapsedBusinessIds, desktopOnlyUnwatchedIds } from './cloudPlan';   // A581/A627: the same lock/licence exclusion the alert path uses
 
 /** How long a sample is kept. 14 days is plenty for the System page's day/week charts and keeps the table small. */
@@ -30,6 +31,30 @@ interface MetricInsert {
 
 function toInsert(rows: readonly MetricRow[], ts: string): MetricInsert[] {
   return rows.map((r) => ({ ts, metric: r.metric, value: r.value, business_id: r.businessId, device_id: r.deviceId }));
+}
+
+/**
+ * The server process's own resource use, plus the host's — read here (the I/O layer), passed to the pure
+ * buildMetricRows. No Supabase call: process.* / os.* are in-process reads. The process numbers are exact on any
+ * host; the host numbers are the machine on the VPS and the instance on a managed host (labelled as such on the
+ * System page). os.loadavg() is [0,0,0] on platforms without a load average (Windows) — reported as null, not 0.
+ */
+export function readProcess(): ProcReading {
+  try {
+    const mem = process.memoryUsage();
+    const total = os.totalmem();
+    const free = os.freemem();
+    const load1 = os.loadavg()[0];
+    return {
+      rssBytes: mem.rss,
+      heapUsedBytes: mem.heapUsed,
+      uptimeSeconds: process.uptime(),
+      hostLoad1: Number.isFinite(load1) && load1 > 0 ? load1 : null,
+      hostMemUsedPct: total > 0 ? ((total - free) / total) * 100 : null,
+    };
+  } catch {
+    return { rssBytes: null, heapUsedBytes: null, uptimeSeconds: null, hostLoad1: null, hostMemUsedPct: null };
+  }
 }
 
 /**
@@ -57,7 +82,7 @@ export async function sampleAndStore(load: LoadReading, now = Date.now()): Promi
     const bizIds = [...new Set(devices.map((d) => d.businessId).filter((x): x is string => !!x))];
     const [lapsed, unwatched] = await Promise.all([lapsedBusinessIds(now, bizIds), desktopOnlyUnwatchedIds(now, bizIds)]);
     const excludeBusiness = new Set<string>([...lapsed, ...unwatched]);
-    const rows = buildMetricRows(load, devices, now, excludeBusiness);
+    const rows = buildMetricRows(load, devices, now, excludeBusiness, readProcess());
     if (!rows.length) return 0;
     const { error: insErr } = await supabase.from('metrics').insert(toInsert(rows, new Date(now).toISOString()));
     if (insErr) { console.error('[metrics] insert failed:', insErr.message); return 0; }

@@ -113,13 +113,30 @@ const run = () => {
   ok("count format rounds and localises", spec("server.requests").format(1000.4) === (1000).toLocaleString());
   ok("HEALTH_COLOR covers all four healths", ["good", "warn", "bad", "none"].every((h) => typeof V.HEALTH_COLOR[h] === "string"));
 
+  console.log("\nRESOURCE_SPECS + formatters (the server/host panel that replaces the dead host gauges)");
+  const RKEYS = ["server.rss_bytes", "server.heap_used_bytes", "server.uptime_seconds", "host.load1", "host.mem_used_pct"];
+  ok("five resource specs, exactly the keys the sampler writes", V.RESOURCE_SPECS.length === 5 && RKEYS.every((k) => V.RESOURCE_SPECS.some((s) => s.key === k)));
+  ok("every resource spec names a key the API serves (no typos)", V.RESOURCE_SPECS.every((s) => RKEYS.includes(s.key)));
+  const rspec = (k) => V.RESOURCE_SPECS.find((s) => s.key === k);
+  ok("bytes format: 1023 → '1023 B', 5 MiB → '5 MB', 2.5 GiB → '2.50 GB'",
+    rspec("server.rss_bytes").format(1023) === "1023 B" && rspec("server.rss_bytes").format(5 * (1 << 20)) === "5 MB"
+    && rspec("server.rss_bytes").format(Math.round(2.5 * (1 << 30))) === "2.50 GB");
+  ok("uptime format: 90 → '2 min', 7200 → '2.0 h', 172800 → '2.0 d'",
+    rspec("server.uptime_seconds").format(90) === "2 min" && rspec("server.uptime_seconds").format(7200) === "2.0 h" && rspec("server.uptime_seconds").format(172_800) === "2.0 d");
+  ok("host memory is a percentage with [75,90] thresholds",
+    rspec("host.mem_used_pct").format(61.5) === "62%" && rspec("host.mem_used_pct").thresholds[0] === 75 && rspec("host.mem_used_pct").thresholds[1] === 90);
+  ok("the process resource specs carry no thresholds (health 'none', honest on any host)",
+    !rspec("server.rss_bytes").thresholds && !rspec("server.uptime_seconds").thresholds);
+
   console.log("\nwiring (source pins)");
   {
     const comp = read("apps/admin/src/MetricsCharts.tsx");
     ok("the component imports the pure view module", /from "\.\/metricsView"/.test(comp));
     ok("the component draws with recharts", /from "recharts"/.test(comp));
     ok("the component fetches the series route per metric key", /\/metrics\/series\?metric=\$\{encodeURIComponent\(k\)\}&hours=\$\{hours\}/.test(comp));
-    ok("the component fetches exactly the specs' keys + the fleet metric", /\[\.\.\.METRIC_SPECS\.map\(\(s\) => s\.key\), FLEET_METRIC\]/.test(comp));
+    ok("the component fetches the specs' keys + the resource keys + the fleet metric",
+      /\[\.\.\.METRIC_SPECS\.map\(\(s\) => s\.key\), \.\.\.RESOURCE_SPECS\.map\(\(s\) => s\.key\), FLEET_METRIC\]/.test(comp));
+    ok("the component renders the resource panel (not the dead host gauges)", /RESOURCE_SPECS/.test(comp) && /ResourcePanel/.test(comp) && !/Host hardware/.test(comp));
     ok("the component handles the migration-not-applied 503", /METRICS_UNAVAILABLE|=== 503/.test(comp));
   }
   {
