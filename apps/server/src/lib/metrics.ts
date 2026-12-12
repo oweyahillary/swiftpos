@@ -11,6 +11,7 @@
  */
 import { supabase } from './supabase';
 import { buildMetricRows, METRIC_KEYS, type LoadReading, type DeviceSync, type MetricRow } from './metricsSample';
+import { lapsedBusinessIds, desktopOnlyUnwatchedIds } from './cloudPlan';   // A581/A627: the same lock/licence exclusion the alert path uses
 
 /** How long a sample is kept. 14 days is plenty for the System page's day/week charts and keeps the table small. */
 export const RETAIN_DAYS = 14;
@@ -48,7 +49,15 @@ export async function sampleAndStore(load: LoadReading, now = Date.now()): Promi
       businessId: d.business_id ?? null,
       lastSyncAt: d.last_sync_at ?? null,
     }));
-    const rows = buildMetricRows(load, devices, now);
+    // A581/A627: a locked (lapsed-past-grace) or desktop-only/unlicensed business's POS is off the cloud on
+    // purpose — the watchdog's sync-health check already leaves it out of alerts (watchdog.ts pos step), so the
+    // headline p95 and per-POS panel must leave it out too, or one paused client reads as the whole fleet "7.7 d
+    // behind". These helpers never throw (empty set on a read error → exclude nobody, the safe direction) and lean
+    // on cloudPlan's 30-min memo that the alert path fills this same run, so they add no Supabase reads.
+    const bizIds = [...new Set(devices.map((d) => d.businessId).filter((x): x is string => !!x))];
+    const [lapsed, unwatched] = await Promise.all([lapsedBusinessIds(now, bizIds), desktopOnlyUnwatchedIds(now, bizIds)]);
+    const excludeBusiness = new Set<string>([...lapsed, ...unwatched]);
+    const rows = buildMetricRows(load, devices, now, excludeBusiness);
     if (!rows.length) return 0;
     const { error: insErr } = await supabase.from('metrics').insert(toInsert(rows, new Date(now).toISOString()));
     if (insErr) { console.error('[metrics] insert failed:', insErr.message); return 0; }

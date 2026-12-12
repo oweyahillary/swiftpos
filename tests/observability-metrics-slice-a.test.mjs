@@ -15,6 +15,8 @@
  *   - buildMetricRows emitting a row for a null value (p95Ms/loopLagMs/dbPingMs) → "a null load value makes no row" fails
  *   - buildMetricRows using (lastSync - now) instead of (now - lastSync)        → "sync lag is seconds since last sync" fails
  *   - buildMetricRows skipping the fleet p95 row                                → "a fleet sync-lag p95 row is emitted" fails
+ *   - buildMetricRows ignoring excludeBusiness (counting a locked till)          → "an excluded business gets no per-device row" / "the fleet p95 ignores excluded devices" fail
+ *   - metrics.ts dropping the lapsed/unwatched exclusion (sampler counts locked) → "the sampler reuses the alert path's lock/licence exclusion" fails
  *   - p95 index off by one (Math.floor instead of ceil-1)                        → "p95 matches requestLoad's index" fails
  *   - readSeries not allow-listing against METRIC_KEYS (metrics.ts)             → "readSeries allow-lists the metric key" fails
  *   - the /admin/metrics mount placed AFTER the catch-all /admin (index.ts)      → "metrics mounts before the /admin catch-all" fails
@@ -98,6 +100,19 @@ const run = () => {
     ok('no fleet p95 row when no device has synced', !rows.some((r) => r.metric === 'sync.lag_p95_seconds'));
   }
 
+  console.log('\nbuildMetricRows (pure) — a locked / unlicensed business is not counted (A581/A627)');
+  {
+    const devices = [
+      { deviceId: 'd-live',   businessId: 'biz-live',   lastSyncAt: iso(60_000) },           // a paying client's POS, 60 s behind
+      { deviceId: 'd-locked', businessId: 'biz-locked', lastSyncAt: iso(8 * 86_400_000) },   // a LOCKED client's POS, 8 days behind — off the cloud on purpose
+    ];
+    const rows = M.buildMetricRows({ requests: 1, p95Ms: null, loopLagMs: null, dbPingMs: null, errors: 0 }, devices, NOW, new Set(['biz-locked']));
+    const lag = rows.filter((r) => r.metric === 'sync.lag_seconds');
+    ok('an excluded business gets no per-device row (its POS is not "behind")', lag.length === 1 && lag[0].deviceId === 'd-live', `got ${lag.map((r) => r.deviceId).join(',')}`);
+    const fleet = rows.find((r) => r.metric === 'sync.lag_p95_seconds');
+    ok('the fleet p95 ignores excluded devices (one locked POS does not read as the whole fleet 8 d behind)', fleet?.value === 60, String(fleet?.value));
+  }
+
   console.log('\nMETRIC_KEYS (the read allow-list)');
   ok('exactly the seven keys this slice writes', new Set(M.METRIC_KEYS).size === 7
     && ['server.requests', 'server.p95_ms', 'server.loop_lag_ms', 'server.db_ping_ms', 'server.errors', 'sync.lag_seconds', 'sync.lag_p95_seconds'].every((k) => M.METRIC_KEYS.includes(k)),
@@ -118,6 +133,8 @@ const run = () => {
     ok('metrics.ts prunes by ts', /\.delete\(\)\s*\.lt\('ts'/.test(m));
     ok('readSeries allow-lists the metric key', /METRIC_KEYS\.includes\(metric\)/.test(m));
     ok('the fleet read is scoped to recently-active devices', /last_seen_at/.test(m) && /ACTIVE_WINDOW_DAYS/.test(m));
+    ok('the sampler reuses the alert path\'s lock/licence exclusion (A581/A627)',
+      /lapsedBusinessIds\(/.test(m) && /desktopOnlyUnwatchedIds\(/.test(m) && /buildMetricRows\([^;]*excludeBusiness/.test(m));
   }
   {
     const r = read('apps/server/src/routes/metricsAdmin.ts');

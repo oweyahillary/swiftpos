@@ -66,8 +66,21 @@ export function p95(sortedAsc: number[]): number | null {
   return sortedAsc[Math.min(sortedAsc.length - 1, Math.ceil(sortedAsc.length * 0.95) - 1)];
 }
 
-/** Build the public.metrics rows for one watchdog run. Pure: same inputs → same rows. */
-export function buildMetricRows(load: LoadReading, devices: readonly DeviceSync[], now: number): MetricRow[] {
+/**
+ * Build the public.metrics rows for one watchdog run. Pure: same inputs → same rows.
+ *
+ * `excludeBusiness` is the set of businesses whose devices must NOT count toward sync lag — a locked
+ * (lapsed-past-grace) or desktop-only / unlicensed client is off the cloud on purpose, not "behind", so
+ * counting it would drag the headline p95 (and surface in the per-POS panel) for a client we deliberately
+ * do not alert on. It is the SAME exclusion the watchdog's sync-health check applies (A581/A627); the caller
+ * (metrics.ts) computes it from cloudPlan's lapsed/unwatched helpers so the chart and the alert agree.
+ */
+export function buildMetricRows(
+  load: LoadReading,
+  devices: readonly DeviceSync[],
+  now: number,
+  excludeBusiness: ReadonlySet<string> = new Set(),
+): MetricRow[] {
   const rows: MetricRow[] = [];
   const cloud = (metric: string, value: number | null | undefined): void => {
     if (finite(value)) rows.push({ metric, value, businessId: null, deviceId: null });
@@ -82,6 +95,7 @@ export function buildMetricRows(load: LoadReading, devices: readonly DeviceSync[
   const lags: number[] = [];
   for (const d of devices) {
     if (!d.deviceId || !d.lastSyncAt) continue;
+    if (d.businessId && excludeBusiness.has(d.businessId)) continue;   // locked / unlicensed: off the cloud on purpose
     const t = Date.parse(d.lastSyncAt);
     if (!Number.isFinite(t)) continue;
     const lag = Math.max(0, Math.round((now - t) / 1000));
