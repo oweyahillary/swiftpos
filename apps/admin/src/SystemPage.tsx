@@ -416,6 +416,61 @@ function ErrorsPanel({ req }: { req: Req }) {
   );
 }
 
+/** #5a: the cloud-billing snapshot — businesses, how they split, and an ESTIMATED monthly recurring (KES). */
+interface BillingSnap {
+  businesses: number; paying: number; trial: number; lapsed: number; desktopOnly: number;
+  mrrKes: number; perBranchBusinesses: number; paidBranches: number; customExcluded: number;
+}
+const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
+
+function BillingSnapshot({ req }: { req: Req }) {
+  const [snap, setSnap] = useState<BillingSnap | null>(null);
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  useEffect(() => {
+    let live = true;
+    req("GET", "/billing-snapshot")
+      .then((d: any) => { if (!live) return; setSnap((d?.snapshot ?? null) as BillingSnap | null); setState("ok"); })
+      .catch(() => { if (live) setState("error"); });
+    return () => { live = false; };
+  }, [req]);
+
+  if (state === "error") return null;   // billing is a nicety on the System page — a failure stays quiet
+  const Tile = ({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color?: string }) => (
+    <div style={{ ...S.card, marginBottom: 0, flex: "1 1 150px", minWidth: 0, padding: "14px 16px" }}>
+      <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, letterSpacing: "0.04em" }}>{label}</div>
+      <div style={{ fontSize: 24, fontWeight: 700, color: color ?? C.text, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>{value}</div>
+      {sub && <div style={{ fontSize: 11, color: C.muted, marginTop: 1 }}>{sub}</div>}
+    </div>
+  );
+  return (
+    <div style={{ ...S.card }} data-testid="card-billing-snapshot">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>Cloud billing</div>
+        <div style={{ fontSize: 11, color: C.muted }}>An estimate from the current plans · KES</div>
+      </div>
+      {state === "loading" || !snap ? (
+        <div style={{ fontSize: 12, color: C.muted, padding: "6px 0" }}>Loading…</div>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 10 }}>
+            <Tile label="Est. monthly recurring" value={kes(snap.mrrKes)} sub="plans paid now, monthly-equivalent" color={C.green} />
+            <Tile label="Cloud businesses" value={snap.businesses} sub="on the billing rules" />
+            <Tile label="Paying" value={snap.paying} color={C.green} />
+            <Tile label="On trial" value={snap.trial} />
+            <Tile label="Lapsed" value={snap.lapsed} sub="locked / not paid" color={snap.lapsed > 0 ? C.danger : C.muted} />
+            <Tile label="Desktop-only" value={snap.desktopOnly} sub="no web licence" />
+          </div>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 10, lineHeight: 1.5 }}>
+            {snap.perBranchBusinesses > 0 && <>{snap.paidBranches} branch plan{snap.paidBranches === 1 ? "" : "s"} paid now across {snap.perBranchBusinesses} per-branch business{snap.perBranchBusinesses === 1 ? "" : "es"}. </>}
+            {snap.customExcluded > 0 && <>{snap.customExcluded} custom-period plan{snap.customExcluded === 1 ? "" : "s"} excluded from the estimate (no fixed monthly figure). </>}
+            The estimate counts only plans within a paid window; it is a guide, not an invoice.
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function SystemPage({ req }: { req: Req }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryError, setSummaryError] = useState("");
@@ -475,6 +530,8 @@ export default function SystemPage({ req }: { req: Req }) {
       {summaryError && <div style={{ fontSize: 13, color: C.danger, marginBottom: 12 }}>{summaryError}</div>}
 
       <MetricsCharts req={req} />
+
+      <BillingSnapshot req={req} />
 
       <ErrorsPanel req={req} />
 

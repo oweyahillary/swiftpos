@@ -76,6 +76,7 @@ import opsRoutes           from './ops';            // A525: the GitHub workflow
 import opsAdminRoutes      from './opsAdmin';       // A525: the admin portal's System page reads them
 import metricsAdminRoutes  from './metricsAdmin';   // Observability Slice A: the System page's metrics charts
 import errorsAdminRoutes   from './errorsAdmin';    // Observability: the System page's in-house error details (migration 211)
+import billingSnapshotAdminRoutes from './billingSnapshotAdmin';   // Observability #5a: the System page's cloud-billing snapshot
 import adminInstallerRoutes from './adminInstaller';   // A570: Download ZapTill, through the cloud
 import adminAndroidRoutes from './adminAndroid';   // Android Stage 0: approve and download the Android app
 import appUpdateRoutes from './appUpdate';         // Android Stage 0: the app's update feed, per business and surface
@@ -186,6 +187,7 @@ router.use('/admin/tills-days', tillsDaysAdminRoutes);   // A523: before /admin,
 router.use('/admin/ops',      opsAdminRoutes);   // A525: before /admin, which takes the rest of /admin/*
 router.use('/admin/metrics',  metricsAdminRoutes);   // Observability Slice A: before /admin, which takes the rest of /admin/*
 router.use('/admin/errors',   errorsAdminRoutes);   // Observability: in-house error details — before /admin, which takes the rest of /admin/*
+router.use('/admin/billing-snapshot', billingSnapshotAdminRoutes);   // Observability #5a: cloud-billing snapshot — before /admin
 router.use('/admin/desktop',  adminInstallerRoutes);   // A570: before /admin, which takes the rest of /admin/*
 router.use('/admin/android',  adminAndroidRoutes);   // Android Stage 0: before /admin, which takes the rest of /admin/*
 router.use('/admin',          adminRoutes);
