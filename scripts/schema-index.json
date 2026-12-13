@@ -625,7 +625,10 @@
     "stack": "\"text\"",
     "path": "\"text\"",
     "method": "\"text\"",
-    "status": "\"integer\""
+    "status": "\"integer\"",
+    "first_release": "\"text\"",
+    "last_release": "\"text\"",
+    "business_ids": "\"jsonb\" NOT NULL"
   },
   "etims_branch_config": {
     "id": "\"uuid\" NOT NULL",

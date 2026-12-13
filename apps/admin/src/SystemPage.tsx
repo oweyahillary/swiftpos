@@ -342,10 +342,12 @@ function Details({ ev }: { ev: OpsEvent }) {
   );
 }
 
-/** In-house error details (public.error_events, migration 211) — one row per fault, counting up. */
+/** In-house error details (public.error_events, migration 211) — one row per fault, counting up. 213 adds the release
+ *  it ran on (first → latest commit) and the businesses it hit (a capped, deduped set — 1 = one tenant, many = wide). */
 interface ErrorEvent {
   fingerprint: string; first_seen: string; last_seen: string; count: number;
   message: string; stack: string | null; path: string | null; method: string | null; status: number | null;
+  first_release?: string | null; last_release?: string | null; business_ids?: string[] | null;
 }
 
 /** The recent 5xx faults the server kept — message, path and count, each opening to its sample stack. Private to the
@@ -394,6 +396,7 @@ function ErrorsPanel({ req }: { req: Req }) {
           <button onClick={() => setOpen(open === e.fingerprint ? null : e.fingerprint)} aria-expanded={open === e.fingerprint}
             style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", background: "transparent", border: "none", color: C.text, cursor: "pointer", textAlign: "left", fontFamily: "inherit", padding: 0 }}>
             <span style={{ ...S.badge, color: C.danger, background: "rgba(255,92,108,0.12)", border: `1px solid rgba(255,92,108,0.3)`, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>×{e.count}</span>
+            {(e.business_ids?.length ?? 0) > 1 && <span style={{ ...S.badge, color: "#f59e0b", background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.3)", fontVariantNumeric: "tabular-nums", flexShrink: 0 }} title="businesses hit by this fault">{e.business_ids!.length}{e.business_ids!.length >= 50 ? "+" : ""} biz</span>}
             {e.path && <span style={{ ...mono, color: C.muted, flexShrink: 0, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${e.method ?? ""} ${e.path}`}>{e.method ? `${e.method} ` : ""}{e.path}</span>}
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.message}>{e.message}</span>
             <span style={{ fontSize: 11, color: C.muted, whiteSpace: "nowrap" }} title={when(e.last_seen)}>{ago(e.last_seen)}</span>
@@ -407,6 +410,13 @@ function ErrorsPanel({ req }: { req: Req }) {
               <Line k="First seen" v={`${when(e.first_seen)} · ${ago(e.first_seen)}`} />
               <Line k="Last seen" v={`${when(e.last_seen)} · ${ago(e.last_seen)}`} />
               <Line k="Seen" v={<span style={{ fontVariantNumeric: "tabular-nums" }}>{e.count.toLocaleString()} time{e.count === 1 ? "" : "s"}</span>} />
+              {(e.first_release || e.last_release) && (
+                <Line k="Release" v={<span style={mono}>{e.first_release && e.last_release && e.first_release !== e.last_release
+                  ? `${e.first_release} → ${e.last_release}` : (e.last_release || e.first_release)}</span>} />
+              )}
+              {(e.business_ids?.length ?? 0) > 0 && (
+                <Line k="Businesses hit" v={<span style={{ fontVariantNumeric: "tabular-nums" }}>{e.business_ids!.length}{e.business_ids!.length >= 50 ? "+" : ""} business{e.business_ids!.length === 1 ? "" : "es"}</span>} />
+              )}
               {e.stack && (
                 <pre style={{ ...mono, marginTop: 6, padding: "10px 12px", borderRadius: 10, background: "rgba(0,0,0,0.25)", border: `1px solid ${C.border}`, color: C.muted, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 280, overflow: "auto", lineHeight: 1.5 }}>{e.stack}</pre>
               )}

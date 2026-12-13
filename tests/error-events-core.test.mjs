@@ -88,7 +88,8 @@ const run = () => {
   console.log('\nwiring (source pins)');
   {
     const idx = read('apps/server/src/index.ts');
-    ok('the global error handler records the fault', /void recordError\(\{\s*message: err\.message/.test(idx));
+    ok('the global error handler records the fault', /void recordError\(\s*\{\s*message: err\.message/.test(idx));
+    ok('the fault is tagged with its release and affected business (213)', /release: buildInfo\(\)\.commit,\s*businessId: req\.businessId/.test(idx));
     ok('only the 500 branch records (413 / CORS return before it)', idx.indexOf('void recordError(') > idx.indexOf("err.message.startsWith('CORS:')"));
     ok('the path is stored without its query string', /\.split\('\?'\)\[0\][^;]*method: req\.method/.test(idx) || /path: \(req\.originalUrl \|\| req\.url \|\| ''\)\.split\('\?'\)\[0\]/.test(idx));
   }
