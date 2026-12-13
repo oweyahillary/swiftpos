@@ -332,8 +332,12 @@ app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   }
   // Observability: this is a genuine server fault (a thrown/next(err) error → 500). Keep it — message, stack and
   // path (query dropped) — deduped by fingerprint in public.error_events (migration 211). Best-effort, fire and
-  // forget: never block or change the response, and no-op until the migration is applied.
-  void recordError({ message: err.message, stack: err.stack ?? null, path: (req.originalUrl || req.url || '').split('?')[0], method: req.method, status: 500 });
+  // forget: never block or change the response, and no-op until the migration is applied. 213 also tags the running
+  // release (the commit) and the affected business — both internal ids, never customer data.
+  void recordError(
+    { message: err.message, stack: err.stack ?? null, path: (req.originalUrl || req.url || '').split('?')[0], method: req.method, status: 500 },
+    { release: buildInfo().commit, businessId: req.businessId ?? null },
+  );
   res.status(500).json({ error: 'Internal server error' });
 });
 

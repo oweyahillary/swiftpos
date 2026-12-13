@@ -25,14 +25,27 @@ export function _resetErrorEvents(): void { unavailable = false; }
 const isMissing = (msg: string): boolean =>
   /record_error_event|error_events|does not exist|could not find|schema cache|PGRST20\d/i.test(msg);
 
+/** Context the server knows about a fault but the pure fingerprint doesn't: which release it ran, which business hit it. */
+export interface ErrorContext {
+  /** The commit the server runs (buildInfo().commit), or null when unknown. */
+  release?: string | null;
+  /** The authenticated business the failing request belonged to, or null (an unauthenticated request). */
+  businessId?: string | null;
+}
+
 /**
  * Keep one caught 5xx error. Best-effort: any failure is swallowed (logged once, or latched off if the table/RPC
  * is not there yet). Never awaited by the request — call it as `void recordError(...)`.
+ *
+ * Two steps: record_error_event (211) upserts+increments the fault row; then record_error_context (213) enriches it
+ * with the running release and the affected business. The second runs ONLY if the first stored the row, so a fault
+ * storm (DB down) is still one failed call per request, and an older cloud without migration 213 simply skips it.
  */
-export async function recordError(input: ErrorInput, now = Date.now()): Promise<void> {
+export async function recordError(input: ErrorInput, ctx: ErrorContext = {}, now = Date.now()): Promise<void> {
   if (unavailable) return;
   try {
     const f = buildErrorFields(input);
+    const at = new Date(now).toISOString();
     const { error } = await supabase.rpc('record_error_event', {
       p_fingerprint: f.fingerprint,
       p_message: f.message,
@@ -40,11 +53,23 @@ export async function recordError(input: ErrorInput, now = Date.now()): Promise<
       p_path: f.path,
       p_method: f.method,
       p_status: f.status,
-      p_at: new Date(now).toISOString(),
+      p_at: at,
     });
     if (error) {
       if (isMissing(error.message)) unavailable = true;   // migration 211 not applied yet — quietly stop
       else console.error('[errors] record failed:', error.message);
+      return;   // the row isn't there to enrich
+    }
+    // 213: enrich with release + affected business. Best-effort and independent — a cloud without 213 (or an unknown
+    // release and no business) simply has nothing to add. Never latches `unavailable` (211 is what the panel needs).
+    if (ctx.release || ctx.businessId) {
+      const { error: ctxErr } = await supabase.rpc('record_error_context', {
+        p_fingerprint: f.fingerprint,
+        p_release: ctx.release ?? null,
+        p_business_id: ctx.businessId ?? null,
+        p_at: at,
+      });
+      if (ctxErr && !isMissing(ctxErr.message)) console.error('[errors] context failed:', ctxErr.message);
     }
   } catch (e) {
     console.error('[errors] record failed:', (e as Error).message);
@@ -73,16 +98,22 @@ export interface ErrorEventRow {
   path: string | null;
   method: string | null;
   status: number | null;
+  first_release: string | null;   // 213: the commit the fault was first seen on
+  last_release: string | null;    // 213: the commit at the most recent occurrence
+  business_ids: string[];         // 213: the affected businesses (capped, deduped)
 }
+
+const COLS = 'fingerprint, first_seen, last_seen, count, message, stack, path, method, status, first_release, last_release, business_ids';
 
 /** The most-recently-seen faults first. Throws on a real DB error so the route can answer 503. */
 export async function readErrors(opts: { limit?: number } = {}): Promise<ErrorEventRow[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
   const { data, error } = await supabase
     .from('error_events')
-    .select('fingerprint, first_seen, last_seen, count, message, stack, path, method, status')
+    .select(COLS)
     .order('last_seen', { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return (data ?? []) as ErrorEventRow[];
+  // business_ids is jsonb; normalise a null/absent column (a cloud before 213) to [] so the reader never sees null.
+  return (data ?? []).map((r: any) => ({ ...r, business_ids: Array.isArray(r.business_ids) ? r.business_ids : [] })) as ErrorEventRow[];
 }
