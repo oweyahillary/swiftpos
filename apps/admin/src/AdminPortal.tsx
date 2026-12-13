@@ -553,7 +553,13 @@ function DashboardPage({ req, onOpenAlerts, onSelectClient }) {
               <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
               <XAxis dataKey="band" tick={{ fill: C.muted, fontSize: 10 }} />
               <YAxis tick={{ fill: C.muted, fontSize: 10 }} allowDecimals={false} />
-              <Tooltip contentStyle={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8 }} />
+              <Tooltip
+                cursor={false}
+                contentStyle={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12, padding: "6px 10px" }}
+                labelStyle={{ color: C.text, fontWeight: 600, marginBottom: 2 }}
+                itemStyle={{ color: C.muted, padding: 0 }}
+                formatter={(value) => [value, "Clients"]}
+              />
               <Bar dataKey="count" radius={[4,4,0,0]}>
                 {healthBuckets.map((b, i) => <Cell key={i} fill={b.color} />)}
               </Bar>

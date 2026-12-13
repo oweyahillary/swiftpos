@@ -19,7 +19,10 @@ import { supabase } from '../lib/supabase';
 import { readSeries } from '../lib/metrics';
 import { METRIC_KEYS } from '../lib/metricsSample';
 import { readCloudFacts, cloudStanding } from '../lib/cloudPlan';
-import { buildFleetRows, type FleetDeviceRow, type FleetDayRow, type FleetBusiness, type FleetStanding } from '../lib/fleetView';
+import {
+  buildFleetRows, buildFleetSummary, buildVersionAdoption, buildFleetDetail,
+  type FleetDeviceRow, type FleetDayRow, type FleetBusiness, type FleetStanding, type FleetDeviceDetailRow,
+} from '../lib/fleetView';
 
 const router = safeRouter();
 const unavailable = { error: 'Metrics are not available right now (migration 210?).', code: 'METRICS_UNAVAILABLE' };
@@ -64,7 +67,46 @@ router.get('/fleet', async (req, res) => {
     }
 
     const rows = buildFleetRows((bizRes.data ?? []) as FleetBusiness[], devices, (dayRes.data ?? []) as FleetDayRow[], standings);
-    res.json({ since: sinceDate, windowDays, rows });
+    // The stat row and the version-adoption split are both folded from the SAME device rows — no extra read.
+    res.json({ since: sinceDate, windowDays, rows, summary: buildFleetSummary(devices, now), versions: buildVersionAdoption(devices, now) });
+  } catch {
+    res.status(503).json(unavailable);
+  }
+});
+
+// #3: one client's detail, lazy-fetched when a fleet row is opened — its devices (platform, version, last seen/sync),
+// its sync-lag series, days traded and plan tag. On demand, so it costs nothing until a super admin clicks a row.
+router.get('/fleet/:businessId', async (req, res) => {
+  const businessId = String(req.params.businessId ?? '').trim();
+  if (!businessId) { res.status(400).json({ error: 'businessId required' }); return; }
+  const hoursIn = Number(req.query.hours);
+  const hours = Number.isFinite(hoursIn) && hoursIn > 0 ? Math.min(hoursIn, MAX_HOURS) : 24 * 7;
+  const now = Date.now();
+  const daySince = new Date(now - 30 * 86_400_000).toISOString().slice(0, 10);
+  const lagSince = new Date(now - hours * 3_600_000).toISOString();
+  try {
+    const { data: devRows, error: devErr } = await supabase
+      .from('user_devices')
+      .select('id, business_id, last_seen_at, last_sync_at, app_version, retired_at, status')
+      .eq('business_id', businessId);
+    if (devErr) throw devErr;
+    const devices = (devRows ?? []) as FleetDeviceDetailRow[];
+
+    const [bizRes, dayRes] = await Promise.all([
+      supabase.from('businesses').select('id, name').in('id', [businessId]),
+      supabase.from('business_days').select('business_id, business_date').eq('business_id', businessId).gte('business_date', daySince),
+    ]);
+    if (bizRes.error) throw bizRes.error;
+    if (dayRes.error) throw dayRes.error;
+    const business = (((bizRes.data ?? []) as FleetBusiness[])[0]) ?? { id: businessId, name: null };
+
+    const facts = await readCloudFacts([businessId]);
+    const f = facts.get(businessId);
+    const standing = f && !f.suspended ? (cloudStanding(f, now) as FleetStanding) : null;
+
+    const detail = buildFleetDetail(business, devices, (dayRes.data ?? []) as FleetDayRow[], standing, now);
+    const lag = await readSeries('sync.lag_seconds', lagSince, { businessId });
+    res.json({ detail, lag, hours, windowDays: 30 });
   } catch {
     res.status(503).json(unavailable);
   }

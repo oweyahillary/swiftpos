@@ -9,8 +9,10 @@
  * Nothing here throws into the watchdog loop — a metrics hiccup must never take down the alert run. Every
  * path logs and returns.
  */
+import os from 'node:os';
 import { supabase } from './supabase';
-import { buildMetricRows, METRIC_KEYS, type LoadReading, type DeviceSync, type MetricRow } from './metricsSample';
+import { buildMetricRows, METRIC_KEYS, type LoadReading, type DeviceSync, type MetricRow, type ProcReading } from './metricsSample';
+import { lapsedBusinessIds, desktopOnlyUnwatchedIds } from './cloudPlan';   // A581/A627: the same lock/licence exclusion the alert path uses
 
 /** How long a sample is kept. 14 days is plenty for the System page's day/week charts and keeps the table small. */
 export const RETAIN_DAYS = 14;
@@ -32,6 +34,30 @@ function toInsert(rows: readonly MetricRow[], ts: string): MetricInsert[] {
 }
 
 /**
+ * The server process's own resource use, plus the host's — read here (the I/O layer), passed to the pure
+ * buildMetricRows. No Supabase call: process.* / os.* are in-process reads. The process numbers are exact on any
+ * host; the host numbers are the machine on the VPS and the instance on a managed host (labelled as such on the
+ * System page). os.loadavg() is [0,0,0] on platforms without a load average (Windows) — reported as null, not 0.
+ */
+export function readProcess(): ProcReading {
+  try {
+    const mem = process.memoryUsage();
+    const total = os.totalmem();
+    const free = os.freemem();
+    const load1 = os.loadavg()[0];
+    return {
+      rssBytes: mem.rss,
+      heapUsedBytes: mem.heapUsed,
+      uptimeSeconds: process.uptime(),
+      hostLoad1: Number.isFinite(load1) && load1 > 0 ? load1 : null,
+      hostMemUsedPct: total > 0 ? ((total - free) / total) * 100 : null,
+    };
+  } catch {
+    return { rssBytes: null, heapUsedBytes: null, uptimeSeconds: null, hostLoad1: null, hostMemUsedPct: null };
+  }
+}
+
+/**
  * Read one watchdog run's worth of signals and store them. Never throws.
  * Returns the number of rows written (0 on any failure or an empty fleet with no load numbers).
  */
@@ -48,7 +74,15 @@ export async function sampleAndStore(load: LoadReading, now = Date.now()): Promi
       businessId: d.business_id ?? null,
       lastSyncAt: d.last_sync_at ?? null,
     }));
-    const rows = buildMetricRows(load, devices, now);
+    // A581/A627: a locked (lapsed-past-grace) or desktop-only/unlicensed business's POS is off the cloud on
+    // purpose — the watchdog's sync-health check already leaves it out of alerts (watchdog.ts pos step), so the
+    // headline p95 and per-POS panel must leave it out too, or one paused client reads as the whole fleet "7.7 d
+    // behind". These helpers never throw (empty set on a read error → exclude nobody, the safe direction) and lean
+    // on cloudPlan's 30-min memo that the alert path fills this same run, so they add no Supabase reads.
+    const bizIds = [...new Set(devices.map((d) => d.businessId).filter((x): x is string => !!x))];
+    const [lapsed, unwatched] = await Promise.all([lapsedBusinessIds(now, bizIds), desktopOnlyUnwatchedIds(now, bizIds)]);
+    const excludeBusiness = new Set<string>([...lapsed, ...unwatched]);
+    const rows = buildMetricRows(load, devices, now, excludeBusiness, readProcess());
     if (!rows.length) return 0;
     const { error: insErr } = await supabase.from('metrics').insert(toInsert(rows, new Date(now).toISOString()));
     if (insErr) { console.error('[metrics] insert failed:', insErr.message); return 0; }
@@ -83,7 +117,7 @@ const SERIES_CAP = 6000;
 export async function readSeries(
   metric: string,
   sinceISO: string,
-  opts: { deviceId?: string | null; limit?: number } = {},
+  opts: { deviceId?: string | null; businessId?: string | null; limit?: number } = {},
 ): Promise<SeriesPoint[]> {
   if (!METRIC_KEYS.includes(metric)) return [];
   let q = supabase
@@ -94,6 +128,8 @@ export async function readSeries(
     .order('ts', { ascending: true })
     .limit(Math.min(opts.limit ?? SERIES_CAP, SERIES_CAP));
   if (opts.deviceId) q = q.eq('device_id', opts.deviceId);
+  // The per-device sync-lag rows carry business_id (metricsSample.ts), so the drill-down can read one client's lag.
+  if (opts.businessId) q = q.eq('business_id', opts.businessId);
   const { data, error } = await q;
   if (error) throw error;
   return (data ?? []) as SeriesPoint[];

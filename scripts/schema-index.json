@@ -616,6 +616,17 @@
     "used_count": "\"integer\"",
     "expires_at": "\"timestamp with time zone\""
   },
+  "error_events": {
+    "fingerprint": "\"text\" NOT NULL",
+    "first_seen": "\"timestamp with time zone\" NOT NULL",
+    "last_seen": "\"timestamp with time zone\" NOT NULL",
+    "count": "\"bigint\" NOT NULL",
+    "message": "\"text\" NOT NULL",
+    "stack": "\"text\"",
+    "path": "\"text\"",
+    "method": "\"text\"",
+    "status": "\"integer\""
+  },
   "etims_branch_config": {
     "id": "\"uuid\" NOT NULL",
     "business_id": "\"uuid\" NOT NULL",

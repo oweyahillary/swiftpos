@@ -23,6 +23,23 @@ export interface LoadReading {
   errors: number;
 }
 
+/**
+ * The server process's own resource use, and the host's, at the moment of the sample. The caller (metrics.ts)
+ * reads it from `process.*` / `os.*` just before storing — gathered there, not here, so this stays pure.
+ *
+ * The process numbers (RSS, heap, uptime) are EXACT on any host — it is this Node process, measured from inside.
+ * The host numbers (1-minute load, memory-used share) are the machine on the coming VPS; on a managed container
+ * host they reflect the instance, not a dedicated box — so they are labelled "host" and the System page says as
+ * much. A value the platform does not expose (load average is 0 on Windows) comes in as null and makes no row.
+ */
+export interface ProcReading {
+  rssBytes: number | null;
+  heapUsedBytes: number | null;
+  uptimeSeconds: number | null;
+  hostLoad1: number | null;
+  hostMemUsedPct: number | null;
+}
+
 /** One active device and when it last synced, as read from public.user_devices. */
 export interface DeviceSync {
   /** The device row id (user_devices.id), kept as text — the series key for a per-device chart. */
@@ -50,6 +67,13 @@ export const METRIC = {
   errors: 'server.errors',
   syncLagSeconds: 'sync.lag_seconds',
   syncLagP95Seconds: 'sync.lag_p95_seconds',
+  // Server & host resources — the panel that replaces the dead "Host hardware" gauges (always exact for the
+  // process; host-level and honest about it for the last two).
+  rssBytes: 'server.rss_bytes',
+  heapUsedBytes: 'server.heap_used_bytes',
+  uptimeSeconds: 'server.uptime_seconds',
+  hostLoad1: 'host.load1',
+  hostMemUsedPct: 'host.mem_used_pct',
 } as const;
 
 /** Every key this slice produces — the read API allow-lists against it so a caller cannot probe arbitrary strings. */
@@ -66,8 +90,22 @@ export function p95(sortedAsc: number[]): number | null {
   return sortedAsc[Math.min(sortedAsc.length - 1, Math.ceil(sortedAsc.length * 0.95) - 1)];
 }
 
-/** Build the public.metrics rows for one watchdog run. Pure: same inputs → same rows. */
-export function buildMetricRows(load: LoadReading, devices: readonly DeviceSync[], now: number): MetricRow[] {
+/**
+ * Build the public.metrics rows for one watchdog run. Pure: same inputs → same rows.
+ *
+ * `excludeBusiness` is the set of businesses whose devices must NOT count toward sync lag — a locked
+ * (lapsed-past-grace) or desktop-only / unlicensed client is off the cloud on purpose, not "behind", so
+ * counting it would drag the headline p95 (and surface in the per-POS panel) for a client we deliberately
+ * do not alert on. It is the SAME exclusion the watchdog's sync-health check applies (A581/A627); the caller
+ * (metrics.ts) computes it from cloudPlan's lapsed/unwatched helpers so the chart and the alert agree.
+ */
+export function buildMetricRows(
+  load: LoadReading,
+  devices: readonly DeviceSync[],
+  now: number,
+  excludeBusiness: ReadonlySet<string> = new Set(),
+  proc: ProcReading | null = null,
+): MetricRow[] {
   const rows: MetricRow[] = [];
   const cloud = (metric: string, value: number | null | undefined): void => {
     if (finite(value)) rows.push({ metric, value, businessId: null, deviceId: null });
@@ -79,9 +117,20 @@ export function buildMetricRows(load: LoadReading, devices: readonly DeviceSync[
   cloud(METRIC.dbPingMs, load.dbPingMs);
   cloud(METRIC.errors, load.errors);
 
+  // The server process's and the host's resources, cloud-wide (business_id/device_id NULL). A null value — a
+  // metric the platform does not expose — simply makes no row, exactly like a null load value above.
+  if (proc) {
+    cloud(METRIC.rssBytes, proc.rssBytes);
+    cloud(METRIC.heapUsedBytes, proc.heapUsedBytes);
+    cloud(METRIC.uptimeSeconds, proc.uptimeSeconds);
+    cloud(METRIC.hostLoad1, proc.hostLoad1);
+    cloud(METRIC.hostMemUsedPct, proc.hostMemUsedPct);
+  }
+
   const lags: number[] = [];
   for (const d of devices) {
     if (!d.deviceId || !d.lastSyncAt) continue;
+    if (d.businessId && excludeBusiness.has(d.businessId)) continue;   // locked / unlicensed: off the cloud on purpose
     const t = Date.parse(d.lastSyncAt);
     if (!Number.isFinite(t)) continue;
     const lag = Math.max(0, Math.round((now - t) / 1000));

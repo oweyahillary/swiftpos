@@ -202,13 +202,29 @@ try {
     const p2 = await call('GET', '/api/admin/ops/events?size=25&page=2', T.boss);
     assert.equal(p2.body.events.length, 8); assert.equal(p2.body.events.at(-1).id, 'b0');
   });
+  await ok('the status breakdown (statusCounts) is returned for the whole feed: 31 ok, 1 warn, 1 fail', async () => {
+    reset(); seed();
+    const r = await call('GET', '/api/admin/ops/events?size=25', T.boss);
+    assert.deepEqual(r.body.statusCounts, { ok: 31, warn: 1, fail: 1 }, JSON.stringify(r.body.statusCounts));
+  });
+  await ok('the History page\'s short sizes (10, 20) are accepted now, not snapped to 50', async () => {
+    reset(); seed();
+    assert.equal((await call('GET', '/api/admin/ops/events?size=10', T.boss)).body.size, 10);
+    assert.equal((await call('GET', '/api/admin/ops/events?size=20', T.boss)).body.size, 20);
+    assert.equal((await call('GET', '/api/admin/ops/events?size=10', T.boss)).body.events.length, 10);
+  });
   await ok('filtered by kind and status; a bad kind 400; an odd size falls back to 50', async () => {
     reset(); seed();
     const r = await call('GET', '/api/admin/ops/events?kind=deploy_check', T.boss);
     assert.deepEqual(r.body.events.map((e) => e.id), ['d2', 'd1']); assert.equal(r.body.total, 2);
+    // the breakdown is per kind group (ok=d2, fail=d1), and it ignores the status sub-filter so the chips stay put
+    assert.deepEqual(r.body.statusCounts, { ok: 1, warn: 0, fail: 1 }, JSON.stringify(r.body.statusCounts));
     const f = await call('GET', '/api/admin/ops/events?kind=deploy_check&status=fail', T.boss);
     assert.deepEqual(f.body.events.map((e) => e.id), ['d1']);
+    assert.deepEqual(f.body.statusCounts, { ok: 1, warn: 0, fail: 1 }, 'the breakdown does not collapse under a status filter');
+    assert.equal(f.body.total, 1, 'the pager total becomes the chosen status\'s count');
     assert.equal((await call('GET', '/api/admin/ops/events?kind=nope', T.boss)).status, 400);
+    assert.equal((await call('GET', '/api/admin/ops/events?status=bad', T.boss)).status, 400);
     assert.equal((await call('GET', '/api/admin/ops/events?size=7', T.boss)).body.size, 50);
   });
   await ok('the summary: the latest of each kind and what this server runs now', async () => {
@@ -267,6 +283,8 @@ try {
     assert.match(src, /page === "system" && admin\?\.role === "super_admin"\) return <SystemPage/);
     const page = fs.readFileSync(path.join(ROOT, 'apps/admin/src/SystemPage.tsx'), 'utf8');
     for (const s of ['/ops/summary', '/ops/events?', 'what_to_do', 'isSemVerMajor', 'AdminPager']) assert.ok(page.includes(s), s);
+    // A525 follow-up (Part 2): the History panel shows a status breakdown that doubles as a filter, on its own short sizes.
+    for (const s of ['ops-status-chips', 'statusCounts', 'OPS_SIZES', 'useOpsSize']) assert.ok(page.includes(s), s);
   });
   await ok('the token compare: equal only when equal, whatever the lengths', async () => {
     assert.equal(OPS.tokenMatches(TOKEN, TOKEN), true);
