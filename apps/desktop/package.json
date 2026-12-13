@@ -117,7 +117,12 @@
   "productName": "ZapTill",
   "overrides": {
     "exceljs": {
-      "uuid": "^11.1.1"
-    }
+      "uuid": "^11.1.1",
+      "unzipper": "^0.12.5"
+    },
+    "follow-redirects": "^1.16.3",
+    "joi": "^18.3.2",
+    "postcss-selector-parser": "^6.1.5",
+    "tar": "^8.1.8"
   }
 }

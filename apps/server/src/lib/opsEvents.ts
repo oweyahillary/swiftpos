@@ -32,6 +32,15 @@ export const OPS_STATUSES = ['ok', 'warn', 'fail'] as const;
 export const MIN_TOKEN_LENGTH = 32;
 export const MAX_DETAILS_BYTES = 64 * 1024;
 
+/**
+ * Observability Slice B: the checkout canary posts a liveness HEARTBEAT every run under this source, so the System page
+ * can show "checked N min ago" and go red when the canary falls silent. A break or a recovery (a state change) posts
+ * under 'github' instead and is kept in the History feed; heartbeats are hidden from History and pruned to the newest
+ * one (pruneCanaryHeartbeats), so the 15-minute cadence never grows ops_events — which, unlike metrics and
+ * error_events, has no other retention.
+ */
+export const CANARY_HEARTBEAT_SOURCE = 'canary-heartbeat';
+
 /** The full commit Render built this from, or null (local, tests, another host). */
 export function fullCommit(env: Record<string, string | undefined> = process.env): string | null {
   const c = String(env.RENDER_GIT_COMMIT ?? '').trim();
@@ -91,7 +100,7 @@ export function ingestAuth(authorization: string | undefined, env: Record<string
 
 export const IngestSchema = z.object({
   // 'boot' only ever comes from the server itself (recordBoot) — a workflow cannot say the server started.
-  kind: z.enum(['deploy_check', 'vuln_scan', 'backup', 'uptime']),
+  kind: z.enum(['deploy_check', 'vuln_scan', 'backup', 'uptime', 'canary']),
   status: z.enum(OPS_STATUSES),
   commit: z.string().trim().max(64).nullable().optional(),
   title: z.string().trim().min(1).max(200),
@@ -186,3 +195,26 @@ export function failAlertText(ev: IngestEvent, now: Date = new Date(), links: Al
 let opsEventsGeneration = 0;
 export function noteOpsEvent(): void { opsEventsGeneration++; }
 export function opsEventsGen(): number { return opsEventsGeneration; }
+
+/**
+ * Observability Slice B: keep ONLY the newest checkout-canary heartbeat (source CANARY_HEARTBEAT_SOURCE). The canary
+ * posts one every 15 minutes and only the last one matters (the System page reads the latest for "checked N min ago");
+ * ops_events has no other retention, so without this the heartbeats would grow it without bound. Break/recovery rows
+ * (source 'github') are left untouched. Best effort — a missing table or a failed delete is a log line, never a throw.
+ * The watchdog calls this about once an hour (jobs/watchdog.ts), alongside pruneMetrics and pruneErrors.
+ */
+export async function pruneCanaryHeartbeats(): Promise<void> {
+  try {
+    const { data, error: readErr } = await supabase.from('ops_events').select('created_at')
+      .eq('kind', 'canary').eq('source', CANARY_HEARTBEAT_SOURCE)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (readErr) { console.warn('[ops] canary heartbeat prune skipped:', readErr.message ?? readErr); return; }
+    const newest = (data as { created_at?: string } | null)?.created_at;
+    if (!newest) return;
+    const { error } = await supabase.from('ops_events').delete()
+      .eq('kind', 'canary').eq('source', CANARY_HEARTBEAT_SOURCE).lt('created_at', newest);
+    if (error) console.warn('[ops] canary heartbeat prune skipped:', error.message ?? error);
+  } catch (err: any) {
+    console.warn('[ops] canary heartbeat prune skipped:', err?.message ?? String(err));
+  }
+}

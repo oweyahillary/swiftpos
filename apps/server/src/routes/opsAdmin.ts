@@ -14,7 +14,7 @@
 import { safeRouter } from '../middleware/asyncHandler';
 import { requireAdmin, requireSuperAdmin } from '../middleware/adminAuth';
 import { supabase } from '../lib/supabase';
-import { buildInfo, OPS_KINDS, OPS_STATUSES } from '../lib/opsEvents';
+import { buildInfo, OPS_KINDS, OPS_STATUSES, CANARY_HEARTBEAT_SOURCE } from '../lib/opsEvents';
 import { trafficSnapshot } from '../lib/trafficStats';   // A528
 
 const router = safeRouter();
@@ -38,14 +38,17 @@ router.get('/events', async (req, res) => {
   // can show "OK / WARN / FAIL" counts per group and let the user drill into one. Three head reads (counts only,
   // no rows), run with the page read. The pager's total is derived from them: the group's sum, or the chosen
   // status's count when one is selected — so no separate total read is needed.
+  // The checkout canary's liveness heartbeats (source CANARY_HEARTBEAT_SOURCE) are a tile on this page, not History —
+  // hide them here so the feed shows only real events, including the canary's own break/recover transitions. `source`
+  // is NOT NULL, so .neq never trips the three-valued-logic trap that would drop other rows.
   const countFor = (st: string) => {
-    let q = supabase.from('ops_events').select('id', { count: 'exact', head: true }).eq('status', st);
+    let q = supabase.from('ops_events').select('id', { count: 'exact', head: true }).eq('status', st).neq('source', CANARY_HEARTBEAT_SOURCE);
     if (kind) q = q.eq('kind', kind);
     return q;
   };
   const from = (page - 1) * size;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let pageQuery: any = supabase.from('ops_events').select(COLS);
+  let pageQuery: any = supabase.from('ops_events').select(COLS).neq('source', CANARY_HEARTBEAT_SOURCE);
   if (kind) pageQuery = pageQuery.eq('kind', kind);
   if (status) pageQuery = pageQuery.eq('status', status);
   const [okc, warnc, failc, pageRes] = await Promise.all([
@@ -70,9 +73,10 @@ router.get('/summary', async (_req, res) => {
   try {
     const [boot, deploy_check, vuln_scan] = await Promise.all([latest('boot'), latest('deploy_check'), latest('vuln_scan')]);
     // A589: the last weekly backup and the last outage the external check saw (a cloud before migration 174: none).
-    const [backup, uptime] = await Promise.all([latest('backup').catch(() => null), latest('uptime').catch(() => null)]);
+    // Slice B: the last checkout-canary run (heartbeat or transition — latest of either), for the "checked N min ago" tile.
+    const [backup, uptime, canary] = await Promise.all([latest('backup').catch(() => null), latest('uptime').catch(() => null), latest('canary').catch(() => null)]);
     // A528: what this server has answered since it started, and what the polled answers cost the database.
-    res.json({ live: buildInfo(), boot, deploy_check, vuln_scan, backup, uptime, traffic: trafficSnapshot() });
+    res.json({ live: buildInfo(), boot, deploy_check, vuln_scan, backup, uptime, canary, traffic: trafficSnapshot() });
   } catch {
     // The page still says what this server runs, even before migration 149.
     res.status(503).json({ ...unavailable, live: buildInfo(), traffic: trafficSnapshot() });
