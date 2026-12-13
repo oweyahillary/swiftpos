@@ -22,6 +22,7 @@ import { pageCount, type Paged } from "@zaptill/core/paginate";
 import { ago } from "./AlertsPage";
 import MetricsCharts from "./MetricsCharts";   // Observability Slice A2: the live-metrics dashboard
 import { appTier, fixSummary, splitTotals, hasSevere, countsLabel, sortPkgs, type Tier, type Counts } from "./depsView";
+import { canaryHealth, roundTripMs, type CanaryState, type CanaryTone } from "./canaryView";   // Observability Slice B: the checkout canary tile
 
 type Req = (method: string, path: string, body?: unknown) => Promise<any>;
 
@@ -54,6 +55,7 @@ interface Summary {
   live: { commit: string | null; started_at: string };
   boot: OpsEvent | null; deploy_check: OpsEvent | null; vuln_scan: OpsEvent | null;
   backup?: OpsEvent | null; uptime?: OpsEvent | null;   // A589
+  canary?: OpsEvent | null;   // Slice B: the last checkout-canary run (heartbeat or transition)
   traffic?: Traffic;
 }
 interface Fix { name: string; version: string; isSemVerMajor: boolean }
@@ -471,6 +473,43 @@ function BillingSnapshot({ req }: { req: Req }) {
   );
 }
 
+const CANARY_TONE_COLOUR: Record<CanaryTone, string> = { ok: C.green, warn: "#f59e0b", down: C.danger, muted: C.muted };
+const CANARY_STATE_LABEL: Record<CanaryState, string> = { ok: "Working", slow: "Slow", broken: "Failing", silent: "Silent", none: "—" };
+
+/**
+ * Slice B: can a sale go through right now? Reads the latest checkout-canary run (summary.canary — a heartbeat or a
+ * break/recovery), and shows one line, when it last ran, and the round trip. Red if checkout is failing OR the canary
+ * has gone quiet (canaryView.canaryHealth decides; the liveness heartbeats themselves are kept out of History).
+ */
+function CanaryCard({ ev }: { ev: OpsEvent | null | undefined }) {
+  const h = canaryHealth(ev ?? null, Date.now());
+  const col = CANARY_TONE_COLOUR[h.tone];
+  const rt = roundTripMs(ev ?? null);
+  const line = ev && typeof ev.details?.line === "string" ? ev.details.line : null;
+  const runUrl = ev && typeof ev.details?.run_url === "string" ? ev.details.run_url : undefined;
+  return (
+    <div style={{ ...S.card, marginBottom: 0 }} data-testid="card-canary">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+        <div style={{ fontSize: 13, fontWeight: 600 }}>Checkout canary</div>
+        <span data-testid="canary-state" style={{ ...S.badge, color: col, background: "rgba(255,255,255,0.06)", border: `1px solid ${col}55`, textTransform: "uppercase" }}>{CANARY_STATE_LABEL[h.state]}</span>
+      </div>
+      {!ev ? (
+        <div style={{ fontSize: 12, color: C.muted }}>
+          None yet — GitHub runs a synthetic cash sale every 15 minutes (canary.yml): sign in → create → idempotent dedup → void. Set CANARY_API_URL and the canary secrets to turn it on.
+        </div>
+      ) : (
+        <>
+          <div data-testid="canary-summary" style={{ fontSize: 12, marginBottom: 4, color: h.tone === "down" ? C.danger : undefined }}>{h.summary}</div>
+          <Line k="Last checked" v={<span data-testid="canary-age" style={{ color: h.stale ? C.danger : undefined }}>{when(ev.created_at)}{h.ageMin != null ? ` · ${ago(ev.created_at)}` : ""}</span>} />
+          <Line k="Round trip" v={rt != null ? `${rt.toLocaleString()} ms` : "—"} />
+          {line && <Line k="Last run" v={line} />}
+          {runUrl && <Line k="Run" v={<RunLink url={runUrl} />} />}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function SystemPage({ req }: { req: Req }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryError, setSummaryError] = useState("");
@@ -536,6 +575,8 @@ export default function SystemPage({ req }: { req: Req }) {
       <ErrorsPanel req={req} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 16 }}>
+        <CanaryCard ev={summary?.canary} />
+
         <div style={{ ...S.card, marginBottom: 0 }} data-testid="card-server">
           {cardTitle("Production server")}
           <Line k="Runs" v={<span style={mono}>{live?.commit ?? "unknown (RENDER_GIT_COMMIT not set)"}</span>} />

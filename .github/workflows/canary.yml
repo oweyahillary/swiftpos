@@ -9,7 +9,13 @@
 #
 # State lives in ONE GitHub issue labelled "checkout-down", so the admin is told once, not every 15 minutes (the same
 # pattern as uptime-check.yml): fail with no open issue → open + alert; fail with one open → nothing; ok with one open →
-# close + alert "recovered"; ok with none → nothing. Each change also records a `canary` event on the System page.
+# close + alert "recovered"; ok with none → nothing. The admin is alerted ONLY on those changes (the server does not
+# re-alert on `canary` events — routes/ops.ts).
+#
+# EVERY run also posts a liveness HEARTBEAT (source "canary-heartbeat") so the System page's Checkout-canary tile can
+# show "checked N min ago" and go red if the canary falls silent. Heartbeats are kept out of the History feed and pruned
+# to the newest one (routes/opsAdmin.ts, lib/opsEvents.ts). A break or a recovery records a normal `canary` event
+# (source "github") that DOES stay in History.
 #
 # ── ONE-TIME SETUP (Settings → Secrets and variables → Actions) ──────────────
 #   Variable: CANARY_API_URL   e.g. the DEV API (dev-first dry run), later the prod API.
@@ -88,12 +94,14 @@ jobs:
           [ -n "$RESULT" ] || RESULT='{}'
           LINE=$(printf '%s' "$RESULT" | jq -r '.line // "checkout canary"' 2>/dev/null || echo "checkout canary")
           MS=$(printf '%s' "$RESULT" | jq -r '(.elapsedMs // 0)|floor' 2>/dev/null || echo 0)
+          STATUS=$(printf '%s' "$RESULT" | jq -r '.status // empty' 2>/dev/null || echo "")
+          [ -n "$STATUS" ] || STATUS=$([ "$CODE" -eq 0 ] && echo ok || echo fail)   # ok | warn | fail (warn = works but slow)
 
-          record() {   # record(status, title) → a `canary` event on the System page (best effort)
+          record() {   # record(status, title[, source]) → a `canary` event on the System page (best effort)
             [ -n "${OPS_INGEST_TOKEN:-}" ] || return 0
-            local status="$1" title="$2"
-            local ev; ev=$(jq -cn --arg s "$status" --arg t "$title" --argjson ms "$MS" --arg u "$RUN_URL" --arg l "$LINE" \
-              '{kind:"canary",status:$s,title:$t,details:{elapsed_ms:$ms,line:$l,run_url:$u},source:"github"}')
+            local status="$1" title="$2" src="${3:-github}"
+            local ev; ev=$(jq -cn --arg s "$status" --arg t "$title" --arg src "$src" --argjson ms "$MS" --arg u "$RUN_URL" --arg l "$LINE" \
+              '{kind:"canary",status:$s,title:$t,details:{elapsed_ms:$ms,line:$l,run_url:$u},source:$src}')
             local code; code=$(printf 'header = "Authorization: Bearer %s"\n' "$OPS_INGEST_TOKEN" | curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -K - \
               -X POST "$API/api/ops/events" -H 'Content-Type: application/json' --data "$ev") || code=000
             [ "$code" = "201" ] || echo "::warning::the canary event was not recorded (HTTP $code)"
@@ -102,7 +110,7 @@ jobs:
           OPEN=$(gh issue list --label "$LABEL" --state open --limit 1 --json number,createdAt --jq '.[0] // empty')
 
           if [ "$CODE" -ne 0 ]; then
-            if [ -n "$OPEN" ]; then echo "Already reported (issue #$(jq -r .number <<<"$OPEN")) — not told again."; exit 1; fi
+            if [ -n "$OPEN" ]; then echo "Already reported (issue #$(jq -r .number <<<"$OPEN")) — not told again."; record fail "Checkout still failing" canary-heartbeat; exit 1; fi
             gh label create "$LABEL" --color B60205 --description "Slice B: the checkout canary failed (canary.yml)" --force >/dev/null 2>&1 || true
             gh issue create --label "$LABEL" --title "Checkout broken — $(date -u -d "@$(( $(date -u +%s) + 10800 ))" '+%d %b %H:%M') Nairobi" \
               --body "$(printf 'The checkout canary failed twice, 30 s apart:\n\n- %s\n\nRun: %s\n\nThis issue closes by itself when checkout works again. It exercises create → idempotent dedup → void on the test business.' "$LINE" "$RUN_URL")" >/dev/null
@@ -121,5 +129,7 @@ jobs:
               --fact "Back at|$(eat_stamp)" --fact "Check|$LINE" --button "Open run|$RUN_URL" \
               "Checkout back · $LINE" || true
             record ok "Checkout canary recovered"
+          else
+            record "$STATUS" "Checkout canary heartbeat" canary-heartbeat   # steady state (ok or slow) — liveness only, hidden from History
           fi
           echo "Checkout canary ok ($LINE)."

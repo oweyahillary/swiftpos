@@ -60,7 +60,11 @@ router.post('/events', ingestLimiter, async (req, res) => {
   }
   console.log(`[ops] ${ev.kind} ${ev.status} from ${ev.source}: ${ev.title}`);
   noteOpsEvent();   // A593: the watchdog reads the last good backup again
-  if (ev.status === 'fail') {
+  // Slice B: the checkout canary (kind 'canary') owns its own alerting end to end — canary.yml opens one "checkout-down"
+  // issue and emails once per break/recovery, and posts a liveness heartbeat (which may be 'fail') every 15 minutes. The
+  // server must not re-alert, or the break would double-alert and every heartbeat fail would page. The System page's
+  // canary tile and its break/recovery History rows are the in-app surface.
+  if (ev.status === 'fail' && ev.kind !== 'canary') {
     // Best effort: the row is stored whatever Telegram or the mail say; never awaited by the answer.
     // A592: laid out — "🔴 Backup failed — Mon 26 Oct 13:07 EAT", the step in plain words, buttons (run, guide, System).
     const msg = failAlertText(ev, new Date(), alertLinks());

@@ -10,6 +10,7 @@ import { notifyRendered, alertChannels, alertLinks } from '../lib/alertNotify'; 
 import { recentErrors, digestCounters, recentSignInFailures, recentSyncAttempts, syncQueueReports, requestLoad } from '../lib/watchdogCounters';
 import { sampleAndStore, pruneMetrics } from '../lib/metrics';   // Observability Slice A: keep the load/sync signals as a time series
 import { pruneErrors } from '../lib/errorEvents';   // Observability: drop old in-house error details (migration 211)
+import { pruneCanaryHeartbeats } from '../lib/opsEvents';   // Observability Slice B: keep only the newest checkout-canary heartbeat
 import { lapsedBusinessIds, desktopOnlyUnwatchedIds, billingDigestLines, billingStandingRows } from '../lib/cloudPlan';   // A581, A584, A589, A627
 import { startLoopMonitor, takeLoopLag } from '../lib/serverLoad';                                // A589
 import { readAlertSettings, addAdminNotifications, readDigestDate, writeDigestDate } from '../lib/adminAlerts';   // A589
@@ -212,7 +213,7 @@ export async function collectAlerts(now = new Date(), opts: { load?: boolean } =
     // Observability Slice A: serverOverload only reads a yes/no from these numbers and then they are gone. Keep them as a
     // time series in public.metrics (migration 210) — plus one sync-lag sample per active device. Best-effort, never throws.
     await sampleAndStore({ ...load, errors: recentErrors().times.length }, now.getTime());
-    if (now.getMinutes() < 10) { await pruneMetrics(); await pruneErrors(); }   // ~once an hour: drop samples / errors past their window
+    if (now.getMinutes() < 10) { await pruneMetrics(); await pruneErrors(); await pruneCanaryHeartbeats(); }   // ~once an hour: drop samples / errors past their window, keep only the newest canary heartbeat
   } else for (const k of CHECK_KEYS.load) failed.add(k);   // the digest's read: the overload alert stays as it is
   await step('ops checks', async () => {
     if (!ping.ok) throw new Error('database unreachable');

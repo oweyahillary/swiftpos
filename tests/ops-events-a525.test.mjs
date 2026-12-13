@@ -19,6 +19,9 @@
 // MUTATIONS TO CONFIRM BITE (checked by hand, 2026-10-17):
 //   - opsEvents.ts ingestToken without the 32-character minimum      → I "a short token" fails
 //   - opsEvents.ts IngestSchema kind allowing 'boot'                   → I "'boot' refused" fails
+//   - opsEvents.ts IngestSchema kind NOT allowing 'canary'             → C "a canary event is accepted" fails
+//   - ops.ts alerting on canary fails too (no kind !== 'canary' guard) → C "a canary fail does not e-mail" fails
+//   - opsAdmin.ts without the .neq(source) heartbeat filter            → C "the heartbeat source is hidden" fails
 //   - opsAdmin.ts without requireSuperAdmin                            → A "an agent is refused" fails
 //   - ops.ts without the notifyAdmin call on fail                      → I "a fail tells the admin" fails
 //   - opsEvents.ts recordBoot's catch rethrowing                     → B "a throw never throws" fails
@@ -238,6 +241,56 @@ try {
     reset(); mem.fail = (t) => (t === 'ops_events' ? { code: '42P01', message: 'missing' } : null);
     const r = await call('GET', '/api/admin/ops/summary', T.boss);
     assert.equal(r.status, 503); assert.ok(r.body.live?.started_at);
+  });
+
+  console.log('\nC. the checkout canary (Slice B)\n');
+  const catAt = (m) => new Date(Date.UTC(2026, 11, 13, 12, m)).toISOString();
+  await ok('a canary event is accepted (201) and NEVER mailed — the workflow owns canary alerting', async () => {
+    reset(); mailDelay = 0;
+    const okr = await post({ kind: 'canary', status: 'ok', title: 'Checkout canary heartbeat', details: { elapsed_ms: 800 }, source: 'canary-heartbeat' });
+    assert.equal(okr.status, 201, JSON.stringify(okr.body));
+    const failr = await post({ kind: 'canary', status: 'fail', title: 'Checkout canary failed', details: { line: 'broke' }, source: 'github' });
+    assert.equal(failr.status, 201, JSON.stringify(failr.body));
+    await tick();
+    assert.equal(sent.length, 0, 'a canary fail does not e-mail from the server (a deploy_check fail does — above)');
+    assert.equal(mem.db.ops_events.length, 2);
+  });
+  await ok('the heartbeat source is hidden from History (list and counts); its transitions show', async () => {
+    reset();
+    mem.db.ops_events = [
+      { id: 'cg1', kind: 'canary', status: 'fail', commit: null, title: 'Checkout canary failed', details: { line: 'broke' }, source: 'github', created_at: catAt(0) },
+      { id: 'cg2', kind: 'canary', status: 'ok', commit: null, title: 'Checkout canary recovered', details: { line: 'back' }, source: 'github', created_at: catAt(5) },
+      { id: 'hb1', kind: 'canary', status: 'ok', commit: null, title: 'Checkout canary heartbeat', details: { elapsed_ms: 800 }, source: 'canary-heartbeat', created_at: catAt(20) },
+    ];
+    const all = await call('GET', '/api/admin/ops/events', T.boss);
+    const ids = all.body.events.map((e) => e.id);
+    assert.ok(ids.includes('cg1') && ids.includes('cg2'), 'transitions show');
+    assert.ok(!ids.includes('hb1'), 'the heartbeat is hidden');
+    assert.deepEqual(all.body.statusCounts, { ok: 1, warn: 0, fail: 1 }, 'the heartbeat ok is not counted either: ' + JSON.stringify(all.body.statusCounts));
+    const tab = await call('GET', '/api/admin/ops/events?kind=canary', T.boss);
+    assert.deepEqual(tab.body.events.map((e) => e.id), ['cg2', 'cg1'], 'the canary tab shows only transitions');
+    assert.equal(tab.body.total, 2);
+  });
+  await ok('the summary returns the latest canary run — the heartbeat included', async () => {
+    reset();
+    mem.db.ops_events = [
+      { id: 'cg2', kind: 'canary', status: 'ok', title: 'recovered', details: {}, source: 'github', created_at: catAt(5) },
+      { id: 'hb1', kind: 'canary', status: 'ok', title: 'heartbeat', details: { elapsed_ms: 900 }, source: 'canary-heartbeat', created_at: catAt(20) },
+    ];
+    const r = await call('GET', '/api/admin/ops/summary', T.boss);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.canary.id, 'hb1', 'the newest canary run, whatever its source');
+  });
+  await ok('pruneCanaryHeartbeats keeps only the newest heartbeat; transitions untouched', async () => {
+    reset();
+    mem.db.ops_events = [
+      { id: 'hb1', kind: 'canary', status: 'ok', title: 'hb', details: {}, source: 'canary-heartbeat', created_at: catAt(0) },
+      { id: 'hb2', kind: 'canary', status: 'ok', title: 'hb', details: {}, source: 'canary-heartbeat', created_at: catAt(15) },
+      { id: 'hb3', kind: 'canary', status: 'warn', title: 'hb', details: {}, source: 'canary-heartbeat', created_at: catAt(30) },
+      { id: 'cg1', kind: 'canary', status: 'fail', title: 'broke', details: {}, source: 'github', created_at: catAt(5) },
+    ];
+    await OPS.pruneCanaryHeartbeats();
+    assert.deepEqual(mem.db.ops_events.map((e) => e.id).sort(), ['cg1', 'hb3'], JSON.stringify(mem.db.ops_events.map((e) => e.id)));
   });
 
   console.log('\nB. recordBoot\n');
