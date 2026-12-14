@@ -30,7 +30,7 @@ import { downloadReport } from '../../lib/reportDownload';
 import * as fmt from '../../lib/format';
 import {
   attendancePresets, activePreset, attendancePalette, heatColour, heatInk, hoursWords, clockEAT, dayLabel, monthGrid,
-  preferredView, attendanceSheets, lateWords, shiftTimes, clockOf, hasShifts,
+  preferredView, attendanceSheets, lateWords, shiftTimes, clockOf, hasShifts, hasRoaming, attBranchName,
   type AttReport, type AttPerson, type AttDay, type AttendancePalette, type AttWorkShift,
 } from '../../lib/attendanceView';
 
@@ -198,7 +198,7 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
       </section>
       <section className={card}>
         <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Week grid</h3>
-        <p className="text-xs text-gray-500 mb-2">Each cell is a day's hours — grey is a day off, a red outline a missing punch-out{late ? ', a bar underneath a late arrival' : ''}.</p>
+        <p className="text-xs text-gray-500 mb-2">Each cell is a day's hours — grey is a day off, a red outline a missing punch-out{late ? ', a bar underneath a late arrival' : ''}{hasRoaming(report) ? ', a dot a day at another branch' : ''}.</p>
         <div className="overflow-x-auto">
           <table className="text-xs border-separate" style={{ borderSpacing: 3 }} data-testid="att-week-grid">
             <thead><tr>
@@ -213,11 +213,14 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
                     {p.attendance_only && <span className="ml-1 text-[10px] text-gray-500">(attendance only)</span>}</td>
                   {report.dates.map((d) => {
                     const h = p.daily[d] ?? 0; const miss = p.missing.includes(d); const wasLate = !!p.late?.includes(d);
-                    return <td key={d} title={`${p.name} · ${d}: ${hoursWords(h)}${miss ? ' · missing punch-out' : ''}${wasLate ? ' · late' : ''}`}
-                      data-late={wasLate || undefined}
-                      className="text-center rounded tabular-nums" style={{ minWidth: 34, height: 26, background: heatColour(h, pal), color: heatInk(h, mode),
+                    const away = !!p.away?.includes(d); const awayName = away ? attBranchName(report, p.daily_branch?.[d]) : null;
+                    return <td key={d} title={`${p.name} · ${d}: ${hoursWords(h)}${miss ? ' · missing punch-out' : ''}${wasLate ? ' · late' : ''}${awayName ? ` · at ${awayName}` : ''}`}
+                      data-late={wasLate || undefined} data-away={away || undefined}
+                      className="relative text-center rounded tabular-nums" style={{ minWidth: 34, height: 26, background: heatColour(h, pal), color: heatInk(h, mode),
                         outline: miss ? `2px solid ${pal.missing}` : undefined, outlineOffset: -2,
-                        boxShadow: wasLate ? `inset 0 -4px 0 ${pal.late}` : undefined }}>{h ? h.toFixed(1) : ''}</td>;
+                        boxShadow: wasLate ? `inset 0 -4px 0 ${pal.late}` : undefined }}>
+                      {away && <span aria-hidden className="absolute rounded-full" style={{ top: 2, right: 2, width: 6, height: 6, background: pal.cards.avg }} />}
+                      {h ? h.toFixed(1) : ''}</td>;
                   })}
                   <td className="pl-2 text-right font-semibold tabular-nums text-gray-800 dark:text-gray-100">{p.totals.hours.toFixed(1)}</td>
                 </tr>
@@ -225,13 +228,13 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
             </tbody>
           </table>
         </div>
-        <HeatLegend pal={pal} late={late} />
+        <HeatLegend pal={pal} late={late} away={hasRoaming(report)} />
       </section>
     </div>
   );
 }
 
-function HeatLegend({ pal, late = false }: { pal: AttendancePalette; late?: boolean }) {
+function HeatLegend({ pal, late = false, away = false }: { pal: AttendancePalette; late?: boolean; away?: boolean }) {
   const steps = ['Day off', 'Under 4 h', '4–6 h', '6–8 h', '8–10 h', '10 h +'];
   const colours = [pal.off, ...pal.ramp];
   return (
@@ -239,6 +242,7 @@ function HeatLegend({ pal, late = false }: { pal: AttendancePalette; late?: bool
       {steps.map((s, i) => <li key={s} className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: colours[i] }} />{s}</li>)}
       <li className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ outline: `2px solid ${pal.missing}`, outlineOffset: -2 }} />Missing punch-out</li>
       {late && <li className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded" style={{ background: pal.off, boxShadow: `inset 0 -4px 0 ${pal.late}` }} />Late</li>}
+      {away && <li className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded relative" style={{ background: pal.off }}><span className="absolute rounded-full" style={{ top: 1, right: 1, width: 5, height: 5, background: pal.cards.avg }} /></span>At another branch</li>}
     </ul>
   );
 }
@@ -253,6 +257,9 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
   const byDate = new Map(days.map((d) => [d.date, d]));
   const t = person.totals;
   const late = hasShifts(report);
+  // A628 roaming: show a Branch column on this person's days once they punched at a branch other than their home one
+  const roamed = days.some((d) => (d.branches ?? []).some((b) => b.id !== person.branch_id));
+  const homeName = person.branch_name ?? attBranchName(report, person.branch_id);
   const pinned = person.shift_id ? report.shifts?.find((s) => s.id === person.shift_id) ?? null : null;
   return (
     <div className="space-y-4">
@@ -260,6 +267,7 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
         <button className={`${btn} print:hidden`} onClick={onBack}>← All staff</button>
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{person.name}</h2>
         {person.attendance_no !== null && <span className="text-xs text-gray-500">Device number {person.attendance_no}</span>}
+        {homeName && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">Home: {homeName}</span>}
         {person.attendance_only && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">Attendance only</span>}
         {pinned && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">Shift: {pinned.name} {shiftTimes(pinned)}</span>}
       </div>
@@ -288,14 +296,17 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="att-day-list">
             <thead><tr className="text-left text-xs text-gray-500 border-b border-gray-200 dark:border-gray-800">
-              <th className="py-1.5 pr-3">Day</th>{late && <th className="pr-3">Shift</th>}<th className="pr-3">First in</th><th className="pr-3">Last out</th><th className="pr-3 text-right">Hours</th><th className="pr-3">Check</th><th className="pr-3">Corrections</th>{canEdit && <th className="print:hidden" />}
+              <th className="py-1.5 pr-3">Day</th>{late && <th className="pr-3">Shift</th>}{roamed && <th className="pr-3">Branch</th>}<th className="pr-3">First in</th><th className="pr-3">Last out</th><th className="pr-3 text-right">Hours</th><th className="pr-3">Check</th><th className="pr-3">Corrections</th>{canEdit && <th className="print:hidden" />}
             </tr></thead>
             <tbody>
-              {days.length === 0 && <tr><td colSpan={8} className="py-3 text-gray-500">No punches in this period.</td></tr>}
-              {days.map((d) => (
+              {days.length === 0 && <tr><td colSpan={10} className="py-3 text-gray-500">No punches in this period.</td></tr>}
+              {days.map((d) => {
+                const dayBranch = d.branches?.[0] ?? null; const awayHere = !!dayBranch && dayBranch.id !== person.branch_id;
+                return (
                 <tr key={d.date} className="border-b border-gray-100 dark:border-gray-800 align-top">
                   <td className="py-1.5 pr-3 whitespace-nowrap text-gray-800 dark:text-gray-100">{dayLabel(d.date)} <span className="text-gray-400 text-xs">{d.date}</span></td>
                   {late && <td className="pr-3 text-xs whitespace-nowrap text-gray-600 dark:text-gray-300">{d.shift ? <>{d.shift.name} <span className="text-gray-400">{clockOf(d.shift.start_min)}</span></> : '—'}</td>}
+                  {roamed && <td className={`pr-3 text-xs whitespace-nowrap ${awayHere ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-gray-600 dark:text-gray-300'}`} title={awayHere ? `Away from ${homeName ?? 'home'}` : undefined}>{dayBranch ? (dayBranch.name ?? '—') : '—'}</td>}
                   <td className="pr-3 tabular-nums">{clockEAT(d.firstIn)}</td>
                   <td className="pr-3 tabular-nums">{clockEAT(d.lastOut)}</td>
                   <td className="pr-3 text-right tabular-nums font-medium">{hoursWords(d.hours)}</td>
@@ -312,7 +323,8 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
                   </td>
                   {canEdit && <td className="print:hidden"><button className={btn} onClick={() => onFix(d.date)}>Fix</button></td>}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -630,6 +642,34 @@ function ShiftsPanel({ branchId, branches, onChanged }: { branchId: string; bran
   );
 }
 
+/** A628 roaming: enrol an existing person onto ANOTHER branch's device, so their punches there are recognised. The
+ *  fingerprint is still registered once at that device — this only creates the slot (number + name). */
+function EnrolCell({ person, branches, onDone }: { person: { id: string; name: string; branch_id: string | null }; branches: Array<{ id: string; name: string }>; onDone: () => void }) {
+  const [to, setTo] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const others = branches.filter((b) => b.id !== person.branch_id);
+  if (others.length === 0) return null;
+  const go = async () => {
+    setMsg(''); setBusy(true);
+    try {
+      await api.post(`/api/attendance/people/${person.id}/enroll`, { branch_id: to });
+      setMsg(`Added — register ${person.name}'s finger at ${branches.find((b) => b.id === to)?.name ?? 'the branch'}.`); setTo(''); onDone();
+    } catch (e: any) { setMsg(e?.message ?? 'Could not enrol.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <span className="inline-flex items-center gap-1">
+      <select value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} py-1 text-xs`} aria-label={`Also enrol ${person.name} at another branch`}>
+        <option value="">Also enrol at…</option>
+        {others.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
+      <button className={btn} disabled={!to || busy} onClick={go}>Enrol</button>
+      {msg && <span className="text-[11px] text-gray-500 max-w-[16rem]">{msg}</span>}
+    </span>
+  );
+}
+
 function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey = 0 }: {
   branchId: string; branches: Array<{ id: string; name: string }>; onChanged: () => void; canPin?: boolean; reloadKey?: number;
 }) {
@@ -659,7 +699,7 @@ function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey 
             </div>
           )}
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-500"><th className="py-1">No.</th><th>Name</th><th>Branch</th><th>Kind</th>{canPin && <th>Shift</th>}<th /></tr></thead>
+            <thead><tr className="text-left text-xs text-gray-500"><th className="py-1">No.</th><th>Name</th><th>Home branch</th><th>Kind</th>{canPin && <th>Shift</th>}<th /></tr></thead>
             <tbody>{people.people.map((p) => (
               <tr key={p.id} className={`border-t border-gray-100 dark:border-gray-800 ${p.active ? '' : 'text-gray-400'}`}>
                 <td className="py-1 tabular-nums">{p.attendance_no}</td><td>{p.name}</td><td>{bn(p.branch_id)}</td>
@@ -671,7 +711,10 @@ function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey 
                     {(shifts ?? []).filter((s) => s.branch_id === p.branch_id).map((s) => <option key={s.id} value={s.id}>{s.name} {shiftTimes(s)}</option>)}
                   </select>
                 </td>}
-                <td className="text-right">{p.attendance_only && <button className={btn} onClick={() => act(() => api.patch(`/api/attendance/people/${p.id}`, { active: !p.active }))}>{p.active ? 'Deactivate' : 'Bring back'}</button>}</td>
+                <td className="text-right"><div className="flex items-center justify-end gap-2 flex-wrap">
+                  {p.active && <EnrolCell person={p} branches={branches} onDone={() => { setTick((t) => t + 1); onChanged(); }} />}
+                  {p.attendance_only && <button className={btn} onClick={() => act(() => api.patch(`/api/attendance/people/${p.id}`, { active: !p.active }))}>{p.active ? 'Deactivate' : 'Bring back'}</button>}
+                </div></td>
               </tr>
             ))}</tbody>
           </table>
@@ -681,6 +724,7 @@ function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey 
             <button className={btnMain} disabled={!name.trim() || !br} onClick={() => act(async () => { await api.post('/api/attendance/people', { name, branch_id: br }); setName(''); })}>Add a person without a sign-in (number {people.next_number})</button>
           </div>
           <p className="text-[11px] text-gray-500">A person without a sign-in only punches on the device: no PIN, no rights, and they cannot open the POS or the dashboard.</p>
+          {branches.length > 1 && <p className="text-[11px] text-gray-500">Home branch is a label — where someone usually works. If they move to another branch, use <b>Also enrol at…</b> to add them to that branch's device, then they register their finger there once. Their punches show that branch on the report; they are never removed from a branch they still visit.</p>}
           {err && <p className="text-sm text-red-600">{err}</p>}
         </div>
       )}

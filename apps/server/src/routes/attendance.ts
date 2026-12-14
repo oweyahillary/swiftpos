@@ -44,10 +44,10 @@ import { serverBranch } from '../lib/branchDrawers';
 import { traffic } from '../lib/trafficStats';
 import {
   ATTENDANCE_OFF_MESSAGE, MAX_SHIFT_HOURS, INGEST_MAX, rangeError, personPeriod, estimatePay, nextFreeNumber,
-  cleanAttendanceNo, cleanPersonName, newOnDevice, datesBetween, deviceName,
+  cleanAttendanceNo, cleanPersonName, newOnDevice, datesBetween, deviceName, workDate,
   cleanShift, type Punch, type Correction, type DeviceUser, type WorkShift,
 } from '../lib/attendanceRules';
-import { queuePersonOnDevices, takenNumbers, nextNumber, deviceClaims, type PersonRow } from '../lib/attendanceStore';
+import { queuePersonOnDevices, queueOnDevices, branchDevices, takenNumbers, nextNumber, deviceClaims, type PersonRow } from '../lib/attendanceStore';
 import { ingestPunches, ingestDeviceState, applyActionResult, IngestBusy } from '../lib/attendanceIngest';   // 214: shared by /node/* and jobs/attendanceCloudPull.ts
 import { cloudFactsFor } from '../lib/cloudPlan';                 // A612
 import { featureBranches } from '../lib/branchBilling';           // A612: premium per branch
@@ -297,13 +297,19 @@ router.get('/report', need('attendance.view'), async (req, res) => {
 
   const punchesOf = new Map<string, Punch[]>();
   const correctionsOf = new Map<string, Correction[]>();
+  // A628 roaming: each person's device punches with the branch the device sits in (clock_events.branch_id = where the
+  // punch physically happened) — so the report can show which branch they were at each day, home or elsewhere.
+  const devBranchOf = new Map<string, Array<{ at: string; branchId: string | null }>>();
   const byId = new Map(events.map((e) => [e.id, e]));
   const movedFrom = new Set(events.filter((e) => e.corrects_id).map((e) => e.corrects_id));
   const nameOf = (id: string | null) => (id ? userById.get(id)?.name ?? null : null);
   for (const e of events) {
     const k = e.person_id && personById.has(e.person_id) ? keyOfPerson(personById.get(e.person_id)!) : e.staff_id ? keyOfUser(e.staff_id) : null;
     if (!k) continue;   // a device punch nobody has: "Not matched"
-    if (!e.voided_at) (punchesOf.get(k) ?? punchesOf.set(k, []).get(k)!).push({ id: e.id, at: e.recorded_at, source: e.source, reason: e.reason });
+    if (!e.voided_at) {
+      (punchesOf.get(k) ?? punchesOf.set(k, []).get(k)!).push({ id: e.id, at: e.recorded_at, source: e.source, reason: e.reason });
+      if (e.source === 'device') (devBranchOf.get(k) ?? devBranchOf.set(k, []).get(k)!).push({ at: e.recorded_at, branchId: e.branch_id ?? null });
+    }
     const list = correctionsOf.get(k) ?? correctionsOf.set(k, []).get(k)!;
     if (e.source === 'correction') {
       const was = e.corrects_id ? byId.get(e.corrects_id)?.recorded_at ?? null : null;
@@ -320,6 +326,23 @@ router.get('/report', need('attendance.view'), async (req, res) => {
     const pin = w.personId ? shiftById.get(pins.get(w.personId) ?? '') : undefined;
     return { shifts: live.filter((s) => s.branch_id === w.branchId), pinned: pin && pin.branch_id === w.branchId ? pin : null };
   };
+  // A628 roaming: which branch each day's device punches came from, keyed to the same work days the hours use.
+  const refBranches = new Set<string>();
+  const dayBranchesOf = (key: string, dayStart: number): Map<string, Map<string | null, number>> => {
+    const byDay = new Map<string, Map<string | null, number>>();
+    for (const p of devBranchOf.get(key) ?? []) {
+      const date = workDate(p.at, dayStart);
+      if (date < (from as string) || date > (to as string)) continue;
+      const m = byDay.get(date) ?? byDay.set(date, new Map()).get(date)!;
+      m.set(p.branchId, (m.get(p.branchId) ?? 0) + 1);
+    }
+    return byDay;
+  };
+  const primaryBranch = (counts: Map<string | null, number>): string | null => {
+    let id: string | null = null, best = -1;
+    for (const [b, c] of counts) if (b && c > best) { best = c; id = b; }
+    return id;
+  };
   const out: any[] = [];
   for (const w of whoOf.values()) {
     if (!rowInBranches(scope, w.branchId)) continue;
@@ -329,14 +352,29 @@ router.get('/report', need('attendance.view'), async (req, res) => {
     if (!w.personId && !period.days.length) continue; // staff with no number and nothing recorded: listed under People
     const daily: Record<string, number> = {};
     for (const d of period.days) if (d.hours) daily[d.date] = d.hours;
+    // the branch each day's punches came from (device branch), and the days away from their home branch
+    const byDay = dayBranchesOf(w.key, period.dayStart);
+    const dailyBranch: Record<string, string> = {};
+    const away: string[] = [];
+    for (const [date, counts] of byDay) {
+      const b = primaryBranch(counts);
+      if (!b) continue;
+      dailyBranch[date] = b; refBranches.add(b);
+      if (b !== w.branchId) away.push(date);
+    }
+    away.sort();
+    if (w.branchId) refBranches.add(w.branchId);
     const row: any = {
       key: w.key, person_id: w.personId, user_id: w.userId, name: w.name, attendance_no: w.attendanceNo, attendance_only: w.attendanceOnly,
       active: w.active, branch_id: w.branchId, branch_name: w.branchId ? branchName.get(w.branchId) ?? null : null,
-      totals: period.totals, daily, missing: period.days.filter((d) => d.missingOut).map((d) => d.date),
+      totals: period.totals, daily, daily_branch: dailyBranch, away, missing: period.days.filter((d) => d.missingOut).map((d) => d.date),
       late: period.days.filter((d) => (d.lateMin ?? 0) > 0).map((d) => d.date), shift_id: opts.pinned?.id ?? null,
     };
     if (pay) { row.hourly_rate = w.rate ?? null; row.pay = estimatePay(period.totals.hours, w.rate); }
-    if (wantPerson && (wantPerson === w.key || wantPerson === w.personId || wantPerson === w.userId)) row.days = period.days;
+    if (wantPerson && (wantPerson === w.key || wantPerson === w.personId || wantPerson === w.userId)) {
+      row.days = period.days.map((d) => ({ ...d, branches: [...(byDay.get(d.date)?.entries() ?? [])].filter(([b]) => b)
+        .sort((a, b) => b[1] - a[1]).map(([id, punches]) => ({ id, name: branchName.get(id!) ?? null, punches })) }));
+    }
     out.push(row);
   }
   out.sort((a, b) => b.totals.hours - a.totals.hours || a.name.localeCompare(b.name));
@@ -346,6 +384,8 @@ router.get('/report', need('attendance.view'), async (req, res) => {
   if (pay) team.pay = Math.round(out.reduce((s, r) => s + (r.pay ?? 0), 0) * 100) / 100;
   res.set('Cache-Control', 'no-store');
   res.json({ from, to, cutoff, dates, today: businessDateEAT(new Date(), cutoff), branch_id: oneBranch, payVisible: pay, people: out, team,
+    // A628: the names of every branch the report refers to (home or roamed-to) — the page need not know them all itself
+    branches: branches.filter((b) => refBranches.has(b.id)).map((b) => ({ id: b.id, name: b.name })),
     shifts: live.filter((s) => rowInBranches(scope, s.branch_id)).map(shiftOut) });
 });
 
@@ -393,7 +433,7 @@ async function makePerson(req: Request, b: any, forcedNo?: number): Promise<Made
   } else if (!name) {
     return { status: 400, body: { error: 'A name (1-60 characters) is required for a person without a sign-in.', code: 'BAD_NAME' } };
   }
-  if (!branchId) return { status: 400, body: { error: 'Choose the branch whose device they use.', code: 'BRANCH_REQUIRED' } };
+  if (!branchId) return { status: 400, body: { error: 'Choose their home branch (where they usually work).', code: 'BRANCH_REQUIRED' } };
   if (!assertBranchAccess(req, branchId)) return { status: 403, body: { error: 'You can only add people at your own branch.', code: 'BRANCH_SCOPE' } };
   const { data: br } = await supabase.from('branches').select('id').eq('id', branchId).eq('business_id', req.businessId).maybeSingle();
   if (!br) return { status: 404, body: { error: 'Branch not found.', code: 'BRANCH_NOT_FOUND' } };
@@ -452,6 +492,33 @@ router.patch('/people/:id', need('attendance.devices'), async (req, res) => {
   if (after.attendance_no !== before.attendance_no) await assignUnmatched(req.businessId, after);
   await queuePersonOnDevices(req.businessId, after, before, req.userId ?? null, after.attendance_no !== before.attendance_no);
   res.json({ ...after, attendance_only: !after.user_id });
+});
+
+/**
+ * POST /people/:id/enroll { branch_id } — A628 roaming: enrol this person onto ANOTHER branch's attendance device so
+ * their punches there are recognised (e.g. they were moved to another branch abruptly). Queues a write_user (number +
+ * name) for that branch's device; the fingerprint is still registered once at the device itself (we never move
+ * fingerprints). Safe: a slot already held by someone else on that device is left alone — resolve it under "New on the
+ * device" — and with roaming the person is never auto-removed from their home branch's device.
+ */
+router.post('/people/:id/enroll', need('attendance.devices'), async (req, res) => {
+  if (!UUID.test(req.params.id)) { res.status(404).json({ error: 'Person not found.', code: 'PERSON_NOT_FOUND' }); return; }
+  const { data: had } = await supabase.from('attendance_people').select(PERSON_COLS).eq('id', req.params.id).eq('business_id', req.businessId).maybeSingle();
+  const person = (had ?? null) as PersonRow | null;
+  if (!person) { res.status(404).json({ error: 'Person not found.', code: 'PERSON_NOT_FOUND' }); return; }
+  if (!person.active) { res.status(409).json({ error: 'This person is not active.', code: 'PERSON_INACTIVE' }); return; }
+  const branchId = typeof req.body?.branch_id === 'string' && UUID.test(req.body.branch_id) ? req.body.branch_id : null;
+  if (!branchId || !assertBranchAccess(req, branchId)) { res.status(403).json({ error: 'Choose one of your branches.', code: 'BRANCH_SCOPE' }); return; }
+  const { data: br } = await supabase.from('branches').select('id').eq('id', branchId).eq('business_id', req.businessId).maybeSingle();
+  if (!br) { res.status(404).json({ error: 'Branch not found.', code: 'BRANCH_NOT_FOUND' }); return; }
+  // A624: the branch must pay for Attendance
+  const paying = (req as { attendanceBranches?: string[] | null }).attendanceBranches;
+  if (paying && !paying.includes(branchId)) { res.status(403).json({ error: 'This branch does not have Attendance. ZapTill turns it on per branch.', code: 'ATTENDANCE_OFF' }); return; }
+  const devs = await branchDevices(req.businessId!, branchId);
+  if (!devs.length) { res.status(409).json({ error: 'That branch has no attendance device yet.', code: 'NO_DEVICE' }); return; }
+  const queued = await queueOnDevices(req.businessId!, branchId, 'write_user', person.attendance_no, person.name, person.id, req.userId ?? null, false);
+  if (!queued) { res.status(409).json({ error: 'That number is used by someone else on that branch\'s device — resolve it under "New on the device" first.', code: 'SLOT_BUSY' }); return; }
+  res.json({ ok: true, queued, branch_id: branchId });
 });
 
 // ── Shifts (A616) ──────────────────────────────────────────────────────────────────────────────────────────────────

@@ -104,11 +104,16 @@ export async function queueOnDevices(businessId: string, branchId: string | null
  * `claim`: the manager chose this number for them (a link, or a number typed) — the slot on the device becomes theirs.
  */
 export async function queuePersonOnDevices(businessId: string, after: PersonRow, before: PersonRow | null, by: string | null, claim = false): Promise<void> {
-  const moved = before && (before.branch_id !== after.branch_id || before.attendance_no !== after.attendance_no);
-  if (before && before.active && (moved || !after.active)) {
+  const numberChanged = !!before && before.attendance_no !== after.attendance_no;
+  const branchChanged = !!before && before.branch_id !== after.branch_id;
+  // A628 roaming: the home branch is a label, not a device move. Remove the OLD device slot only when the number changed
+  // (the old number is nobody's now) or the person left (deactivated) — NEVER on a home-branch change, so a person who
+  // still visits the old branch keeps their enrolment (and fingerprint) there.
+  if (before && before.active && (numberChanged || !after.active)) {
     await queueOnDevices(businessId, before.branch_id, 'delete_user', before.attendance_no, before.name, before.id, by);
   }
-  if (after.active && (!before || moved || !before.active || before.name !== after.name)) {
+  // Write them onto their (new) home-branch device: a new person, a rename, a renumber, a reactivation, or a new home branch.
+  if (after.active && (!before || numberChanged || branchChanged || !before.active || before.name !== after.name)) {
     await queueOnDevices(businessId, after.branch_id, 'write_user', after.attendance_no, after.name, after.id, by, claim);
   }
 }

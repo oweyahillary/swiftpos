@@ -729,6 +729,111 @@ try {
     assert.match(page, /data-testid="att-cloud-warning"/);
   });
 
+  console.log('\nG. roaming (A628): people move between branches, never bound to one device\n');
+  await ok('the reconcile NEVER removes a person for being at another branch: `retired` is the people who have LEFT (deactivated) only', async () => {
+    // Akinyi (home BR) is on the CBD device (BR2) — the CBD reconcile must not delete her. A deactivated CBD person is.
+    const have = [{ device_user_id: '3', name: 'Akinyi', privilege: 0 }, { device_user_id: '4', name: 'Guard', privilege: 0 }];
+    const want = [{ attendance_no: 4, name: 'Guard', id: 'p-cbd' }];   // BR2's own active people (home = BR2)
+    const retiredOnlyLeavers = [];   // nobody has left → nothing retired, so nothing removed
+    const claims = new Map([[3, 'p-mgr'], [4, 'p-cbd']]);
+    const d1 = R.deviceDiff(want, have, retiredOnlyLeavers, claims);
+    assert.deepEqual(d1.remove, [], 'Akinyi (home BR) on the CBD device is NOT kicked off for being from another branch');
+    const d2 = R.deviceDiff(want, have, [3], claims);   // now Akinyi (3) has left (deactivated) → removed from every device
+    assert.deepEqual(d2.remove, [3], 'a person who LEFT is removed from the device, wherever it is');
+  });
+  await ok('a home-branch change is a relabel: it does NOT delete them from the old branch (they keep that enrolment); a renumber and a deactivation still remove the old slot', async () => {
+    reset(true);
+    mem.db.attendance_people.push({ id: 'p-roam', business_id: B, branch_id: BR, user_id: null, name: 'Roamer', attendance_no: 7, active: true });
+    // claim number 7 on BOTH devices (as if enrolled at each) so a delete would be queueable where it is ours
+    mem.db.attendance_device_actions.push(
+      { id: 'rc-1', business_id: B, branch_id: BR, device_id: DEV, action: 'write_user', attendance_no: 7, person_id: 'p-roam', status: 'done', overwrite: true, created_at: ago(9e6) },
+      { id: 'rc-2', business_id: B, branch_id: BR2, device_id: DEV2, action: 'write_user', attendance_no: 7, person_id: 'p-roam', status: 'done', overwrite: true, created_at: ago(9e6) });
+    const before = mem.db.attendance_device_actions.filter((a) => a.status === 'pending').length;
+    // move Roamer's HOME branch BR → BR2 (a relabel)
+    const r = await call('PATCH', '/api/attendance/people/p-roam', T.owner, { branch_id: BR2 });
+    assert.equal(r.status, 200, r.text.slice(0, 200));
+    const queued = mem.db.attendance_device_actions.filter((a) => a.status === 'pending').slice(before === 0 ? 0 : 0);
+    assert.equal(mem.db.attendance_device_actions.some((a) => a.status === 'pending' && a.action === 'delete_user' && a.attendance_no === 7), false, 'no delete on a home-branch change');
+    assert.ok(mem.db.attendance_device_actions.some((a) => a.status === 'pending' && a.action === 'write_user' && a.attendance_no === 7 && a.device_id === DEV2), 'written onto the new home branch BR2');
+    void queued;
+    // now DEACTIVATE: a delete is queued where the slot is ours (home branch BR2)
+    const d = await call('PATCH', '/api/attendance/people/p-roam', T.owner, { active: false });
+    assert.equal(d.status, 200);
+    assert.ok(mem.db.attendance_device_actions.some((a) => a.status === 'pending' && a.action === 'delete_user' && a.attendance_no === 7), 'leaving removes the old slot');
+  });
+  await ok('POST /people/:id/enroll queues a write onto another branch\'s device; a stranger\'s slot is left alone (SLOT_BUSY); a branch with no device 409; inactive 409', async () => {
+    reset(true);
+    mem.db.attendance_people.push({ id: 'p-e', business_id: B, branch_id: BR, user_id: null, name: 'Eve', attendance_no: 5, active: true });
+    // enrol Eve (home BR) onto CBD (BR2) — its slot 5 is empty → a write_user queued for DEV2
+    const ok1 = await call('POST', '/api/attendance/people/p-e/enroll', T.owner, { branch_id: BR2 });
+    assert.equal(ok1.status, 200, ok1.text.slice(0, 200));
+    assert.equal(ok1.body.queued, 1);
+    assert.ok(mem.db.attendance_device_actions.some((a) => a.device_id === DEV2 && a.attendance_no === 5 && a.action === 'write_user' && a.person_id === 'p-e' && a.status === 'pending'), 'queued onto CBD');
+    // a stranger already holds 5 on CBD → left alone, SLOT_BUSY
+    mem.db.attendance_device_actions = mem.db.attendance_device_actions.filter((a) => !(a.device_id === DEV2 && a.attendance_no === 5));
+    mem.db.attendance_device_users.push({ business_id: B, device_id: DEV2, device_user_id: '5', name: 'STRANGER', privilege: 0 });
+    const busy = await call('POST', '/api/attendance/people/p-e/enroll', T.owner, { branch_id: BR2 });
+    assert.equal(busy.status, 409); assert.equal(busy.body.code, 'SLOT_BUSY');
+    // a branch with no device
+    mem.db.attendance_devices = mem.db.attendance_devices.filter((d) => d.id !== DEV2);
+    const noDev = await call('POST', '/api/attendance/people/p-e/enroll', T.owner, { branch_id: BR2 });
+    assert.equal(noDev.status, 409); assert.equal(noDev.body.code, 'NO_DEVICE');
+    // inactive person
+    mem.db.attendance_people.find((p) => p.id === 'p-e').active = false;
+    const inact = await call('POST', '/api/attendance/people/p-e/enroll', T.owner, { branch_id: BR });
+    assert.equal(inact.status, 409); assert.equal(inact.body.code, 'PERSON_INACTIVE');
+    // a manager cannot enrol onto a branch that is not theirs
+    mem.db.attendance_people.find((p) => p.id === 'p-e').active = true;
+    assert.equal((await call('POST', '/api/attendance/people/p-e/enroll', T.manager, { branch_id: BR2 })).status, 403);
+  });
+  await ok('the report shows the device branch per day: daily_branch, away, and the branch names it refers to; a person at their home branch has no away days', async () => {
+    reset(true);
+    mem.db.attendance_people.push({ id: 'p-w', business_id: B, branch_id: BR, user_id: null, name: 'Wanderer', attendance_no: 9, active: true });
+    const ev = (id, br, t) => ({ id, business_id: B, branch_id: br, person_id: 'p-w', staff_id: null, source: 'device', event_type: 'punch', recorded_at: at(t), created_at: ago(1) });
+    // the 20th at home (BR), the 21st at CBD (BR2)
+    mem.db.clock_events.push(ev('w1', BR, '2026-10-20T08:00:00+03:00'), ev('w2', BR, '2026-10-20T17:00:00+03:00'),
+      ev('w3', BR2, '2026-10-21T09:00:00+03:00'), ev('w4', BR2, '2026-10-21T18:00:00+03:00'));
+    const r = await call('GET', '/api/attendance/report?from=2026-10-19&to=2026-10-25&branch_id=all&person=p-w', T.owner);
+    assert.equal(r.status, 200, r.text.slice(0, 200));
+    const me = r.body.people.find((p) => p.person_id === 'p-w');
+    assert.equal(me.daily_branch['2026-10-20'], BR); assert.equal(me.daily_branch['2026-10-21'], BR2);
+    assert.deepEqual(me.away, ['2026-10-21'], 'only the day away from the home branch (BR)');
+    const names = Object.fromEntries((r.body.branches ?? []).map((b) => [b.id, b.name]));
+    assert.equal(names[BR], 'Westlands'); assert.equal(names[BR2], 'CBD');
+    const day21 = me.days.find((d) => d.date === '2026-10-21');
+    assert.deepEqual(day21.branches.map((b) => [b.name, b.punches]), [['CBD', 2]]);
+    const day20 = me.days.find((d) => d.date === '2026-10-20');
+    assert.deepEqual(day20.branches.map((b) => b.name), ['Westlands']);
+  });
+  await ok('the dashboard helpers: hasRoaming true once someone has away days; the Excel gains Branch / Days-at-another-branch columns only then', async () => {
+    const base = { from: '2026-10-20', to: '2026-10-21', dates: ['2026-10-20', '2026-10-21'], payVisible: false, team: { hours: 16 },
+      branches: [{ id: BR, name: 'Westlands' }, { id: BR2, name: 'CBD' }],
+      people: [{ name: 'Wanderer', attendance_no: 9, branch_id: BR, branch_name: 'Westlands', totals: { hours: 16, daysWorked: 2, avgHours: 8, missedOuts: 0, corrections: 0 },
+        daily: { '2026-10-20': 8, '2026-10-21': 8 }, daily_branch: { '2026-10-20': BR, '2026-10-21': BR2 }, away: ['2026-10-21'],
+        days: [{ date: '2026-10-20', firstIn: at('2026-10-20T08:00:00+03:00'), lastOut: at('2026-10-20T17:00:00+03:00'), hours: 8, missingOut: false, long: false, corrections: [], branches: [{ id: BR, name: 'Westlands', punches: 2 }] },
+          { date: '2026-10-21', firstIn: at('2026-10-21T09:00:00+03:00'), lastOut: at('2026-10-21T18:00:00+03:00'), hours: 8, missingOut: false, long: false, corrections: [], branches: [{ id: BR2, name: 'CBD', punches: 2 }] }] }] };
+    assert.equal(AV.hasRoaming(base), true);
+    assert.equal(AV.hasRoaming({ people: [{ away: [] }] }), false);
+    assert.equal(AV.attBranchName(base, BR2), 'CBD'); assert.equal(AV.attBranchName(base, null), null);
+    const sheets = AV.attendanceSheets(base, base.people[0]);
+    assert.ok(sheets[0].columns.some((c) => c.key === 'away' && c.label === 'Days at another branch'), 'Summary gains the away column');
+    assert.equal(sheets[0].rows[0].away, 1);
+    const personSheet = sheets[2];
+    assert.ok(personSheet.columns.some((c) => c.key === 'branch'), 'the person days gain a Branch column');
+    assert.deepEqual(personSheet.rows.map((r) => r.branch), ['Westlands', 'CBD']);
+    // no roaming → no extra columns
+    const noRoam = AV.attendanceSheets({ ...base, people: [{ ...base.people[0], away: [], daily_branch: { '2026-10-20': BR, '2026-10-21': BR },
+      days: base.people[0].days.map((d) => ({ ...d, branches: [{ id: BR, name: 'Westlands', punches: 2 }] })) }] }, undefined);
+    assert.ok(!noRoam[0].columns.some((c) => c.key === 'away'), 'no away column when nobody roamed');
+  });
+  await ok('the page renders the Branch column, the away dot and the enrol control', () => {
+    const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
+    assert.match(page, /data-away=\{away \|\| undefined\}/, 'the week-grid away dot');
+    assert.match(page, /\{roamed && <th className="pr-3">Branch<\/th>\}/, 'the Branch column on a person\'s days');
+    assert.match(page, /api\.post\(`\/api\/attendance\/people\/\$\{person\.id\}\/enroll`/, 'the enrol control posts to the enrol route');
+    assert.match(page, /Also enrol at…/);
+  });
+
 } finally {
   server.close();
 }

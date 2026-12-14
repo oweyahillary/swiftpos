@@ -128,12 +128,16 @@ export interface AttWorkShift { id: string; branch_id: string; name: string; sta
 export interface AttDay {
   date: string; firstIn: string | null; lastOut: string | null; hours: number; minutes: number; shifts: AttShift[]; missingOut: boolean; long: boolean; corrections: AttCorrection[];
   shift?: { id: string; name: string; start_min: number; end_min: number } | null; lateMin?: number;
+  /** A628 roaming: the branch(es) the day's device punches came from, most punches first ([0] is where they mostly were). */
+  branches?: Array<{ id: string; name: string | null; punches: number }>;
 }
 export interface AttTotals { hours: number; daysWorked: number; avgHours: number; missedOuts: number; corrections: number; longShifts: number; lateDays?: number; lateMinutes?: number }
 export interface AttPerson {
   key: string; person_id: string | null; user_id: string | null; name: string; attendance_no: number | null; attendance_only: boolean;
   active: boolean; branch_id: string | null; branch_name: string | null; totals: AttTotals; daily: Record<string, number>; missing: string[];
   late?: string[]; shift_id?: string | null;
+  /** A628 roaming: date → the branch id the day's punches came from; `away` = the days away from their home branch. */
+  daily_branch?: Record<string, string>; away?: string[];
   hourly_rate?: number | null; pay?: number | null; days?: AttDay[];
 }
 export interface AttReport {
@@ -141,18 +145,29 @@ export interface AttReport {
   team: { hours: number; people: number; missedOuts: number; corrections: number; pay?: number; lateDays?: number; lateMinutes?: number };
   /** A616: the shifts of the branches in the report (none: no lateness anywhere). */
   shifts?: AttWorkShift[];
+  /** A628: names of every branch the report refers to (home or roamed-to), for the Branch column. */
+  branches?: Array<{ id: string; name: string }>;
 }
 /** A616: the report has shifts, so lateness is shown. */
 export const hasShifts = (r: Pick<AttReport, 'shifts'>): boolean => (r.shifts?.length ?? 0) > 0;
+/** A628: the report shows the Branch column once someone was away from their home branch (several branches in play). */
+export const hasRoaming = (r: Pick<AttReport, 'people'>): boolean => r.people.some((p) => (p.away?.length ?? 0) > 0);
+/** A628: a branch id → its name, from the report's own branch list (covers branches the page itself may not know). */
+export function attBranchName(r: Pick<AttReport, 'branches'>, id: string | null | undefined): string | null {
+  if (!id) return null;
+  return r.branches?.find((b) => b.id === id)?.name ?? null;
+}
 
 /** The Excel download: Summary (one row a person; pay only when the cloud sent it) and the chosen person's days. */
 export function attendanceSheets(r: AttReport, person?: AttPerson | null): ReportSheet[] {
   const pay = r.payVisible === true;
   const late = hasShifts(r);
+  const roam = hasRoaming(r);   // A628: a Branch / Days-elsewhere column only once someone was away from home
   const sheets: ReportSheet[] = [{
     name: 'Summary',
     columns: [
-      { key: 'name', label: 'Name' }, { key: 'no', label: 'Device number' }, { key: 'branch', label: 'Branch' },
+      { key: 'name', label: 'Name' }, { key: 'no', label: 'Device number' }, { key: 'branch', label: roam ? 'Home branch' : 'Branch' },
+      ...(roam ? [{ key: 'away', label: 'Days at another branch' }] : []),
       { key: 'hours', label: 'Hours', dp: 2 }, { key: 'days', label: 'Days worked' }, { key: 'avg', label: 'Average hours a day', dp: 2 },
       { key: 'missed', label: 'Missed punch-outs' }, { key: 'corrections', label: 'Corrections' },
       ...(late ? [{ key: 'lateDays', label: 'Days late' }, { key: 'lateMin', label: 'Minutes late' }] : []),
@@ -160,6 +175,7 @@ export function attendanceSheets(r: AttReport, person?: AttPerson | null): Repor
     ],
     rows: r.people.map((p) => ({
       name: p.name, no: p.attendance_no ?? '', branch: p.branch_name ?? '', hours: p.totals.hours, days: p.totals.daysWorked,
+      ...(roam ? { away: p.away?.length ?? 0 } : {}),
       avg: p.totals.avgHours, missed: p.totals.missedOuts, corrections: p.totals.corrections,
       ...(late ? { lateDays: p.totals.lateDays ?? 0, lateMin: p.totals.lateMinutes ?? 0 } : {}),
       ...(pay ? { rate: p.hourly_rate ?? '', pay: p.pay ?? '' } : {}),
@@ -170,12 +186,15 @@ export function attendanceSheets(r: AttReport, person?: AttPerson | null): Repor
     rows: r.people.map((p) => ({ name: p.name, ...Object.fromEntries(r.dates.map((d) => [d, p.daily[d] ?? 0])) })),
   }];
   if (person?.days) {
+    const pRoam = (person.away?.length ?? 0) > 0;   // the Branch column on a person's days only when they went elsewhere
     sheets.push({
       name: person.name,
-      columns: [{ key: 'date', label: 'Date' }, ...(late ? [{ key: 'shift', label: 'Shift' }] : []), { key: 'in', label: 'First in' }, { key: 'out', label: 'Last out' },
+      columns: [{ key: 'date', label: 'Date' }, ...(late ? [{ key: 'shift', label: 'Shift' }] : []), ...(pRoam ? [{ key: 'branch', label: 'Branch' }] : []),
+        { key: 'in', label: 'First in' }, { key: 'out', label: 'Last out' },
         { key: 'hours', label: 'Hours', dp: 2 }, ...(late ? [{ key: 'late', label: 'Minutes late' }] : []), { key: 'flag', label: 'Check' }, { key: 'corr', label: 'Corrections' }],
       rows: person.days.map((d) => ({
-        date: d.date, ...(late ? { shift: d.shift?.name ?? '' } : {}), in: clockEAT(d.firstIn), out: clockEAT(d.lastOut), hours: d.hours,
+        date: d.date, ...(late ? { shift: d.shift?.name ?? '' } : {}), ...(pRoam ? { branch: d.branches?.[0]?.name ?? '' } : {}),
+        in: clockEAT(d.firstIn), out: clockEAT(d.lastOut), hours: d.hours,
         ...(late ? { late: d.lateMin ?? 0 } : {}),
         flag: [d.missingOut ? 'Missing punch-out' : '', d.long ? 'Long shift' : ''].filter(Boolean).join(', '),
         corr: d.corrections.map((c) => `${c.kind}: ${c.reason}${c.byName ? ` (${c.byName})` : ''}`).join('; '),

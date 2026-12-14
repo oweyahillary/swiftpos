@@ -141,8 +141,13 @@ export async function ingestDeviceState(businessId: string, dev: IngestDevice, b
     // what the device should hold against what it holds → actions (not already pending)
     const { data: ppl } = await supabase.from('attendance_people').select(PERSON_COLS).eq('business_id', businessId);
     const all = (ppl ?? []) as PersonRow[];
+    // A628 roaming: a person belongs to the business, not a device. This reconcile auto-enrols only the device branch's
+    // own (home) people — a person who roams to another branch is enrolled there on demand (POST /people/:id/enroll).
+    // It NEVER removes anyone for being "from" another branch: `retired` is only the people who have LEFT (deactivated),
+    // so a roaming person's slot (and their fingerprint on it) is never auto-kicked. Removal on leaving is business-wide
+    // because `all` is business-wide — the person's number is retired from every branch's device at its next poll.
     const want = all.filter((p) => p.active && p.branch_id === dev.branch_id).map((p) => ({ attendance_no: p.attendance_no, name: p.name, id: p.id }));
-    const retired = all.filter((p) => !p.active || p.branch_id !== dev.branch_id).map((p) => p.attendance_no);
+    const retired = all.filter((p) => !p.active).map((p) => p.attendance_no);
     const claims = (await deviceClaims(businessId, [dev.id])).get(dev.id) ?? new Map();
     const diff = deviceDiff(want, users, retired, claims);
     clashes = diff.clashes.length;
