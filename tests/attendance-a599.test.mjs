@@ -98,9 +98,9 @@ const reset = (flag = true) => {
     feature_flags: flag ? [{ business_id: B, key: 'attendance', enabled: true }, { business_id: B2, key: 'attendance', enabled: true }] : [],
     branch_cloud_plans: flag ? [[BR, B], [BR2, B], [BRX, B2]].map(([branch_id, business_id]) => ({ branch_id, business_id, premium: ['attendance'], package: false, period: 'monthly', amount: 3000, currency: 'KES', paid_until: '2099-01-01T00:00:00Z', web_off: false })) : [],   // A624: Attendance gated per branch
     attendance_devices: [
-      { id: DEV, business_id: B, branch_id: BR, name: 'Front door', ip: '192.168.1.201', port: 4370, comm_key: 0, serial: null, removed_at: null, created_at: ago(9e6) },
-      { id: DEV2, business_id: B, branch_id: BR2, name: 'CBD door', ip: '192.168.2.201', port: 4370, comm_key: 0, serial: 'CBD123', removed_at: null, created_at: ago(9e6) },
-      { id: DEVX, business_id: B2, branch_id: BRX, name: 'Theirs', ip: '10.0.0.2', port: 4370, comm_key: 0, serial: 'X1', removed_at: null, created_at: ago(9e6) },
+      { id: DEV, business_id: B, branch_id: BR, name: 'Front door', ip: '192.168.1.201', port: 4370, comm_key: 0, serial: null, poll_mode: 'branch_server', removed_at: null, created_at: ago(9e6) },
+      { id: DEV2, business_id: B, branch_id: BR2, name: 'CBD door', ip: '192.168.2.201', port: 4370, comm_key: 0, serial: 'CBD123', poll_mode: 'branch_server', removed_at: null, created_at: ago(9e6) },
+      { id: DEVX, business_id: B2, branch_id: BRX, name: 'Theirs', ip: '10.0.0.2', port: 4370, comm_key: 0, serial: 'X1', poll_mode: 'branch_server', removed_at: null, created_at: ago(9e6) },
     ],
     attendance_people: [], attendance_device_users: [], attendance_device_actions: [], clock_events: [], attendance_shifts: [],
     business_settings: [], branch_settings: [], cloud_plans: [], refresh_tokens: [], audit_log: [], notifications: [], admin_users: [], ops_events: [],
@@ -694,6 +694,39 @@ try {
     const before = await call('GET', '/api/attendance/report?from=2026-10-19&to=2026-10-25', T.owner);
     assert.equal(before.status, 200); assert.equal(before.body.team.lateDays, 0); assert.deepEqual(before.body.shifts, []);
     assert.equal(before.body.people.find((p) => p.person_id === 'p-l').daily['2026-10-21'], 6.83);
+  });
+
+  console.log('\nC. cloud-direct devices (214): the cloud reads them over the internet, not the branch server\n');
+  await ok('the web stores and returns poll_mode; the default is branch_server; a bad mode is refused', async () => {
+    reset(true);
+    const seen = await call('GET', '/api/attendance/devices?branch_id=all', T.owner);
+    assert.ok(seen.body.devices.every((d) => d.poll_mode === 'branch_server'), 'every seeded device reads as branch_server');
+    const patched = await call('PATCH', `/api/attendance/devices/${DEV}`, T.owner, { poll_mode: 'cloud_direct' });
+    assert.equal(patched.status, 200, JSON.stringify(patched.body));
+    assert.equal(patched.body.poll_mode, 'cloud_direct');
+    assert.equal((await call('PATCH', `/api/attendance/devices/${DEV}`, T.owner, { poll_mode: 'nonsense' })).body.code, 'BAD_POLL_MODE');
+    // added straight as cloud_direct (the device is at a public address) — the bad mode is caught before anything else
+    assert.equal((await call('POST', '/api/attendance/devices', T.owner, { name: 'X', ip: '10.0.0.9', poll_mode: 'nope', branch_id: BR })).body.code, 'BAD_POLL_MODE');
+    mem.db.attendance_devices = mem.db.attendance_devices.filter((d) => d.id !== DEV);   // free BR (one device per branch)
+    const made = await call('POST', '/api/attendance/devices', T.owner, { name: 'Gate reader', ip: '197.248.96.123', poll_mode: 'cloud_direct', branch_id: BR });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.equal(made.body.poll_mode, 'cloud_direct');
+  });
+  await ok('a cloud_direct device is the cloud\'s to pull: not in /node/config, and the branch server cannot report or send its punches', async () => {
+    reset(true);
+    const dev = mem.db.attendance_devices.find((d) => d.id === DEV);
+    dev.poll_mode = 'cloud_direct';   // Front door (BR) now read over the internet
+    const cfg = await call('GET', '/api/attendance/node/config', T.server);
+    assert.equal(cfg.status, 200, cfg.text.slice(0, 200));
+    assert.ok(!cfg.body.devices.some((d) => d.id === DEV), 'excluded from the branch server config');
+    assert.equal((await call('POST', `/api/attendance/node/devices/${DEV}/state`, T.server, { serial: 'K90-X' })).status, 404, 'state refused');
+    assert.equal((await call('POST', '/api/attendance/node/punches', T.server, { device_id: DEV, punches: [] })).status, 404, 'punches refused');
+  });
+  await ok('the web offers the read-mode choice and warns about internet exposure', () => {
+    const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
+    assert.match(page, /data-testid="att-device-mode"/);
+    assert.match(page, /Read directly over the internet/);
+    assert.match(page, /data-testid="att-cloud-warning"/);
   });
 
 } finally {

@@ -689,12 +689,12 @@ function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey 
 }
 
 // ── Devices (attendance.devices) ───────────────────────────────────────────────────────────────────────────────────
-interface DeviceRow { id: string; branch_id: string; name: string; ip: string; port: number; serial: string | null; model: string | null; firmware: string | null; last_pull_at: string | null; last_error: string | null; clock_drift_s: number | null; users_on_device: number | null; pending_actions: number; failed_actions: number; comm_key_set: boolean }
+interface DeviceRow { id: string; branch_id: string; name: string; ip: string; port: number; serial: string | null; model: string | null; firmware: string | null; last_pull_at: string | null; last_error: string | null; clock_drift_s: number | null; users_on_device: number | null; pending_actions: number; failed_actions: number; comm_key_set: boolean; poll_mode: 'branch_server' | 'cloud_direct' }
 function DevicesPanel({ branchId, branches }: { branchId: string; branches: Array<{ id: string; name: string }> }) {
   const [rows, setRows] = useState<DeviceRow[]>([]);
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: '', ip: '', port: '4370', comm_key: '', branch_id: branchId || branches[0]?.id || '' });
+  const [f, setF] = useState({ name: '', ip: '', port: '4370', comm_key: '', branch_id: branchId || branches[0]?.id || '', poll_mode: 'branch_server' as 'branch_server' | 'cloud_direct' });
   const [err, setErr] = useState('');
   useEffect(() => { api.get<{ devices: DeviceRow[] }>(`/api/attendance/devices?branch_id=${branchId || 'all'}`).then((r) => setRows(r.devices)).catch(() => setRows([])); }, [branchId, tick]);
   const act = async (fn: () => Promise<unknown>) => { setErr(''); try { await fn(); setTick((t) => t + 1); } catch (e: any) { setErr(e?.message ?? 'Could not be saved.'); } };
@@ -713,9 +713,13 @@ function DevicesPanel({ branchId, branches }: { branchId: string; branches: Arra
           {rows.map((d) => (
             <div key={d.id} className="flex flex-wrap items-start justify-between gap-2 text-sm border-t border-gray-100 dark:border-gray-800 pt-2">
               <div>
-                <div className="font-medium text-gray-900 dark:text-white">{d.name} <span className="text-xs text-gray-500">{d.ip}:{d.port}{d.model ? ` · ${d.model}` : ''}{d.serial ? ` · ${d.serial}` : ''}</span></div>
+                <div className="font-medium text-gray-900 dark:text-white">{d.name} <span className="text-xs text-gray-500">{d.ip}:{d.port}{d.model ? ` · ${d.model}` : ''}{d.serial ? ` · ${d.serial}` : ''}</span>
+                  {d.poll_mode === 'cloud_direct' && <span className="ml-2 rounded px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" title="Read by the cloud over the internet">Read over the internet</span>}
+                </div>
                 <div className="text-xs text-gray-500">
-                  {d.last_pull_at ? `Last read ${fmt.relative(d.last_pull_at)}` : 'Not read yet — the branch server reads it once it is set up there'}
+                  {d.last_pull_at ? `Last read ${fmt.relative(d.last_pull_at)}`
+                    : d.poll_mode === 'cloud_direct' ? 'Not read yet — the cloud reads it directly over the internet (within a few minutes)'
+                    : 'Not read yet — the branch server reads it once it is set up there'}
                   {d.users_on_device != null ? ` · ${d.users_on_device} users on it` : ''}
                   {d.clock_drift_s != null && Math.abs(d.clock_drift_s) >= 60 ? ` · its clock is ${Math.round(d.clock_drift_s / 60)} min off` : ''}
                   {d.pending_actions ? ` · ${d.pending_actions} waiting to be written` : ''}
@@ -732,16 +736,25 @@ function DevicesPanel({ branchId, branches }: { branchId: string; branches: Arra
             </p>
           ) : (
           <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 dark:border-gray-800 pt-2">
-            <input placeholder="Name (Front door)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={inputCls} />
-            <input placeholder="Address (192.168.1.201)" value={f.ip} onChange={(e) => setF({ ...f, ip: e.target.value })} className={inputCls} />
+            <input placeholder={f.poll_mode === 'cloud_direct' ? 'Name (Front door)' : 'Name (Front door)'} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={inputCls} />
+            <input placeholder={f.poll_mode === 'cloud_direct' ? 'Public address (41.90.x.x)' : 'Address (192.168.1.201)'} value={f.ip} onChange={(e) => setF({ ...f, ip: e.target.value })} className={inputCls} />
             <input placeholder="Port" value={f.port} onChange={(e) => setF({ ...f, port: e.target.value })} className={`${inputCls} w-20`} />
             <input placeholder="Comm key (if set)" value={f.comm_key} onChange={(e) => setF({ ...f, comm_key: e.target.value })} className={`${inputCls} w-36`} />
+            <select data-testid="att-device-mode" value={f.poll_mode} onChange={(e) => setF({ ...f, poll_mode: e.target.value as 'branch_server' | 'cloud_direct' })} className={inputCls}>
+              <option value="branch_server">Read by the branch server (on the shop network)</option>
+              <option value="cloud_direct">Read directly over the internet (public address)</option>
+            </select>
             {free.length > 1 && <select value={addTo} onChange={(e) => setF({ ...f, branch_id: e.target.value })} className={inputCls}>{free.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
             <button className={btnMain} disabled={!f.name.trim() || !f.ip.trim() || !addTo}
               onClick={() => act(async () => { await api.post('/api/attendance/devices', { ...f, branch_id: addTo, port: Number(f.port) || 4370, comm_key: f.comm_key ? Number(f.comm_key) : 0 }); setF({ ...f, name: '', ip: '' }); })}>Add device</button>
           </div>
           )}
-          <p className="text-[11px] text-gray-500">ZKTeco devices (K90 Pro). The branch server on the same network reads the punches and writes the people onto the device; fingerprints stay on the device.</p>
+          {f.poll_mode === 'cloud_direct' && free.length > 0 && (
+            <p data-testid="att-cloud-warning" className="text-[11px] text-amber-700 dark:text-amber-400">
+              ⚠ Reading over the internet means the device must be reachable at a public address on its port. Anyone who finds that address and port can reach the device, so set a comm key on it and, if you can, allow only ZapTill's server to reach the port on your router.
+            </p>
+          )}
+          <p className="text-[11px] text-gray-500">ZKTeco devices (K90 Pro). Normally the branch server on the shop network reads the punches and writes people onto the device. You can instead have the cloud read it directly over the internet (public address). Either way, fingerprints stay on the device.</p>
           {err && <p className="text-sm text-red-600">{err}</p>}
         </div>
       )}

@@ -24,6 +24,7 @@ import { startMonthlyPackJob }  from './jobs/monthlyPack';       // A455
 import { startOwnerAlertsJob }  from './jobs/ownerAlerts';       // A476
 import { startLossAlertsJob }   from './jobs/lossAlerts';        // A576
 import { startCloudPlanRemindersJob } from './jobs/cloudPlanReminders';   // A581
+import { startAttendanceCloudPullJob } from './jobs/attendanceCloudPull';   // 214: cloud-direct attendance devices
 import { recordServerError, recordFailedSignIn, isSignInFailure, isTillSync, recordSyncAttempt, recordSyncQueue, parseQueueCount, recordRequestDuration } from './lib/watchdogCounters';
 import { recordError } from './lib/errorEvents';   // Observability: keep the real 5xx faults (message/stack/path) in our own DB
 import { reportSeededAdmins }   from './lib/adminSeedGuard';
@@ -377,6 +378,7 @@ const httpServer = app.listen(PORT, () => {
     startOwnerAlertsJob();   // A476: branch managers' open tills (always), the owner's alerts, the weekly summary
     startLossAlertsJob();    // A576: loss-prevention alerts every hour (the watch list, the bell)
     startCloudPlanRemindersJob();   // A581: cloud plan reminders to the owner and ZapTill (14/7/3/1 days, lapse, weekly)
+    startAttendanceCloudPullJob();   // 214 (A599): read cloud_direct attendance devices directly over the internet
   }
 
   // A525: the start, in the admin portal's System page (public.ops_events). Never awaited, never throws — a missing

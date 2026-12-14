@@ -34,7 +34,6 @@
  *   POST /node/actions/:id/ack        { ok: boolean, error? } → { ok, status } — done, or failed after 5 tries.
  */
 import type { Request, Response, NextFunction } from 'express';
-import { randomUUID } from 'crypto';
 import { safeRouter } from '../middleware/asyncHandler';
 import { requireAuth, requireWebSurface } from '../middleware/auth';
 import { can, branchFilter, byBranch, assertBranchAccess, rowInBranches, NO_BRANCH, type BranchFilter } from '../middleware/rbac';
@@ -45,10 +44,11 @@ import { serverBranch } from '../lib/branchDrawers';
 import { traffic } from '../lib/trafficStats';
 import {
   ATTENDANCE_OFF_MESSAGE, MAX_SHIFT_HOURS, INGEST_MAX, rangeError, personPeriod, estimatePay, nextFreeNumber,
-  cleanAttendanceNo, cleanPersonName, cleanIncomingPunch, newOnDevice, deviceDiff, datesBetween, deviceName,
-  cleanShift, type Punch, type Correction, type DeviceUser, type IncomingPunch, type WorkShift,
+  cleanAttendanceNo, cleanPersonName, newOnDevice, datesBetween, deviceName,
+  cleanShift, type Punch, type Correction, type DeviceUser, type WorkShift,
 } from '../lib/attendanceRules';
 import { queuePersonOnDevices, takenNumbers, nextNumber, deviceClaims, type PersonRow } from '../lib/attendanceStore';
+import { ingestPunches, ingestDeviceState, applyActionResult, IngestBusy } from '../lib/attendanceIngest';   // 214: shared by /node/* and jobs/attendanceCloudPull.ts
 import { cloudFactsFor } from '../lib/cloudPlan';                 // A612
 import { featureBranches } from '../lib/branchBilling';           // A612: premium per branch
 
@@ -59,7 +59,6 @@ router.use(requireAuth);
 const UUID = /^[0-9A-Za-z-]{1,64}$/;
 const PERSON_COLS = 'id, business_id, branch_id, user_id, name, attendance_no, active';
 const PUNCH_COLS = 'id, staff_id, person_id, branch_id, event_type, recorded_at, source, device_id, attendance_no, device_user_id, reason, created_by, corrects_id, voided_at, voided_by, void_reason, created_at';
-const ACTION_MAX_TRIES = 5;
 const off = (res: Response) => res.status(403).json({ error: ATTENDANCE_OFF_MESSAGE, code: 'ATTENDANCE_OFF' });
 /** A612 phase 4 (premium per branch): billed per branch, the branches that pay for Attendance (premium or the package);
  *  null: billed as one — the business's flag alone, as before. */
@@ -101,11 +100,12 @@ async function nodeGate(req: NodeReq, res: Response, next: NextFunction): Promis
 const nodeRouter = safeRouter();
 nodeRouter.use(nodeGate);
 
-/** A device of the server's own branch (not removed), or null. */
+/** A branch-server device of the server's own branch (not removed), or null. A cloud_direct device is the cloud's to
+ *  pull (214) and is never handed to a branch server. */
 async function ownDevice(req: NodeReq, id: string): Promise<any | null> {
   if (!UUID.test(id)) return null;
   const { data } = await supabase.from('attendance_devices').select('id, branch_id, serial, name')
-    .eq('id', id).eq('business_id', req.businessId).eq('branch_id', req.attBranch!).is('removed_at', null).maybeSingle();
+    .eq('id', id).eq('business_id', req.businessId).eq('branch_id', req.attBranch!).eq('poll_mode', 'branch_server').is('removed_at', null).maybeSingle();
   return data ?? null;
 }
 
@@ -113,7 +113,9 @@ nodeRouter.get('/config', async (req: NodeReq, res) => {
   traffic.count('attendance.node_config');
   const b = req.attBranch!;
   const [devices, people, actions] = await Promise.all([
-    supabase.from('attendance_devices').select('id, name, ip, port, comm_key, serial').eq('business_id', req.businessId).eq('branch_id', b).is('removed_at', null),
+    // 214: only the branch_server devices — a cloud_direct device is pulled by the cloud (jobs/attendanceCloudPull.ts),
+    // so the branch server never learns of it and the two never both poll one device.
+    supabase.from('attendance_devices').select('id, name, ip, port, comm_key, serial').eq('business_id', req.businessId).eq('branch_id', b).eq('poll_mode', 'branch_server').is('removed_at', null),
     supabase.from('attendance_people').select('id, attendance_no, name').eq('business_id', req.businessId).eq('branch_id', b).eq('active', true),
     supabase.from('attendance_device_actions').select('id, device_id, action, attendance_no, name, overwrite, created_at').eq('business_id', req.businessId).eq('branch_id', b)
       .eq('status', 'pending').order('created_at', { ascending: true }).limit(200),
@@ -137,123 +139,27 @@ nodeRouter.post('/punches', async (req: NodeReq, res) => {
   const list = Array.isArray(body.punches) ? body.punches : null;
   if (!list) { res.status(400).json({ error: 'punches must be a list.', code: 'BAD_PUNCHES' }); return; }
   if (list.length > INGEST_MAX) { res.status(413).json({ error: `At most ${INGEST_MAX} punches a call.`, code: 'TOO_MANY_PUNCHES' }); return; }
-  const refused: Array<{ index: number; error: string }> = [];
-  const clean: IncomingPunch[] = [];
-  list.forEach((raw: unknown, index: number) => {
-    const c = cleanIncomingPunch(raw);
-    if ('error' in c) refused.push({ index, error: c.error }); else clean.push(c);
-  });
-  // the numbers → people (one read); a number nobody has is kept with its number ("Not matched")
-  const nos = [...new Set(clean.map((c) => cleanAttendanceNo(c.device_user_id)).filter((n): n is number => n !== null))];
-  const byNo = new Map<number, PersonRow>();
-  if (nos.length) {
-    const { data, error } = await supabase.from('attendance_people').select(PERSON_COLS).eq('business_id', req.businessId).in('attendance_no', nos);
-    if (error) { res.status(503).json({ error: 'The punches could not be stored right now - send them again.', code: 'ATTENDANCE_BUSY' }); return; }
-    for (const p of (data ?? []) as PersonRow[]) byNo.set(p.attendance_no, p);
+  try {
+    const r = await ingestPunches(req.businessId!, dev, list);   // 214: shared with the cloud-direct poller
+    traffic.count('attendance.punches', r.accepted);
+    res.json(r);
+  } catch (e) {
+    if (e instanceof IngestBusy) { res.status(503).json({ error: 'The punches could not be stored right now - send them again.', code: 'ATTENDANCE_BUSY' }); return; }
+    throw e;
   }
-  // …and only where the slot on THIS device is theirs (written or linked by this system). A device's own people from
-  // before ZapTill share numbers with ours (a real K40: 138 people from 1) — their punches stay "Not matched".
-  let claims = new Map<number, string | null>();
-  if (byNo.size) {
-    try { claims = (await deviceClaims(req.businessId, [dev.id], [...byNo.keys()])).get(dev.id) ?? claims; }
-    catch { res.status(503).json({ error: 'The punches could not be stored right now - send them again.', code: 'ATTENDANCE_BUSY' }); return; }
-  }
-  // one row per key (a batch may carry the same punch twice)
-  const seen = new Set<string>();
-  const rows: any[] = [];
-  for (const c of clean) {
-    const k = `${c.device_user_id}|${c.at}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
-    const no = cleanAttendanceNo(c.device_user_id);
-    const cand = no !== null ? byNo.get(no) : undefined;
-    const person = cand && claims.get(no!) === cand.id ? cand : undefined;
-    rows.push({
-      id: randomUUID(),   // the dedupe is the unique (business, serial, device user, time), never the id
-      business_id: req.businessId, branch_id: dev.branch_id, staff_id: person?.user_id ?? null, person_id: person?.id ?? null,
-      event_type: 'punch', recorded_at: c.at, source: 'device', device_id: dev.id, device_serial: dev.serial,
-      device_user_id: c.device_user_id, attendance_no: no, raw_status: c.status, raw_punch: c.punch,
-    });
-  }
-  let accepted = 0;
-  if (rows.length) {
-    const { data, error } = await supabase.from('clock_events')
-      .upsert(rows, { onConflict: 'business_id,device_serial,device_user_id,recorded_at', ignoreDuplicates: true })
-      .select('id, person_id');
-    if (error) { console.warn(`[attendance] punches: ${error.message}`); res.status(503).json({ error: 'The punches could not be stored right now - send them again.', code: 'ATTENDANCE_BUSY' }); return; }
-    accepted = (data ?? []).length;
-  }
-  await supabase.from('attendance_devices').update({ last_pull_at: nowIso(), updated_at: nowIso() }).eq('id', dev.id).eq('business_id', req.businessId);
-  traffic.count('attendance.punches', accepted);
-  res.json({ accepted, duplicates: clean.length - accepted, unmatched: rows.filter((r) => !r.person_id).length, refused });
 });
 
 nodeRouter.post('/devices/:id/state', async (req: NodeReq, res) => {
   const dev = await ownDevice(req, req.params.id);
   if (!dev) { res.status(404).json({ error: 'That device is not one of this branch\'s attendance devices.', code: 'DEVICE_NOT_FOUND' }); return; }
-  const b = req.body ?? {};
-  const text = (v: unknown, max = 64) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
-  const int = (v: unknown) => (Number.isInteger(v) && Math.abs(v as number) < 1e9 ? (v as number) : undefined);
-  const upd: Record<string, unknown> = { updated_at: nowIso() };
-  const serial = text(b.serial);
-  if (serial) {
-    // a serial another of the business's devices already has is refused (two rows must never share a dedupe key)
-    const { data: twin } = await supabase.from('attendance_devices').select('id').eq('business_id', req.businessId).eq('serial', serial).is('removed_at', null).neq('id', dev.id).maybeSingle();
-    if (twin) { res.status(409).json({ error: 'Another attendance device of this business has that serial number.', code: 'SERIAL_TAKEN' }); return; }
-    if (dev.serial && dev.serial !== serial) { res.status(409).json({ error: 'This is a different device from the one set up here - set it up again on the web.', code: 'SERIAL_CHANGED' }); return; }
-    upd.serial = serial;
+  try {
+    const r = await ingestDeviceState(req.businessId!, dev, req.body ?? {});   // 214: shared with the cloud-direct poller
+    if ('conflict' in r) { res.status(r.conflict.status).json({ error: r.conflict.error, code: r.conflict.code }); return; }
+    res.json({ ok: true, queued: r.queued, clashes: r.clashes });
+  } catch (e) {
+    if (e instanceof IngestBusy) { res.status(503).json({ error: e.message, code: 'ATTENDANCE_BUSY' }); return; }
+    throw e;
   }
-  for (const k of ['model', 'firmware'] as const) { const v = text(b[k]); if (v) upd[k] = v; }
-  for (const k of ['clock_drift_s', 'users_on_device', 'punches_on_device'] as const) { const v = int(b[k]); if (v !== undefined) upd[k] = v; }
-  if (typeof b.error === 'string' && b.error.trim()) { upd.last_error = b.error.trim().slice(0, 300); upd.last_error_at = nowIso(); }
-  else if (b.error === null) upd.last_error = null;
-  if (typeof b.pulled_at === 'string' && Number.isFinite(Date.parse(b.pulled_at))) upd.last_pull_at = new Date(b.pulled_at).toISOString();
-  const { error } = await supabase.from('attendance_devices').update(upd).eq('id', dev.id).eq('business_id', req.businessId);
-  if (error) { res.status(503).json({ error: 'The device could not be updated right now.', code: 'ATTENDANCE_BUSY' }); return; }
-
-  let queued = 0, clashes = 0;
-  if (Array.isArray(b.users)) {
-    const users: DeviceUser[] = (b.users as any[]).slice(0, 5000).map((u) => ({
-      device_user_id: typeof u?.device_user_id === 'number' ? String(u.device_user_id) : String(u?.device_user_id ?? u?.user_id ?? '').trim(),
-      name: typeof u?.name === 'string' ? u.name.slice(0, 60) : null,
-      privilege: Number.isInteger(u?.privilege) ? u.privilege : 0,
-      uid: Number.isInteger(u?.uid) ? u.uid : null,
-    })).filter((u) => /^[0-9A-Za-z]{1,9}$/.test(u.device_user_id));
-    await supabase.from('attendance_device_users').delete().eq('device_id', dev.id).eq('business_id', req.businessId);
-    if (users.length) {
-      const { error: e2 } = await supabase.from('attendance_device_users').insert(users.map((u) => ({
-        business_id: req.businessId, device_id: dev.id, device_user_id: u.device_user_id, device_uid: u.uid, name: u.name, privilege: u.privilege ?? 0, seen_at: nowIso(),
-      })));
-      if (e2) console.warn(`[attendance] device users: ${e2.message}`);
-    }
-    // what the device should hold against what it holds → actions (not already pending)
-    const { data: ppl } = await supabase.from('attendance_people').select(PERSON_COLS).eq('business_id', req.businessId);
-    const all = (ppl ?? []) as PersonRow[];
-    const want = all.filter((p) => p.active && p.branch_id === dev.branch_id).map((p) => ({ attendance_no: p.attendance_no, name: p.name, id: p.id }));
-    const retired = all.filter((p) => !p.active || p.branch_id !== dev.branch_id).map((p) => p.attendance_no);
-    const claims = (await deviceClaims(req.businessId, [dev.id])).get(dev.id) ?? new Map();
-    const diff = deviceDiff(want, users, retired, claims);
-    clashes = diff.clashes.length;
-    // an automatic write queued while the slot looked free, which now holds someone else: cancelled (never run over them)
-    const clashNos = diff.clashes.map((c) => c.attendance_no);
-    if (clashNos.length) {
-      await supabase.from('attendance_device_actions').update({ status: 'cancelled', done_at: nowIso(), last_error: 'that number on the device is someone else' })
-        .eq('business_id', req.businessId).eq('device_id', dev.id).eq('status', 'pending').eq('action', 'write_user').eq('overwrite', false).in('attendance_no', clashNos);
-    }
-    const { data: pend } = await supabase.from('attendance_device_actions').select('attendance_no, action').eq('business_id', req.businessId).eq('device_id', dev.id).eq('status', 'pending');
-    const pending = new Set(((pend ?? []) as any[]).map((a) => `${a.action}|${a.attendance_no}`));
-    const rows = [
-      ...diff.write.filter((p) => !pending.has(`write_user|${p.attendance_no}`)).map((p) => ({ action: 'write_user', attendance_no: p.attendance_no, name: deviceName(p.name), person_id: p.id ?? null,
-        overwrite: p.id !== undefined && (claims.get(p.attendance_no) ?? null) === p.id })),
-      ...diff.remove.filter((n) => !pending.has(`delete_user|${n}`)).map((n) => { const who = all.find((p) => p.attendance_no === n);
-        return { action: 'delete_user', attendance_no: n, name: who ? deviceName(who.name) : null, person_id: who?.id ?? null, overwrite: false }; }),
-    ].map((r) => ({ ...r, business_id: req.businessId, branch_id: dev.branch_id, device_id: dev.id, status: 'pending' }));
-    if (rows.length) {
-      const { error: e3 } = await supabase.from('attendance_device_actions').insert(rows);
-      if (!e3) queued = rows.length;
-    }
-  }
-  res.json({ ok: true, queued, clashes });
 });
 
 nodeRouter.post('/actions/:id/ack', async (req: NodeReq, res) => {
@@ -262,25 +168,9 @@ nodeRouter.post('/actions/:id/ack', async (req: NodeReq, res) => {
     .eq('id', req.params.id).eq('business_id', req.businessId).eq('branch_id', req.attBranch!).maybeSingle();
   if (!a) { res.status(404).json({ error: 'Action not found.', code: 'ACTION_NOT_FOUND' }); return; }
   if ((a as any).status !== 'pending') { res.json({ ok: true, status: (a as any).status }); return; }
-  const done = req.body?.ok === true;
-  const attempts = ((a as any).attempts ?? 0) + 1;
-  const status = done ? 'done' : attempts >= ACTION_MAX_TRIES ? 'failed' : 'pending';
-  const lastError = done ? null : String(req.body?.error ?? 'failed').slice(0, 300);
-  await supabase.from('attendance_device_actions').update({ status, attempts, last_error: lastError, done_at: status === 'pending' ? null : nowIso() })
-    .eq('id', (a as any).id).eq('business_id', req.businessId);
-  // the slot is theirs now: punches from it that came in while the write waited (a lost acknowledgement is repeated next
-  // run) are theirs too — only from that device, that number, and since the write was queued
-  const w = a as any;
-  if (done && w.action === 'write_user' && w.person_id) {
-    const { data: p } = await supabase.from('attendance_people').select('id, user_id').eq('id', w.person_id).eq('business_id', req.businessId).maybeSingle();
-    if (p) {
-      let q = supabase.from('clock_events').update({ person_id: (p as any).id, staff_id: (p as any).user_id ?? null })
-        .eq('business_id', req.businessId).eq('source', 'device').eq('device_id', w.device_id).eq('attendance_no', w.attendance_no).is('person_id', null);
-      if (w.created_at) q = q.gte('recorded_at', w.created_at);
-      await q;
-    }
-  }
-  res.json({ ok: true, status });
+  // 214: the attempts/status ladder and the post-write "the slot is theirs now" assignment are shared with the poller
+  const r = await applyActionResult(req.businessId!, a as any, req.body?.ok === true, req.body?.error);
+  res.json({ ok: true, status: r.status });
 });
 
 router.use('/node', nodeRouter);
@@ -865,8 +755,11 @@ router.get('/punches', need('attendance.view'), async (req, res) => {
 });
 
 // ── Devices ────────────────────────────────────────────────────────────────────────────────────────────────────────
-const DEVICE_WEB_COLS = 'id, branch_id, name, ip, port, serial, model, firmware, last_pull_at, last_error, last_error_at, clock_drift_s, users_on_device, punches_on_device, created_at';
+const DEVICE_WEB_COLS = 'id, branch_id, name, ip, port, serial, model, firmware, last_pull_at, last_error, last_error_at, clock_drift_s, users_on_device, punches_on_device, poll_mode, created_at';
 const cleanIp = (v: unknown) => (typeof v === 'string' && /^[0-9A-Za-z.:-]{1,64}$/.test(v.trim()) ? v.trim() : null);
+// 214: how the device is read — branch_server (default, on the shop LAN) or cloud_direct (the cloud over its public IP).
+const cleanPollMode = (v: unknown): 'branch_server' | 'cloud_direct' | null =>
+  v === undefined || v === null || v === '' || v === 'branch_server' ? 'branch_server' : v === 'cloud_direct' ? 'cloud_direct' : null;
 
 router.get('/devices', need('attendance.devices'), async (req, res) => {
   let q = supabase.from('attendance_devices').select(DEVICE_WEB_COLS + ', comm_key').eq('business_id', req.businessId).is('removed_at', null).order('created_at', { ascending: true });
@@ -890,10 +783,12 @@ router.post('/devices', need('attendance.devices'), async (req, res) => {
   const name = cleanPersonName(b.name), ip = cleanIp(b.ip);
   const port = b.port === undefined || b.port === null || b.port === '' ? 4370 : Number(b.port);
   const key = b.comm_key === undefined || b.comm_key === null || b.comm_key === '' ? 0 : Number(b.comm_key);
+  const pollMode = cleanPollMode(b.poll_mode);
   if (!name) { res.status(400).json({ error: 'Give the device a name.', code: 'BAD_NAME' }); return; }
   if (!ip) { res.status(400).json({ error: 'The device\'s address (for example 192.168.1.201) is needed.', code: 'BAD_IP' }); return; }
   if (!Number.isInteger(port) || port < 1 || port > 65535) { res.status(400).json({ error: 'The port is a number from 1 to 65535 (usually 4370).', code: 'BAD_PORT' }); return; }
   if (!Number.isInteger(key) || key < 0 || key > 999999) { res.status(400).json({ error: 'The communication key is a number from 0 to 999999.', code: 'BAD_KEY' }); return; }
+  if (!pollMode) { res.status(400).json({ error: 'How the device is read must be "branch_server" or "cloud_direct".', code: 'BAD_POLL_MODE' }); return; }
   const branchId = typeof b.branch_id === 'string' && UUID.test(b.branch_id) ? b.branch_id : null;
   if (!branchId || !assertBranchAccess(req, branchId)) { res.status(403).json({ error: 'Choose one of your branches.', code: 'BRANCH_SCOPE' }); return; }
   const { data: br } = await supabase.from('branches').select('id').eq('id', branchId).eq('business_id', req.businessId).maybeSingle();
@@ -909,7 +804,7 @@ router.post('/devices', need('attendance.devices'), async (req, res) => {
   if (hasErr) { res.status(503).json({ error: 'The device could not be saved right now.', code: 'ATTENDANCE_BUSY' }); return; }
   if ((has ?? []).length) { res.status(409).json(oneDeviceRefusal((has as Array<{ name: string }>)[0].name)); return; }
   const { data, error } = await supabase.from('attendance_devices').insert({
-    business_id: req.businessId, branch_id: branchId, name, ip, port, comm_key: key, created_by: req.userId ?? null,
+    business_id: req.businessId, branch_id: branchId, name, ip, port, comm_key: key, poll_mode: pollMode, created_by: req.userId ?? null,
   }).select(DEVICE_WEB_COLS).single();
   if (error && (error as { code?: string }).code === '23505') { res.status(409).json(oneDeviceRefusal(null)); return; }
   if (error) { res.status(503).json({ error: 'The device could not be saved right now.', code: 'ATTENDANCE_BUSY' }); return; }
@@ -931,6 +826,7 @@ router.patch('/devices/:id', need('attendance.devices'), async (req, res) => {
   if (b.ip !== undefined) { const ip = cleanIp(b.ip); if (!ip) { res.status(400).json({ error: 'That is not a device address.', code: 'BAD_IP' }); return; } upd.ip = ip; }
   if (b.port !== undefined) { const p = Number(b.port); if (!Number.isInteger(p) || p < 1 || p > 65535) { res.status(400).json({ error: 'The port is a number from 1 to 65535.', code: 'BAD_PORT' }); return; } upd.port = p; }
   if (b.comm_key !== undefined) { const k = Number(b.comm_key); if (!Number.isInteger(k) || k < 0 || k > 999999) { res.status(400).json({ error: 'The communication key is a number from 0 to 999999.', code: 'BAD_KEY' }); return; } upd.comm_key = k; }
+  if (b.poll_mode !== undefined) { const m = cleanPollMode(b.poll_mode); if (!m) { res.status(400).json({ error: 'How the device is read must be "branch_server" or "cloud_direct".', code: 'BAD_POLL_MODE' }); return; } upd.poll_mode = m; }
   const { data, error } = await supabase.from('attendance_devices').update(upd).eq('id', (d as any).id).eq('business_id', req.businessId).select(DEVICE_WEB_COLS).single();
   if (error) { res.status(503).json({ error: 'The device could not be saved right now.', code: 'ATTENDANCE_BUSY' }); return; }
   res.json(data);
