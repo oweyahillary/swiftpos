@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import { api, storeSwiftPOSToken, storeRefreshToken, clearAllTokens } from '../lib/api';
 import { useTenant, tenantSignInFields } from '../lib/tenant';
 import { TenantBrand, UnknownTenantAddress } from '../components/TenantBrand';
@@ -50,6 +51,14 @@ const ACCESS_ERROR_CODES: Record<string, { title: string; body: string; icon: st
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { session, loading: authLoading } = useAuth();
+  // Safety net: never strand an already-signed-in visitor on the sign-in form. Any path that reaches /login with a kept
+  // Supabase session (e.g. a native cold boot, a stale bookmark) bounces to the dashboard once the boot session check has
+  // settled. Gated on !authLoading so we never bounce before getSession() has resolved (session is briefly null then).
+  // After a real sign-out the session is null, so this stays inert; the normal sign-in flow navigates itself (below).
+  useEffect(() => {
+    if (!authLoading && session) navigate('/dashboard', { replace: true });
+  }, [authLoading, session, navigate]);
   const tenant = useTenant();   // A378: on a client's own address — their logo, and sign-in locked to them
   // A550: the web dashboard access invitation links here with #set_password=1&email=… — "Forgot password?" opens with the
   // address filled in, so the person sets their password with the emailed code (the link carries no secret). The email

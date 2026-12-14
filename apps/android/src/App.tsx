@@ -13,6 +13,7 @@ import ChooseMode from './screens/ChooseMode';
 import ModeHome from './screens/ModeHome';
 import ShopPos from './screens/shop/ShopPos';
 import OwnerPhone from './screens/OwnerPhone';
+import Welcome, { hasSeenWelcome } from './screens/Welcome';
 
 /** The installed APK's version (its versionName); the build's own in a browser preview. */
 async function installedVersion(): Promise<string> {
@@ -23,17 +24,35 @@ type State = { kind: 'loading' } | { kind: 'choose'; version: string } | { kind:
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  // The first-launch intro, shown ONCE before anything else — the first thing after install, whatever this device will
+  // become (it is not tied to a mode). null = still reading the preference, so there is no flash of "What is this
+  // device?" before it. See screens/Welcome.tsx.
+  const [showWelcome, setShowWelcome] = useState<boolean | null>(null);
 
   useEffect(() => {
     (async () => {
       void forgetDownloads();
-      const version = await installedVersion();
-      const mode = await readMode();
+      const [version, mode, seenWelcome] = await Promise.all([installedVersion(), readMode(), hasSeenWelcome()]);
+      setShowWelcome(!seenWelcome);
       if (!mode) { setState({ kind: 'choose', version }); return; }
       setState({ kind: 'ready', mode, version });
       void startReporting(surfaceOf(mode), version);
     })().catch((e) => setState({ kind: 'failed', message: e instanceof Error ? e.message : String(e) }));
   }, []);
+
+  // Hardware back on the intro: let Welcome consume it (previous slide, or minimise on the first) — never fall through
+  // to exit the app mid-intro. Active only while the intro is up (before any mode, so the mode back handlers are off).
+  const onWelcome = showWelcome === true;
+  useEffect(() => {
+    if (!onWelcome) return;
+    let handle: { remove: () => void } | undefined;
+    void NativeApp.addListener('backButton', () => {
+      const ev = new CustomEvent('zaptill:back', { cancelable: true });
+      window.dispatchEvent(ev);
+      if (!ev.defaultPrevented) void NativeApp.minimizeApp();
+    }).then((h) => { handle = h; });
+    return () => { handle?.remove(); };
+  }, [onWelcome]);
 
   // Android hardware back: close the topmost open POS overlay (apps/dashboard hooks/useBackDismiss dispatches on this
   // event), else leave the tech page. On the PIN pad or the selling screen it does nothing — a stray press must never sign
@@ -70,8 +89,10 @@ export default function App() {
     return () => { handle?.remove(); };
   }, [ownerPhoneReady]);
 
-  if (state.kind === 'loading') return <main className="screen centre"><p className="note">Starting ZapTill…</p></main>;
+  if (state.kind === 'loading' || showWelcome === null) return <main className="screen centre"><p className="note">Starting ZapTill…</p></main>;
   if (state.kind === 'failed') return <main className="screen"><h1>ZapTill could not start</h1><p className="problem">{state.message}</p></main>;
+  // The intro comes first — before "What is this device?" — and only once.
+  if (showWelcome) return <Welcome onDone={() => setShowWelcome(false)} />;
   if (state.kind === 'choose') {
     const version = state.version;
     return <ChooseMode onChosen={async (mode) => {
