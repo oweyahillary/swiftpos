@@ -40,6 +40,15 @@ interface MobileShellProps {
 // The three primary tabs. Everything else lives in the More sheet (the full nav).
 const MENU_PREFIXES = ['/dashboard/products', '/dashboard/menus', '/dashboard/categories', '/dashboard/combos', '/dashboard/offers', '/dashboard/discounts'];
 
+/**
+ * The active tab's pill — a sunken well (darker than the bar, inset shadow + hairline ring). It is mounted only while its
+ * tab is selected, so on selection it plays the `zt-pill-grow` keyframe: the pill scales up FROM the icon out to full size,
+ * reading as the pill "opening" from the tapped item (owner, 2026-12-14). Sits behind the icon/label (-z-10 under isolate).
+ */
+function GrowPill() {
+  return <span aria-hidden className="zt-pill absolute inset-0 -z-10 rounded-xl bg-gray-950 ring-1 ring-white/5 shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]" />;
+}
+
 export default function MobileShell(props: MobileShellProps) {
   const { business, look, band, logoChip, nav, badges, signOut, unreadCount, bellOpen, setBellOpen, bellPanel } = props;
   const { pathname } = useLocation();
@@ -61,15 +70,12 @@ export default function MobileShell(props: MobileShellProps) {
   const onReports = pathname.startsWith('/dashboard/reports');
   const onMenu    = MENU_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'));
 
-  // The selected tab reads as pressed IN: a pill darker than the bar (gray-950 vs the bar's gray-900) with an inset top
-  // shadow and a hairline ring — a sunken well. The bar owns the spacing (equal px padding + gap), so every pill has the
-  // SAME gap to its neighbour and to the screen edge — symmetric, and switching tabs never shifts the layout.
+  // The selected tab is a rounded pill (the sunken well, via GrowPill) that GROWS OPEN from the tapped icon — see GrowPill.
+  // The tab is `relative isolate` so the pill (-z-10) sits behind the icon/label; inactive tabs are a plain muted icon.
+  // Uniform 8px bar spacing (px = py = gap).
   const tabClass = (active: boolean) =>
-    `flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all ${
-      active
-        ? 'text-action-400 bg-gray-950 ring-1 ring-white/5 shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]'
-        : 'text-gray-500 active:bg-white/5'
-    }`;
+    `relative isolate flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+      active ? 'text-action-400' : 'text-gray-500 active:bg-white/5'}`;
 
   const goMore = (to: string) => { setMoreOpen(false); navigate(to); };
 
@@ -117,17 +123,19 @@ export default function MobileShell(props: MobileShellProps) {
       {/* ── Bottom tabs ──────────────────────────────────────────────────────── */}
       {/* No env(safe-area-inset-bottom) here: MainActivity already pads the WebView above the nav/gesture bar, so re-adding it
           would leave a big empty margin under the tabs. Each tab's own py-1.5 is the only padding it needs. */}
-      <nav className="flex-shrink-0 flex items-stretch gap-1.5 px-1.5 py-1 bg-gray-900/95 backdrop-blur border-t border-gray-700 shadow-[0_-2px_10px_rgba(0,0,0,0.35)]" data-testid="mobile-tabbar">
+      <style>{`@keyframes zt-pill-grow{0%{transform:scale(.35);opacity:0}55%{opacity:1}100%{transform:scale(1);opacity:1}}.zt-pill{animation:zt-pill-grow .26s cubic-bezier(.2,.8,.3,1);transform-origin:50% 38%}@media (prefers-reduced-motion:reduce){.zt-pill{animation-duration:.01ms}}`}</style>
+      <nav className="flex-shrink-0 flex items-stretch gap-2 px-2 py-2 bg-gray-900/95 backdrop-blur border-t border-gray-700 shadow-[0_-2px_10px_rgba(0,0,0,0.35)]" data-testid="mobile-tabbar">
         <NavLink to="/dashboard" end className={tabClass(onHome)} aria-label="Home">
-          <NavIcon name="overview" size={23} /><span>Home</span>
+          {onHome && <GrowPill />}<NavIcon name="overview" size={23} /><span>Home</span>
         </NavLink>
         <NavLink to="/dashboard/reports" className={tabClass(onReports)} aria-label="Reports">
-          <NavIcon name="reports" size={23} /><span>Reports</span>
+          {onReports && <GrowPill />}<NavIcon name="reports" size={23} /><span>Reports</span>
         </NavLink>
         <NavLink to="/dashboard/products" className={tabClass(onMenu)} aria-label="Menu">
-          <NavIcon name="menu" size={23} /><span>Menu</span>
+          {onMenu && <GrowPill />}<NavIcon name="menu" size={23} /><span>Menu</span>
         </NavLink>
         <button onClick={() => setMoreOpen(true)} className={tabClass(moreOpen)} aria-label="More" data-testid="mobile-more">
+          {moreOpen && <GrowPill />}
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
           <span>More</span>
         </button>
