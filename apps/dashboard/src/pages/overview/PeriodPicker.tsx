@@ -1,10 +1,11 @@
 /**
  * PeriodPicker — the "which day(s)?" control on the Overview. Shows the current window and opens a small menu of presets
- * (Today · live, Yesterday, Last 7 / 30 days, This month) plus a native date input to jump to any single day. Mobile-first:
- * the date input opens the OS date wheel on the owner phone. Pure presentation over periods.ts; the parent owns the state.
+ * (Today · live, Yesterday, Last 7 / 30 days, This month), a native date input to jump to any single day (a calendar), and
+ * a From / To custom range. Mobile-first: each date input opens the OS calendar on the owner phone. Pure presentation over
+ * periods.ts; the parent owns the selected period. On the phone it sits ABOVE the hero card so this menu is never clipped.
  */
 import { useState, useRef, useEffect } from 'react';
-import { type Period, customDayPeriod } from './periods';
+import { type Period, customDayPeriod, customRangePeriod } from './periods';
 
 export default function PeriodPicker({ period, presets, onChange, align = 'left' }: {
   period: Period;
@@ -15,6 +16,11 @@ export default function PeriodPicker({ period, presets, onChange, align = 'left'
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const todayMax = presets[0]?.to;   // the 'today' preset's date — no picking the future
+  const isDay = period.key.startsWith('day:');     // a single picked day (fills the "Pick a day" input)
+  const isRange = period.key.startsWith('range:');  // a custom From–To range (seeds the range inputs)
+  // The From / To inputs the owner is composing. Seeded from the current period if it is already a range.
+  const [rFrom, setRFrom] = useState(isRange ? period.from : '');
+  const [rTo, setRTo]     = useState(isRange ? period.to   : '');
 
   useEffect(() => {
     if (!open) return;
@@ -38,14 +44,14 @@ export default function PeriodPicker({ period, presets, onChange, align = 'left'
             <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
         )}
-        <span>{period.live ? 'Today · live' : period.label}</span>
+        <span className="truncate max-w-[56vw]">{period.live ? 'Today · live' : period.label}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden
           className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
       </button>
 
       {open && (
         <div role="listbox"
-          className={`absolute z-40 mt-1.5 w-56 rounded-2xl bg-gray-900 border border-gray-700 shadow-xl shadow-black/40 p-1.5 ${align === 'right' ? 'right-0' : 'left-0'}`}>
+          className={`absolute z-40 mt-1.5 w-64 rounded-2xl bg-gray-900 border border-gray-700 shadow-xl shadow-black/40 p-1.5 ${align === 'right' ? 'right-0' : 'left-0'}`}>
           {presets.map(pr => {
             const active = pr.key === period.key;
             return (
@@ -64,14 +70,37 @@ export default function PeriodPicker({ period, presets, onChange, align = 'left'
               </button>
             );
           })}
+          {/* Jump to any single day — the native input opens the OS calendar. */}
           <div className="mt-1 pt-1.5 border-t border-gray-800">
             <label className="flex items-center justify-between gap-2 text-sm rounded-xl px-3 py-2 text-gray-300">
               <span>Pick a day</span>
               <input type="date" max={todayMax}
-                value={period.from === period.to ? period.from : ''}
+                value={isDay ? period.from : ''}
                 onChange={e => { if (e.target.value) pick(customDayPeriod(e.target.value)); }}
                 className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-white [color-scheme:dark]" />
             </label>
+          </div>
+
+          {/* Custom range — From / To calendars, then Apply. */}
+          <div className="mt-1 pt-1.5 border-t border-gray-800 px-3 py-2">
+            <p className="text-sm text-gray-300 mb-2">Custom range</p>
+            <div className="space-y-1.5">
+              <label className="flex items-center justify-between gap-2 text-xs text-gray-400">
+                <span>From</span>
+                <input type="date" max={rTo || todayMax} value={rFrom} onChange={e => setRFrom(e.target.value)}
+                  className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-white [color-scheme:dark]" />
+              </label>
+              <label className="flex items-center justify-between gap-2 text-xs text-gray-400">
+                <span>To</span>
+                <input type="date" min={rFrom || undefined} max={todayMax} value={rTo} onChange={e => setRTo(e.target.value)}
+                  className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-xs text-white [color-scheme:dark]" />
+              </label>
+            </div>
+            <button type="button" disabled={!rFrom || !rTo}
+              onClick={() => pick(customRangePeriod(rFrom, rTo))}
+              className="mt-2.5 w-full rounded-lg bg-swift active:opacity-90 text-white text-xs font-semibold py-1.5 disabled:opacity-40 transition-opacity">
+              Apply range
+            </button>
           </div>
         </div>
       )}

@@ -95,5 +95,31 @@ check('picking today via the date input is live', () => {
   assert.strictEqual(M.customDayPeriod('2026-12-14', now).live, true);
 });
 
+check('a custom range keeps its inclusive From–To and is not live', () => {
+  const r = M.customRangePeriod('2026-12-08', '2026-12-12', now);
+  assert.strictEqual(r.from, '2026-12-08');
+  assert.strictEqual(r.to, '2026-12-12');
+  assert.strictEqual(r.live, false);
+  assert.strictEqual(M.periodDays(r), 5);
+  // its compare window is the equal-length block immediately before (03–07)
+  assert.deepStrictEqual(M.comparisonRange(r), { from: '2026-12-03', to: '2026-12-07' });
+  assert.strictEqual(M.compareNote(r), 'vs prev. 5d');
+});
+
+check('a custom range is order-normalised (From after To is swapped)', () => {
+  const r = M.customRangePeriod('2026-12-12', '2026-12-08', now);
+  assert.strictEqual(r.from, '2026-12-08');
+  assert.strictEqual(r.to, '2026-12-12');
+});
+
+check('a single-day custom range that is today is live', () => {
+  const r = M.customRangePeriod('2026-12-14', '2026-12-14', now);
+  assert.strictEqual(r.from, '2026-12-14');
+  assert.strictEqual(r.to, '2026-12-14');
+  assert.strictEqual(r.live, true);
+  // a past single-day range is not live
+  assert.strictEqual(M.customRangePeriod('2026-12-10', '2026-12-10', now).live, false);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
