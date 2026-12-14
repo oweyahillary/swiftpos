@@ -104,6 +104,7 @@
     "ip": "\"text\" NOT NULL",
     "port": "\"integer\" NOT NULL",
     "comm_key": "\"integer\" NOT NULL",
+    "poll_mode": "\"text\" NOT NULL",
     "serial": "\"text\"",
     "model": "\"text\"",
     "firmware": "\"text\"",

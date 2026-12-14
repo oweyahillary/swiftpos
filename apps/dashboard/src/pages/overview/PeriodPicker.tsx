@@ -98,7 +98,7 @@ export default function PeriodPicker({ period, presets, onChange, align = 'left'
             </div>
             <button type="button" disabled={!rFrom || !rTo}
               onClick={() => pick(customRangePeriod(rFrom, rTo))}
-              className="mt-2.5 w-full rounded-lg bg-swift active:opacity-90 text-white text-xs font-semibold py-1.5 disabled:opacity-40 transition-opacity">
+              className="mt-2.5 w-full rounded-lg bg-swift-strong active:opacity-90 text-white text-xs font-semibold py-1.5 disabled:opacity-40 transition-opacity">
               Apply range
             </button>
           </div>

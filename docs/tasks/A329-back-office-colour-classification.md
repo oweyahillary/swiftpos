@@ -1281,3 +1281,13 @@ dispensing, `bg-green-500/15 text-green-400` idle; error is red — never colour
 tank-level bar + remaining litres when the tank is healthy (`bg-green-500`, `text-green-400`; amber below 50 %, red when
 low, with a "LOW" badge — status, not decoration). Nothing pressed, selected or linked uses them; there are no action
 colours on this panel.
+
+## Addendum 2026-12-14 — the Overview period picker's live dot (`pages/overview/PeriodPicker.tsx`, baseline 3)
+
+The dashboard Overview gained a period picker (pick a preset or a custom date range). Reviewed: the 3 green hits are all
+the same **status** colour already kept elsewhere — the "live" indicator that the view is showing today's data as it comes
+in, not a frozen past period. On the trigger button `bg-green-400` + `ring-green-400/20` draw the pulsing "Today · live"
+dot (the word "live" is always shown beside it, never colour alone); in the preset list `bg-green-400` marks the live
+option the same way. This is the identical treatment the pump monitor's "live dot" already carries (`bg-green-400`,
+addendum 2026-12-08). The picker's own action — the "Apply range" button — is the FIXED SwiftPOS teal (`bg-swift-strong`
+with a white label), not green; nothing pressed, selected or linked uses green or blue.
