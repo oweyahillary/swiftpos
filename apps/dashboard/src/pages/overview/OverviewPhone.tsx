@@ -25,7 +25,7 @@ export interface OverviewPhoneProps {
   currency: string;
   branchLabel: string;
   todayLabel: string;         // the selected window's date line under the hero number
-  periodPicker: ReactNode;    // the date / period selector, placed in the hero's top row
+  periodPicker: ReactNode;    // the date / period selector, placed in its own row ABOVE the hero card (so its menu isn't clipped)
   live: boolean;              // today → the live dot + the 60-minute pulse; a past window → settled totals
   compareNote: string;        // what the delta compares against ("vs yesterday", "vs prev. 7d")
   loading: boolean;
@@ -117,17 +117,19 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
   return (
     <div className="px-4 pt-3 pb-6">
 
+      {/* ── Date / period selector — ABOVE the card so its drop-down menu is never clipped by the hero's overflow-hidden ── */}
+      <div className="flex items-center justify-between mb-3">
+        {p.periodPicker}
+        <button onClick={p.onRefresh} disabled={p.loading} aria-label="Refresh"
+          className="h-8 w-8 -mr-1 grid place-items-center rounded-lg text-gray-500 active:bg-white/5 disabled:opacity-40">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+            className={p.loading ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
+        </button>
+      </div>
+
       {/* ── Money hero — the one bold thing ──────────────────────────────── */}
       <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-800">
-        <div className="flex items-center justify-between">
-          {p.periodPicker}
-          <button onClick={p.onRefresh} disabled={p.loading} aria-label="Refresh"
-            className="h-8 w-8 -mr-1 grid place-items-center rounded-lg text-gray-500 active:bg-white/5 disabled:opacity-40">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-              className={p.loading ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
-          </button>
-        </div>
-        <p className="mt-1.5 leading-none font-extrabold tracking-tight text-white">
+        <p className="leading-none font-extrabold tracking-tight text-white">
           <span className="text-lg font-bold text-gray-400 mr-1.5 align-baseline">{p.currency}</span>
           <span className="text-[44px]">{num(p.rev)}</span>
         </p>

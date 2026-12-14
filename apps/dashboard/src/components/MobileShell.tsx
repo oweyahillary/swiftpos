@@ -62,9 +62,10 @@ export default function MobileShell(props: MobileShellProps) {
   const onMenu    = MENU_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'));
 
   // The selected tab reads as pressed IN: a pill darker than the bar (gray-950 vs the bar's gray-900) with an inset top
-  // shadow and a hairline ring — a sunken well. Every tab carries the same margins so switching never shifts the layout.
+  // shadow and a hairline ring — a sunken well. The bar owns the spacing (equal px padding + gap), so every pill has the
+  // SAME gap to its neighbour and to the screen edge — symmetric, and switching tabs never shifts the layout.
   const tabClass = (active: boolean) =>
-    `flex-1 flex flex-col items-center justify-center gap-0.5 my-1 mx-1 py-1.5 rounded-xl text-[11px] font-semibold transition-all ${
+    `flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all ${
       active
         ? 'text-action-400 bg-gray-950 ring-1 ring-white/5 shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]'
         : 'text-gray-500 active:bg-white/5'
@@ -116,7 +117,7 @@ export default function MobileShell(props: MobileShellProps) {
       {/* ── Bottom tabs ──────────────────────────────────────────────────────── */}
       {/* No env(safe-area-inset-bottom) here: MainActivity already pads the WebView above the nav/gesture bar, so re-adding it
           would leave a big empty margin under the tabs. Each tab's own py-1.5 is the only padding it needs. */}
-      <nav className="flex-shrink-0 flex items-stretch bg-gray-900/95 backdrop-blur border-t border-gray-700 shadow-[0_-2px_10px_rgba(0,0,0,0.35)]" data-testid="mobile-tabbar">
+      <nav className="flex-shrink-0 flex items-stretch gap-1.5 px-1.5 py-1 bg-gray-900/95 backdrop-blur border-t border-gray-700 shadow-[0_-2px_10px_rgba(0,0,0,0.35)]" data-testid="mobile-tabbar">
         <NavLink to="/dashboard" end className={tabClass(onHome)} aria-label="Home">
           <NavIcon name="overview" size={23} /><span>Home</span>
         </NavLink>

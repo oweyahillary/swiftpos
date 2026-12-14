@@ -51,6 +51,17 @@ export function customDayPeriod(dateStr: string, now: Date = new Date()): Period
   return { key: `day:${dateStr}`, label, from: dateStr, to: dateStr, live: dateStr === localDateStr(now) };
 }
 
+/**
+ * A custom inclusive range the owner picked with the From / To calendars. The two dates are order-normalised (From is
+ * never after To), so it doesn't matter which they set first. Live only if the range is exactly today (from === to === today).
+ */
+export function customRangePeriod(fromStr: string, toStr: string, now: Date = new Date()): Period {
+  const [a, b] = parseDay(fromStr).getTime() <= parseDay(toStr).getTime() ? [fromStr, toStr] : [toStr, fromStr];
+  const dayLabel = (s: string) => parseDay(s).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+  const label = a === b ? dayLabel(a) : `${dayLabel(a)} – ${dayLabel(b)}`;
+  return { key: `range:${a}:${b}`, label, from: a, to: b, live: a === b && a === localDateStr(now) };
+}
+
 /** Number of inclusive calendar days in the window. */
 export function periodDays(p: Period): number {
   return Math.round((parseDay(p.to).getTime() - parseDay(p.from).getTime()) / DAY_MS) + 1;
