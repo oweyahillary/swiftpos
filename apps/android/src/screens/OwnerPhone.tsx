@@ -12,9 +12,9 @@
  *   showed the sign-in form on every launch even when a valid session was sitting in storage (the owner then re-typed
  *   their password — the long-standing "I have to log in again after clearing from RAM" bug). Booting at '/dashboard'
  *   hands the decision to ProtectedRoute instead: it shows a brief spinner while Supabase reads the kept session, then
- *   renders the overview — or, only when there genuinely is no session, redirects to '/login'. The saved sign-in is
- *   restored into localStorage in main.tsx (device/durableSession.installDurableAuth) before React renders, so the
- *   session is already in place by the time ProtectedRoute runs. The first-launch intro lives on App.tsx, not here.
+ *   renders the overview — or, only when there genuinely is no session, redirects to '/login'. The sign-in itself lives in
+ *   the WebView's own localStorage (the Supabase session + the ZapTill tokens), which survives the kill, so ProtectedRoute
+ *   finds a live session on a cold boot. The first-launch intro lives on App.tsx, not here.
  */
 import { lazy, Suspense, useState } from 'react';
 

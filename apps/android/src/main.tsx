@@ -6,7 +6,6 @@ import './styles.css';
 import App from './App';
 import { listenForErrors } from './errors/reporter';
 import { applyShopBrand } from './shop/brandTheme';
-import { installDurableAuth } from './device/durableSession';
 import { API_URL } from './config';
 
 // The status bar must NOT overlay the web view (Android 15 draws edge-to-edge by default, so the screens' top bar ran
@@ -34,11 +33,4 @@ listenForErrors();
 // Wear the client's brand colours on the shell from the first paint (cached at registration / each sign-in — brandTheme.ts).
 applyShopBrand();
 
-// Keep the owner / manager phone signed in across a hard app-kill: restore the saved session into localStorage and make
-// every future auth write durable, BEFORE React renders — so the embedded dashboard's Supabase client reads a live
-// session on a cold boot instead of bouncing to sign-in. No-op off-native. See device/durableSession.ts.
-async function start(): Promise<void> {
-  try { await installDurableAuth(); } catch { /* never block startup on storage */ }
-  ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
-}
-void start();
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
