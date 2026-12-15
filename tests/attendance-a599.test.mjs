@@ -884,6 +884,11 @@ try {
     const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
     assert.match(page, /data-testid="att-import-all"/);
     assert.match(page, /\/api\/attendance\/device-users\/import/);
+    // the bug behind "nothing changed": bringing in imports+assigns punches, but the sibling "Not matched" list must REFETCH
+    // to show they are gone. Both panels take reloadKey (parent tick) and fold it into their fetch key, like PeoplePanel.
+    assert.match(page, /<NotMatchedPanel branchId=\{branchId\} onChanged=\{refresh\} reloadKey=\{tick\} \/>/, 'Not matched refetches on a sibling change');
+    assert.match(page, /<NewOnDevicePanel branchId=\{branchId\} onChanged=\{refresh\} reloadKey=\{tick\} \/>/, 'New on the device refetches on a sibling change');
+    for (const m of page.matchAll(/function (NotMatchedPanel|NewOnDevicePanel)\([^)]*\)/g)) assert.match(m[0], /reloadKey/, `${m[1]} accepts reloadKey`);
   });
 
 } finally {

@@ -133,8 +133,8 @@ export default function AttendancePage() {
             onBack={() => setWho('all')} onFix={(date) => setFixing({ person, date })} />
         : <TeamView report={report} pal={pal} mode={mode} currency={business?.currency ?? 'KES'} onPick={setWho} />)}
 
-      {access?.edit && <NotMatchedPanel branchId={branchId} onChanged={refresh} />}
-      {access?.devices && <NewOnDevicePanel branchId={branchId} onChanged={refresh} />}
+      {access?.edit && <NotMatchedPanel branchId={branchId} onChanged={refresh} reloadKey={tick} />}
+      {access?.devices && <NewOnDevicePanel branchId={branchId} onChanged={refresh} reloadKey={tick} />}
       {access?.edit && <ShiftsPanel branchId={branchId} branches={branches} onChanged={refresh} />}
       {access?.devices && <PeoplePanel branchId={branchId} branches={branches} onChanged={refresh} canPin={!!access?.edit} reloadKey={tick} />}
       {access?.devices && <DevicesPanel branchId={branchId} branches={branches} />}
@@ -453,13 +453,15 @@ function LinkPicker({ people, onLink }: { people: PeopleAnswer | null; onLink: (
     </span>
   );
 }
-function NotMatchedPanel({ branchId, onChanged }: { branchId: string; onChanged: () => void }) {
+function NotMatchedPanel({ branchId, onChanged, reloadKey = 0 }: { branchId: string; onChanged: () => void; reloadKey?: number }) {
   const [rows, setRows] = useState<Unmatched[]>([]);
   const [tick, setTick] = useState(0);
   const [err, setErr] = useState('');
-  const people = usePeople(branchId, tick);
+  // reloadKey: a sibling panel changed things (e.g. "Bring in all" imported these very numbers) — refetch so the list reflects it
+  const key = tick + reloadKey * 1000;
+  const people = usePeople(branchId, key);
   const { branches } = useBranch();
-  useEffect(() => { api.get<{ unmatched: Unmatched[] }>(`/api/attendance/unmatched?branch_id=${branchId || 'all'}`).then((r) => setRows(r.unmatched)).catch(() => setRows([])); }, [branchId, tick]);
+  useEffect(() => { api.get<{ unmatched: Unmatched[] }>(`/api/attendance/unmatched?branch_id=${branchId || 'all'}`).then((r) => setRows(r.unmatched)).catch(() => setRows([])); }, [branchId, key]);
   if (!rows.length) return null;
   return (
     <section className={`${card} print:hidden`} data-testid="att-not-matched">
@@ -486,7 +488,7 @@ function NotMatchedPanel({ branchId, onChanged }: { branchId: string; onChanged:
 interface DeviceUserRow { device_user_id: string; name: string | null; device_id: string; device_name: string | null; admin: boolean; linkable: boolean }
 /** A person's number that, on a device, belongs to someone else (a device bought before ZapTill keeps its own people). */
 interface ClashRow { device_id: string; device_name: string | null; device_user_id: string; name_on_device: string | null; admin: boolean; person_id: string; person_name: string }
-function NewOnDevicePanel({ branchId, onChanged }: { branchId: string; onChanged: () => void }) {
+function NewOnDevicePanel({ branchId, onChanged, reloadKey = 0 }: { branchId: string; onChanged: () => void; reloadKey?: number }) {
   const [rows, setRows] = useState<DeviceUserRow[]>([]);
   const [clashes, setClashes] = useState<ClashRow[]>([]);
   const [fixNo, setFixNo] = useState<Record<string, string>>({});
@@ -494,15 +496,17 @@ function NewOnDevicePanel({ branchId, onChanged }: { branchId: string; onChanged
   const [err, setErr] = useState('');
   const [importing, setImporting] = useState(false);
   const [note, setNote] = useState('');
-  const people = usePeople(branchId, tick);
+  // reloadKey: a sibling panel changed things (e.g. a number linked under "Not matched") — refetch so this list reflects it
+  const key = tick + reloadKey * 1000;
+  const people = usePeople(branchId, key);
   const { branches } = useBranch();
   // A628: how many we can bring in at once — new device users that are a plain numeric user (not a device admin)
   const bulkCount = rows.filter((r) => r.linkable && !r.admin).length;
   useEffect(() => {
     api.get<{ new_on_device: DeviceUserRow[]; clashes?: ClashRow[] }>(`/api/attendance/device-users?branch_id=${branchId || 'all'}`)
       .then((r) => { setRows(r.new_on_device); setClashes(r.clashes ?? []); }).catch(() => { setRows([]); setClashes([]); });
-  }, [branchId, tick]);
-  if (!rows.length && !clashes.length) return null;
+  }, [branchId, key]);
+  if (!rows.length && !clashes.length && !note) return null;   // keep showing the "Brought in N" note even once the list has cleared
   return (
     <section className={`${card} print:hidden`} data-testid="att-new-on-device">
       {clashes.length > 0 && (
@@ -546,7 +550,6 @@ function NewOnDevicePanel({ branchId, onChanged }: { branchId: string; onChanged
         )}
       </div>
       <p className="text-xs text-gray-500 mb-2">Users set up on the device itself whom the system does not know yet. Link each to a staff member or an attendance-only person — or <b>Bring in all</b> to add every one as an attendance-only person (name and number kept), then link the few who sign into the POS.</p>
-      {note && <p className="text-xs text-gray-600 dark:text-gray-300 mb-2" data-testid="att-import-note">{note}</p>}
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={`${r.device_id}|${r.device_user_id}`} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -560,6 +563,7 @@ function NewOnDevicePanel({ branchId, onChanged }: { branchId: string; onChanged
         ))}
       </ul>
       </>}
+      {note && <p className="text-xs text-gray-600 dark:text-gray-300 mb-2" data-testid="att-import-note">{note}</p>}
       {err && <p className="text-sm text-red-600 mt-2">{err}</p>}
     </section>
   );
