@@ -254,6 +254,7 @@ router.get('/report', need('attendance.view'), async (req, res) => {
   const readFrom = new Date(Date.parse(start) - 24 * 3_600_000).toISOString();
   const readTo = new Date(Date.parse(end) + 24 * 3_600_000).toISOString();
   const wantPerson = typeof req.query.person === 'string' ? req.query.person : null;
+  const allDays = req.query.days === 'all';   // the Excel export wants every person's per-day times (check-in/out), not just one
 
   let people: PersonRow[], users: any[], events: any[], branches: any[], shifts: ShiftRow[], pins: Map<string, string>;
   try {
@@ -371,7 +372,7 @@ router.get('/report', need('attendance.view'), async (req, res) => {
       late: period.days.filter((d) => (d.lateMin ?? 0) > 0).map((d) => d.date), shift_id: opts.pinned?.id ?? null,
     };
     if (pay) { row.hourly_rate = w.rate ?? null; row.pay = estimatePay(period.totals.hours, w.rate); }
-    if (wantPerson && (wantPerson === w.key || wantPerson === w.personId || wantPerson === w.userId)) {
+    if (allDays || (wantPerson && (wantPerson === w.key || wantPerson === w.personId || wantPerson === w.userId))) {
       row.days = period.days.map((d) => ({ ...d, branches: [...(byDay.get(d.date)?.entries() ?? [])].filter(([b]) => b)
         .sort((a, b) => b[1] - a[1]).map(([id, punches]) => ({ id, name: branchName.get(id!) ?? null, punches })) }));
     }

@@ -59,6 +59,7 @@ export default function AttendancePage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
+  const [exporting, setExporting] = useState(false);
   const [fixing, setFixing] = useState<{ person: AttPerson; date: string } | null>(null);
 
   useEffect(() => { api.get<Access>('/api/attendance/access').then(setAccess).catch((e) => setError(e?.message ?? 'Attendance is not available.')); }, []);
@@ -77,10 +78,20 @@ export default function AttendancePage() {
 
   const person = who !== 'all' ? report?.people.find((p) => p.key === who) ?? null : null;
   const branchName = branches.find((b) => b.id === branchId)?.name ?? null;
-  const exportXlsx = () => report && downloadReport({
-    report: person ? `Attendance ${person.name}` : 'Attendance', branchName, from: range.from, to: range.to,
-    businessName: business?.name ?? null, sheets: attendanceSheets(report, person),
-  });
+  // The export is the whole team's device-style report: fetch every person's per-day times (days=all) and build the sheets.
+  const exportXlsx = async () => {
+    setExporting(true); setError('');
+    try {
+      const p = new URLSearchParams({ from: range.from, to: range.to, days: 'all' });
+      p.set('branch_id', branchId || 'all');
+      const full = await api.get<AttReport>(`/api/attendance/report?${p}`);
+      await downloadReport({
+        report: 'Attendance', branchName, from: range.from, to: range.to,
+        businessName: business?.name ?? null, sheets: attendanceSheets(full),
+      });
+    } catch (e: any) { setError(e?.message ?? 'The report could not be downloaded.'); }
+    finally { setExporting(false); }
+  };
   const refresh = () => setTick((t) => t + 1);
 
   return (
@@ -91,7 +102,7 @@ export default function AttendancePage() {
           <p className="text-sm text-gray-500">From the attendance device: first in, last out and the hours in between.</p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <button className={btn} onClick={exportXlsx} disabled={!report} data-testid="attendance-export">Download Excel</button>
+          <button className={btn} onClick={exportXlsx} disabled={!report || exporting} data-testid="attendance-export">{exporting ? 'Downloading…' : 'Download Excel'}</button>
           <button className={btn} onClick={() => window.print()}>Print</button>
         </div>
       </div>

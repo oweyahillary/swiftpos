@@ -158,48 +158,73 @@ export function attBranchName(r: Pick<AttReport, 'branches'>, id: string | null 
   return r.branches?.find((b) => b.id === id)?.name ?? null;
 }
 
-/** The Excel download: Summary (one row a person; pay only when the cloud sent it) and the chosen person's days. */
-export function attendanceSheets(r: AttReport, person?: AttPerson | null): ReportSheet[] {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-10-02" → "02-Oct-2026": the daily log's date, as a person-readable device-style report shows it. */
+function fmtLogDate(date: string): string {
+  const [y, m, d] = date.split('-');
+  return m && d ? `${d}-${MONTHS[+m - 1] ?? m}-${y}` : date;
+}
+/** Signed in at least once in the period = a day with a real check-in (a correction-only day has firstIn null). */
+export function signedInPeriod(p: Pick<AttPerson, 'days'>): boolean {
+  return (p.days ?? []).some((d) => d.firstIn);
+}
+
+/**
+ * The Excel download, as a device-style report. Needs /report?days=all so every person carries their per-day times.
+ *   1. "Attendance Summary" — the daily log: one row per person per day they ACTUALLY clocked (a check-in present), so the
+ *      sheet is not padded with blank rows for days off or for people who never came in.
+ *   2. "Summary by Employee" — one row per person who signed in at least once: days worked, total and average hours.
+ *   3. "Not signed in" — active people enrolled on a device but with NO clock-in in the whole period, kept out of 1 and 2
+ *      and listed on their own so they are flagged, not buried in a long list of blanks.
+ */
+export function attendanceSheets(r: AttReport): ReportSheet[] {
   const pay = r.payVisible === true;
   const late = hasShifts(r);
   const roam = hasRoaming(r);   // A628: a Branch / Days-elsewhere column only once someone was away from home
-  const sheets: ReportSheet[] = [{
-    name: 'Summary',
+  const people = [...r.people].sort((a, b) => a.name.localeCompare(b.name) || (a.attendance_no ?? 0) - (b.attendance_no ?? 0));
+  const worked = people.filter(signedInPeriod);
+  const absent = people.filter((p) => p.active && !signedInPeriod(p));   // enrolled + active, but never clocked this period
+
+  const log: ReportSheet = {
+    name: 'Attendance Summary',
     columns: [
-      { key: 'name', label: 'Name' }, { key: 'no', label: 'Device number' }, { key: 'branch', label: roam ? 'Home branch' : 'Branch' },
+      { key: 'emp', label: 'Emp ID' }, { key: 'name', label: 'Name' }, { key: 'date', label: 'Date' },
+      ...(roam ? [{ key: 'branch', label: 'Branch' }] : []),
+      { key: 'in', label: 'Check-in' }, { key: 'out', label: 'Check-out' }, { key: 'hours', label: 'Hours Worked', dp: 2 },
+      ...(late ? [{ key: 'late', label: 'Minutes late' }] : []),
+    ],
+    rows: worked.flatMap((p) => (p.days ?? []).filter((d) => d.firstIn).map((d) => ({
+      emp: p.attendance_no ?? '', name: p.name, date: fmtLogDate(d.date),
+      ...(roam ? { branch: d.branches?.[0]?.name ?? p.branch_name ?? '' } : {}),
+      in: clockEAT(d.firstIn), out: clockEAT(d.lastOut), hours: d.hours,
+      ...(late ? { late: d.lateMin ?? 0 } : {}),
+    }))),
+  };
+
+  const summary: ReportSheet = {
+    name: 'Summary by Employee',
+    columns: [
+      { key: 'emp', label: 'Emp ID' }, { key: 'name', label: 'Name' }, { key: 'branch', label: roam ? 'Home branch' : 'Branch' },
+      { key: 'days', label: 'Days Worked' }, { key: 'hours', label: 'Total Hours', dp: 2 }, { key: 'avg', label: 'Avg Hours/Day', dp: 2 },
+      { key: 'missed', label: 'Missed punch-outs' },
       ...(roam ? [{ key: 'away', label: 'Days at another branch' }] : []),
-      { key: 'hours', label: 'Hours', dp: 2 }, { key: 'days', label: 'Days worked' }, { key: 'avg', label: 'Average hours a day', dp: 2 },
-      { key: 'missed', label: 'Missed punch-outs' }, { key: 'corrections', label: 'Corrections' },
       ...(late ? [{ key: 'lateDays', label: 'Days late' }, { key: 'lateMin', label: 'Minutes late' }] : []),
       ...(pay ? [{ key: 'rate', label: 'Hourly rate', money: true }, { key: 'pay', label: 'Estimated pay', money: true }] : []),
     ],
-    rows: r.people.map((p) => ({
-      name: p.name, no: p.attendance_no ?? '', branch: p.branch_name ?? '', hours: p.totals.hours, days: p.totals.daysWorked,
+    rows: worked.map((p) => ({
+      emp: p.attendance_no ?? '', name: p.name, branch: p.branch_name ?? '',
+      days: p.totals.daysWorked, hours: p.totals.hours, avg: p.totals.avgHours, missed: p.totals.missedOuts,
       ...(roam ? { away: p.away?.length ?? 0 } : {}),
-      avg: p.totals.avgHours, missed: p.totals.missedOuts, corrections: p.totals.corrections,
       ...(late ? { lateDays: p.totals.lateDays ?? 0, lateMin: p.totals.lateMinutes ?? 0 } : {}),
       ...(pay ? { rate: p.hourly_rate ?? '', pay: p.pay ?? '' } : {}),
     })),
-  }, {
-    name: 'Hours by day',
-    columns: [{ key: 'name', label: 'Name' }, ...r.dates.map((d) => ({ key: d, label: d, dp: 2 }))],
-    rows: r.people.map((p) => ({ name: p.name, ...Object.fromEntries(r.dates.map((d) => [d, p.daily[d] ?? 0])) })),
-  }];
-  if (person?.days) {
-    const pRoam = (person.away?.length ?? 0) > 0;   // the Branch column on a person's days only when they went elsewhere
-    sheets.push({
-      name: person.name,
-      columns: [{ key: 'date', label: 'Date' }, ...(late ? [{ key: 'shift', label: 'Shift' }] : []), ...(pRoam ? [{ key: 'branch', label: 'Branch' }] : []),
-        { key: 'in', label: 'First in' }, { key: 'out', label: 'Last out' },
-        { key: 'hours', label: 'Hours', dp: 2 }, ...(late ? [{ key: 'late', label: 'Minutes late' }] : []), { key: 'flag', label: 'Check' }, { key: 'corr', label: 'Corrections' }],
-      rows: person.days.map((d) => ({
-        date: d.date, ...(late ? { shift: d.shift?.name ?? '' } : {}), ...(pRoam ? { branch: d.branches?.[0]?.name ?? '' } : {}),
-        in: clockEAT(d.firstIn), out: clockEAT(d.lastOut), hours: d.hours,
-        ...(late ? { late: d.lateMin ?? 0 } : {}),
-        flag: [d.missingOut ? 'Missing punch-out' : '', d.long ? 'Long shift' : ''].filter(Boolean).join(', '),
-        corr: d.corrections.map((c) => `${c.kind}: ${c.reason}${c.byName ? ` (${c.byName})` : ''}`).join('; '),
-      })),
-    });
-  }
-  return sheets;
+  };
+
+  const notSignedIn: ReportSheet = {
+    name: 'Not signed in',
+    columns: [{ key: 'emp', label: 'Emp ID' }, { key: 'name', label: 'Name' }, { key: 'branch', label: 'Branch' }],
+    rows: absent.map((p) => ({ emp: p.attendance_no ?? '', name: p.name, branch: p.branch_name ?? '' })),
+  };
+
+  return [log, summary, notSignedIn];
 }

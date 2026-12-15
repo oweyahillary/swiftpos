@@ -575,14 +575,24 @@ try {
     const tm = ps.find((p) => p.label === 'This month');
     assert.equal(AV.activePreset(ps, { from: tm.from, to: tm.to }, 'This month'), 'This month');
   });
-  await ok('the Excel sheets: Summary and Hours by day; pay columns only when the cloud sent pay', async () => {
+  await ok('the Excel: a daily log (only days clocked), a per-person summary, and a Not-signed-in sheet; pay only when the cloud sent it', async () => {
     const report = { from: '2026-10-19', to: '2026-10-20', dates: ['2026-10-19', '2026-10-20'], payVisible: false, team: { hours: 8 },
-      people: [{ name: 'A', attendance_no: 1, branch_name: 'W', totals: { hours: 8, daysWorked: 1, avgHours: 8, missedOuts: 0, corrections: 0 }, daily: { '2026-10-20': 8 } }] };
+      people: [
+        { name: 'A', attendance_no: 1, branch_name: 'W', active: true, totals: { hours: 8, daysWorked: 1, avgHours: 8, missedOuts: 0, corrections: 0 }, daily: { '2026-10-20': 8 },
+          days: [{ date: '2026-10-20', firstIn: at('2026-10-20T08:00:00+03:00'), lastOut: at('2026-10-20T16:00:00+03:00'), hours: 8, missingOut: false, long: false, corrections: [] }] },
+        { name: 'Ghost', attendance_no: 2, branch_name: 'W', active: true, totals: { hours: 0, daysWorked: 0, avgHours: 0, missedOuts: 0, corrections: 0 }, daily: {}, days: [] }] };
     const s = AV.attendanceSheets(report);
-    assert.deepEqual(s.map((x) => x.name), ['Summary', 'Hours by day']);
-    assert.ok(!s[0].columns.some((c) => c.key === 'pay'));
-    assert.ok(AV.attendanceSheets({ ...report, payVisible: true })[0].columns.some((c) => c.key === 'pay'));
-    assert.equal(s[1].rows[0]['2026-10-19'], 0);
+    assert.deepEqual(s.map((x) => x.name), ['Attendance Summary', 'Summary by Employee', 'Not signed in']);
+    // the daily log: one row for A's clocked day, as "20-Oct-2026 · 08:00 · 16:00 · 8"; Ghost (never clocked) is NOT in it
+    assert.deepEqual(s[0].rows.map((r) => [r.emp, r.date, r.in, r.out, r.hours]), [[1, '20-Oct-2026', '08:00', '16:00', 8]]);
+    // the summary: only A (signed in at least once); Ghost excluded
+    assert.deepEqual(s[1].rows.map((r) => [r.emp, r.days, r.hours]), [[1, 1, 8]]);
+    assert.ok(!s[1].columns.some((c) => c.key === 'pay'));
+    assert.ok(AV.attendanceSheets({ ...report, payVisible: true })[1].columns.some((c) => c.key === 'pay'));
+    // Not signed in: the active, enrolled person who never clocked this period
+    assert.deepEqual(s[2].rows.map((r) => [r.emp, r.name]), [[2, 'Ghost']]);
+    assert.equal(AV.signedInPeriod(report.people[0]), true);
+    assert.equal(AV.signedInPeriod(report.people[1]), false);
   });
   await ok('A616 on the page: late in words, a shift\'s times, Late columns in the Excel only once the report has shifts', async () => {
     assert.equal(AV.lateWords(25), '25 min late'); assert.equal(AV.lateWords(70), '1 h 10 min late'); assert.equal(AV.lateWords(0), '');
@@ -592,10 +602,10 @@ try {
     const base = { from: '2026-10-19', to: '2026-10-19', dates: ['2026-10-19'], payVisible: false, team: { hours: 8 },
       people: [{ name: 'A', attendance_no: 1, branch_name: 'W', totals: { hours: 8, daysWorked: 1, avgHours: 8, missedOuts: 0, corrections: 0, lateDays: 1, lateMinutes: 25 }, daily: { '2026-10-19': 8 },
         days: [{ date: '2026-10-19', firstIn: at('2026-10-19T13:25:00+03:00'), lastOut: at('2026-10-19T21:25:00+03:00'), hours: 8, missingOut: false, long: false, corrections: [], shift: { name: 'Afternoon', start_min: 780 }, lateMin: 25 }] }] };
-    assert.ok(!AV.attendanceSheets(base)[0].columns.some((c) => c.key === 'lateDays'), 'no shifts: no Late columns');
-    const withShifts = AV.attendanceSheets({ ...base, shifts: [{ id: 's', name: 'Afternoon', start_min: 780, end_min: 1260 }] }, base.people[0]);
-    assert.equal(withShifts[0].rows[0].lateMin, 25);
-    assert.deepEqual([withShifts[2].rows[0].shift, withShifts[2].rows[0].late], ['Afternoon', 25]);
+    assert.ok(!AV.attendanceSheets(base)[1].columns.some((c) => c.key === 'lateDays'), 'no shifts: no Late columns in the summary');
+    const withShifts = AV.attendanceSheets({ ...base, shifts: [{ id: 's', name: 'Afternoon', start_min: 780, end_min: 1260 }] });
+    assert.equal(withShifts[1].rows[0].lateMin, 25);           // the per-person summary carries the aggregate minutes late
+    assert.equal(withShifts[0].rows[0].late, 25);              // the daily log carries each clocked day's minutes late
     const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
     assert.match(page, /\{access\?\.edit && <ShiftsPanel /, 'the Shifts section for whoever corrects attendance');
     assert.match(page, /api\.put\(`\/api\/attendance\/people\/\$\{p\.id\}\/shift`/, 'pinning in People');
@@ -805,6 +815,19 @@ try {
     const day20 = me.days.find((d) => d.date === '2026-10-20');
     assert.deepEqual(day20.branches.map((b) => b.name), ['Westlands']);
   });
+  await ok('report?days=all attaches EVERY person\'s per-day times (the Excel export needs them); without it, only a named person gets days', async () => {
+    reset(true);
+    mem.db.attendance_people.push({ id: 'p-x', business_id: B, branch_id: BR, user_id: null, name: 'Xavier', attendance_no: 50, active: true });
+    const ev = (id, t) => ({ id, business_id: B, branch_id: BR, person_id: 'p-x', staff_id: null, source: 'device', event_type: 'punch', recorded_at: at(t), created_at: ago(1) });
+    mem.db.clock_events.push(ev('dx1', '2026-10-20T08:00:00+03:00'), ev('dx2', '2026-10-20T17:00:00+03:00'));
+    const all = await call('GET', '/api/attendance/report?from=2026-10-19&to=2026-10-25&branch_id=all&days=all', T.owner);
+    assert.equal(all.status, 200, all.text.slice(0, 200));
+    const x = all.body.people.find((p) => p.person_id === 'p-x');
+    assert.ok(Array.isArray(x.days), 'every person carries days when days=all');
+    assert.equal(x.days.find((d) => d.date === '2026-10-20').hours, 9, 'with the per-day check-in/out times');
+    const none = await call('GET', '/api/attendance/report?from=2026-10-19&to=2026-10-25&branch_id=all', T.owner);
+    assert.equal(none.body.people.find((p) => p.person_id === 'p-x').days, undefined, 'no per-day detail without the flag');
+  });
   await ok('the dashboard helpers: hasRoaming true once someone has away days; the Excel gains Branch / Days-at-another-branch columns only then', async () => {
     const base = { from: '2026-10-20', to: '2026-10-21', dates: ['2026-10-20', '2026-10-21'], payVisible: false, team: { hours: 16 },
       branches: [{ id: BR, name: 'Westlands' }, { id: BR2, name: 'CBD' }],
@@ -815,16 +838,19 @@ try {
     assert.equal(AV.hasRoaming(base), true);
     assert.equal(AV.hasRoaming({ people: [{ away: [] }] }), false);
     assert.equal(AV.attBranchName(base, BR2), 'CBD'); assert.equal(AV.attBranchName(base, null), null);
-    const sheets = AV.attendanceSheets(base, base.people[0]);
-    assert.ok(sheets[0].columns.some((c) => c.key === 'away' && c.label === 'Days at another branch'), 'Summary gains the away column');
-    assert.equal(sheets[0].rows[0].away, 1);
-    const personSheet = sheets[2];
-    assert.ok(personSheet.columns.some((c) => c.key === 'branch'), 'the person days gain a Branch column');
-    assert.deepEqual(personSheet.rows.map((r) => r.branch), ['Westlands', 'CBD']);
-    // no roaming → no extra columns
+    const sheets = AV.attendanceSheets(base);
+    assert.deepEqual(sheets.map((x) => x.name), ['Attendance Summary', 'Summary by Employee', 'Not signed in']);
+    // the daily log gains a per-day Branch column; Wanderer's two days show where they actually were
+    assert.ok(sheets[0].columns.some((c) => c.key === 'branch'), 'the daily log gains a Branch column when someone roamed');
+    assert.deepEqual(sheets[0].rows.map((r) => r.branch), ['Westlands', 'CBD']);
+    // the per-person summary gains the Days-at-another-branch column
+    assert.ok(sheets[1].columns.some((c) => c.key === 'away' && c.label === 'Days at another branch'), 'the summary gains the away column');
+    assert.equal(sheets[1].rows[0].away, 1);
+    // no roaming → neither extra column
     const noRoam = AV.attendanceSheets({ ...base, people: [{ ...base.people[0], away: [], daily_branch: { '2026-10-20': BR, '2026-10-21': BR },
-      days: base.people[0].days.map((d) => ({ ...d, branches: [{ id: BR, name: 'Westlands', punches: 2 }] })) }] }, undefined);
-    assert.ok(!noRoam[0].columns.some((c) => c.key === 'away'), 'no away column when nobody roamed');
+      days: base.people[0].days.map((d) => ({ ...d, branches: [{ id: BR, name: 'Westlands', punches: 2 }] })) }] });
+    assert.ok(!noRoam[0].columns.some((c) => c.key === 'branch'), 'no Branch column in the log when nobody roamed');
+    assert.ok(!noRoam[1].columns.some((c) => c.key === 'away'), 'no away column when nobody roamed');
   });
   await ok('the page renders the Branch column, the away dot and the enrol control', () => {
     const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
