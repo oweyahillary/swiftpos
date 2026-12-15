@@ -834,6 +834,58 @@ try {
     assert.match(page, /Also enrol at…/);
   });
 
+  console.log('\nH. bulk import (A628): bring in a device full of pre-enrolled people in one click\n');
+  await ok('bring in all: every new numeric, named, normal device user becomes an attendance-only person (name + number kept), claims its slot and takes its history; admin / nameless / non-numeric skipped; a taken number untouched', async () => {
+    reset(true);
+    const dev = mem.db.attendance_devices.find((d) => d.id === DEV);
+    dev.serial = 'K90-IMP';
+    mem.db.attendance_people.push({ id: 'p-have', business_id: B, branch_id: BR, user_id: null, name: 'Has It', attendance_no: 5, active: true });   // 5 already someone's
+    mem.db.attendance_device_users.push(
+      { business_id: B, device_id: DEV, device_user_id: '20124', name: 'Molly Akoth', privilege: 0 },
+      { business_id: B, device_id: DEV, device_user_id: '20045', name: 'Ruth Zawadi', privilege: 0 },
+      { business_id: B, device_id: DEV, device_user_id: '1', name: 'Admin', privilege: 14 },
+      { business_id: B, device_id: DEV, device_user_id: '77', name: '', privilege: 0 },
+      { business_id: B, device_id: DEV, device_user_id: 'ABC', name: 'Non Numeric', privilege: 0 },
+      { business_id: B, device_id: DEV, device_user_id: '5', name: 'Device Five', privilege: 0 });
+    mem.db.clock_events.push(
+      { id: 'imp-1', business_id: B, branch_id: BR, person_id: null, staff_id: null, attendance_no: 20124, device_user_id: '20124', device_id: DEV, device_serial: 'K90-IMP', source: 'device', event_type: 'punch', recorded_at: at('2026-10-20T08:00:00+03:00'), created_at: ago(1) },
+      { id: 'imp-2', business_id: B, branch_id: BR, person_id: null, staff_id: null, attendance_no: 20124, device_user_id: '20124', device_id: DEV, device_serial: 'K90-IMP', source: 'device', event_type: 'punch', recorded_at: at('2026-10-20T17:00:00+03:00'), created_at: ago(1) });
+    const r = await call('POST', `/api/attendance/device-users/import?branch_id=${BR}`, T.owner, {});
+    assert.equal(r.status, 200, r.text.slice(0, 200));
+    assert.equal(r.body.imported, 2, 'Molly + Ruth; admin / nameless / non-numeric / taken(5) all left out');
+    const reasons = r.body.skipped.map((s) => s.reason).sort();
+    assert.ok(reasons.includes('a device admin') && reasons.includes('no name on the device') && reasons.includes('not a numeric device user'), JSON.stringify(reasons));
+    const molly = mem.db.attendance_people.find((p) => p.attendance_no === 20124);
+    assert.ok(molly && molly.user_id === null && molly.branch_id === BR && molly.name === 'Molly Akoth' && molly.active, 'attendance-only, at the device branch, name + number kept');
+    assert.ok(mem.db.attendance_device_actions.some((a) => a.device_id === DEV && a.attendance_no === 20124 && a.action === 'write_user' && a.person_id === molly.id && a.status === 'done' && a.overwrite === true), 'the slot is claimed (a done write), so future punches match');
+    assert.ok(mem.db.clock_events.filter((e) => e.attendance_no === 20124).every((e) => e.person_id === molly.id), 'history assigned back to the first');
+    assert.equal(mem.db.attendance_people.filter((p) => p.attendance_no === 5).length, 1, 'a number already someone\'s is never a second person');
+    const du = await call('GET', '/api/attendance/device-users', T.owner);
+    assert.ok(!du.body.new_on_device.some((u) => u.device_user_id === '20124'), 'no longer new on the device');
+    const rep = await call('GET', `/api/attendance/report?from=2026-10-19&to=2026-10-25&branch_id=${BR}`, T.owner);
+    assert.equal(rep.body.people.find((p) => p.name === 'Molly Akoth')?.totals.hours, 9, 'and their hours show in the report');
+    // a future punch under 20124 now matches Molly (the slot is claimed)
+    const p = await call('POST', '/api/attendance/node/punches', T.server, { device_id: DEV, punches: [{ device_user_id: '20124', at: at('2026-10-21T08:00:00+03:00') }] });
+    assert.equal(p.body.unmatched, 0, 'a new punch matches the imported person');
+  });
+  await ok('bring in all: nothing new → imported 0; a branch-scoped manager asking for "all" only touches their own branch; the page has the button', async () => {
+    reset(true);
+    const empty = await call('POST', `/api/attendance/device-users/import?branch_id=${BR}`, T.owner, {});
+    assert.equal(empty.status, 200); assert.equal(empty.body.imported, 0);
+    // a Westlands manager (with the devices right) asking to import "all" only touches Westlands — CBD's device is not theirs
+    const mgrDev = sign({ userId: MGR, permissionKeys: [...MGR_KEYS, 'attendance.devices'] });
+    mem.db.attendance_device_users.push({ business_id: B, device_id: DEV2, device_user_id: '30001', name: 'CBD Person', privilege: 0 });
+    const m = await call('POST', '/api/attendance/device-users/import?branch_id=all', mgrDev, {});
+    assert.equal(m.status, 200, m.text.slice(0, 200)); assert.equal(m.body.imported, 0, 'the CBD device is not the manager\'s');
+    assert.ok(!mem.db.attendance_people.some((p) => p.attendance_no === 30001), 'nobody created at CBD by a Westlands manager');
+    // and the devices right is required: a view/edit-only manager is refused
+    const plain = await call('POST', `/api/attendance/device-users/import?branch_id=${BR}`, T.manager, {});
+    assert.equal(plain.status, 403, 'the devices right is required');
+    const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
+    assert.match(page, /data-testid="att-import-all"/);
+    assert.match(page, /\/api\/attendance\/device-users\/import/);
+  });
+
 } finally {
   server.close();
 }

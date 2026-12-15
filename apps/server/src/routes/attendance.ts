@@ -47,7 +47,7 @@ import {
   cleanAttendanceNo, cleanPersonName, newOnDevice, datesBetween, deviceName, workDate,
   cleanShift, type Punch, type Correction, type DeviceUser, type WorkShift,
 } from '../lib/attendanceRules';
-import { queuePersonOnDevices, queueOnDevices, branchDevices, takenNumbers, nextNumber, deviceClaims, type PersonRow } from '../lib/attendanceStore';
+import { queuePersonOnDevices, queueOnDevices, branchDevices, importDeviceUsers, takenNumbers, nextNumber, deviceClaims, type PersonRow } from '../lib/attendanceStore';
 import { ingestPunches, ingestDeviceState, applyActionResult, IngestBusy } from '../lib/attendanceIngest';   // 214: shared by /node/* and jobs/attendanceCloudPull.ts
 import { cloudFactsFor } from '../lib/cloudPlan';                 // A612
 import { featureBranches } from '../lib/branchBilling';           // A612: premium per branch
@@ -714,6 +714,29 @@ router.get('/device-users', need('attendance.devices'), async (req, res) => {
   });
 });
 router.post('/device-users/link', need('attendance.devices'), linkNumber);
+
+/** POST /device-users/import — A628: bring in EVERY new device user on the branch's device(s) as an attendance-only
+ *  person (name + number from the device), so a client with a device full of pre-enrolled staff is not linked one by one.
+ *  Admins, non-numeric ids and nameless users are skipped and reported; a number already someone's is never touched. */
+router.post('/device-users/import', need('attendance.devices'), async (req, res) => {
+  const scope = readScope(req);
+  let dq = supabase.from('attendance_devices').select('id, branch_id').eq('business_id', req.businessId).is('removed_at', null);
+  dq = byBranch(dq, scope);
+  const { data: devs, error } = await dq;
+  if (error) { res.status(503).json({ error: 'Could not be read right now.', code: 'ATTENDANCE_BUSY' }); return; }
+  const only = typeof req.body?.device_id === 'string' && UUID.test(req.body.device_id) ? req.body.device_id : null;
+  const paying = (req as { attendanceBranches?: string[] | null }).attendanceBranches;
+  const devices = ((devs ?? []) as any[]).map((d) => ({ id: d.id as string, branch_id: d.branch_id as string }))
+    .filter((d) => (!only || d.id === only) && assertBranchAccess(req, d.branch_id) && (!paying || paying.includes(d.branch_id)));
+  if (!devices.length) { res.json({ imported: 0, skipped: [] }); return; }
+  try {
+    const r = await importDeviceUsers(req.businessId!, devices, req.userId ?? null);
+    res.json({ imported: r.imported, skipped: r.skipped });
+  } catch (e) {
+    console.warn(`[attendance] import: ${(e as Error).message}`);
+    res.status(503).json({ error: 'The people could not be brought in right now - try again.', code: 'ATTENDANCE_BUSY' });
+  }
+});
 
 // ── Corrections ────────────────────────────────────────────────────────────────────────────────────────────────────
 /** The person a correction is for: { person_id } or { user_id } (a member of staff with no number yet). */

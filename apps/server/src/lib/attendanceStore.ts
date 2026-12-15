@@ -12,8 +12,9 @@
  *                       with Attendance on for their branch, their device user follows (created with the next free
  *                       number; removed when deactivated). Best effort: a failure is logged, never fails the staff change.
  */
+import { randomUUID } from 'crypto';
 import { supabase } from './supabase';
-import { nextFreeNumber, deviceName, cleanAttendanceNo, slotClaims } from './attendanceRules';
+import { nextFreeNumber, deviceName, cleanAttendanceNo, cleanPersonName, slotClaims } from './attendanceRules';
 import { featureBranches } from './branchBilling';   // A624: premium per branch
 import { cloudFactsFor } from './cloudPlan';
 
@@ -116,6 +117,59 @@ export async function queuePersonOnDevices(businessId: string, after: PersonRow,
   if (after.active && (!before || numberChanged || branchChanged || !before.active || before.name !== after.name)) {
     await queueOnDevices(businessId, after.branch_id, 'write_user', after.attendance_no, after.name, after.id, by, claim);
   }
+}
+
+/** A628: one device user brought in — or why it was skipped. */
+export interface DeviceImportResult { imported: number; skipped: Array<{ device_user_id: string; name: string | null; reason: string }>; people: PersonRow[] }
+const IMPORT_COLS = 'id, business_id, branch_id, user_id, name, attendance_no, active';
+
+/**
+ * A628: bring in EVERY new device user on the given devices as an attendance-only person (name + number kept from the
+ * device), so a client whose device came with 40–60 people pre-enrolled is not linked one by one. Each new person claims
+ * their slot (future punches match) and their existing punches are assigned to them, exactly as linking one does.
+ *   skipped (reported, not an error): a device admin, a non-numeric id, no name on the device.
+ *   never touched: a number already someone's (it is not "new on the device"); a stranger's slot is never overwritten.
+ * The claim is recorded as a DONE write_user: the device already holds this exact user (we read them from its snapshot),
+ * so the slot is theirs with no pointless device write — at 40–60 people that would be 40–60 no-op writes.
+ */
+export async function importDeviceUsers(businessId: string, devices: ReadonlyArray<{ id: string; branch_id: string }>, by: string | null): Promise<DeviceImportResult> {
+  const skipped: DeviceImportResult['skipped'] = [];
+  if (!devices.length) return { imported: 0, skipped, people: [] };
+  const ids = devices.map((d) => d.id);
+  const branchOf = new Map(devices.map((d) => [d.id, d.branch_id]));
+  const [du, ppl] = await Promise.all([
+    supabase.from('attendance_device_users').select('device_id, device_user_id, name, privilege').eq('business_id', businessId).in('device_id', [...ids]),
+    supabase.from('attendance_people').select('attendance_no').eq('business_id', businessId),
+  ]);
+  if (du.error || ppl.error) throw new Error(`import read: ${(du.error ?? ppl.error)?.message}`);
+  const taken = new Set(((ppl.data ?? []) as Array<{ attendance_no: number }>).map((p) => p.attendance_no));
+  const seen = new Set<number>();
+  const eligible: Array<{ id: string; no: number; name: string; device_id: string; branch_id: string }> = [];
+  for (const u of (du.data ?? []) as Array<{ device_id: string; device_user_id: string; name: string | null; privilege: number | null }>) {
+    const no = cleanAttendanceNo(u.device_user_id);
+    const name = cleanPersonName(u.name);
+    if (no === null) { skipped.push({ device_user_id: String(u.device_user_id ?? ''), name: u.name ?? null, reason: 'not a numeric device user' }); continue; }
+    if ((u.privilege ?? 0) !== 0) { skipped.push({ device_user_id: u.device_user_id, name: u.name ?? null, reason: 'a device admin' }); continue; }
+    if (!name) { skipped.push({ device_user_id: u.device_user_id, name: null, reason: 'no name on the device' }); continue; }
+    if (taken.has(no) || seen.has(no)) continue;   // already someone's, or the same number on two devices (one person)
+    seen.add(no);
+    eligible.push({ id: randomUUID(), no, name, device_id: u.device_id, branch_id: branchOf.get(u.device_id)! });
+  }
+  if (!eligible.length) return { imported: 0, skipped, people: [] };
+  const rows = eligible.map((e) => ({ id: e.id, business_id: businessId, branch_id: e.branch_id, user_id: null as string | null, name: e.name, attendance_no: e.no, active: true, created_by: by }));
+  const made = await supabase.from('attendance_people').insert(rows);
+  if (made.error) throw new Error(`import people: ${made.error.message}`);
+  const now = new Date().toISOString();
+  const actions = eligible.map((e) => ({ business_id: businessId, branch_id: e.branch_id, device_id: e.device_id, action: 'write_user',
+    person_id: e.id, attendance_no: e.no, name: deviceName(e.name), overwrite: true, status: 'done', done_at: now, attempts: 0, created_by: by }));
+  const act = await supabase.from('attendance_device_actions').insert(actions);
+  if (act.error) console.warn(`[attendance] import claims: ${act.error.message}`);
+  for (const e of eligible) {
+    const { error } = await supabase.from('clock_events').update({ person_id: e.id, staff_id: null })
+      .eq('business_id', businessId).eq('attendance_no', e.no).eq('source', 'device').is('person_id', null);
+    if (error) console.warn(`[attendance] import assign ${e.no}: ${error.message}`);
+  }
+  return { imported: eligible.length, skipped, people: rows.map((r) => ({ id: r.id, business_id: r.business_id, branch_id: r.branch_id, user_id: r.user_id, name: r.name, attendance_no: r.attendance_no, active: r.active })) };
 }
 
 /** Every number the business has given. */

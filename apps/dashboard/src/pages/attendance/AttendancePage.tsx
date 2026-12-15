@@ -492,8 +492,12 @@ function NewOnDevicePanel({ branchId, onChanged }: { branchId: string; onChanged
   const [fixNo, setFixNo] = useState<Record<string, string>>({});
   const [tick, setTick] = useState(0);
   const [err, setErr] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [note, setNote] = useState('');
   const people = usePeople(branchId, tick);
   const { branches } = useBranch();
+  // A628: how many we can bring in at once — new device users that are a plain numeric user (not a device admin)
+  const bulkCount = rows.filter((r) => r.linkable && !r.admin).length;
   useEffect(() => {
     api.get<{ new_on_device: DeviceUserRow[]; clashes?: ClashRow[] }>(`/api/attendance/device-users?branch_id=${branchId || 'all'}`)
       .then((r) => { setRows(r.new_on_device); setClashes(r.clashes ?? []); }).catch(() => { setRows([]); setClashes([]); });
@@ -527,8 +531,22 @@ function NewOnDevicePanel({ branchId, onChanged }: { branchId: string; onChanged
         </div>
       )}
       {rows.length > 0 && <>
-      <h3 className="text-sm font-semibold text-gray-900 dark:text-white">New on the device</h3>
-      <p className="text-xs text-gray-500 mb-2">Users set up on the device itself whom the system does not know yet. Nobody is added by themselves — link each one.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">New on the device</h3>
+        {bulkCount > 1 && (
+          <button className={btnMain} disabled={importing} data-testid="att-import-all" onClick={async () => {
+            setImporting(true); setErr(''); setNote('');
+            try {
+              const r = await api.post<{ imported: number; skipped: Array<{ reason: string }> }>(`/api/attendance/device-users/import?branch_id=${branchId || 'all'}`, {});
+              setNote(`Brought in ${r.imported} ${r.imported === 1 ? 'person' : 'people'} as attendance-only${r.skipped?.length ? ` · skipped ${r.skipped.length} (a device admin, or no name on the device)` : ''}. Each keeps their device name and number; link anyone who signs into the POS to their staff record below.`);
+              setTick((t) => t + 1); onChanged();
+            } catch (e: any) { setErr(e?.message ?? 'They could not be brought in.'); }
+            finally { setImporting(false); }
+          }}>{importing ? 'Bringing in…' : `Bring in all ${bulkCount}`}</button>
+        )}
+      </div>
+      <p className="text-xs text-gray-500 mb-2">Users set up on the device itself whom the system does not know yet. Link each to a staff member or an attendance-only person — or <b>Bring in all</b> to add every one as an attendance-only person (name and number kept), then link the few who sign into the POS.</p>
+      {note && <p className="text-xs text-gray-600 dark:text-gray-300 mb-2" data-testid="att-import-note">{note}</p>}
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={`${r.device_id}|${r.device_user_id}`} className="flex flex-wrap items-center justify-between gap-2 text-sm">

@@ -48,6 +48,22 @@ branch. A628 removes that binding and surfaces where each person actually was.
      device*. A branch with no device → `NO_DEVICE`; an inactive person → `PERSON_INACTIVE`; a branch that is not yours →
      `BRANCH_SCOPE`; a branch not paying for Attendance → `ATTENDANCE_OFF`.
 
+5. **Bring in a whole device of pre-enrolled people in one click** — `POST /api/attendance/device-users/import`
+   (`attendance.devices` right) + `importDeviceUsers` in `apps/server/src/lib/attendanceStore.ts` + a **"Bring in all N"**
+   button in *New on the device* (`AttendancePage.tsx`, `NewOnDevicePanel`).
+   - The problem it solves: a client's ZKTeco device often arrives with 40–60 staff already enrolled (number + finger). The
+     one-by-one *New on the device* link flow is a chore at that scale. **Bring in all** makes every new device user an
+     **attendance-only** person at once, keeping the device's **name and number**, at the **device's branch** (their home
+     label). The client then links only the few who sign into the POS to their staff record.
+   - Each imported person **claims their slot** so future punches match with **no device write** — recorded as a *done*
+     `write_user` (`overwrite: true`). The device already holds that exact user (we read them from its own snapshot), so
+     40–60 real writes would be pointless no-ops. Existing punches under each number are **assigned** to the new person,
+     exactly as linking one does.
+   - **Skipped and reported** (not an error): a device **admin** (privilege ≠ 0), a **non-numeric** id, a user with **no
+     name** on the device. **Never touched:** a number already someone's (it is not "new on the device"), so no one is ever
+     duplicated or overwritten. Honours per-branch billing and the caller's branch scope (a manager brings in only their own
+     branch, even on "all"); an optional `device_id` narrows it to one device.
+
 ## Tests
 
 `tests/attendance-a599.test.mjs` → section **G. roaming (A628)**: the reconcile never removes for a branch mismatch (only
@@ -55,8 +71,14 @@ on leaving); a home-branch change does not delete the old slot but a renumber/de
 onto another branch, leaves a stranger's slot alone (`SLOT_BUSY`), and refuses no-device / inactive / cross-branch; the
 report's `daily_branch`/`away`/`branches`; and the dashboard helpers + page markers.
 
+Section **H. bulk import (A628)**: *Bring in all* makes every new numeric/named/normal device user an attendance-only
+person (name + number kept), claims each slot (a *done* `write_user`, so a future punch matches), and assigns history; a
+device admin / nameless / non-numeric user is skipped and reported; a taken number is never duplicated; nothing new →
+`imported: 0`; a branch-scoped manager asking for "all" touches only their branch and needs the `attendance.devices` right.
+
 ## State
 
-Built on **dev** 2026-12-14. No migration. Device builds unaffected (desktop/Android ship on their own tags). Cloud ships
+Roaming (changes 1–4) built + committed on **dev** 2026-12-14 (`2ff741df`). The bulk-import follow-up (change 5) built
+2026-12-15, same batch, **no migration**. Device builds unaffected (desktop/Android ship on their own tags). Cloud ships
 on a dev→main merge — **held** per the owner: *"merge will happen when testing is done unless it's causing issues in
 main."* Hold the attendance 214 cloud-direct work on dev too until the owner's testing is done.
