@@ -1,19 +1,25 @@
 /**
  * serverPresenceCore.ts — Branch-server bind (migration 192): the PURE core of the branch-server presence check.
  *
- * This file imports NOTHING (no native plugins, no cloud client) so it bundles and runs in a test without a device, exactly
- * like shop/printRetry.ts. The classification (classify), the shared snapshot the banner + sell-gate read, and the
- * orchestration (runPresence) live here; shop/serverPresence.ts supplies the real IO (the LAN probe, the beacon scan, the
- * cloud report) and the monitor. See serverPresence.ts for the why.
+ * This file does no IO (no native plugins, no cloud client) so it bundles and runs in a test without a device, exactly
+ * like shop/printRetry.ts — its only import is the pure sibling decision module shop/tabletCertAdopt.ts. The classification
+ * (classify), the shared snapshot the banner + sell-gate read, and the orchestration (runPresence) live here;
+ * shop/serverPresence.ts supplies the real IO (the LAN probe, the beacon scan, the cloud report, the handover re-pin) and
+ * the monitor. See serverPresence.ts for the why.
  */
+import { chooseAdoptableServer } from './tabletCertAdopt';
 
 export type PresenceState = 'home' | 'away_no_server' | 'away_foreign';
 
 /** Just the fields the presence logic needs from a ServerLink (shop/branchServer.ts) — kept local so this file imports nothing. */
 export interface ServerLinkLike { url: string; cert: string }
 
-/** A server heard on the LAN beacon, with whether its certificate is THIS tablet's bound server. */
-export interface HeardServer { url: string; business: string | null; server: string | null; certMatches: boolean }
+/**
+ * A server heard on the LAN beacon, with whether its certificate is THIS tablet's bound server. Slice E
+ * (handover) adds the heard certificate's fingerprint (fp) plus the certificate and security code
+ * themselves, so a promoted server presenting a NEW, cloud-attested certificate can be re-pinned (adopt).
+ */
+export interface HeardServer { url: string; business: string | null; server: string | null; certMatches: boolean; fp?: string | null; cert?: string; code?: string }
 
 export interface PresenceProbe { bound: boolean; ownReachable: boolean; heard: HeardServer[] }
 export interface PresenceResult {
@@ -80,6 +86,12 @@ export interface PresenceDeps {
   scan: (link: ServerLinkLike) => Promise<HeardServer[]>;
   rebind: (url: string) => Promise<void>;
   report: (state: PresenceState, seen: PresenceResult['seen']) => Promise<void>;
+  // SCOPE-SERVER-HANDOVER Slice E (optional — absent = today's behaviour): recognise this branch's
+  // PROMOTED server by its cloud-attested certificate and re-pin to it, so server printing survives a
+  // handover instead of the tablet treating its own new-cert server as a foreign branch.
+  pinnedFp?: (link: ServerLinkLike) => Promise<string | null>;   // fingerprint of the certificate this POS pins
+  cloudFp?: () => Promise<string | null>;                        // the branch's cloud-attested server fingerprint
+  adopt?: (server: HeardServer) => Promise<void>;                // re-pin the Keystore link to this heard server
 }
 
 /** One presence check: classify, follow the server if it moved, update the snapshot, report to the cloud. Never throws. */
@@ -92,12 +104,27 @@ export async function runPresence(deps: PresenceDeps): Promise<PresenceState | n
     const r = classify({ bound: true, ownReachable, heard });
     if (r.rebindUrl) { try { await deps.rebind(r.rebindUrl); } catch { /* keep the old url */ } }
 
+    let state = r.state;
+    let seen = r.seen;
+    // Slice E (handover) — a server is heard but none matches the pinned certificate (away_foreign), which is exactly what
+    // a handover looks like: the PROMOTED machine presents a fresh certificate. Ask the cloud for the branch's attested
+    // fingerprint; if a heard server's certificate hashes to it, re-pin to that server and treat it as home. Cloud-down /
+    // no match → stay away_foreign (a technician re-joins), so a bug here never trusts a wrong certificate. Only runs on
+    // away_foreign (a server was heard) and only when the Slice E deps are wired.
+    if (state === 'away_foreign' && deps.pinnedFp && deps.cloudFp && deps.adopt) {
+      try {
+        const [pinnedFp, cloudFp] = await Promise.all([deps.pinnedFp(link), deps.cloudFp()]);
+        const pick = chooseAdoptableServer(heard, pinnedFp, cloudFp);
+        if (pick) { await deps.adopt(pick); state = 'home'; seen = null; }
+      } catch { /* adoption is best-effort — fall through to away_foreign */ }
+    }
+
     const prev = snap.state;
-    set({ state: r.state, seen: r.seen });
+    set({ state, seen });
     // Report while away (keeps away_last_at fresh and sets away_since on the server), and once when it comes home (to clear
     // away_since). A steady 'home' says nothing new, so it is not re-sent every tick.
-    if (r.state && r.state !== 'home') await deps.report(r.state, r.seen);
-    else if (r.state === 'home' && prev !== 'home') await deps.report('home', null);
-    return r.state;
+    if (state && state !== 'home') await deps.report(state, seen);
+    else if (state === 'home' && prev !== 'home') await deps.report('home', null);
+    return state;
   } catch { return snap.state; }
 }

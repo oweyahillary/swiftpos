@@ -18,9 +18,10 @@
  * tested without a device). This file is only the real IO (the LAN probe, the beacon scan, the cloud report) and the monitor.
  */
 import { BranchServer } from '../native/plugins';
-import { readServerLink, findServers, updateServerLinkUrl } from './branchServer';
-import { CloudError, cloudPost } from '../cloud/client';
-import { tillToken } from './tillSession';
+import { readServerLink, findServers, updateServerLinkUrl, repinServerCert } from './branchServer';
+import { CloudError, cloudGet, cloudPost } from '../cloud/client';
+import { tillToken, deviceId } from './tillSession';
+import { pemFingerprint } from './certFp';
 import { runPresence, markDisabled, type PresenceDeps, type PresenceState, type PresenceResult, type ServerLinkLike, type HeardServer } from './serverPresenceCore';
 
 // Re-export the pieces the Shop POS, the banner and the sell-gate read, so they import from one place.
@@ -40,12 +41,30 @@ async function scanReal(link: ServerLinkLike): Promise<HeardServer[]> {
   const found = await findServers(4000).catch(() => []);
   const heard: HeardServer[] = [];
   for (const s of found) {
-    let certMatches = false;
-    try { const c = await BranchServer.readCert({ url: s.url }); certMatches = !!c?.cert && c.cert === link.cert; }
-    catch { certMatches = false; }
-    heard.push({ url: s.url, business: s.business, server: s.server, certMatches });
+    let certMatches = false; let cert: string | undefined; let code: string | undefined; let fp: string | null = null;
+    try {
+      const c = await BranchServer.readCert({ url: s.url });
+      if (c?.cert) { cert = c.cert; code = c.code; certMatches = c.cert === link.cert; fp = await pemFingerprint(c.cert); }
+    } catch { /* unreadable — not our server, and no fingerprint to adopt */ }
+    heard.push({ url: s.url, business: s.business, server: s.server, certMatches, fp, cert, code });
   }
   return heard;
+}
+
+// Slice E (handover): the fingerprint of the certificate this POS pins, and the branch's cloud-attested fingerprint.
+async function pinnedFpReal(link: ServerLinkLike): Promise<string | null> { return pemFingerprint(link.cert); }
+
+async function cloudFpReal(): Promise<string | null> {
+  try {
+    const { token } = await tillToken();
+    const r = await cloudGet<{ fingerprint: string | null; generation: number }>(
+      '/devices/branch-server-fingerprint', token, { 'x-device-id': await deviceId() });
+    return typeof r?.fingerprint === 'string' && /^[0-9a-f]{64}$/.test(r.fingerprint) ? r.fingerprint : null;
+  } catch { return null; }   // offline / unauthorised / nothing attested → no re-pin, today's behaviour
+}
+
+async function adoptReal(server: HeardServer): Promise<void> {
+  if (server.cert) await repinServerCert(server.url, server.cert, server.code ?? '');
 }
 
 async function reportReal(state: PresenceState, seen: PresenceResult['seen']): Promise<void> {
@@ -66,6 +85,9 @@ export async function checkPresence(deps: Partial<PresenceDeps> = {}): Promise<P
     scan: deps.scan ?? scanReal,
     rebind: deps.rebind ?? updateServerLinkUrl,
     report: deps.report ?? reportReal,
+    pinnedFp: deps.pinnedFp ?? pinnedFpReal,
+    cloudFp: deps.cloudFp ?? cloudFpReal,
+    adopt: deps.adopt ?? adoptReal,
   });
 }
 

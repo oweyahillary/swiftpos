@@ -45,6 +45,23 @@ export async function updateServerLinkUrl(url: string): Promise<void> {
   await saveSecret('branch.server', JSON.stringify({ ...link, url } satisfies ServerLink));
 }
 
+/**
+ * Re-pin the joined server to a NEW certificate after a branch-server handover (SCOPE-SERVER-HANDOVER
+ * Slice E). Unlike updateServerLinkUrl (a DHCP address move with the SAME certificate), this changes the
+ * identity this POS trusts — so it is done ONLY after serverPresence has checked the new certificate
+ * against the branch's cloud-attested fingerprint (shop/tabletCertAdopt.ts). The branch access code and
+ * this POS's device key are branch-level and carry over (the promoted server adopts the branch code —
+ * Slice C — and re-enrols the device key on first use), so only the certificate, its address and its
+ * security code change. A no-op if nothing is joined or the certificate is unchanged.
+ */
+export async function repinServerCert(url: string, cert: string, securityCode: string): Promise<void> {
+  const link = await readServerLink();
+  if (!link || !cert || cert === link.cert) return;
+  await saveSecret('branch.server', JSON.stringify({
+    ...link, url: url || link.url, cert, securityCode: securityCode || link.securityCode,
+  } satisfies ServerLink));
+}
+
 /** Raw answer from a joined branch server over its pinned TLS: status, body text, and response headers (Till stage 3). */
 export interface NodeResponse { status: number; body: string; headers: Record<string, string> }
 

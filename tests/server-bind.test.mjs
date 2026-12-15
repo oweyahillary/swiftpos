@@ -147,7 +147,15 @@ const run = async () => {
     const mig = read('migrations/192_user_devices_server_bind.sql');
     ok('migration 192 adds disabled_at + away_state', /ADD COLUMN IF NOT EXISTS disabled_at/.test(mig) && /ADD COLUMN IF NOT EXISTS away_state/.test(mig));
     ok('schema index carries the new columns', /"disabled_at"/.test(read('scripts/schema-index.json')) && /"away_state"/.test(read('scripts/schema-index.json')));
-    ok('the presence core is import-free (so CI bundles it without Capacitor installed)', !/^import /m.test(read('apps/android/src/shop/serverPresenceCore.ts')));
+    // The core may import only PURE sibling modules (Slice E added shop/tabletCertAdopt.ts, itself import-free); it must
+    // still pull in nothing from Capacitor, the native plugins or the cloud client, so CI bundles it without Capacitor.
+    {
+      const coreSrc = read('apps/android/src/shop/serverPresenceCore.ts');
+      ok('the presence core pulls in no native/cloud deps (so CI bundles it without Capacitor installed)',
+        !/^import[^\n]*(@capacitor|\.\.\/native|\.\.\/cloud)/m.test(coreSrc));
+      ok('its only sibling import is the pure cert-adoption decision (itself import-free)',
+        !/^import /m.test(read('apps/android/src/shop/tabletCertAdopt.ts')));
+    }
 
     const mw = read('apps/server/src/middleware/auth.ts');
     ok('middleware 403s a disabled till as DEVICE_DISABLED', /tillBlock === 'disabled'[\s\S]*?DEVICE_DISABLED/.test(mw));
