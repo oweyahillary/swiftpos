@@ -69,6 +69,7 @@ if (!fs.existsSync(path.join(DIST, 'routes/products.js'))) { console.log('\nBuil
 const BC = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/barcode.ts')).href);
 const LB = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/labels.ts')).href);
 const PG = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/paginate.ts')).href);
+const BT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/businessTerms.ts')).href);   // A571/A577: label printing is a shop's
 
 // ── independent references (published tables, not the module's own) ──
 const L_CODES = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
@@ -510,6 +511,45 @@ try {
     assert.ok(page.includes("api.put<BarcodeNumbering>('/api/products/barcodes/settings', numbering)") && page.includes('numberingPreview(numbering, allCodes)'),
       'the Barcode numbering section saves and previews');
     assert.ok(!/prints without bars/.test(page), 'the old "the label prints without bars" note is gone');
+  });
+
+  // ── A571/A577: label printing is a shop's, hidden from food-service (owner, 2026-12-16: "hide it automatically by type")
+  console.log('\nV. hidden from restaurants and cafés (by business type)\n');
+  await ok('NON_FOOD_SERVICE_TYPES is every type but restaurant and café (the shops that scan and weigh goods)', () => {
+    assert.deepEqual([...BT.NON_FOOD_SERVICE_TYPES].sort(), ['minimart', 'other', 'parking', 'petrol_station', 'retail'].sort());
+    assert.ok(!BT.NON_FOOD_SERVICE_TYPES.includes('restaurant') && !BT.NON_FOOD_SERVICE_TYPES.includes('cafe'));
+    // the two lists partition the catalogue of types — none missed, none in both
+    assert.equal(BT.FOOD_SERVICE_TYPES.length + BT.NON_FOOD_SERVICE_TYPES.length, BT.BUSINESS_TYPE_KEYS.length);
+    for (const t of BT.NON_FOOD_SERVICE_TYPES) assert.equal(BT.isFoodService(t), false);
+  });
+  await ok('the web sidebar and the Cmd-K search tag the label routes shop-only', () => {
+    const layout = read('apps/dashboard/src/components/DashboardLayout.tsx');
+    assert.match(layout, /const SHOP_VERTICALS: string\[\] = \[\.\.\.NON_FOOD_SERVICE_TYPES\]/);
+    assert.match(layout, /to: '\/dashboard\/products\/labels'[^}]*verticals: SHOP_VERTICALS/);
+    const dest = read('apps/dashboard/src/lib/commandDestinations.ts');
+    assert.match(dest, /const SHOP: string\[\] = \[\.\.\.NON_FOOD_SERVICE_TYPES\]/);
+    assert.match(dest, /to: '\/dashboard\/products\/labels'[\s\S]*?verticals: SHOP }/);
+    assert.match(dest, /to: '\/dashboard\/settings\/business\/scale-labels'[\s\S]*?verticals: SHOP }/);
+  });
+  await ok('the Products buttons (Generate barcodes, Print labels) are hidden for food-service', () => {
+    const prod = read('apps/dashboard/src/pages/products/ProductsPage.tsx');
+    const m = prod.match(/\{!isFood && \(\s*<>([\s\S]*?)<\/>\s*\)\}/);
+    assert.ok(m, 'a {!isFood && (<> … </>)} block wraps the label buttons');
+    assert.ok(/Generate barcodes/.test(m[1]) && /Print labels/.test(m[1]), 'both buttons are inside it');
+  });
+  await ok('the Settings › Scale labels tab is hidden for food-service', () => {
+    const biz = read('apps/dashboard/src/pages/settings/BusinessPage.tsx');
+    assert.match(biz, /!isFoodService\(business\?\.type\)[\s\S]*?scale-labels/);
+  });
+  await ok('the label pages bounce a food-service business that reaches them by URL', () => {
+    for (const f of ['apps/dashboard/src/pages/products/LabelsPage.tsx', 'apps/dashboard/src/pages/settings/ScaleLabelsTab.tsx']) {
+      const src = read(f);
+      assert.match(src, /FOOD_SERVICE_TYPES\.includes\(bizType\)[\s\S]*?<Navigate to=/);
+    }
+  });
+  await ok('the desktop POS manager hides the Labels tab for a restaurant or café', () => {
+    const nav = read('apps/desktop/src/renderer/lib/managerNav.ts');
+    assert.match(nav, /a\.canLabels && !a\.isRestaurant \? \[\{ key: 'labels'/);
   });
 
   console.log('\nS. scanning\n');

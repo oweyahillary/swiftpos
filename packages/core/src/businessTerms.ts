@@ -28,6 +28,16 @@ export type BusinessTypeKey = (typeof BUSINESS_TYPE_KEYS)[number];
 export const FOOD_SERVICE_TYPES: readonly BusinessTypeKey[] = ['restaurant', 'cafe'];
 
 /**
+ * Every type that is NOT food-service — the shop/retail kinds (retail, minimart, petrol station's shop, parking, other).
+ * These are the businesses that scan and weigh goods, so they are the ones that print barcode and price labels (A571)
+ * and weighing-scale labels (A577); a restaurant or café never sees those surfaces. Derived from the two lists above so
+ * a new type can only ever be food or non-food, never missed. A type not known yet is food-service by isFoodService, so
+ * a label surface gated on these stays shown while the type is still loading (it is hidden once the type resolves).
+ */
+export const NON_FOOD_SERVICE_TYPES: readonly BusinessTypeKey[] =
+  BUSINESS_TYPE_KEYS.filter((t) => !FOOD_SERVICE_TYPES.includes(t));
+
+/**
  * The business's type as one of BUSINESS_TYPE_KEYS: lower case, spaces as underscores ("Petrol Station" →
  * petrol_station). Blank (not known yet) → null; anything else unknown → 'other' (as the till's and the web POS's
  * deriveMode).

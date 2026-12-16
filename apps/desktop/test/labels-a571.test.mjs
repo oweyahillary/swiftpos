@@ -32,10 +32,13 @@
 //   - printLabels without the labelBarcodeProblem skip          → "never bar-less" fails
 //   - the generated codes not written into this till's products → "the new codes are this till's" fails
 //   - labelProducts listing pump fuel                           → "petrol_station: … fuel is not listed" fails
-//   - managerNav showing Labels only to shops                   → "every business type: Stock › Labels" fails
+//   - managerNav showing Labels to a restaurant/café (not shops only)  → "restaurant/café: Labels is hidden" fails
 // A574, every business type (owner, 2026-10-23: "let us not forget other business in the tills all this changes should
-// also be taking shape on them based on how they operate"): the tab shows, sets up and prints with bars at a restaurant,
-// a cafe, a shop, a minimart, a car park, a petrol station (its shop items; pump fuel gets no label) and "other".
+// also be taking shape on them based on how they operate"); and A571 (owner, 2026-12-16: "hide it automatically by
+// type"): barcode labels are a SHOP's feature. The Labels tab shows, sets up and prints with bars at a shop, a minimart,
+// a car park, a petrol station (its shop items; pump fuel gets no label) and "other" — but a restaurant or café never
+// sees the tab (it does not label goods). The print IPC itself is not type-gated (the backend still sets up and prints
+// if asked); the hiding is a UI decision, so the per-type setup/print assertions below hold for every type.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -276,7 +279,9 @@ for (const mode of T.BUSINESS_TYPE_KEYS) {
   sent.length = 0;
   const item = mode === 'petrol_station' ? 'p-oil' : words.food ? 'p-soda' : 'p-milk';
   const pr = await call('labels:print', { items: [{ product_id: item, copies: 2 }] });
-  ok(`${mode}: every business type: Stock › Labels shows (the catalogue called "${words.catalogue}")`, shown && nav.some((g) => g.key === 'menu' && g.label === words.catalogue));
+  // A571 (owner, 2026-12-16): Labels is a shop's — shown for a shop, hidden for a restaurant/café; the catalogue is always relabelled for the type.
+  ok(`${mode}: Stock › Labels ${words.food ? 'is hidden (a restaurant/café does not label goods)' : `shows (the catalogue called "${words.catalogue}")`}`,
+    shown === !words.food && nav.some((g) => g.key === 'menu' && g.label === words.catalogue));
   ok(`${mode}: setup knows the type, prints ${item} with its bars (ZPL ^B…)`, s.business.type === mode && pr.ok && pr.labels === 2
     && /\^B(E|U)N/.test(sent[0]?.text ?? ''), JSON.stringify(pr));
   ok(`${mode}: the tab says what labels are for here`, typeof W.labelsIntro(mode) === 'string' && W.labelsIntro(mode).length > 20);

@@ -122,8 +122,9 @@ export function buildManagerNav(a: NavAccess): NavGroup[] {
       // A564: another branch's stock, and requests from other branches (online licence) — the count waiting on the tab.
       ...(a.online && a.canBranchStock ? [{ key: 'branchstock' as TabKey,
         label: a.branchRequests && a.branchRequests > 0 ? `Other branches (${a.branchRequests})` : 'Other branches' }] : []),
-      // A571: barcode labels — any label printer (driver, TSPL, ZPL) or the receipt printer (online licence).
-      ...(a.online && a.canLabels ? [{ key: 'labels' as TabKey, label: 'Labels' }] : []),
+      // A571: barcode labels — any label printer (driver, TSPL, ZPL) or the receipt printer (online licence). A shop's
+      // feature only: a restaurant or café doesn't label goods, so it is hidden there (isRestaurant covers cafés too).
+      ...(a.online && a.canLabels && !a.isRestaurant ? [{ key: 'labels' as TabKey, label: 'Labels' }] : []),
     ] },
   ];
   return groups.filter((g) => g.tabs.length > 0);
