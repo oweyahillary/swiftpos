@@ -24,6 +24,7 @@ import BranchStockTab from '../components/BranchStockTab';   // A564
 import LabelsTab from '../components/LabelsTab';   // A571
 import MonthlyPackTab from '../components/MonthlyPackTab';   // A466
 import CreditSalesTab from '../components/CreditSalesTab';   // A545
+import AttendanceReportPage from './AttendanceReportPage';   // owner 2026-12-16: the branch attendance report on the desktop
 import { overviewRange, dayWord, stepDay, todayYmd } from '../lib/overviewDate';   // A441
 import { MenuTab, StaffTab, CombosTab, ImportTab } from './ManageTabs';
 import SettingsPanel from '../components/SettingsPanel';
@@ -2035,6 +2036,10 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
     })();
     return () => { live = false; };
   }, []);
+  // Desktop (owner, 2026-12-16): the branch attendance report shows with the online licence + the business's attendance
+  // flag + attendance.view. The flag is what this POS heard on the last catalogue pull (deviceConfig getAttendanceFlag).
+  const [attendanceEnabled, setAttendanceEnabled] = useState(false);
+  useEffect(() => { posApi.attendance.enabled().then((r) => setAttendanceEnabled(r?.enabled === true)).catch(() => {}); }, []);
 
   // A351 (2026-09-28): the sidebar in groups — Sales, Close and Settings open as one page with tabs across the top.
   // The rules live in lib/managerNav.ts. A490: each page by its own fine key — a person with no key for a page does not
@@ -2071,10 +2076,12 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
     canBranchStock: has('inventory.view'),   // A564: another branch's stock (asking for it: inventory.transfer)
     branchRequests,   // A564
     canLabels: hasAny('menu.edit', 'inventory.view'),   // A571: barcode labels
+    canAttendance: has('attendance.view'),   // owner 2026-12-16: the branch attendance report (owner/partners always hold it)
+    attendanceEnabled,   // the business's attendance flag this POS heard
   }), words.catalogue);   // A573: "Menu" / "Products"
   const GROUP_ICON: Record<GroupKey, string> = {
     overview: I.overview, sales: I.orders, expenses: I.expenses, close: I.shift,
-    menu: I.menu, settings: I.receipt, stock: I.stock,
+    menu: I.menu, settings: I.receipt, stock: I.stock, attendance: I.shift,   // clock — attendance
   };
 
   // A490: the page asked for when the person has it, else the first page they have (not always the Overview).
@@ -2147,6 +2154,9 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
       case 'monthly': return <MonthlyPackTab currency={currency} canRecord={has('expenses.manage')} />;
       // A545: every sale on account, confirmed or disputed by a manager (as themselves; offline kept and sent later).
       case 'credit': return <CreditSalesTab currency={currency} />;
+      // Desktop (owner, 2026-12-16): the branch attendance report — the online licence gates it (as Offers etc.); the nav
+      // already requires the attendance flag + attendance.view.
+      case 'attendance': return online ? <AttendanceReportPage currency={currency} /> : <RetailOverview currency={currency} />;
       default:        return nav.length ? <RetailOverview currency={currency} /> : (
         <p className="text-sm text-gray-300" data-testid="manager-nothing">Nothing here is open to your role. Use Open POS, or ask the owner (Settings › Roles and permissions).</p>
       );

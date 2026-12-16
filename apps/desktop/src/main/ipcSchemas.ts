@@ -122,6 +122,10 @@ export const IPC_SCHEMAS: Record<string, ChannelSpec> = {
   'attendance:test':        { device_id: { t: 'string', min: 1 } },                              // A599
   'attendance:setTime':     { device_id: { t: 'string', min: 1 } },                              // A599
   'attendance:pullNow':     NO_PAYLOAD,                                                          // A599
+  'attendance:addDevice':   { name: { t: 'string', min: 1 }, ip: { t: 'string', min: 1 }, port: { t: 'number', optional: true }, comm_key: { t: 'number', optional: true } },   // desktop: a tech adds the branch device
+  'attendance:removeDevice': { device_id: { t: 'string', min: 1 } },                             // desktop: a tech removes it
+  'attendance:enabled':     NO_PAYLOAD,                                                          // desktop: is the attendance feature on (manager nav)
+  'attendanceReport:get':   { from: { t: 'string', min: 10 }, to: { t: 'string', min: 10 } },    // desktop: the branch attendance report
   'branding:get':           NO_PAYLOAD,
   // A301: structure only — the value rules (hex, PNG/JPEG, 250 KB, SVG-reject) live in
   // brandingGuard.ts and are enforced in setBranding. accentHex/logoPng are optional so

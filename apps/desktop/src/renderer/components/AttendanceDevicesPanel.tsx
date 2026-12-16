@@ -3,9 +3,14 @@
  * from. Shown ONLY when this PC is the branch server and the business's 'attendance' flag is on — main answers
  * { visible: false } otherwise and nothing at all is drawn (not greyed out).
  *
- * Per device (the list the cloud keeps — devices are added on the web portal, Attendance → Devices): the last contact,
- * the serial, the last error, the clock against this PC's (a warning past 60 s, with "Set device time"), "Test connection".
- * "Pull now" runs the job at once (main/attendanceSync.ts). The comm key never reaches this screen.
+ * Per device (the list the cloud keeps): the last contact, the serial, the last error, the clock against this PC's (a
+ * warning past 60 s, with "Set device time"), "Test connection", and "Remove". "Pull now" runs the job at once
+ * (main/attendanceSync.ts). The comm key never reaches this screen.
+ *
+ * Desktop (owner, 2026-12-16): the technician also ADDS the branch's device here (name + LAN address + port + comm key) so
+ * a client need never open the web portal — the cloud (POST /node/devices) forces poll_mode 'branch_server', read over the
+ * shop LAN with no public address. A branch has one device (A614); the add form shows only when there is none. The web
+ * portal (Attendance → Devices) still manages devices too.
  */
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
@@ -17,6 +22,8 @@ export default function AttendanceDevicesPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, AttendanceDeviceCheck>>({});
   const [note, setNote] = useState<string | null>(null);
+  // Desktop (owner, 2026-12-16): the technician adds the branch's LAN device here — no web portal, no public address.
+  const [form, setForm] = useState({ name: '', ip: '', port: '4370', comm_key: '' });
 
   const load = () => posApi.attendance.status().then(setS).catch(() => setS(null));
   useEffect(() => {
@@ -36,6 +43,22 @@ export default function AttendanceDevicesPanel() {
   };
   const test = (id: string) => run(`test:${id}`, async () => { const r = await posApi.attendance.test(id); setChecks((c) => ({ ...c, [id]: r })); });
   const setTime = (id: string) => run(`time:${id}`, async () => { const r = await posApi.attendance.setTime(id); setChecks((c) => ({ ...c, [id]: r })); });
+  const add = () => run('add', async () => {
+    const name = form.name.trim(), ip = form.ip.trim();
+    if (!name || !ip) { setNote('Give the device a name and its address on the shop network (for example 192.168.1.201).'); return; }
+    const port = form.port.trim() ? Number(form.port) : undefined;
+    const comm_key = form.comm_key.trim() ? Number(form.comm_key) : undefined;
+    const r = await posApi.attendance.addDevice({ name, ip, port, comm_key });
+    if (!r.ok) { setNote(r.error ?? 'The device could not be added.'); return; }
+    setForm({ name: '', ip: '', port: '4370', comm_key: '' });
+    setNote('Device added — reading it now. Use “Test connection” to check the shop network can reach it.');
+  });
+  const removeDevice = (id: string, name: string) => run(`remove:${id}`, async () => {
+    if (!window.confirm(`Remove ${name}? Punches already sent to the cloud are kept. A branch has one attendance device, so removing it lets you add another in its place.`)) return;
+    const r = await posApi.attendance.removeDevice(id);
+    if (!r.ok) { setNote(r.error ?? 'The device could not be removed.'); return; }
+    setChecks({}); setNote('Device removed.');
+  });
   const pull = () => run('pull', async () => {
     const r = await posApi.attendance.pullNow();
     if (!r.ran) setNote(r.error ?? (r.skipped === 'offline' ? 'The cloud cannot be reached right now.' : r.skipped === 'cloud_off' ? 'The cloud says attendance is off for this business.' : 'Nothing was pulled.'));
@@ -60,9 +83,24 @@ export default function AttendanceDevicesPanel() {
       </p>
       {note && <p className="text-amber-300 mt-0.5" data-testid="attendance-note">{note}</p>}
       {st.devices.length === 0 && (
-        <p className="text-gray-500 mt-1" data-testid="attendance-none">
-          No devices for this branch yet. Add devices on the web portal, Attendance → Devices.
-        </p>
+        <div className="mt-2 border border-[#1e293b] rounded p-2" data-testid="attendance-add">
+          <p className="text-gray-400 mb-1">No attendance device for this branch yet. Add it here — it is read over the shop network, so you never open a public address on the router.</p>
+          <div className="grid grid-cols-2 gap-1">
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name (Front door)"
+              className="px-2 py-1 rounded bg-[#0b1220] border border-[#1e293b] text-gray-100" data-testid="attendance-add-name" />
+            <input value={form.ip} onChange={(e) => setForm({ ...form, ip: e.target.value })} placeholder="Address on the shop network (192.168.1.201)"
+              className="px-2 py-1 rounded bg-[#0b1220] border border-[#1e293b] text-gray-100" data-testid="attendance-add-ip" />
+            <input value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} placeholder="Port (4370)" inputMode="numeric"
+              className="px-2 py-1 rounded bg-[#0b1220] border border-[#1e293b] text-gray-100" data-testid="attendance-add-port" />
+            <input value={form.comm_key} onChange={(e) => setForm({ ...form, comm_key: e.target.value })} placeholder="Comm key (0 if none)" inputMode="numeric"
+              className="px-2 py-1 rounded bg-[#0b1220] border border-[#1e293b] text-gray-100" data-testid="attendance-add-key" />
+          </div>
+          <div className="mt-1 flex items-center justify-between">
+            <span className="text-gray-500">The device must be on the same network as this branch server.</span>
+            <button onClick={add} disabled={!!busy} data-testid="attendance-add-save"
+              className="px-2 py-1 rounded bg-action-600 text-white disabled:opacity-50">{busy === 'add' ? 'Adding…' : 'Add device'}</button>
+          </div>
+        </div>
       )}
       {st.devices.map((d) => {
         const c = checks[d.id];
@@ -76,6 +114,8 @@ export default function AttendanceDevicesPanel() {
                 <button onClick={() => test(d.id)} disabled={!!busy} className="px-2 py-0.5 rounded bg-[#1e293b] text-gray-200 disabled:opacity-50">
                   {busy === `test:${d.id}` ? 'Testing…' : 'Test connection'}
                 </button>
+                <button onClick={() => removeDevice(d.id, d.name)} disabled={!!busy} data-testid={`attendance-remove-${d.id}`}
+                  className="px-2 py-0.5 rounded bg-[#1e293b] text-amber-300 disabled:opacity-50">{busy === `remove:${d.id}` ? 'Removing…' : 'Remove'}</button>
               </div>
             </div>
             <p className="text-gray-400 mt-0.5">
@@ -105,7 +145,7 @@ export default function AttendanceDevicesPanel() {
           </div>
         );
       })}
-      <p className="text-gray-500 mt-2">A branch has one attendance device. It is added and removed on the web portal, Attendance → Devices.</p>
+      <p className="text-gray-500 mt-2">A branch has one attendance device. Add or remove it here, or on the web portal (Attendance → Devices) — either way it is read over the shop network, with no public address.</p>
     </div>
   );
 }

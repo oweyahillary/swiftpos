@@ -24,9 +24,9 @@
 export type TabKey =
   | 'overview' | 'orders' | 'items' | 'shift' | 'zreport' | 'expenses' | 'dayclose' | 'branchclose'
   | 'menu' | 'offers' | 'prices' | 'combos' | 'import' | 'settings' | 'printers' | 'staff' | 'stock' | 'wastage' | 'transfers' | 'monthly'
-  | 'credit' | 'branchstock' | 'labels';
+  | 'credit' | 'branchstock' | 'labels' | 'attendance';
 
-export type GroupKey = 'overview' | 'sales' | 'expenses' | 'close' | 'menu' | 'settings' | 'stock';
+export type GroupKey = 'overview' | 'sales' | 'expenses' | 'close' | 'menu' | 'settings' | 'stock' | 'attendance';
 
 export interface NavTab { key: TabKey; label: string }
 export interface NavGroup { key: GroupKey; label: string; tabs: NavTab[] }
@@ -83,6 +83,10 @@ export interface NavAccess {
   branchRequests?: number;
   /** A571: menu.edit or inventory.view — Labels: barcode labels on any printer (online licence, as the other Stock pages). */
   canLabels?: boolean;
+  /** Desktop (owner, 2026-12-16): attendance.view — the branch attendance report. Owner/partners hold it; anyone else by the key. */
+  canAttendance?: boolean;
+  /** The business's 'attendance' premium flag (what this POS heard on the last pull). With the online licence it shows the report. */
+  attendanceEnabled?: boolean;
 }
 
 /** Pages opened from inside a group's page, not tabs of their own. */
@@ -126,6 +130,10 @@ export function buildManagerNav(a: NavAccess): NavGroup[] {
       // feature only: a restaurant or café doesn't label goods, so it is hidden there (isRestaurant covers cafés too).
       ...(a.online && a.canLabels && !a.isRestaurant ? [{ key: 'labels' as TabKey, label: 'Labels' }] : []),
     ] },
+    // Desktop (owner, 2026-12-16): the branch attendance report — the online licence AND the business's attendance flag AND
+    // attendance.view (the owner and partners always hold it). "Not all stores": the report is this POS's branch only.
+    { key: 'attendance', label: 'Attendance', tabs:
+      a.online && a.attendanceEnabled && a.canAttendance ? [{ key: 'attendance' as TabKey, label: 'Attendance' }] : [] },
   ];
   return groups.filter((g) => g.tabs.length > 0);
 }

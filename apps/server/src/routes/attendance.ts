@@ -32,10 +32,19 @@
  *                                     → { ok, queued } — the device's identity, health and user list; what is missing on
  *                                       the device (or should go) is queued as actions.
  *   POST /node/actions/:id/ack        { ok: boolean, error? } → { ok, status } — done, or failed after 5 tries.
+ *   POST /node/devices                { name, ip, port?, comm_key? } → the created device. The TECHNICIAN adds the branch's
+ *                                     attendance device from the desktop Tech page, so a client need never open the web
+ *                                     portal; ALWAYS poll_mode 'branch_server' (LAN, no public address). One device a branch
+ *                                     (A614). POST /node/devices/:id/remove retires it (to replace a wrong one).
+ *
+ * THE DESKTOP POS branch report: a manager's PIN sign-in on a desktop POS may GET /report and /access (lib/attendanceSurface.ts),
+ * the same rule as the monthly pack — their attendance.view is still checked, their own branch; nothing else on the web
+ * router is theirs. The desktop screen is licence-gated there too (the online licence).
  */
 import type { Request, Response, NextFunction } from 'express';
 import { safeRouter } from '../middleware/asyncHandler';
 import { requireAuth, requireWebSurface } from '../middleware/auth';
+import { desktopMayReadAttendance } from '../lib/attendanceSurface';   // desktop: a manager's PIN reads the branch report
 import { can, branchFilter, byBranch, assertBranchAccess, rowInBranches, NO_BRANCH, type BranchFilter } from '../middleware/rbac';
 import { supabase } from '../lib/supabase';
 import { getDayCutoff } from '../lib/dayCutoff';
@@ -173,10 +182,59 @@ nodeRouter.post('/actions/:id/ack', async (req: NodeReq, res) => {
   res.json({ ok: true, status: r.status });
 });
 
+// Desktop (owner, 2026-12-16): a TECHNICIAN sets up the branch's attendance device from the desktop Tech page, so a client
+// need never open the web portal — and never a public address. A device added here is ALWAYS poll_mode 'branch_server' (the
+// branch server on the shop LAN reads it; the cloud never reaches it). The cloud stays the one device list, and the web
+// portal still adds / edits / removes too. Same one-device-per-branch rule as the web (A614); the Tech page is the gate for
+// "a tech alone" — this route is the branch server's own session (nodeGate), its own branch only.
+nodeRouter.post('/devices', async (req: NodeReq, res) => {
+  const b = req.body ?? {};
+  const name = cleanPersonName(b.name), ip = cleanIp(b.ip);
+  const port = b.port === undefined || b.port === null || b.port === '' ? 4370 : Number(b.port);
+  const key = b.comm_key === undefined || b.comm_key === null || b.comm_key === '' ? 0 : Number(b.comm_key);
+  if (!name) { res.status(400).json({ error: 'Give the device a name.', code: 'BAD_NAME' }); return; }
+  if (!ip) { res.status(400).json({ error: 'The device\'s address (for example 192.168.1.201) is needed.', code: 'BAD_IP' }); return; }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) { res.status(400).json({ error: 'The port is a number from 1 to 65535 (usually 4370).', code: 'BAD_PORT' }); return; }
+  if (!Number.isInteger(key) || key < 0 || key > 999999) { res.status(400).json({ error: 'The communication key is a number from 0 to 999999.', code: 'BAD_KEY' }); return; }
+  const branchId = req.attBranch!;
+  // A614: a branch has one attendance device (migration 183's unique index holds it in the database too).
+  const { data: has, error: hasErr } = await supabase.from('attendance_devices').select('id, name')
+    .eq('business_id', req.businessId).eq('branch_id', branchId).is('removed_at', null).limit(1);
+  if (hasErr) { res.status(503).json({ error: 'The device could not be saved right now.', code: 'ATTENDANCE_BUSY' }); return; }
+  if ((has ?? []).length) { res.status(409).json(oneDeviceRefusal((has as Array<{ name: string }>)[0].name)); return; }
+  const { data, error } = await supabase.from('attendance_devices').insert({
+    business_id: req.businessId, branch_id: branchId, name, ip, port, comm_key: key, poll_mode: 'branch_server', created_by: null,
+  }).select('id, name, ip, port, serial, poll_mode').single();
+  if (error && (error as { code?: string }).code === '23505') { res.status(409).json(oneDeviceRefusal(null)); return; }
+  if (error) { res.status(503).json({ error: 'The device could not be saved right now.', code: 'ATTENDANCE_BUSY' }); return; }
+  // everyone already at the branch goes onto the new device (same as the web)
+  const { data: ppl } = await supabase.from('attendance_people').select(PERSON_COLS).eq('business_id', req.businessId).eq('branch_id', branchId).eq('active', true);
+  const rows = ((ppl ?? []) as PersonRow[]).map((p) => ({ business_id: req.businessId, branch_id: branchId, device_id: (data as any).id, action: 'write_user',
+    person_id: p.id, attendance_no: p.attendance_no, name: p.name, status: 'pending', created_by: null }));
+  if (rows.length) await supabase.from('attendance_device_actions').insert(rows);
+  res.status(201).json({ ...(data as any), queued: rows.length });
+});
+
+// Desktop: the technician removes the branch_server device they added (to replace a wrong one — a branch has one device).
+// The device is retired (its punches stay); what was waiting for it is cancelled. Own branch only (ownDevice).
+nodeRouter.post('/devices/:id/remove', async (req: NodeReq, res) => {
+  const dev = await ownDevice(req, req.params.id);
+  if (!dev) { res.status(404).json({ error: 'That device is not one of this branch\'s attendance devices.', code: 'DEVICE_NOT_FOUND' }); return; }
+  await supabase.from('attendance_devices').update({ removed_at: nowIso(), updated_at: nowIso() }).eq('id', dev.id).eq('business_id', req.businessId);
+  await supabase.from('attendance_device_actions').update({ status: 'cancelled', done_at: nowIso() }).eq('device_id', dev.id).eq('business_id', req.businessId).eq('status', 'pending');
+  res.json({ ok: true });
+});
+
 router.use('/node', nodeRouter);
 
-// ── The web ────────────────────────────────────────────────────────────────────────────────────────────────────────
-router.use(requireWebSurface);
+// ── The web (and the desktop POS's branch report) ────────────────────────────────────────────────────────────────────
+// Normally a web-portal surface. Desktop (owner, 2026-12-16): a manager's PIN sign-in on a desktop POS may GET the branch
+// report (/report, /access) — like the monthly pack (reports-monthly.ts) — their attendance.view still checked below, their
+// own branch. Every other attendance route stays web-portal-only; a till's own device token is never a person.
+router.use((req, res, next) => {
+  if (desktopMayReadAttendance({ surface: req.surface, pinSignIn: req.pinSignIn, isTill: req.isTill, method: req.method, path: req.path })) { next(); return; }
+  requireWebSurface(req, res, next);
+});
 router.use(async (req, res, next) => {
   // A624: premium per branch is the sole gate — only the branches that pay for Attendance (none: off).
   const paying = await attendanceBranches(req.businessId);

@@ -35,6 +35,7 @@ import { registerBranchStockHandlers } from './ipc/branchStock';   // A564
 import { registerLabelHandlers } from './ipc/labels';   // A571
 import { registerStaffHandlers, registerStaffUpdateHandlers } from './ipc/staff';
 import { registerMonthlyHandlers } from './ipc/monthly';
+import { registerAttendanceReportHandlers } from './ipc/attendanceReport';
 import { registerBranchSettingsHandlers } from './ipc/branchSettings';
 import { registerReportHandlers, registerBranchReportHandlers } from './ipc/reports';
 import { registerExpenseHandlers } from './ipc/expenses';
@@ -83,6 +84,7 @@ export function registerIpcHandlers() {
   registerBranchStockHandlers(ctx);   // A564: other branches' stock, and asking them for it
   registerLabelHandlers(ctx);   // A571: barcode labels on any printer and any label size
   registerMonthlyHandlers(ctx);
+  registerAttendanceReportHandlers(ctx);
   registerStaffUpdateHandlers(ctx);   // staff.ts
   registerBranchSettingsHandlers(ctx);
   registerReportHandlers(ctx);

@@ -8,9 +8,9 @@ import { getLocalDb } from '../localDb';
 import { logLine, authLog } from '../logFile';
 import { readSessionTokens, writeSessionTokens, writeDeviceSecret } from '../tokenStore';
 import { cloudFetch, nodeRefusal } from '../cloudGateway';   // A410: a till on a branch reaches the cloud only through its branch server
-import { resetRenewalGate, configureSyncEngine, syncAll, replicateToNode } from '../syncEngine';
+import { resetRenewalGate, configureSyncEngine, syncAll, replicateToNode, liveCloudPost } from '../syncEngine';
 import { signedInCan } from '../tillAccess';
-import { getCloudUrl, getDeviceConfig, saveDeviceConfig, isConfigured } from '../deviceConfig';
+import { getCloudUrl, getDeviceConfig, saveDeviceConfig, isConfigured, getAttendanceFlag } from '../deviceConfig';
 import { rearmNodeOutbox, rearmFailedNodeRows, rearmPeerQuarantine, retryPeerQuarantine, peerQuarantineSummary, nodeQueueDepth } from '../nodeIngest';
 import { channelHealth, serverInfo, protocolVerdict, NODE_PROTOCOL } from '../nodeHealth';   // A501
 import { distributionLag } from '../distributionLag';   // A534 (A23)
@@ -342,6 +342,37 @@ export function registerJoinHandlers(ctx: IpcShared) {
     if (tech) logTechAction('attendance.pullNow', { ran: r.ran, devices: r.devices.length });
     return r;
   });
+  // Desktop (owner, 2026-12-16): a TECHNICIAN sets up the branch's attendance device here — name + LAN address + port +
+  // comm key — so a client need never open the web portal and never a public address. The cloud (POST /node/devices) forces
+  // poll_mode 'branch_server': the branch server on the shop LAN reads it. Same tech gate as a pull; the cloud is the one
+  // device list, so a fresh config pull shows it at once. A branch has one device (A614) — the cloud refuses a second.
+  handle('attendance:addDevice', async (_event, payload) => {
+    const p = assertPayload<{ name: string; ip: string; port?: number; comm_key?: number }>(
+      { name: { t: 'string', min: 1 }, ip: { t: 'string', min: 1 }, port: { t: 'number', optional: true }, comm_key: { t: 'number', optional: true } }, payload);
+    const tech = attendanceGate('add an attendance device');
+    const res = await liveCloudPost('/api/attendance/node/devices', { name: p.name, ip: p.ip, port: p.port, comm_key: p.comm_key });
+    const body = await res.json().catch(() => null);
+    if (tech) logTechAction('attendance.addDevice', { ok: res.ok, code: body?.code ?? null });
+    if (!res.ok) return { ok: false as const, error: body?.error ?? `The device could not be added (HTTP ${res.status}).`, code: body?.code ?? null };
+    await attendanceJob.runOnce('a device was added').catch(() => undefined);   // show it on the Tech page at once
+    return { ok: true as const, device: body };
+  });
+  // Remove the branch_server device the technician added (to put the right one in its place — a branch has one). The device
+  // is retired on the cloud (its punches stay); own branch only (the cloud checks).
+  handle('attendance:removeDevice', async (_event, payload) => {
+    const { device_id } = assertPayload<{ device_id: string }>({ device_id: { t: 'string', min: 1 } }, payload);
+    const tech = attendanceGate('remove an attendance device');
+    const res = await liveCloudPost(`/api/attendance/node/devices/${encodeURIComponent(device_id)}/remove`, {});
+    const body = await res.json().catch(() => null);
+    if (tech) logTechAction('attendance.removeDevice', { device_id, ok: res.ok });
+    if (!res.ok) return { ok: false as const, error: body?.error ?? `The device could not be removed (HTTP ${res.status}).`, code: body?.code ?? null };
+    await attendanceJob.runOnce('a device was removed').catch(() => undefined);
+    return { ok: true as const };
+  });
+  // The business's 'attendance' flag (premium) as this POS heard it on the last catalogue pull — the manager nav shows the
+  // Attendance report only when it is on (and the online licence is held). Any signed-in person may read it; it reveals only
+  // whether the business has the feature.
+  handle('attendance:enabled', async () => ({ enabled: getAttendanceFlag() }));
   // A501: "Retry failed records" — the rows the server refused (after five tries) go to it again, and the rows held back
   // from other tills are tried again now. Same gate as the row above.
   handle('node:retryFailed', async () => {

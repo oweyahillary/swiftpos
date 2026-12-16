@@ -85,6 +85,20 @@ ok('A571 (owner 2026-12-16 "hide it automatically by type"): Labels is a shop\'s
   assert.ok(!keys({ ...FULL, isRestaurant: false, canLabels: true, online: false }).includes('labels'), 'no licence → no Labels');
 });
 
+ok('owner 2026-12-16: Attendance is its own group — the online licence AND the attendance flag AND attendance.view (not all stores: the report is this branch)', () => {
+  const att = (a) => N.groupOf(N.buildManagerNav(a), 'attendance');
+  // all three present: the Attendance group with its one tab
+  assert.deepEqual(att({ ...FULL, canAttendance: true, attendanceEnabled: true })?.tabs.map((t) => t.key), ['attendance']);
+  // the licence is required (owner: "gated with the licence")
+  assert.equal(att({ ...FULL, online: false, canAttendance: true, attendanceEnabled: true }), null, 'no licence → no Attendance');
+  // the business must have the attendance feature on
+  assert.equal(att({ ...FULL, canAttendance: true, attendanceEnabled: false }), null, 'flag off → no Attendance');
+  // and the right (owner/partners hold it; anyone else by the key)
+  assert.equal(att({ ...FULL, canAttendance: false, attendanceEnabled: true }), null, 'no attendance.view → no Attendance');
+  // it never appears for a business without it, so FULL (none of the three set) shows no Attendance group
+  assert.equal(N.buildManagerNav(FULL).find((g) => g.key === 'attendance'), undefined);
+});
+
 ok('every tab keeps its own permission: Settings shows only what the role may open', () => {
   const printOnly = N.buildManagerNav({ ...FULL, canSettings: false, ...NO_MENU, canStaff: false });
   assert.deepEqual(N.groupOf(printOnly, 'printers').tabs.map((t) => t.key), ['printers'], 'one tab → no tab bar');
@@ -151,7 +165,7 @@ ok('every page ManagerPage can show belongs to exactly one group', () => {
 const mp = fs.readFileSync(path.join(DESKTOP, 'src/renderer/pages/ManagerPage.tsx'), 'utf8');
 ok('ManagerPage renders the sidebar from buildManagerNav with each page\'s own gate', () => {
   // A490: each page by its own fine key — never a role's name. A545: Credit sales is customers.credit.
-  assert.match(mp, /const nav = relabelCatalogue\(buildManagerNav\(\{\n\s+isRestaurant: flags\.isRestaurant,\n\s+canOverview: has\('reports\.overview'\),\n\s+canOrders: has\('orders\.view_all'\),\n\s+canItems: has\('reports\.items'\),\n\s+canShifts: hasAny\('reports\.shifts', 'shifts\.confirm'\),\n\s+canMonthly: has\('reports\.monthly_pack'\) \|\| has\('expenses\.manage'\),\n\s+canCredit: has\('customers\.credit'\),   \/\/ A545\n\s+canExpenses: hasAny\('expenses\.view', 'expenses\.manage'\),\n\s+canCloseDay: has\('shifts\.close_day'\),\n\s+canCloseBranch: has\('shifts\.close_branch'\),[^\n]*\n\s+isBranchServer,[^\n]*\n\s+canMenu: hasAny\('menu\.edit', 'menu\.prices'\),\n\s+canOffers: has\('menu\.offers'\),\n\s+canSettings: hasAny\('settings\.business', 'settings\.payments', 'settings\.pos_layout', 'settings\.branches'\) \|\| mayMpesa\(staff\),[^\n]*\n\s+canPrinting: has\('stations\.manage'\) \|\| canManageReceipt,\n\s+canStaff: hasAny\('staff\.view', 'staff\.edit'\),\n\s+showStock,\n\s+canWaste: has\('inventory\.waste'\),   \/\/ A414\n\s+online,   \/\/ A460\n\s+canTransfer: has\('inventory\.transfer'\),[^\n]*\n\s+canBranchStock: has\('inventory\.view'\),[^\n]*\n\s+branchRequests,[^\n]*\n\s+canLabels: hasAny\('menu\.edit', 'inventory\.view'\),[^\n]*\n\s+\}\), words\.catalogue\);/);   // A564: Other branches; A571: Labels; 8n: settings.pos_layout or settings.branches opens Settings (the POS layout)
+  assert.match(mp, /const nav = relabelCatalogue\(buildManagerNav\(\{\n\s+isRestaurant: flags\.isRestaurant,\n\s+canOverview: has\('reports\.overview'\),\n\s+canOrders: has\('orders\.view_all'\),\n\s+canItems: has\('reports\.items'\),\n\s+canShifts: hasAny\('reports\.shifts', 'shifts\.confirm'\),\n\s+canMonthly: has\('reports\.monthly_pack'\) \|\| has\('expenses\.manage'\),\n\s+canCredit: has\('customers\.credit'\),   \/\/ A545\n\s+canExpenses: hasAny\('expenses\.view', 'expenses\.manage'\),\n\s+canCloseDay: has\('shifts\.close_day'\),\n\s+canCloseBranch: has\('shifts\.close_branch'\),[^\n]*\n\s+isBranchServer,[^\n]*\n\s+canMenu: hasAny\('menu\.edit', 'menu\.prices'\),\n\s+canOffers: has\('menu\.offers'\),\n\s+canSettings: hasAny\('settings\.business', 'settings\.payments', 'settings\.pos_layout', 'settings\.branches'\) \|\| mayMpesa\(staff\),[^\n]*\n\s+canPrinting: has\('stations\.manage'\) \|\| canManageReceipt,\n\s+canStaff: hasAny\('staff\.view', 'staff\.edit'\),\n\s+showStock,\n\s+canWaste: has\('inventory\.waste'\),   \/\/ A414\n\s+online,   \/\/ A460\n\s+canTransfer: has\('inventory\.transfer'\),[^\n]*\n\s+canBranchStock: has\('inventory\.view'\),[^\n]*\n\s+branchRequests,[^\n]*\n\s+canLabels: hasAny\('menu\.edit', 'inventory\.view'\),[^\n]*\n\s+canAttendance: has\('attendance\.view'\),[^\n]*\n\s+attendanceEnabled,[^\n]*\n\s+\}\), words\.catalogue\);/);   // A564: Other branches; A571: Labels; 8n: settings.pos_layout or settings.branches opens Settings (the POS layout); owner 2026-12-16: Attendance
   assert.ok(!/\['owner', 'admin'\]|MANAGER_ROLES|isManagerRole/.test(mp), 'no role-name gate left');
   assert.match(mp, /\{nav\.map\(group => \(\n\s+<button key=\{group\.key\} onClick=\{\(\) => openTab\(openGroup\(group, lastTab\)\)\}/);
   assert.ok(!/navItems/.test(mp), 'the old flat list is gone');

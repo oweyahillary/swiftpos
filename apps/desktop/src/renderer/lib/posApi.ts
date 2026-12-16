@@ -147,6 +147,29 @@ export type AttendanceDevicesStatus =
 export interface AttendanceDeviceCheck {
   ok: boolean; error?: string; serial?: string; model?: string; firmware?: string; deviceTime?: string; pcTime?: string; driftS?: number;
 }
+// desktop (owner, 2026-12-16): a technician adds the branch's attendance device from the Tech page.
+export interface AttendanceDeviceInput { name: string; ip: string; port?: number; comm_key?: number }
+export interface AttendanceAddResult {
+  ok: boolean; error?: string; code?: string | null;
+  device?: { id: string; name: string; ip: string; port: number; serial: string | null; poll_mode: string; queued?: number };
+}
+// desktop: the branch attendance report (built on the cloud; routes/attendance.ts /report).
+export interface AttendanceReportTotals { hours: number; daysWorked: number; missedOuts: number; corrections: number; lateDays: number; lateMinutes: number }
+export interface AttendanceReportPerson {
+  key: string; person_id: string | null; user_id: string | null; name: string; attendance_no: number | null;
+  active: boolean; branch_id: string | null; branch_name: string | null;
+  totals: AttendanceReportTotals; daily: Record<string, number>; missing: string[]; late: string[];
+  hourly_rate?: number | null; pay?: number;
+}
+export interface AttendanceReport {
+  from: string; to: string; cutoff: number; dates: string[]; today: string; branch_id: string | null; payVisible: boolean;
+  people: AttendanceReportPerson[];
+  team: { hours: number; people: number; missedOuts: number; corrections: number; lateDays: number; lateMinutes: number; pay?: number };
+  branches: Array<{ id: string; name: string }>; shifts: unknown[];
+}
+export type AttendanceReportAnswer =
+  | { ok: true; data: AttendanceReport; branch_id?: string }
+  | { ok: false; error: string; code?: string | null; status?: number | null };
 
 export interface TechStatus {
   device: {
@@ -606,6 +629,13 @@ declare global {
         test: (device_id: string) => Promise<AttendanceDeviceCheck>;
         setTime: (device_id: string) => Promise<AttendanceDeviceCheck>;
         pullNow: () => Promise<{ ran: boolean; skipped?: string; error?: string; devices: Array<{ id: string; ok: boolean; error?: string; sent: number; actionsDone: number; actionsFailed: number }> }>;
+        /** desktop (owner, 2026-12-16): a technician adds the branch's LAN device from the Tech page (poll_mode branch_server, no public IP). */
+        addDevice: (input: AttendanceDeviceInput) => Promise<AttendanceAddResult>;
+        removeDevice: (device_id: string) => Promise<{ ok: boolean; error?: string; code?: string | null }>;
+        /** Is the business's attendance feature on (what this POS heard on the last pull) — gates the manager nav. */
+        enabled: () => Promise<{ enabled: boolean }>;
+        /** The branch attendance report (this POS's branch), built on the cloud — a manager's own sign-in (attendance.view). */
+        report: (from: string, to: string) => Promise<AttendanceReportAnswer>;
       };
       // A52 — the idle lock. See main/idleMonitor.ts for why the decision lives
       // in the main process (OS idle cannot fire mid-sale; renderer activity
