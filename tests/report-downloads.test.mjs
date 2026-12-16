@@ -183,7 +183,8 @@ const body = (name) => {
 const DATA_TABS = ['MasterTab', 'HourlyTab', 'ItemMixTab', 'MatrixTab', 'FoodCostTab', 'VoidsTab', 'RefundsTab', 'InventoryTab',
   'TaxTab', 'StaffTab', 'SplhTab', 'FuelSalesTab', 'WetStockTab'];
 await ok('owner Reports: every data tab renders Download Excel with its own sheets', () => {
-  const missing = DATA_TABS.filter((t) => !/<ExcelButton report="[^"]+" range=\{range\} meta=\{meta\} sheets=\{sheets\} \/>/.test(body(t))
+  // A573: the matrix tab names its report per business type (report={aw.matrix}), so allow a dynamic report name too.
+  const missing = DATA_TABS.filter((t) => !/<ExcelButton report=(?:"[^"]+"|\{[^}]+\}) range=\{range\} meta=\{meta\} sheets=\{sheets\} \/>/.test(body(t))
     || !/const sheets: ReportSheet\[\] =/.test(body(t)));
   assert(missing.length === 0, `no Download Excel on: ${missing.join(', ')}`);
 });
@@ -195,7 +196,7 @@ await ok('each tab is wired: the About sheet gets the business and the picked br
   assert(/function ExcelButton\([\s\S]*?<DownloadExcelButton input=\{\{ report, from: range\.from, to: range\.to, businessName: meta\.businessName, branchName: meta\.branchName, sheets \}\} \/>/.test(page), 'ExcelButton');
   // A582: blank = All branches — or, for a partner's "All my branches", those words
   assert(/branchName: branchId \? \(\(branches \?\? \[\]\)\.find\(b => b\.id === branchId\)\?\.name \?\? ''\) : \(allMine \? allLabel : ''\)/.test(page), 'meta.branchName');
-  assert(/const tabProps: TabProps = \{ range, branchId, currency, meta(?:, staffId)? \}/.test(page), 'tabProps carry meta');   // A576: and the person a watch-list link names
+  assert(/const tabProps: TabProps = \{ range, branchId, currency, meta(?:, staffId)?(?:, type: business\?\.type)? \}/.test(page), 'tabProps carry meta');   // A576: and the person a watch-list link names; A573: + type
 });
 await ok('sheets come from the data, never the page (no DOM scraping)', () => {
   const src = page + read('src/lib/reportDownload.ts') + read('src/components/DownloadExcelButton.tsx');

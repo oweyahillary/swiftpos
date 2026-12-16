@@ -277,6 +277,8 @@ function shopPermissionWords(t: BusinessTerms): Record<string, { label?: string;
       description: 'Approve with their PIN taking an item off an order after it was sent to a print station' },
     'menu.costs': { description: 'Cost prices and margins wherever they appear (products, deliveries, stock) - changing them is its own right' },
     'settings.pos': { description: 'How the points of sale work: delivery fee and rider, pay later, sign-in codes and loyalty' },
+    // A573: a shop has no tables — QR ordering is at the counter only (the frozen catalogue says "table or counter").
+    'settings.integrations': { description: 'QR ordering: customers order from their phone at the counter' },
     'stations.manage': { description: 'Printers, print stations and what prints where' },
     'changes.approve': { label: 'Approve product changes made on a POS', description: 'Approve or refuse product changes made on a POS' },
   };

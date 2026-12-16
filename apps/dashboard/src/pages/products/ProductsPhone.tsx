@@ -130,7 +130,7 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
             <div className="pt-2.5 pb-1"><div className="mx-auto w-9 h-1 rounded-full bg-gray-700" /></div>
             <div className="px-5 pt-1 pb-2">
               <p className="text-white font-bold text-[17px] truncate">{sheet.name}</p>
-              <p className="text-gray-500 text-[13px]">{sheet.categories?.name ?? 'Uncategorised'} · {sheet.status === 'active' ? 'on the menu' : 'off the menu'} · {money(sheet.base_price, currency)}</p>
+              <p className="text-gray-500 text-[13px]">{sheet.categories?.name ?? 'Uncategorised'} · {sheet.status === 'active' ? (isFood ? 'on the menu' : 'on sale') : (isFood ? 'off the menu' : 'off sale')} · {money(sheet.base_price, currency)}</p>
             </div>
             <div className="px-2 pb-1">
               <SheetItem onClick={() => act(onEdit)} label="Edit product"
@@ -143,7 +143,7 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
                 <SheetItem onClick={() => act(onRecipe)} label={productRecipes.has(sheet.id) ? 'Recipe & cost' : 'Add recipe & cost'}
                   icon={<path d="M6 3h12v18l-6-4-6 4z" />} />
               )}
-              <SheetItem onClick={() => act(onToggleStatus)} label={sheet.status === 'active' ? 'Take off the menu' : 'Put on the menu'}
+              <SheetItem onClick={() => act(onToggleStatus)} label={sheet.status === 'active' ? (isFood ? 'Take off the menu' : 'Take off sale') : (isFood ? 'Put on the menu' : 'Put on sale')}
                 icon={<><circle cx="12" cy="12" r="8" /><path d={sheet.status === 'active' ? 'M8 12h8' : 'M12 8v8M8 12h8'} /></>} />
               <SheetItem onClick={() => act(p => onDelete(p.id))} label="Delete" danger
                 icon={<path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13" />} />

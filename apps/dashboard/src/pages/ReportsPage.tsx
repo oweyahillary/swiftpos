@@ -25,6 +25,8 @@ import { reportPresets, activePreset } from '../lib/reportPeriods';   // A467; a
 import * as fmt from '../lib/format';   // A471: one money/number/date format ('money' here is the Excel column shorthand)
 import Pager, { usePageSize } from '../components/Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
+import { analyticsWords } from '@zaptill/core/analyticsTerms';   // A575: the matrix report's name per type
+import { businessTerms, isFoodService } from '@zaptill/core/businessTerms';   // A573: "Catalogue price" at a shop; Food Cost is food-only
 import { usePermissions } from '../context/PermissionsContext';   // A620: who may set the report e-mails
 import ReportSchedulerTab from './settings/ReportSchedulerTab';   // A620: moved here from Settings › Integrations
 
@@ -33,7 +35,7 @@ import ReportSchedulerTab from './settings/ReportSchedulerTab';   // A620: moved
 interface DateRange { from: string; to: string }
 /** A467: what the About sheet of a tab's Excel names. */
 interface ReportMeta { businessName: string; branchName: string }
-interface TabProps { range: DateRange; branchId: string; currency: string; meta: ReportMeta; /** A576: one staff member (the watch list's link). */ staffId?: string }
+interface TabProps { range: DateRange; branchId: string; currency: string; meta: ReportMeta; /** A576: one staff member (the watch list's link). */ staffId?: string; /** A573: the business type — a tab's words (the matrix name, "Catalogue price"). */ type?: string | null }
 
 interface MasterReport {
   period: { from: string; to: string };
@@ -727,7 +729,8 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
 
 // ── Tab: Voids & Exceptions ───────────────────────────────────────────────────
 
-function VoidsTab({ range, branchId, currency, meta, staffId }: TabProps) {
+function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) {
+  const terms = businessTerms(type);   // A573: "Catalogue price" at a shop, "Menu price" at a restaurant
   const [data, setData]       = useState<VoidsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -870,7 +873,7 @@ function VoidsTab({ range, branchId, currency, meta, staffId }: TabProps) {
             </p>
           </div>
           <p className="px-4 pt-3 text-xs text-gray-500 dark:text-gray-400">
-            Sold on a POS while offline, at the POS's price; the menu price was different when the sale reached the cloud.
+            Sold on a POS while offline, at the POS's price; the {terms.catalogueGroup.toLowerCase()} price was different when the sale reached the cloud.
             The sale is kept as the customer paid it — the difference is counted as a loss.
           </p>
           <div className="overflow-x-auto">
@@ -878,7 +881,7 @@ function VoidsTab({ range, branchId, currency, meta, staffId }: TabProps) {
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
                   <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Order</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Menu price</th>
+                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{terms.catalogueGroup} price</th>
                   <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>POS charged</th>
                   <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">Loss</th>
                   <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Why</th>
@@ -900,7 +903,7 @@ function VoidsTab({ range, branchId, currency, meta, staffId }: TabProps) {
                     <td className={`px-4 py-2 text-right text-xs text-gray-400 ${DESK}`}>{fmt.dateTime(d.sold_at ?? d.created_at)}</td>
                   </tr>
                   <MoreRow open={more.isOpen(`pd-${d.id}`)} colSpan={2} items={[
-                    ['Menu price', fmt.money(Number(d.catalogue_total), currency, { blank: '—' })],
+                    [`${terms.catalogueGroup} price`, fmt.money(Number(d.catalogue_total), currency, { blank: '—' })],
                     ['POS charged', fmt.money(Number(d.till_total), currency, { blank: '—' })],
                     ['Why', d.reason],
                     ['Sold', fmt.dateTime(d.sold_at ?? d.created_at)],
@@ -2039,7 +2042,8 @@ function MatrixQuad({ title, tag, items, tone, action, currency, resetKey }: {
   );
 }
 
-function MatrixTab({ range, branchId, currency, meta }: TabProps) {
+function MatrixTab({ range, branchId, currency, meta, type }: TabProps) {
+  const aw = analyticsWords(type);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop)
   const [data, setData]       = useState<ProductV2Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -2087,7 +2091,7 @@ function MatrixTab({ range, branchId, currency, meta }: TabProps) {
     .flatMap(([cls, items]) => items.map(p => ({ cls, name: p.name, qty: p.qty, unitCM: p.unitCM })));
   const sheets: ReportSheet[] = data.products.length === 0 ? [] : [
     kpiSheet('Thresholds', [['Popular at or above (units)', popThreshold], ['Profitable at or above (margin per unit)', avgUnitCM], ['Items classified', N], ['Not classified (no cost price)', needsCost.length]]),
-    { name: 'Menu Matrix', columns: [col('cls', 'Class'), col('name', 'Item'), num('qty', 'Units sold', 3), money('unitCM', 'Margin per unit')], rows: quadRows },
+    { name: aw.matrix, columns: [col('cls', 'Class'), col('name', 'Item'), num('qty', 'Units sold', 3), money('unitCM', 'Margin per unit')], rows: quadRows },
     { name: 'Not classified', columns: [col('name', 'Item')], rows: needsCost.map(p => ({ name: p.name })) },
   ];
 
@@ -2095,14 +2099,14 @@ function MatrixTab({ range, branchId, currency, meta }: TabProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">Menu Matrix</h2>
+          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{aw.matrix}</h2>
           <p className="text-xs text-gray-400 mt-0.5">{range.from} — {range.to}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[11px] text-gray-400">
             Popular ≥ {popThreshold.toFixed(1)} units · Profitable ≥ {fmt.money(avgUnitCM, currency, { blank: '—' })}/unit margin
           </p>
-          <ExcelButton report="Menu Matrix" range={range} meta={meta} sheets={sheets} />
+          <ExcelButton report={aw.matrix} range={range} meta={meta} sheets={sheets} />
         </div>
       </div>
 
@@ -2540,11 +2544,14 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
 export default function ReportsPage() {
   const { business } = useBusiness();
   const isPetrol = business?.type === 'petrol_station';
+  const aw = analyticsWords(business?.type);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop)
+  const foodService = isFoodService(business?.type);
   const visibleTabs = TAB_LIST.filter(t => {
     if (t.id === 'fuel_sales' || t.id === 'wet_stock') return isPetrol;
-    if (t.id === 'matrix' || t.id === 'food_cost')     return !isPetrol;
+    if (t.id === 'matrix')     return !isPetrol;
+    if (t.id === 'food_cost')  return foodService;   // A573: covers, recipes and dishes — a food-service report only
     return true;
-  });
+  }).map(t => (t.id === 'matrix' ? { ...t, label: aw.matrix } : t));
   const { branches, activeBranchId, allLabel, allowAll, allMine } = useBranch();   // A582: allLabel, allMine
   // A576: ?tab=&from=&to=&branch=&staff= — a watch-list alert opens the list behind it (that day, branch and person).
   const [params] = useSearchParams();
@@ -2562,7 +2569,7 @@ export default function ReportsPage() {
     businessName: business?.name ?? '',
     branchName: branchId ? ((branches ?? []).find(b => b.id === branchId)?.name ?? '') : (allMine ? allLabel : ''),   // A582
   };
-  const tabProps: TabProps = { range, branchId, currency, meta, staffId };
+  const tabProps: TabProps = { range, branchId, currency, meta, staffId, type: business?.type };
   // A620 (owner, 2026-11-01: "emails we can add it in reports"): who receives the scheduled report e-mails — the owner's
   // and the partners' (the cloud's mayReportEmails), opened from here instead of Settings › Integrations.
   const { isOwner, isPartner, can } = usePermissions();
@@ -2577,7 +2584,7 @@ export default function ReportsPage() {
       {tab === 'hourly' && <HourlyTab  {...tabProps} />}
       {tab === 'items'     && <ItemMixTab   {...tabProps} />}
       {tab === 'matrix'    && <MatrixTab    {...tabProps} />}
-      {tab === 'food_cost'  && <FoodCostTab    {...tabProps} />}
+      {tab === 'food_cost'  && foodService && <FoodCostTab    {...tabProps} />}
       {tab === 'voids'  && <VoidsTab   {...tabProps} />}
       {tab === 'refunds'   && <RefundsTab   {...tabProps} />}
       {tab === 'mpesa_unmatched' && <MpesaUnmatchedTab range={tabProps.range} branchId={tabProps.branchId} currency={tabProps.currency} canRelease={isOwner} />}

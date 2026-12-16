@@ -31,6 +31,7 @@ import ChoicesEditor from '../components/ChoicesEditor';
 import { useOnlineLicence } from '../lib/onlineLicence';   // A460
 import Pager, { usePageSize } from '../components/Pager';   // A472
 import { paginate } from '@zaptill/core/paginate';
+import { businessTerms } from '@zaptill/core/businessTerms';   // A573: "Set Meals" (food) / "Combos" (shop)
 
 interface Category { id: string; name: string }
 interface Product {
@@ -58,6 +59,13 @@ interface Props {
 }
 
 export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, canPrices = true, title = 'Menu' }: Props) {
+  const [businessType, setBusinessType] = useState<string | null>(null);   // A573: Set Meals vs Combos, kitchen vs order ticket
+  useEffect(() => {
+    let live = true;
+    posApi.config.get().then((c: any) => { if (live) setBusinessType(c?.business_type ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const terms = businessTerms(businessType);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [comboItems, setComboItems] = useState<Record<string, any[]>>({});
@@ -152,9 +160,9 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
   const typeCounts = useMemo(() => ([
     { key: 'all'    as TypeFilter, label: 'All',     count: scoped.length },
     { key: 'single' as TypeFilter, label: 'Items',   count: scoped.filter(p => !isCombo(p)).length },
-    { key: 'combo'  as TypeFilter, label: 'Combos',  count: scoped.filter(p => isCombo(p)).length },
+    { key: 'combo'  as TypeFilter, label: terms.combos,  count: scoped.filter(p => isCombo(p)).length },
     { key: 'review' as TypeFilter, label: 'Review',  count: scoped.filter(p => needsReview.has(p.id)).length },
-  ]), [scoped, isCombo, needsReview]);
+  ]), [scoped, isCombo, needsReview, terms.combos]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -311,7 +319,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
                   to work out which of three controls did it. */}
               {typeFilter === 'combo' && (
                 <p className="text-xs text-gray-500 mt-1">
-                  No combos yet — a combo is an item with components, added under
+                  No {terms.combos.toLowerCase()} yet — a {terms.combo.toLowerCase()} is an item with components, added under
                   "Comes with".
                 </p>
               )}
@@ -343,7 +351,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
                         <span className="text-white">{p.name}</span>
                         {isCombo(p) && (
                           <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300">
-                            combo
+                            {terms.combo.toLowerCase()}
                           </span>
                         )}
                         {needsReview.has(p.id) && (
@@ -402,6 +410,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
               components={comboItems[sel.id] ?? []}
               currency={currency}
               catName={catName}
+              food={terms.food}
               onSaved={load}
             />
           )}
@@ -471,13 +480,15 @@ function SavedItemDetail({
  * data cleanup the owner's answers implied.
  */
 function ItemDetail({
-  product, categories, components, currency, catName, onSaved,
+  product, categories, components, currency, catName, food, onSaved,
 }: {
   product: Product;
   categories: Category[];
   components: any[];
   currency: string;
   catName: (id: string | null) => string;
+  /** A573: a shop has no kitchen — the description help says "the packing ticket", not "kitchen". */
+  food: boolean;
   onSaved: () => void;
 }) {
   const [name, setName] = useState(product.name);
@@ -538,7 +549,7 @@ function ItemDetail({
         <label className={label}>Description</label>
         <textarea rows={2} value={description} onChange={e => setDescription(e.target.value)} className={input} />
         <p className="text-[11px] text-gray-500 mt-1">
-          Shown on kitchen and packing tickets, not on the customer receipt.
+          Shown on {food ? 'kitchen and packing tickets' : 'the packing ticket'}, not on the customer receipt.
         </p>
       </div>
 
