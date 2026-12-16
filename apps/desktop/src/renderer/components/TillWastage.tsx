@@ -7,12 +7,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import type { WasteItem, WasteRecordingView, ExpiringBatch } from '../lib/posApi';
+import { isFoodService } from '@zaptill/core/businessTerms';   // A573: "Kitchen mistake" / "Staff meal" are food-service reasons
 
 const REASONS: Array<{ key: string; label: string }> = [
   { key: 'expired', label: 'Expired' }, { key: 'spoiled', label: 'Spoiled / gone off' }, { key: 'damaged', label: 'Damaged / dropped' },
   { key: 'kitchen_mistake', label: 'Kitchen mistake' }, { key: 'returned', label: 'Returned by a customer' },
   { key: 'staff_meal', label: 'Staff meal' }, { key: 'other', label: 'Other' },
 ];
+// A573: a shop has no kitchen and no staff meals — those two reasons are offered only to food-service businesses. The
+// full list still resolves labels for any historical record (reasonLabel), so old rows keep reading correctly.
+const FOOD_ONLY_REASONS = new Set(['kitchen_mistake', 'staff_meal']);
 const reasonLabel = (k: string) => REASONS.find((r) => r.key === k)?.label ?? k;
 const when = (iso: string) => new Date(iso).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' });
 const daysText = (b: ExpiringBatch) => b.days_left === null ? 'no date' : b.days_left < 0 ? `expired ${-b.days_left}d ago` : b.days_left === 0 ? 'expires today' : `${b.days_left}d left`;
@@ -31,6 +35,13 @@ export default function TillWastage() {
   const [refused, setRefused] = useState<Array<WasteRecordingView & { refused_at: string; message: string }>>([]);
   const [expiring, setExpiring] = useState<ExpiringBatch[] | null>(null);
   const [expiryNote, setExpiryNote] = useState('');
+  const [businessType, setBusinessType] = useState<string | null>(null);   // A573
+  useEffect(() => {
+    let live = true;
+    posApi.config.get().then((c: any) => { if (live) setBusinessType(c?.business_type ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const reasons = isFoodService(businessType) ? REASONS : REASONS.filter((r) => !FOOD_ONLY_REASONS.has(r.key));
 
   const loadState = useCallback(async () => {
     try { const s = await posApi.manage.wastageState(); setPending(s.pending); setRefused(s.refused); } catch { /* shown on next save */ }
@@ -126,7 +137,7 @@ export default function TillWastage() {
         ))}
         <select value={reason} onChange={(e) => setReason(e.target.value)} className={field} data-testid="till-wastage-reason">
           <option value="">Why…</option>
-          {REASONS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+          {reasons.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
         </select>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={reason === 'other' ? 'What happened' : 'Note (optional)'} className={field} />
         {error && <p className="text-sm text-red-300">{error}</p>}

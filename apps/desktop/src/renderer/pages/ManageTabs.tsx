@@ -1369,6 +1369,7 @@ function readItemKitchen(row: CsvRow): boolean | undefined {
 
 // A573: `what` — "menu" at a restaurant or café, "products" at a shop (src/shared/businessTerms.ts importWhat).
 export function ImportTab({ currency, onDone, what = 'menu' }: { currency: string; onDone?: () => void; what?: string }) {
+  const terms = useTillTerms();   // A573: the kitchen-routing columns are food-service only
   const online = useOnlineLicence();   // A460: variants and add-ons from a file only with the online licence
   const [rows, setRows] = useState<CsvRow[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
@@ -1653,15 +1654,17 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
         <div className="mt-4 text-xs text-gray-300">
           <p className="text-gray-400 mb-1">Columns</p>
           <p><span className="text-gray-300 font-mono">name</span>, <span className="text-gray-300 font-mono">price</span> — required.
-            {' '}<span className="font-mono">category</span>, <span className="font-mono">description</span>, <span className="font-mono">kitchen</span> — optional.</p>
+            {' '}<span className="font-mono">category</span>, <span className="font-mono">description</span>{terms.food && <>, <span className="font-mono">kitchen</span></>} — optional.</p>
           <p className="mt-2">
-            Put a description in quotes if it contains commas.{' '}
-            <span className="text-gray-400">kitchen</span> marks the whole category as cooked-to-order —
-            it is set per category, not per item, so every product sharing a category is routed the same way.
-            Split anything mixed into two categories (for example Hot Sides and Cold Sides),
-            or override the odd one out with <span className="font-mono text-gray-300">item_kitchen</span>{' '}
-            (<span className="font-mono">yes</span> / <span className="font-mono">no</span>, blank = follow
-            the category). Cole slaw sitting among hot sides is the case it exists for.
+            Put a description in quotes if it contains commas.
+            {terms.food && <>{' '}
+              <span className="text-gray-400">kitchen</span> marks the whole category as cooked-to-order —
+              it is set per category, not per item, so every product sharing a category is routed the same way.
+              Split anything mixed into two categories (for example Hot Sides and Cold Sides),
+              or override the odd one out with <span className="font-mono text-gray-300">item_kitchen</span>{' '}
+              (<span className="font-mono">yes</span> / <span className="font-mono">no</span>, blank = follow
+              the category). Cole slaw sitting among hot sides is the case it exists for.
+            </>}
           </p>
 
           <p className="text-gray-300 mt-3 mb-1">Choices — pick one</p>

@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { describeNumbering, type BarcodeNumbering } from '@zaptill/core/barcode';
+import { useTerm } from '../../lib/terminology';
 
 type Preview = { count: number; already: number; sample: string[]; remaining?: number; numbering?: BarcodeNumbering; error?: string };
 
@@ -26,6 +27,7 @@ export default function GenerateBarcodes({ ids, onClose, onDone }: {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const { terms } = useTerm();   // A573: a shop "refreshes their products", never "the menu"
   const body = ids ? { product_ids: ids } : {};
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export default function GenerateBarcodes({ ids, onClose, onDone }: {
                 <p className="text-gray-500">The first: <span className="font-mono text-gray-300">{preview.sample.join(', ')}</span></p>
               )}
               <p className="text-xs text-gray-500">{preview.numbering ? `${describeNumbering(preview.numbering)}. ` : ''}Your own numbers, set under Barcode numbering on the Print labels page.
-                The points of sale scan them as soon as they next refresh the menu. Print them with Print labels.</p>
+                The points of sale scan them as soon as they next refresh their {terms.catalogue.toLowerCase()}. Print them with Print labels.</p>
               {preview.error && <p className="text-red-400" data-testid="range-full">{preview.error}</p>}
             </>
           )}

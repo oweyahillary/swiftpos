@@ -40,6 +40,7 @@
  */
 
 import { isNodeRole } from './deviceConfig';
+import { isFoodService } from '@zaptill/core/businessTerms';   // A573: Covers / APC are diner metrics — food-service only
 import type ExcelTypes from 'exceljs';   // A517: types only — exceljs loads at the first export (excel() below)
 import { dialog, BrowserWindow } from 'electron';
 import { getLocalDb } from './localDb';
@@ -363,6 +364,7 @@ export async function buildDailySalesWorkbook(
     const session = db.prepare(`SELECT business_name, currency FROM session WHERE id=1`).get() as
       { business_name: string; currency: string } | undefined;
     const cfg = getDeviceConfig();
+    const food = isFoodService(cfg?.business_type);   // A573: a shop has no diners, so no Covers / APC
 
     // A plain till has only its own rows, so 'branch' would be a lie there.
     const isNode = isNodeRole(cfg?.device_role);
@@ -482,11 +484,16 @@ export async function buildDailySalesWorkbook(
     const dineIn = dineInNet(range.from, range.to, deviceId);
     const apc = t.covers && t.covers > 0 ? money2(dineIn / t.covers) : null;
 
-    put([
-      `Total Covers (${t.covers ?? 'not recorded'}) / Total Bills (${t.bills})`,
-      apc === null ? 'Total APC (n/a)' : `Total APC (${apc.toFixed(2)})`,
-      'Total Sales', money2(t.netSales), money2(t.grossSales),
-    ], { style: 'total', fmt: MONEY });
+    put(food
+      ? [
+          `Total Covers (${t.covers ?? 'not recorded'}) / Total Bills (${t.bills})`,
+          apc === null ? 'Total APC (n/a)' : `Total APC (${apc.toFixed(2)})`,
+          'Total Sales', money2(t.netSales), money2(t.grossSales),
+        ]
+      : [
+          `Total Bills (${t.bills})`, '',
+          'Total Sales', money2(t.netSales), money2(t.grossSales),
+        ], { style: 'total', fmt: MONEY });
     blank();
 
     // ── Grand Total ──────────────────────────────────────────────────────────
@@ -495,12 +502,15 @@ export async function buildDailySalesWorkbook(
     put(['RoundOff', t.roundOff], { fmt: MONEY });
     put(['Total Gross', money2(t.grossSales)], { style: 'key', fmt: MONEY });
     put(['Total Bills', t.bills], { fmt: INT });
-    put(['Total Covers', t.covers ?? 'not recorded'], { fmt: INT });
-    // Says WHY it is unavailable rather than printing 0.00. A zero APC reads as a
-    // catastrophic trading day; "no covers recorded" reads as what it is.
-    put(['Total APC', apc ?? (t.dineInBills === 0 ? 'no dine-in sales' : 'no covers recorded')],
-        { fmt: MONEY });
-    if (apc !== null) put(['Dine-in net (APC basis)', money2(dineIn)], { fmt: MONEY });
+    if (food) {
+      // A573: Covers (diners) and APC (per-diner spend) exist only where there are diners. A shop reads neither.
+      put(['Total Covers', t.covers ?? 'not recorded'], { fmt: INT });
+      // Says WHY it is unavailable rather than printing 0.00. A zero APC reads as a
+      // catastrophic trading day; "no covers recorded" reads as what it is.
+      put(['Total APC', apc ?? (t.dineInBills === 0 ? 'no dine-in sales' : 'no covers recorded')],
+          { fmt: MONEY });
+      if (apc !== null) put(['Dine-in net (APC basis)', money2(dineIn)], { fmt: MONEY });
+    }
     blank();
 
     // ── Collection Breakup ───────────────────────────────────────────────────

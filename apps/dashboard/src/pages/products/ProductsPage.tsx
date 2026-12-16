@@ -21,6 +21,7 @@ import { money, pct } from '../../lib/format';
 import Pager, { usePageSize } from '../../components/Pager';   // A472
 import { paginate, groupDigits } from '@zaptill/core/paginate';
 import { nextInStoreCodes } from '@zaptill/core/barcode';   // A571
+import { analyticsWords } from '@zaptill/core/analyticsTerms';   // A575: the matrix report's name per type
 import GenerateBarcodes from './GenerateBarcodes';      // A571
 import PlatformPriceFields, { platformDraftOf, savePlatformPrices, usePlatformsTaken, type PlatformPriceDraft } from './PlatformPriceFields';   // A619
 import { useNavigate } from 'react-router-dom';
@@ -378,6 +379,7 @@ export default function ProductsPage() {
   const bizType = business?.type ?? '';
   const isFood = bizType === 'restaurant' || bizType === 'cafe';
   const isPetrol = bizType === 'petrol_station';
+  const aw = analyticsWords(bizType);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop)
 
   return (
     <div>
@@ -858,7 +860,7 @@ export default function ProductsPage() {
                   })}
                 </div>
                 <p className="text-xs text-gray-500 mt-1.5">
-                  {hiddenDraft.size === 0 ? 'On every branch’s menu.' : `Off ${hiddenDraft.size} branch${hiddenDraft.size > 1 ? 'es' : ''} — tap a branch to turn it on or off.`}
+                  {hiddenDraft.size === 0 ? (isFood ? 'On every branch’s menu.' : 'On sale at every branch.') : `Off ${hiddenDraft.size} branch${hiddenDraft.size > 1 ? 'es' : ''} — tap a branch to turn it on or off.`}
                 </p>
               </div>
             )}
@@ -983,7 +985,7 @@ export default function ProductsPage() {
             <div className="px-5 py-4 border-b border-gray-800">
               <h2 className="text-white font-semibold text-lg">Set cost prices</h2>
               <p className="text-gray-400 text-sm mt-0.5">
-                The unit cost drives margin, COGS and the Menu Matrix. Leave blank to clear.
+                The unit cost drives margin, COGS and the {aw.matrix}. Leave blank to clear.
               </p>
             </div>
 

@@ -24,6 +24,7 @@
  */
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
+import { useTerm } from '../../lib/terminology';   // A573: a shop has no kitchen; "categories", not "menu categories"
 
 type Kind = 'kitchen' | 'dispatch' | 'receipt';
 
@@ -38,20 +39,25 @@ interface Station {
 
 interface Category { id: string; name: string }
 
-const KIND_HELP: Record<Kind, string> = {
-  kitchen:  'Prints only what is cooked. No prices.',
-  dispatch: 'Prints everything that goes in the bag, including drinks. No prices.',
-  receipt:  'Prints the customer receipt and opens the cash drawer.',
-};
+// A573: a shop has no kitchen — the "kitchen" kind (shown only to food-service below) reads neutrally for the rare
+// shop that already has such a station.
+const kindHelp = (k: Kind, food: boolean): string =>
+  k === 'kitchen'
+    ? (food ? 'Prints only what is cooked. No prices.' : 'Prints only items that need preparing. No prices.')
+    : k === 'dispatch' ? 'Prints everything that goes in the bag, including drinks. No prices.'
+    : 'Prints the customer receipt and opens the cash drawer.';
 
 export default function StationsPage() {
+  const { isFood } = useTerm();
   const [stations, setStations]   = useState<Station[]>([]);
   const [categories, setCats]     = useState<Category[]>([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState('');
   const [newName, setNewName]     = useState('');
-  const [newKind, setNewKind]     = useState<Kind>('kitchen');
+  const [newKind, setNewKind]     = useState<Kind>(isFood ? 'kitchen' : 'dispatch');
   const [saving, setSaving]       = useState(false);
+  // A shop is never offered the kitchen kind — if the type resolves after mount, drop the default off it.
+  useEffect(() => { if (!isFood) setNewKind(k => (k === 'kitchen' ? 'dispatch' : k)); }, [isFood]);
 
   async function load() {
     setError('');
@@ -138,8 +144,8 @@ export default function StationsPage() {
       <div>
         <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Print stations</h1>
         <p className="text-sm text-gray-500 mt-1 max-w-2xl">
-          A station is a job — the grill, the bar, the packing bench. Point menu
-          categories at it here, then bind a printer to it on each POS under
+          A station is a job — {isFood ? 'the grill, the bar, the packing bench' : 'the counter, the packing bench'}. Point
+          {isFood ? ' menu categories' : ' categories'} at it here, then bind a printer to it on each POS under
           Manager → Printers. The printer is per terminal; the station is shared.
         </p>
       </div>
@@ -158,7 +164,7 @@ export default function StationsPage() {
             value={newName}
             onChange={e => setNewName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') void addStation(); }}
-            placeholder="Barista"
+            placeholder={isFood ? 'Barista' : 'Packing'}
             className="border border-gray-300 dark:border-gray-700 dark:bg-gray-900 rounded-lg px-3 py-2 text-sm"
           />
         </label>
@@ -169,7 +175,7 @@ export default function StationsPage() {
             onChange={e => setNewKind(e.target.value as Kind)}
             className="border border-gray-300 dark:border-gray-700 dark:bg-gray-900 rounded-lg px-3 py-2 text-sm"
           >
-            <option value="kitchen">Kitchen</option>
+            {isFood && <option value="kitchen">Kitchen</option>}
             <option value="dispatch">Dispatch</option>
             <option value="receipt">Receipt</option>
           </select>
@@ -181,7 +187,7 @@ export default function StationsPage() {
         >
           Add
         </button>
-        <p className="w-full text-xs text-gray-500">{KIND_HELP[newKind]}</p>
+        <p className="w-full text-xs text-gray-500">{kindHelp(newKind, isFood)}</p>
       </div>
 
       {/* List */}
@@ -209,7 +215,7 @@ export default function StationsPage() {
                   Delete
                 </button>
               </div>
-              <p className="text-xs text-gray-500">{KIND_HELP[s.kind]}</p>
+              <p className="text-xs text-gray-500">{kindHelp(s.kind, isFood)}</p>
 
               {s.kind === 'receipt' ? (
                 <p className="text-xs text-gray-500">

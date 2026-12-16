@@ -2428,6 +2428,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
       {noteFor !== null && (noteFor === 'order' || cart[noteFor]) && (
         <NoteModal
           kind={noteFor === 'order' ? 'order' : 'item'}
+          food={words.food}
           title={noteFor === 'order' ? 'The whole order' : `${cart[noteFor].product.name} ×${cart[noteFor].quantity}`}
           initial={noteFor === 'order' ? orderNote : cart[noteFor].notes}
           picks={notePicks}

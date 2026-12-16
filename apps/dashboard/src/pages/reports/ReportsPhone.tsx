@@ -51,7 +51,12 @@ export default function ReportsPhone({ visibleTabs, activeTab, setActiveTab, ini
   useBackDismiss(() => setView('list'), view === 'detail');
 
   const open = (id: string) => { setActiveTab(id); setView('detail'); };
-  const info = (id: string, label: string) => INFO[id] ?? { code: label.slice(0, 3).toUpperCase(), title: label, sub: '' };
+  const info = (id: string, label: string) => {
+    const base = INFO[id] ?? { code: label.slice(0, 3).toUpperCase(), title: label, sub: '' };
+    // A573: the Matrix report's name follows the business type (visibleTabs carries it) — a shop reads
+    // "Product performance matrix", not "Menu matrix".
+    return id === 'matrix' ? { ...base, title: label } : base;
+  };
 
   if (view === 'detail') {
     const meta = info(activeTab, visibleTabs.find(t => t.id === activeTab)?.label ?? 'Report');
