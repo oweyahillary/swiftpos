@@ -9,7 +9,7 @@ import RestaurantSettingsPage from './RestaurantSettingsPage';
 import MinimartSettingsPage from './MinimartSettingsPage';
 import ParkingSettingsPage from './ParkingSettingsPage';
 import PetrolSettingsPage from './PetrolSettingsPage';
-import { businessTerms, foodAreas } from '@zaptill/core/businessTerms';   // A573
+import { businessTerms, foodAreas, isFoodService } from '@zaptill/core/businessTerms';   // A573
 
 // Settings › Business (register A133).
 // One vertical-neutral home for company-level settings. The vertical-specific
@@ -50,7 +50,8 @@ export function useBusinessGroups(): SettingsGroup[] {
       { to: 'voids-refunds', label: 'Voids, refunds & delivery' },   // 0.6.30 (A336 stage 3): the owner's rules; 0.6.33 + free delivery
       ...(isOwner ? [{ to: 'credit-approvals', label: 'Credit approvals' }] : []),   // A585: who approves sales on account — the owner's
       ...(isOwner ? [{ to: 'loss-alerts',  label: 'Loss prevention' }] : []),   // A576: the watch list's switches — the owner's
-      ...(can('settings.business') ? [{ to: 'scale-labels', label: 'Scale labels' }] : []),   // A577: weighing-scale barcodes
+      // A577: weighing-scale barcodes — a shop's feature; a restaurant or café doesn't weigh and label goods, so it is hidden there.
+      ...(can('settings.business') && !isFoodService(business?.type) ? [{ to: 'scale-labels', label: 'Scale labels' }] : []),
     ] },
     { title: 'Setup', tabs: [{ to: 'setup', label: setupLabel }] },
     { title: 'Integrations', tabs: [

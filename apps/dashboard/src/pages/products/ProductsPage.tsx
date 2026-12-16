@@ -417,14 +417,19 @@ export default function ProductsPage() {
           <button onClick={openBulkCost} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
             Set costs
           </button>
-          {/* A571: in-store barcodes for products without one, and labels for any printer */}
-          <button onClick={() => setShowGenerate(true)} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-            Generate barcodes
-          </button>
-          <button onClick={() => navigate(`/dashboard/products/labels${selectedIds.size ? `?ids=${Array.from(selectedIds).join(',')}` : ''}`)}
-            className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-            Print labels
-          </button>
+          {/* A571: in-store barcodes for products without one, and labels for any printer. A shop's feature — a restaurant
+              or café doesn't label goods, so these are hidden for food-service (same as the sidebar's Print labels). */}
+          {!isFood && (
+            <>
+              <button onClick={() => setShowGenerate(true)} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
+                Generate barcodes
+              </button>
+              <button onClick={() => navigate(`/dashboard/products/labels${selectedIds.size ? `?ids=${Array.from(selectedIds).join(',')}` : ''}`)}
+                className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
+                Print labels
+              </button>
+            </>
+          )}
           <button onClick={openNew} className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-4 py-2 rounded-lg text-sm transition-colors">
             + New product
           </button>

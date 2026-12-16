@@ -21,9 +21,10 @@
  * digits — owner: "i should also be able to set barcode start sequence, number of digits i need etc") is set here too.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, Navigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
+import { businessTypeOf, FOOD_SERVICE_TYPES } from '@zaptill/core/businessTerms';   // A571: labels are a shop's, not food-service's
 import { usePermissions } from '../../context/PermissionsContext';
 import type { Product, Category } from '../../types';
 import {
@@ -192,6 +193,12 @@ export default function LabelsPage() {
     if (!labels.length) return;
     printHtml(labelsHtml(labels, { mode, sheet: settings.sheet, startAt, title: 'Labels' }));
   };
+
+  // A571: a restaurant or café never labels goods — the sidebar, the search and the Products buttons already hide this
+  // for food-service; if one reaches the page by an old link, send it back to the catalogue. A null/unknown type is not
+  // treated as food here, so a shop is never bounced while its type is still loading (the same rule as the sidebar).
+  const bizType = businessTypeOf(business?.type);
+  if (bizType && FOOD_SERVICE_TYPES.includes(bizType)) return <Navigate to="/dashboard/products" replace />;
 
   return (
     <div className="p-4 sm:p-6 space-y-6" data-testid="labels-page">

@@ -13,7 +13,7 @@ import { usePermissions } from '../context/PermissionsContext';   // A550
 import { relative } from '../lib/format';
 import { whenVisible } from '../lib/visiblePoll';   // A591: the badges are not asked while the tab is hidden
 import CloudTrialNotice from './CloudTrialNotice';   // A569: the owner's notice in the trial's last 7 days
-import { businessTerms, foodAreas, FOOD_SERVICE_TYPES } from '@zaptill/core/businessTerms';   // A573
+import { businessTerms, foodAreas, FOOD_SERVICE_TYPES, NON_FOOD_SERVICE_TYPES } from '@zaptill/core/businessTerms';   // A573
 import { useBrandLook } from './ThemeLayer';   // A597: the shop's logo and colours (themes on)
 import { brandBand } from '../lib/themeVars';
 import { showAttendanceNav } from '../lib/attendanceView';   // A599
@@ -54,6 +54,9 @@ interface Notification {
 // Items/groups tagged with `verticals` only show for those business types; an
 // untagged entry shows for every vertical. A573: the list is lib/businessTerms.ts's (shared with the till).
 const FOOD_VERTICALS: string[] = [...FOOD_SERVICE_TYPES];
+// A571/A577: the barcode / price-label surfaces are a shop's — a restaurant or café never prints them. Tagging an item
+// with these shows it to the shop verticals only, the mirror of FOOD_VERTICALS (and shown while the type still loads).
+const SHOP_VERTICALS: string[] = [...NON_FOOD_SERVICE_TYPES];
 
 const NAV: NavEntry[] = [
   { to: '/dashboard',          label: 'Overview',  icon: 'overview', end: true },
@@ -79,8 +82,9 @@ const NAV: NavEntry[] = [
       { to: '/dashboard/menus',      label: 'Menus',      icon: 'menu' },
       { to: '/dashboard/categories', label: 'Categories', icon: 'categories' },
       { to: '/dashboard/products',   label: 'Products',   icon: 'products' },
-      // A571: barcode labels on any printer and any label size (in-store barcodes are generated on Products).
-      { to: '/dashboard/products/labels', label: 'Print labels', icon: 'products' },
+      // A571: barcode labels on any printer and any label size (in-store barcodes are generated on Products). A shop's
+      // feature only — hidden from restaurants and cafés (SHOP_VERTICALS), which don't label goods.
+      { to: '/dashboard/products/labels', label: 'Print labels', icon: 'products', verticals: SHOP_VERTICALS },
       { to: '/dashboard/discounts',  label: 'Discounts',  icon: 'discounts' },
       // Payment methods moved to Settings › Business › Payments (it is tender
       // configuration, not catalogue).
