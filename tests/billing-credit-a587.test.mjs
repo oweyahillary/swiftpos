@@ -13,9 +13,10 @@
  * RUNS the COMPILED server — lib/cloudPlan.js, lib/webAccess.js, the billing job, the real requireAuth (both gates), the
  * admin, cloud-plan admin, auth (enrolment), business, credit and pos routers over HTTP on in-memory databases — and the
  * dashboard's / admin portal's own words from their TypeScript.
- *   1 pay as you go: a LOCKED client who pays starts a fresh period from the payment day; the locked time's open invoice(s)
- *     are closed (written off, not charged); within the 7 days the period continues from the due date (A584); a locked
- *     client is not invoiced again; month ends
+ *   1 pin-cycle (owner 2026-12-17, revising A587): a client in its 7 unpaid days OR locked within a month of its due date is
+ *     billed FROM THE DUE DATE (the grace is never free, the billing date never drifts); a lapse older than a month starts a
+ *     fresh period from the payment day with the locked time's open invoice(s) closed (written off, not charged); the admin's
+ *     "paid on" date, when picked, is the final start; a locked client is not invoiced again; month ends
  *   2 "Not interested" 3 months after the first unpaid due date (month ends held): the open invoices written off, audited,
  *     ZapTill once, still locked, no more invoices; a payment starts afresh; the admin list and filter
  *   3 a trial ends like a paid client: the invoice on its end day, the 7 days with full access, then locked
@@ -27,7 +28,9 @@
  *     owner) confirm or dispute a waiting sale — on the web and replayed by a POS; OFF unchanged
  *
  * MUTATIONS TO CONFIRM BITE (each made, seen to fail, reverted — listed in the A587 report):
- *   - workOut's fresh start only for 'not_interested' (a locked client continuing from its due date)  → 1 "fresh" fails
+ *   - nextPaidUntil ignoring continueFrom (a recently-locked client always fresh)                      → 1 "recently locked: billed from the due date" fails
+ *   - nextPaidUntil without the one-month cap (an old lapse pinned instead of fresh)                    → 1 "old lapse: fresh from today" fails
+ *   - nextPaidUntil ignoring startAt (the admin's "paid on" date)                                       → 1 "paid on overrides" fails
  *   - paymentCovers closing nothing on a fresh start                                                     → 1 "closed, not charged" fails
  *   - adminMilestones invoicing a locked client                                                          → 1 "not invoiced again" fails
  *   - cloudStanding without the not_interested state                                                     → 2 fails
@@ -175,6 +178,17 @@ try {
     // within the 7 days at a month end: due 31 Jan → paid until 28 Feb (the period continues from the due date)
     const m = CP.nextPaidUntil({ period: 'monthly', now: Date.parse('2027-02-03T09:00:00Z'), paidUntil: '2027-01-31T07:00:00.000Z', continueFrom: '2027-01-31T07:00:00.000Z' });
     assert.deepEqual([m.from, m.until], ['2027-01-31T07:00:00.000Z', '2027-02-28T07:00:00.000Z']);
+    // owner 2026-12-17 (the pin-cycle revision): a client locked WITHIN a month of its due date continues FROM the due date
+    // — the grace is never free and the billing date never drifts.
+    const now = Date.now();
+    const pin = CP.nextPaidUntil({ period: 'monthly', now, paidUntil: iso(now - 10 * DAY), continueFrom: iso(now - 10 * DAY) });
+    assert.deepEqual([pin.fresh, pin.from, pin.until], [false, iso(now - 10 * DAY), CP.addMonthsClamped(iso(now - 10 * DAY), 1)], 'recently locked: billed from the due date');
+    // a genuine lapse older than a month starts afresh from today, even with a due date to continue from (the cap)
+    const lapsed = CP.nextPaidUntil({ period: 'monthly', now, paidUntil: iso(now - 40 * DAY), continueFrom: iso(now - 40 * DAY) });
+    assert.equal(lapsed.fresh, true); assert.ok(near(lapsed.from, iso(now)), 'old lapse: fresh from today');
+    // the admin's "paid on" date is FINAL — counting runs from exactly there, over the current paid-until and the due date
+    const picked = CP.nextPaidUntil({ period: 'monthly', now, paidUntil: iso(now + 5 * DAY), continueFrom: iso(now - 10 * DAY), startAt: iso(now - 2 * DAY) });
+    assert.deepEqual([picked.fresh, picked.from, picked.until], [false, iso(now - 2 * DAY), CP.addMonthsClamped(iso(now - 2 * DAY), 1)], 'paid on overrides the current paid-until and the due date');
     const words = P.coversLine({ from: '2026-10-24T09:00:00.000Z', until: '2026-11-24T09:00:00.000Z', fresh: true, state: 'locked', settles: [], closes: f.closes });
     assert.equal(words, 'Starts a new period: 24 Oct 2026 – 24 Nov 2026. INV-1 and INV-2 (not used while paused) are closed, not charged.');
     assert.match(P.coversLine({ from: '2026-09-01T07:00:00.000Z', until: '2026-10-01T07:00:00.000Z', fresh: false, settles: w.settles, closes: [] }), /^Pays INV-2 \(0?1 Sept? 2026 – 0?1 Oct 2026\); paid until 0?1 Oct 2026\.$/);

@@ -377,10 +377,12 @@ try {
     const e = await call('POST', '/api/auth/enrol/redeem', null, { business_id: M, code: CODE, device_id: 'new-till' });
     assert.equal(e.body?.code, 'CLOUD_SUBSCRIPTION_ENDED'); assert.equal(mem.db.device_enrolment_codes[0].status, 'active');
   });
-  await ok('a payment restores everything at once (web, sync, enrolment) — a locked client starts from today (A587: pay as you go); a receipt', async () => {
+  await ok('a payment restores everything at once (web, sync, enrolment) — a recently-locked client is billed from the due date, not today (owner 2026-12-17: the grace is never free); a receipt', async () => {
+    const due = biz(M).web_access_expires_at;   // locked 9 days — within a month, so the new period continues from the due date (pin-cycle)
     const r = await pay(M, { amount: 3000, method: 'mpesa', reference: 'SJK8LOCK01' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
-    assert.ok(Math.abs(Date.parse(biz(M).web_access_expires_at) - Date.parse(CP.addMonthsClamped(iso(Date.now()), 1))) < 120_000);
+    assert.equal(r.body.covers.fresh, false, 'pinned to the due date, not a fresh start from today');
+    assert.equal(biz(M).web_access_expires_at, CP.addMonthsClamped(due, 1), 'one month after the due date — the days past the lock are not free');
     assert.equal((await call('GET', '/api/reports/daily', OWNER_WEB)).status, 200);
     assert.equal((await call('POST', '/api/sync/push', TILL_M, {})).status, 200);
     assert.notEqual((await call('POST', '/api/auth/enrol/redeem', null, { business_id: M, code: CODE, device_id: 'new-till' })).body?.code, 'CLOUD_SUBSCRIPTION_ENDED');

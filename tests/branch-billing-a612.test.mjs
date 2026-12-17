@@ -204,17 +204,20 @@ try {
     assert.equal(mem.db.invoices[0].status, 'paid');
     assert.equal(r.body.invoice_number, mem.db.invoices[0].invoice_number);
   });
-  await ok('a locked branch pays: afresh from today, its locked time\'s invoice closed, not charged (pay as you go)', async () => {
+  await ok('a recently-locked branch pays: billed from its due date, its open invoice settled not written off (owner 2026-12-17: the grace is never free)', async () => {
     reset();
     const t3 = mem.db.branch_cloud_plans.find((p) => p.branch_id === B3);
-    t3.paid_until = iso(Date.now() - 20 * DAY);
+    t3.paid_until = iso(Date.now() - 20 * DAY);   // locked, but within a month → the period continues from the due date
+    const due = t3.paid_until;
     mem.db.invoices.push({ id: 'inv-t3', business_id: M, invoice_number: 'ZT-OLD', amount: 3000, currency: 'KES', status: 'pending', kind: 'cloud',
       period_start: t3.paid_until, period_end: iso(Date.now() + 10 * DAY), branch_ids: [B3], created_at: t3.paid_until });
     const r = await call('POST', `/api/admin/clients/${M}/cloud-plan/branch-payments`, ADMIN, { branch_ids: [B3], amount: 3000, method: 'cash' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
-    assert.equal(r.body.paid_branches[0].fresh, true);
-    assert.deepEqual(r.body.not_charged, ['ZT-OLD']);
-    assert.ok(Math.abs(Date.parse(r.body.paid_branches[0].from) - Date.now()) < 2 * DAY, 'from today');
+    assert.equal(r.body.paid_branches[0].fresh, false);
+    assert.equal(r.body.paid_branches[0].from, due, 'from the due date, not today');
+    assert.deepEqual(r.body.not_charged, [], 'the open invoice is settled, not written off');
+    assert.equal(r.body.invoice_number, 'ZT-OLD');
+    assert.equal(mem.db.invoices.find((i) => i.id === 'inv-t3').status, 'paid');
   });
   await ok('a branch\'s plan: premium checked, the package and Disable saved and audited; an agent may not', async () => {
     reset();
