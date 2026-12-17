@@ -97,28 +97,43 @@ export function addMonthsClamped(iso: string, months: number): string {
   return new Date(t - EAT_MS).toISOString();
 }
 
-export type ExtendResult = { ok: true; from: string; until: string } | { ok: false; code: string; error: string };
+export type ExtendResult = { ok: true; from: string; until: string; fresh: boolean } | { ok: false; code: string; error: string };
+
+/** How far back the open period's due date may still be the anchor (owner 2026-12-17): one calendar month before now.
+ *  A due date older than this is a genuine lapse — the client was off the system — so the period starts fresh from today
+ *  instead of billing into the past or owing many months. A month (not the plan's own period) so long plans and the
+ *  already-locked bridge are not pinned for months. */
+export const CONTINUE_WINDOW_MONTHS = 1;
 
 /**
- * The new paid-until for one payment. The period starts at:
- *   - the current paid-until when that is still ahead (paying early adds on — no lost days);
- *   - else `continueFrom` (A584: the due date of the period still open — a client within its 7 unpaid days pays for
- *     the period its invoice was for);
- *   - else now (a locked client, a first payment, a trial converted).
+ * The new paid-until for one payment. The period starts at (in order):
+ *   - `startAt` when the admin picked a "paid on" date — FINAL: counting runs from exactly there (e.g. a granted credit);
+ *   - else the current paid-until when it is still ahead (paying early adds on — no lost days);
+ *   - else `continueFrom` — the due date of the open period — when it is within CONTINUE_WINDOW_MONTHS of now. This is the
+ *     anti-drift rule (owner 2026-12-17, revising A587): a client in its 7 unpaid days OR recently locked is billed FROM
+ *     THE DUE DATE, so the grace is never free and the billing date never drifts;
+ *   - else now, afresh (`fresh`): a first payment, a trial or bridge continuing, a client "not interested", or a lapse
+ *     older than the window — the caller writes off the open locked-time invoice(s) then (paymentCovers).
  * A custom period runs to the date given, which must be after that start.
  */
-export function nextPaidUntil(p: { period: PlanPeriod; now: number; paidUntil: string | null; customUntil?: string | null; continueFrom?: string | null }): ExtendResult {
+export function nextPaidUntil(p: { period: PlanPeriod; now: number; paidUntil: string | null; customUntil?: string | null; continueFrom?: string | null; startAt?: string | null }): ExtendResult {
+  const explicit = p.startAt ? Date.parse(p.startAt) : NaN;
   const current = p.paidUntil ? Date.parse(p.paidUntil) : NaN;
   const cont = p.continueFrom ? Date.parse(p.continueFrom) : NaN;
-  const base = Number.isFinite(current) && current > p.now ? current : Number.isFinite(cont) ? cont : p.now;
+  const floor = p.period === 'custom' ? -Infinity : Date.parse(addMonthsClamped(new Date(p.now).toISOString(), -CONTINUE_WINDOW_MONTHS));
+  let base: number; let fresh = false;
+  if (Number.isFinite(explicit)) base = explicit;
+  else if (Number.isFinite(current) && current > p.now) base = current;
+  else if (Number.isFinite(cont) && cont >= floor) base = cont;
+  else { base = p.now; fresh = true; }
   const from = new Date(base).toISOString();
   if (p.period === 'custom') {
     const end = p.customUntil ? Date.parse(p.customUntil) : NaN;
     if (!Number.isFinite(end)) return { ok: false, code: 'CUSTOM_END_REQUIRED', error: 'A custom period needs the date it is paid until.' };
     if (end <= Math.max(base, p.now)) return { ok: false, code: 'CUSTOM_END_TOO_EARLY', error: `The date must be after ${new Date(Math.max(base, p.now)).toISOString().slice(0, 10)} (what is already paid, or today).` };
-    return { ok: true, from, until: new Date(end).toISOString() };
+    return { ok: true, from, until: new Date(end).toISOString(), fresh };
   }
-  return { ok: true, from, until: addMonthsClamped(from, PERIOD_MONTHS[p.period]) };
+  return { ok: true, from, until: addMonthsClamped(from, PERIOD_MONTHS[p.period]), fresh };
 }
 
 /**
