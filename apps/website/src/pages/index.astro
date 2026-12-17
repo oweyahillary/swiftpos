@@ -14,14 +14,18 @@ import { WA_MESSAGES } from '../lib/site';
 import { HOME_FAQ } from '../lib/faq';
 import { softwareApplication, website } from '../lib/schema';
 
-// Public scope (owner, 2026-11-23): the public site markets only the tested hospitality POS — restaurants, cafés, bars
-// and quick service. The other verticals (shops, minimarts, petrol, parking) are parked (unlinked, noindexed). Words per type follow shared/businessTerms.ts.
+// Public scope (owner, 2026-12-17): the public site markets every business type ZapTill is set up for. Each lane is set
+// up in that trade's own words (shared/businessTerms.ts): menus for restaurants, departments for shops, pumps for fuel.
 const lanes: { href: string; name: string; line: string }[] = [
   { href: '/for/restaurants/', name: 'Restaurants and cafés', line: 'Kitchen tickets, tables and menus as big tabs.' },
   { href: '/for/bars/', name: 'Bars and lounges', line: 'Over and short by name at every close, credit for regulars.' },
   { href: '/for/quick-service/', name: 'Quick service and takeaways', line: 'A fast counter, dispatch tickets, offers and M-Pesa.' },
+  { href: '/for/retail/', name: 'Shops and supermarkets', line: 'A barcode on everything, stock that adds up.' },
+  { href: '/for/minimarts/', name: 'Minimarts', line: 'Scan or tap, weigh the kilo, count every drawer.' },
+  { href: '/for/petrol-stations/', name: 'Petrol stations', line: 'The point of sale opens on your pumps; tanks in litres.' },
+  { href: '/for/parking/', name: 'Car parks', line: 'Open a bay by its plate, charge the hours.' },
 ];
-const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on every receipt, orders straight to the kitchen, drawers by cashier, a desktop POS that sells offline.';
+const description = 'A POS for restaurants, shops, petrol stations and bars in Kenya: M-Pesa on every receipt, stock and drawers by cashier, a desktop POS that sells offline.';
 ---
 <Base
   title="ZapTill | POS system for Kenyan businesses, with M-Pesa"
@@ -37,7 +41,7 @@ const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on 
         <p class="hero__eyebrow reveal">Point of sale · M-Pesa · Works offline</p>
         <h1 class="reveal" style="--i:1">Know where every shilling went, every single day.</h1>
         <p class="hero__sub reveal" style="--i:2">
-          In your restaurant, café or bar. ZapTill runs your point of sale (POS) and <span class="nb">M-Pesa</span> through
+          Restaurant, shop or petrol station. ZapTill runs your point of sale (POS) and <span class="nb">M-Pesa</span> through
           internet cuts, closes your day in minutes, tells you who was short, and sends you the numbers before you sleep.
         </p>
         <div class="actions reveal" style="--i:3">
@@ -55,7 +59,7 @@ const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on 
   <!-- Trust strip -->
   <section class="trust" aria-label="Who uses ZapTill">
     <div class="wrap trust__inner">
-      <p>Made in Kenya for restaurants, cafés and bars that sell over a counter.</p>
+      <p>Made in Kenya for the businesses that sell over a counter: restaurants, shops, petrol stations and more.</p>
       <!--
         TODO(owner): client logos go here, only with each client's written permission (analysis §8).
         Real clients only; never partner or vendor logos. No numbers until they are real.
@@ -68,9 +72,9 @@ const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on 
   <section class="band" aria-labelledby="lanes-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <h2 id="lanes-title">Built for your place</h2>
-        <p>The same point of sale, set up the way your place works and in your own words: menus and tables in a
-          restaurant, tabs and credit in a bar, a fast counter for takeaway.</p>
+        <h2 id="lanes-title">Built for your business</h2>
+        <p>The same point of sale, set up the way your business works and in your own words: menus and tables in a
+          restaurant, departments and barcodes in a shop, pumps and litres at a petrol station.</p>
       </div>
       <ul class="lanes">
         {lanes.map((l, i) => (
@@ -79,7 +83,6 @@ const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on 
               <span class="lanes__name">{l.name}</span>
               <span class="lanes__line">{l.line}</span>
             </a>
-            {l.also && <a class="lanes__also" href={l.also.href}>{l.also.label} &rarr;</a>}
           </li>
         ))}
       </ul>
@@ -123,10 +126,11 @@ const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on 
 
       <article class="benefit reveal">
         <div class="benefit__copy">
-          <h2>Every order reaches the kitchen. Every receipt carries your M-Pesa number.</h2>
+          <h2>Every order goes where it needs to. Every receipt carries your M-Pesa number.</h2>
           <p>
-            Orders go straight to the kitchen printer or screen, with the variant on the same line:
-            "Chips Masala - Spicy", and the extras and the cashier's notes under the dish.
+            In a kitchen, orders print or show on screen with the variant on the same line — "Chips Masala - Spicy" —
+            and the extras and the cashier's notes under the dish. In a shop or on a forecourt, the same sale scans by
+            barcode and weighs by the kilo.
           </p>
           <p>
             Open a table and add to it round by round, hold an order and pick it up again, and send drinks to the bar
@@ -230,11 +234,11 @@ const description = 'A POS for restaurants, cafés and bars in Kenya: M-Pesa on 
   <!-- Quote in one line -->
   <section class="price-line" aria-labelledby="price-title">
     <div class="wrap price-line__inner reveal">
-      <h2 id="price-title">A quote built for your place.</h2>
+      <h2 id="price-title">A quote built for your business.</h2>
       <p>
         Set up once per branch and the points of sale are yours — no percentage of your sales. We tailor the quote to
         your setup, and the first month of the cloud is free.
-        <a href="/pricing/">Build your quote</a>
+        <a href="/contact/">Get a quote</a>
       </p>
     </div>
   </section>

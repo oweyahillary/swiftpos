@@ -33,10 +33,13 @@ const isDev = import.meta.env.DEV;
         <p>Send us a message and a person replies. The message is written for you; change it as you like.</p>
         <WhatsAppButton message={WA_MESSAGES.general} />
         <p class="way__alt">
-          Or ask for a demo for your place:
+          Or ask for a demo for your kind of business:
           <a href={waLink(WA_MESSAGES.restaurant)} target="_blank" rel="noopener">a restaurant</a>,
-          <a href={waLink(WA_MESSAGES.bar)} target="_blank" rel="noopener">a bar</a> or
-          <a href={waLink(WA_MESSAGES.quickService)} target="_blank" rel="noopener">a takeaway</a>.
+          <a href={waLink(WA_MESSAGES.bar)} target="_blank" rel="noopener">a bar</a>,
+          <a href={waLink(WA_MESSAGES.quickService)} target="_blank" rel="noopener">a takeaway</a>,
+          <a href={waLink(WA_MESSAGES.retail)} target="_blank" rel="noopener">a shop</a>,
+          <a href={waLink(WA_MESSAGES.petrol)} target="_blank" rel="noopener">a petrol station</a> or
+          <a href={waLink(WA_MESSAGES.parking)} target="_blank" rel="noopener">a car park</a>.
         </p>
       </article>
 

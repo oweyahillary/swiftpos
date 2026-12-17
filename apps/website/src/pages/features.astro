@@ -14,11 +14,11 @@ import { WA_MESSAGES } from '../lib/site';
 import { ROLES } from '../lib/roles';
 import { softwareApplication } from '../lib/schema';
 
-// Public scope (owner, 2026-11-23): this page lists only the tested hospitality POS features — restaurants, cafés,
-// bars and quick service. The shop/petrol/parking features live in the code but are parked off the public site. Only
-// what ships (WORKPLAN §3). Roles are filtered to the food-service ones (the Fuel attendant is parked with the rest).
+// Public scope (owner, 2026-12-17): this page covers every business type — the common counter, stock, money, staff,
+// branches, Analytics, support and offline features, plus the trade-specific selling (menus, departments, pumps, bays),
+// with each trade's own detail on its /for page. Only what ships (WORKPLAN §3). All the ready-made roles are shown.
 const description =
-  'Every ZapTill POS feature for restaurants, cafés and bars in Kenya: M-Pesa, menus and tables, orders to the kitchen, stock and recipes, the day close and branches.';
+  'Every ZapTill POS feature in Kenya: M-Pesa, the counter and kitchen, barcodes and stock, pumps and litres, the day close, branches and Analytics.';
 
 const sell = [
   'Your menu as big buttons, with big tabs across the top: Food, Drinks, Tea',
@@ -32,6 +32,11 @@ const sell = [
   'A menu by the hour: breakfast only in the morning, alcohol only in your licensed hours',
   'Discounts and tips, for the staff you allow',
   'Reprint a receipt when a customer asks',
+  'For a shop: departments and barcodes — scan an item or tap its department',
+  'Any product without a barcode gets an in-store code and a printed label',
+  'Sold by weight: the cashier types the weight, or scans the label your scale prints',
+  'For a petrol station: pumps on the point of sale — tap the pump, enter the amount or the litres',
+  'For a car park: open a bay by its number plate and charge each hour started',
 ];
 const stock = [
   'Stock levels for every product, and every ingredient in the kitchen',
@@ -81,7 +86,7 @@ const branches = [
 ];
 const analytics = [
   '"Do this next": a short, ranked list in plain words: what to order before Friday, what to prep for a busy day, old credit to chase',
-  'What sells together, in a restaurant\'s words: a drink with a dish, a side with a main, a combo worth putting on the menu',
+  'What sells together, in your trade\'s words: a drink with a dish, coolant next to the oil, items to shelve side by side',
   'Your week at a glance: what sells each day and at every hour',
   'Stock between branches: "it sells fast at one branch and slowly at another: consider moving some"',
   'The Watch list: voids, refunds, big discounts, short drawers and sales below the menu price, as warnings to look into',
@@ -117,10 +122,10 @@ const groups = [
   { id: 'support', name: 'Support and updates' },
   { id: 'offline', name: 'Works offline' },
 ];
-const roles = ROLES.filter((r) => !r.petrol);
+const roles = ROLES;
 ---
 <Base
-  title="POS features for restaurants, cafés and bars | ZapTill"
+  title="POS features for every business in Kenya | ZapTill"
   description={description}
   waMessage={WA_MESSAGES.features}
   ogImage="/og/features.png"
@@ -130,10 +135,10 @@ const roles = ROLES.filter((r) => !r.petrol);
     <div class="wrap">
       <div class="prod-hero__lead">
         <p class="prod-hero__eyebrow reveal">Point of sale · Kitchen · Back office</p>
-        <h1 class="reveal" style="--i:1">Everything it does, for your restaurant</h1>
+        <h1 class="reveal" style="--i:1">Everything it does, for your business</h1>
         <p class="prod-hero__sub reveal" style="--i:2">
-          ZapTill is a point of sale (POS) for the counter and the kitchen, and a back office on the web that opens on your
-          phone. Watch one order flow through it.
+          ZapTill is a point of sale (POS) for the counter, the kitchen or the forecourt, and a back office on the web
+          that opens on your phone. Watch one order flow through it.
         </p>
         <div class="actions reveal" style="--i:3">
           <DemoButton />
@@ -159,6 +164,7 @@ const roles = ROLES.filter((r) => !r.petrol);
         <h2 id="sell-h">Sell</h2>
         <p>A counter point of sale that keeps up with a queue, and doesn't stop when the internet does.</p>
         <ul class="ticks">{sell.map((t) => <li>{t}</li>)}</ul>
+        <p class="feat__note">Each trade is set up in its own words — see the point of sale for your business on the <a href="/who-its-for/">who it's for</a> pages.</p>
       </div>
       <div class="split__visual">
         <Monitor label="The ZapTill point of sale at a demo restaurant">
@@ -227,7 +233,7 @@ const roles = ROLES.filter((r) => !r.petrol);
           <h2 id="staff-h">Staff and roles</h2>
           <p>Everyone gets their own PIN, and each role sees only what it should.</p>
           <ul class="ticks">{staff.map((t) => <li>{t}</li>)}</ul>
-          <p class="feat__note">Waiter, Kitchen and Kitchen Manager are set up ready for restaurants and cafés.</p>
+          <p class="feat__note">Waiter, Kitchen and Kitchen Manager come ready for restaurants and cafés; the Fuel attendant for petrol stations.</p>
         </div>
         <div class="split__visual">
           <ul class="roles" aria-label="The ready-made roles">
@@ -264,9 +270,9 @@ const roles = ROLES.filter((r) => !r.petrol);
     <div class="wrap split split--flip">
       <div class="split__copy">
         <h2 id="analytics-h">Analytics</h2>
-        <p>An add-on that turns your sales into a short list of what to do next, in a restaurant's own words.</p>
+        <p>An add-on that turns your sales into a short list of what to do next, in your trade's own words.</p>
         <ul class="ticks">{analytics.map((t) => <li>{t}</li>)}</ul>
-        <p><a href="/analytics/">See Analytics for your restaurant</a></p>
+        <p><a href="/analytics/">See Analytics for your business</a></p>
       </div>
       <div class="split__visual">
         <DoThisNextCard who="a demo restaurant" />

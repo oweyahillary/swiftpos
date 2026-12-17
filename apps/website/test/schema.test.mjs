@@ -21,12 +21,11 @@ test('SoftwareApplication has no ratings, reviews or draft prices', () => {
   assert.ok(!/aggregateRating|review|offers/i.test(s));
 });
 
-test('SoftwareApplication names only the public food-service business types', () => {
-  // Public scope (owner, 2026-11-13): only the tested restaurant/hotel POS is marketed publicly.
+test('SoftwareApplication names every business type ZapTill serves', () => {
+  // Public scope (owner, 2026-12-17): the public site markets every business type, so each audience is named.
   const s = softwareApplication('x');
   const types = s.audience.map((a) => a.audienceType).join(' | ');
-  for (const t of ['Restaurants', 'Bars', 'Quick-service']) assert.ok(types.includes(t), t);
-  for (const t of ['Retail', 'Minimarts', 'Petrol', 'Car parks', 'Supermarket']) assert.ok(!types.includes(t), `parked: ${t}`);
+  for (const t of ['Restaurants', 'Bars', 'Quick-service', 'Shops', 'Minimarts', 'Petrol', 'Car parks']) assert.ok(types.includes(t), t);
 });
 
 test('FAQPage answers are plain text, one per question', () => {
