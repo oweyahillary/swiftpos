@@ -170,6 +170,17 @@ export interface AttendanceReport {
 export type AttendanceReportAnswer =
   | { ok: true; data: AttendanceReport; branch_id?: string }
   | { ok: false; error: string; code?: string | null; status?: number | null };
+// desktop (owner, 2026-12-16): READ-ONLY health of a cloud_direct device — the one the cloud reads over the internet (214).
+// The branch server never pulls it, so it is absent from attendance:status; shown on the Tech panel with no controls. DB
+// column names, straight from routes/attendance.ts /node/cloud-devices. The comm key never leaves the cloud.
+export interface AttendanceCloudDevice {
+  id: string; name: string; ip: string | null; serial: string | null; model: string | null; firmware: string | null;
+  last_pull_at: string | null; last_error: string | null; last_error_at: string | null;
+  clock_drift_s: number | null; users_on_device: number | null; punches_on_device: number | null;
+}
+export type AttendanceCloudDevices =
+  | { visible: false }
+  | { visible: true; devices: AttendanceCloudDevice[]; error?: string };
 
 export interface TechStatus {
   device: {
@@ -632,6 +643,8 @@ declare global {
         /** desktop (owner, 2026-12-16): a technician adds the branch's LAN device from the Tech page (poll_mode branch_server, no public IP). */
         addDevice: (input: AttendanceDeviceInput) => Promise<AttendanceAddResult>;
         removeDevice: (device_id: string) => Promise<{ ok: boolean; error?: string; code?: string | null }>;
+        /** desktop (owner, 2026-12-16): read-only health of a cloud_direct device (read by the cloud over the internet) — shown on the Tech panel, no controls. */
+        cloudDevices: () => Promise<AttendanceCloudDevices>;
         /** Is the business's attendance feature on (what this POS heard on the last pull) — gates the manager nav. */
         enabled: () => Promise<{ enabled: boolean }>;
         /** The branch attendance report (this POS's branch), built on the cloud — a manager's own sign-in (attendance.view). */

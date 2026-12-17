@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld('swiftpos', {
     // desktop (owner, 2026-12-16): a tech adds / removes the branch's LAN device from the Tech page (no web portal needed)
     addDevice:    (input: { name: string; ip: string; port?: number; comm_key?: number }) => ipcRenderer.invoke('attendance:addDevice', input),
     removeDevice: (device_id: string) => ipcRenderer.invoke('attendance:removeDevice', { device_id }),
+    cloudDevices: ()             => ipcRenderer.invoke('attendance:cloudDevices'),     // read-only health of a cloud_direct device (Tech panel)
     enabled:      ()             => ipcRenderer.invoke('attendance:enabled'),          // is the attendance feature on (manager nav)
     report:       (from: string, to: string) => ipcRenderer.invoke('attendanceReport:get', { from, to }),   // the branch report (manager)
   },

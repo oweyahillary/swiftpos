@@ -225,6 +225,20 @@ nodeRouter.post('/devices/:id/remove', async (req: NodeReq, res) => {
   res.json({ ok: true });
 });
 
+// Desktop Tech panel (owner, 2026-12-16): READ-ONLY health of the branch's cloud_direct device(s) — the ones the CLOUD reads
+// over the internet (214, jobs/attendanceCloudPull.ts). The branch server never pulls these (so they are not in /node/config),
+// but the technician should still SEE them on the Tech page. No controls here — a cloud_direct device is tested / pulled /
+// removed on the web portal. Own branch only; the comm key never leaves the cloud.
+nodeRouter.get('/cloud-devices', async (req: NodeReq, res) => {
+  const { data, error } = await supabase.from('attendance_devices')
+    .select('id, name, ip, serial, model, firmware, last_pull_at, last_error, last_error_at, clock_drift_s, users_on_device, punches_on_device')
+    .eq('business_id', req.businessId).eq('branch_id', req.attBranch!).eq('poll_mode', 'cloud_direct').is('removed_at', null)
+    .order('created_at', { ascending: true });
+  if (error) { res.status(503).json({ error: 'The attendance devices could not be read right now.', code: 'ATTENDANCE_BUSY' }); return; }
+  res.set('Cache-Control', 'no-store');
+  res.json({ devices: data ?? [] });
+});
+
 router.use('/node', nodeRouter);
 
 // ── The web (and the desktop POS's branch report) ────────────────────────────────────────────────────────────────────

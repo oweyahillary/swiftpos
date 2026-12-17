@@ -8,7 +8,7 @@ import { getLocalDb } from '../localDb';
 import { logLine, authLog } from '../logFile';
 import { readSessionTokens, writeSessionTokens, writeDeviceSecret } from '../tokenStore';
 import { cloudFetch, nodeRefusal } from '../cloudGateway';   // A410: a till on a branch reaches the cloud only through its branch server
-import { resetRenewalGate, configureSyncEngine, syncAll, replicateToNode, liveCloudPost } from '../syncEngine';
+import { resetRenewalGate, configureSyncEngine, syncAll, replicateToNode, liveCloudPost, liveCloudGet } from '../syncEngine';
 import { signedInCan } from '../tillAccess';
 import { getCloudUrl, getDeviceConfig, saveDeviceConfig, isConfigured, getAttendanceFlag } from '../deviceConfig';
 import { rearmNodeOutbox, rearmFailedNodeRows, rearmPeerQuarantine, retryPeerQuarantine, peerQuarantineSummary, nodeQueueDepth } from '../nodeIngest';
@@ -368,6 +368,22 @@ export function registerJoinHandlers(ctx: IpcShared) {
     if (!res.ok) return { ok: false as const, error: body?.error ?? `The device could not be removed (HTTP ${res.status}).`, code: body?.code ?? null };
     await attendanceJob.runOnce('a device was removed').catch(() => undefined);
     return { ok: true as const };
+  });
+  // Desktop Tech panel (owner, 2026-12-16): READ-ONLY health of the branch's cloud_direct device — the one the CLOUD reads
+  // over the internet (214). The branch server never pulls it (so it is NOT in attendanceJob.status()), but the technician
+  // should still SEE it; there are no controls here (a cloud_direct device is tested / pulled / removed on the web portal).
+  // Same audience and same visibility (branch server + 'attendance' on) as attendance:status; the comm key never leaves the cloud.
+  handle('attendance:cloudDevices', async () => {
+    if (!getActiveSession() && !signedInCan('settings.business')) throw new Error('Only a technician or someone who manages the business settings can see that.');
+    if (!attendanceJob.visible()) return { visible: false as const };
+    try {
+      const res = await liveCloudGet('/api/attendance/node/cloud-devices');
+      const body = await res.json().catch(() => null);
+      if (!res.ok) return { visible: true as const, devices: [] as any[], error: body?.error ?? `HTTP ${res.status}` };
+      return { visible: true as const, devices: Array.isArray(body?.devices) ? body.devices : [] };
+    } catch {
+      return { visible: true as const, devices: [] as any[], error: 'The cloud could not be reached right now.' };
+    }
   });
   // The business's 'attendance' flag (premium) as this POS heard it on the last catalogue pull — the manager nav shows the
   // Attendance report only when it is on (and the online licence is held). Any signed-in person may read it; it reveals only

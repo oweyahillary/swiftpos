@@ -11,24 +11,35 @@
  * a client need never open the web portal — the cloud (POST /node/devices) forces poll_mode 'branch_server', read over the
  * shop LAN with no public address. A branch has one device (A614); the add form shows only when there is none. The web
  * portal (Attendance → Devices) still manages devices too.
+ *
+ * It also SHOWS, read-only, a device that is read by the CLOUD over the internet (poll_mode 'cloud_direct', 214) — the
+ * branch server never pulls it, so it is absent from the list above, but the technician should still see its health. No
+ * controls here (such a device is tested / pulled / removed on the web portal); its presence hides the add form (A614).
  */
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
-import type { AttendanceDevicesStatus, AttendanceDeviceCheck } from '../lib/posApi';
+import type { AttendanceDevicesStatus, AttendanceDeviceCheck, AttendanceCloudDevices } from '../lib/posApi';
 import { ago } from './BranchSyncPanel';
 
 export default function AttendanceDevicesPanel() {
   const [s, setS] = useState<AttendanceDevicesStatus | null>(null);
+  const [cloud, setCloud] = useState<AttendanceCloudDevices | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, AttendanceDeviceCheck>>({});
   const [note, setNote] = useState<string | null>(null);
   // Desktop (owner, 2026-12-16): the technician adds the branch's LAN device here — no web portal, no public address.
   const [form, setForm] = useState({ name: '', ip: '', port: '4370', comm_key: '' });
 
-  const load = () => posApi.attendance.status().then(setS).catch(() => setS(null));
+  const load = () => {
+    posApi.attendance.status().then(setS).catch(() => setS(null));
+    posApi.attendance.cloudDevices().then(setCloud).catch(() => setCloud(null));
+  };
   useEffect(() => {
     let alive = true;
-    const go = () => posApi.attendance.status().then((x) => { if (alive) setS(x); }).catch(() => { if (alive) setS(null); });
+    const go = () => {
+      posApi.attendance.status().then((x) => { if (alive) setS(x); }).catch(() => { if (alive) setS(null); });
+      posApi.attendance.cloudDevices().then((x) => { if (alive) setCloud(x); }).catch(() => { if (alive) setCloud(null); });
+    };
     void go();
     const t = setInterval(go, 15_000);
     return () => { alive = false; clearInterval(t); };
@@ -36,6 +47,9 @@ export default function AttendanceDevicesPanel() {
 
   if (!s || !s.visible) return null;
   const st = s.status;
+  // A device read by the cloud over the internet (cloud_direct, 214): read-only health; its presence hides the add form (A614).
+  const cloudDevices = cloud && cloud.visible ? cloud.devices : [];
+  const hasCloud = cloudDevices.length > 0;
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key); setNote(null);
@@ -82,7 +96,7 @@ export default function AttendanceDevicesPanel() {
         {st.waitUntil ? ` · asked again at ${new Date(st.waitUntil).toLocaleTimeString()}` : ''}
       </p>
       {note && <p className="text-amber-300 mt-0.5" data-testid="attendance-note">{note}</p>}
-      {st.devices.length === 0 && (
+      {st.devices.length === 0 && !hasCloud && (
         <div className="mt-2 border border-[#1e293b] rounded p-2" data-testid="attendance-add">
           <p className="text-gray-400 mb-1">No attendance device for this branch yet. Add it here — it is read over the shop network, so you never open a public address on the router.</p>
           <div className="grid grid-cols-2 gap-1">
@@ -145,7 +159,37 @@ export default function AttendanceDevicesPanel() {
           </div>
         );
       })}
-      <p className="text-gray-500 mt-2">A branch has one attendance device. Add or remove it here, or on the web portal (Attendance → Devices) — either way it is read over the shop network, with no public address.</p>
+      {hasCloud && (
+        <div className="mt-3" data-testid="attendance-cloud-devices">
+          <div className="text-gray-300 font-semibold mb-1">Read over the internet</div>
+          <p className="text-gray-500 mb-1">
+            This branch's device is read by the cloud over the internet (set up with a public address on the web portal). The
+            branch server does not read it, so there is nothing to test or pull here — manage it on the web portal (Attendance → Devices).
+          </p>
+          {cloudDevices.map((d) => {
+            const driftBad = typeof d.clock_drift_s === 'number' && Math.abs(d.clock_drift_s) > st.driftWarnS;
+            return (
+              <div key={d.id} className="mt-1 border border-[#1e293b] rounded p-2" data-testid={`attendance-cloud-${d.id}`}>
+                <div className="text-gray-200">{d.name}{d.ip ? <span className="text-gray-500 font-mono"> {d.ip}</span> : null}</div>
+                <p className="text-gray-400 mt-0.5">
+                  Serial: <span className="font-mono">{d.serial ?? 'not read yet'}</span>
+                  {d.model ? ` · ${d.model}` : ''}{d.firmware ? ` · ${d.firmware}` : ''}
+                  {` · last read by the cloud: ${d.last_pull_at ? `${new Date(d.last_pull_at).toLocaleString()} (${ago(d.last_pull_at)})` : 'not yet'}`}
+                </p>
+                <p className="text-gray-500 mt-0.5">
+                  {d.users_on_device !== null ? `${d.users_on_device} user(s) on the device · ` : ''}
+                  {d.punches_on_device !== null ? `${d.punches_on_device} punch(es) on the device` : 'no punch count yet'}
+                </p>
+                {driftBad && <p className="text-amber-300 mt-0.5" data-testid="attendance-cloud-drift">The device clock is {Math.abs(d.clock_drift_s!)} s off — set it from the web portal.</p>}
+                {d.last_error && <p className="text-amber-300 mt-0.5" data-testid="attendance-cloud-error">{d.last_error}{d.last_error_at ? ` (${ago(d.last_error_at)})` : ''}</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!hasCloud && (
+        <p className="text-gray-500 mt-2">A branch has one attendance device. Add or remove it here, or on the web portal (Attendance → Devices) — either way it is read over the shop network, with no public address.</p>
+      )}
     </div>
   );
 }

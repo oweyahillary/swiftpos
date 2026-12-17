@@ -17,6 +17,8 @@
  *   - the node create not forcing poll_mode 'branch_server'   → "the node device is ALWAYS branch_server" fails
  *   - attendanceReport:get not forcing this POS's branch      → "the report is this branch only" fails
  *   - the report tab not gated by the online licence          → "ManagerPage gates the report by the licence" fails
+ *   - the cloud-devices node route not filtering cloud_direct → "the cloud-devices route lists ONLY cloud_direct" fails
+ *   - the cloud health read offering controls                 → "the cloud section is read-only" fails
  */
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -74,6 +76,14 @@ ok('attendance.ts: the TECH node route adds a device ALWAYS as poll_mode branch_
   const create = routes.slice(routes.indexOf("nodeRouter.post('/devices',"), routes.indexOf("nodeRouter.post('/devices/:id/remove'"));
   assert.ok(!/cloud_direct/.test(create) && !/cleanPollMode/.test(create), 'the node create never sets cloud_direct (no public address from the desktop)');
 });
+ok('attendance.ts: the cloud-devices node route lists ONLY cloud_direct devices of the own branch, read-only', () => {
+  assert.match(routes, /nodeRouter\.get\('\/cloud-devices', async \(req: NodeReq, res\) => \{/);
+  const cloud = routes.slice(routes.indexOf("nodeRouter.get('/cloud-devices'"), routes.indexOf("router.use('/node', nodeRouter)"));
+  assert.match(cloud, /\.eq\('poll_mode', 'cloud_direct'\)/, 'only cloud_direct rows');
+  assert.match(cloud, /\.eq\('branch_id', req\.attBranch!\)/, 'own branch only');
+  assert.ok(!/comm_key/.test(cloud), 'the comm key never leaves the cloud');
+  assert.ok(!/\.update\(|\.insert\(|\.delete\(/.test(cloud), 'read-only — no writes');
+});
 
 // ── (1) the desktop main IPC: tech-gated add/remove via the node endpoint; the flag read for the nav ─────────────────
 const join = read('apps/desktop/src/main/ipc/join.ts');
@@ -84,6 +94,11 @@ ok('join.ts: a tech adds the device through the node endpoint (same gate as a pu
   assert.match(join, /handle\('attendance:removeDevice'/);
   assert.match(join, /\/api\/attendance\/node\/devices\/\$\{encodeURIComponent\(device_id\)\}\/remove/);
   assert.match(join, /handle\('attendance:enabled', async \(\) => \(\{ enabled: getAttendanceFlag\(\) \}\)\);/);
+});
+ok('join.ts: a tech reads cloud_direct health through the node endpoint (same visibility gate as status)', () => {
+  assert.match(join, /handle\('attendance:cloudDevices'/);
+  assert.match(join, /liveCloudGet\('\/api\/attendance\/node\/cloud-devices'\)/);
+  assert.match(join, /if \(!attendanceJob\.visible\(\)\) return \{ visible: false as const \};/);
 });
 
 // ── (2) the manager report IPC: this POS's branch only, the right, the flag, online-only ─────────────────────────────
@@ -110,15 +125,25 @@ ok('AttendanceDevicesPanel: a tech adds the branch\'s LAN device (shown when the
   assert.match(panel, /posApi\.attendance\.addDevice\(/);
   assert.match(panel, /posApi\.attendance\.removeDevice\(/);
 });
+ok('AttendanceDevicesPanel: a cloud_direct device shows read-only, and its presence hides the add form (A614)', () => {
+  assert.match(panel, /posApi\.attendance\.cloudDevices\(\)/);
+  assert.match(panel, /data-testid="attendance-cloud-devices"/);
+  assert.match(panel, /st\.devices\.length === 0 && !hasCloud/, 'the add form is hidden when a cloud_direct device holds the one slot');
+  // the read-only cloud section offers no device controls (no Test / Pull / Remove on a cloud_direct device)
+  const sec = panel.slice(panel.indexOf('attendance-cloud-devices'), panel.length);
+  assert.ok(!/addDevice|removeDevice|\.test\(|setTime|pullNow/.test(sec), 'the cloud section is read-only — controls stay on the web portal');
+});
 const pre = read('apps/desktop/src/main/preload.ts');
 ok('preload exposes the new channels', () => {
   assert.match(pre, /addDevice:\s+\(input: \{ name: string; ip: string; port\?: number; comm_key\?: number \}\) => ipcRenderer\.invoke\('attendance:addDevice', input\)/);
   assert.match(pre, /report:\s+\(from: string, to: string\) => ipcRenderer\.invoke\('attendanceReport:get', \{ from, to \}\)/);
+  assert.match(pre, /cloudDevices:\s+\(\)\s+=> ipcRenderer\.invoke\('attendance:cloudDevices'\)/);
 });
 const schemas = read('apps/desktop/src/main/ipcSchemas.ts');
 ok('ipcSchemas validate the new channels at the boundary', () => {
   assert.match(schemas, /'attendance:addDevice':\s+\{ name: \{ t: 'string', min: 1 \}, ip: \{ t: 'string', min: 1 \}/);
   assert.match(schemas, /'attendanceReport:get':\s+\{ from: \{ t: 'string', min: 10 \}, to: \{ t: 'string', min: 10 \} \}/);
+  assert.match(schemas, /'attendance:cloudDevices': NO_PAYLOAD,/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
