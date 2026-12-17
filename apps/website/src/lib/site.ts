@@ -80,22 +80,21 @@ export function kes(n: number): string {
  * type ZapTill is set up for, not only food). Wording per type follows shared/businessTerms.ts: Menus for restaurants and
  * cafés, Departments for shops, minimarts and petrol stations, Groups for parking and other businesses.
  */
-// PUBLIC SCOPE (owner, 2026-11-23): market ONLY the tested hospitality POS — restaurants, cafés, bars and quick service.
-// Keep pricing and the other POS verticals (shops/minimarts/petrol/parking) OFF the public site. These are the pages
-// that run on the same tested POS. The other /for/* pages still exist in the repo but are UNLINKED from nav/footer/
-// who-its-for until the owner re-enables them. Re-add the rows here to bring a vertical back.
+// PUBLIC SCOPE (owner, 2026-12-17): the public site markets EVERY business type ZapTill is set up for — it runs on the
+// same point of sale, set up in each trade's own words (shared/businessTerms.ts). These are linked from nav/footer/
+// who-it's-for and are in the sitemap. (Pricing stays off the public site — see the NAV note below.)
 export const INDUSTRIES = [
   { href: '/for/restaurants/', name: 'Restaurants and cafés', short: 'Restaurants' },
   { href: '/for/bars/', name: 'Bars and lounges', short: 'Bars' },
   { href: '/for/quick-service/', name: 'Quick service and takeaways', short: 'Quick service' },
-];
-/** Verticals parked off the public site for now (owner, 2026-11-23). Kept so nothing is lost; not linked anywhere. */
-export const INDUSTRIES_PARKED = [
   { href: '/for/retail/', name: 'Shops and supermarkets', short: 'Shops' },
   { href: '/for/minimarts/', name: 'Minimarts', short: 'Minimarts' },
   { href: '/for/petrol-stations/', name: 'Petrol stations', short: 'Petrol' },
   { href: '/for/parking/', name: 'Car parks', short: 'Parking' },
 ];
+/** Nothing is parked now (owner, 2026-12-17): the public site markets every business type. Kept as an empty list so the
+ *  sitemap filter (astro.config.mjs) and the per-page noindex (Industry.astro) still have it to read. */
+export const INDUSTRIES_PARKED: { href: string; name: string; short: string }[] = [];
 
 /** The feature filter's business types (Features page, ?type=…). */
 export const TRADES = [

@@ -19,7 +19,7 @@ export function organization() {
     '@id': `${SITE.url}/#organization`,
     name: 'ZapTill',
     description:
-      'Point-of-sale system for restaurants, cafés and bars in Kenya: M-Pesa on every receipt, orders straight to the kitchen, drawers by cashier, and a desktop app that keeps selling offline.',
+      'Point-of-sale system for restaurants, shops, petrol stations, bars and other businesses in Kenya: M-Pesa on every receipt, stock and drawers by cashier, and a desktop app that keeps selling offline.',
     url: SITE.url,
     logo: `${SITE.url}/favicon.png`,
     image: `${SITE.url}/og-zaptill.png`,
@@ -39,13 +39,17 @@ export function organization() {
 }
 
 /**
- * Who the product is for, in search engines' words. Public scope (owner, 2026-11-13): only the tested restaurant/hotel
- * POS is marketed publicly, so only the food-service audiences are named here. The other verticals are parked.
+ * Who the product is for, in search engines' words. Public scope (owner, 2026-12-17): every business type ZapTill is set
+ * up for is marketed publicly, so each audience is named here. Words per trade follow shared/businessTerms.ts.
  */
 export const AUDIENCES = [
   'Restaurants and cafés',
   'Bars and lounges',
   'Quick-service restaurants and takeaways',
+  'Shops and supermarkets',
+  'Minimarts',
+  'Petrol stations',
+  'Car parks',
 ];
 
 /** The product: on Home, Features and Analytics. */
@@ -60,7 +64,7 @@ export function softwareApplication(description: string) {
     description,
     url: SITE.url,
     publisher: { '@id': `${SITE.url}/#organization` },
-    // Public scope (owner, 2026-11-13): only the food-service audiences (AUDIENCES), the tested restaurant/hotel POS.
+    // Public scope (owner, 2026-12-17): every business type ZapTill serves (AUDIENCES).
     audience: AUDIENCES.map((audienceType) => ({ '@type': 'BusinessAudience', audienceType, geographicArea: { '@type': 'Country', name: 'Kenya' } })),
     // TODO(owner): add an "offers" block (price, KES) once the prices are final; left out while they are a draft.
   };
