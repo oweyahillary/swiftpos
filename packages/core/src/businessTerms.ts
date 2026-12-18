@@ -28,6 +28,16 @@ export type BusinessTypeKey = (typeof BUSINESS_TYPE_KEYS)[number];
 export const FOOD_SERVICE_TYPES: readonly BusinessTypeKey[] = ['restaurant', 'cafe'];
 
 /**
+ * Every type that is NOT food-service — the shop/retail kinds (retail, minimart, petrol station's shop, parking, other).
+ * These are the businesses that scan and weigh goods, so they are the ones that print barcode and price labels (A571)
+ * and weighing-scale labels (A577); a restaurant or café never sees those surfaces. Derived from the two lists above so
+ * a new type can only ever be food or non-food, never missed. A type not known yet is food-service by isFoodService, so
+ * a label surface gated on these stays shown while the type is still loading (it is hidden once the type resolves).
+ */
+export const NON_FOOD_SERVICE_TYPES: readonly BusinessTypeKey[] =
+  BUSINESS_TYPE_KEYS.filter((t) => !FOOD_SERVICE_TYPES.includes(t));
+
+/**
  * The business's type as one of BUSINESS_TYPE_KEYS: lower case, spaces as underscores ("Petrol Station" →
  * petrol_station). Blank (not known yet) → null; anything else unknown → 'other' (as the till's and the web POS's
  * deriveMode).
@@ -267,6 +277,8 @@ function shopPermissionWords(t: BusinessTerms): Record<string, { label?: string;
       description: 'Approve with their PIN taking an item off an order after it was sent to a print station' },
     'menu.costs': { description: 'Cost prices and margins wherever they appear (products, deliveries, stock) - changing them is its own right' },
     'settings.pos': { description: 'How the points of sale work: delivery fee and rider, pay later, sign-in codes and loyalty' },
+    // A573: a shop has no tables — QR ordering is at the counter only (the frozen catalogue says "table or counter").
+    'settings.integrations': { description: 'QR ordering: customers order from their phone at the counter' },
     'stations.manage': { description: 'Printers, print stations and what prints where' },
     'changes.approve': { label: 'Approve product changes made on a POS', description: 'Approve or refuse product changes made on a POS' },
   };

@@ -17,9 +17,11 @@ interface Props {
   kind: 'item' | 'order';
   onSave: (note: string | null) => void;
   onClose: () => void;
+  /** A573: a shop has no kitchen — the note prints on the order ticket, not a "kitchen ticket". Defaults to food. */
+  food?: boolean;
 }
 
-export default function NoteModal({ title, initial, picks, kind, onSave, onClose }: Props) {
+export default function NoteModal({ title, initial, picks, kind, onSave, onClose, food = true }: Props) {
   const [text, setText] = useState(initial ?? '');
   const max = kind === 'order' ? ORDER_NOTE_MAX : ITEM_NOTE_MAX;
   const save = () => onSave(cleanNote(text, max));
@@ -55,7 +57,7 @@ export default function NoteModal({ title, initial, picks, kind, onSave, onClose
           placeholder={kind === 'order' ? 'e.g. Deliver to gate B · Customer will collect at 1pm' : 'e.g. 3 normal, 2 spicy · No salt'}
           className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-gray-500"
         />
-        <p className="text-xs text-gray-500">Prints on the kitchen ticket and the receipt. A note never changes the price.</p>
+        <p className="text-xs text-gray-500">Prints on the {food ? 'kitchen ticket' : 'order ticket'} and the receipt. A note never changes the price.</p>
 
         <div className="flex gap-2">
           <button onClick={save} className="flex-1 bg-action-700 hover:bg-action-600 text-white font-semibold rounded-lg py-2.5">

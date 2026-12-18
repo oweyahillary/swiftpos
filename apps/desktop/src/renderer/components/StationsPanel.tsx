@@ -26,6 +26,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import type { PrintStation, StationKind, PrinterInfo } from '../lib/posApi';
 import type { PrinterSettings } from '../hooks/usePrinterSettings';
+import { isFoodService } from '@zaptill/core/businessTerms';   // A573: a shop has no kitchen and nothing "cooked"
 
 interface Category { id: string; name: string }
 
@@ -36,15 +37,17 @@ interface Props {
   canEdit: boolean;
 }
 
-const KIND_HELP: Record<StationKind, string> = {
-  kitchen:  'Prints what is cooked. Drinks and other non-prepared items are left off.',
-  dispatch: 'Prints everything on the order, for packing the bag.',
-  receipt:  'The customer copy — item names only, not itemised.',
-};
-
-const KIND_LABEL: Record<StationKind, string> = {
-  kitchen: 'Kitchen', dispatch: 'Packing', receipt: 'Customer',
-};
+// A573: the "kitchen" kind reads "Kitchen" / "what is cooked" for a restaurant or café; a shop that has such a station
+// reads the neutral "Prep" / "items that need preparing" (and the kitchen kind is not offered to shops below).
+const kindLabel = (k: StationKind, food: boolean): string =>
+  k === 'kitchen' ? (food ? 'Kitchen' : 'Prep') : k === 'dispatch' ? 'Packing' : 'Customer';
+const kindHelp = (k: StationKind, food: boolean): string =>
+  k === 'kitchen'
+    ? (food
+        ? 'Prints what is cooked. Drinks and other non-prepared items are left off.'
+        : 'Prints items that need preparing before they go out. Ready-to-sell items are left off.')
+    : k === 'dispatch' ? 'Prints everything on the order, for packing the bag.'
+    : 'The customer copy — item names only, not itemised.';
 
 export default function StationsPanel({ printers, settings, save, canEdit }: Props) {
   const [stations, setStations] = useState<PrintStation[]>([]);
@@ -55,6 +58,15 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
   const [busy, setBusy] = useState('');
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState<StationKind>('kitchen');
+  const [businessType, setBusinessType] = useState<string | null>(null);   // A573
+  const food = isFoodService(businessType);
+  useEffect(() => {
+    let live = true;
+    posApi.config.get().then((c: any) => { if (live) setBusinessType(c?.business_type ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  // A shop is never offered the kitchen kind — if the default is still 'kitchen' when we learn it is a shop, drop to Packing.
+  useEffect(() => { if (!food) setNewKind((k) => (k === 'kitchen' ? 'dispatch' : k)); }, [food]);
   const [expanded, setExpanded] = useState<string | null>(null);
   // A408: a refused category tap is reported next to the chips, where the manager is looking — the panel's error box
   // sits at the top of a long screen, out of view.
@@ -176,7 +188,7 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
             {unassigned.map(c => c.name).join(', ')}
           </p>
           <p className="text-xs text-amber-400/70 mt-1.5">
-            Items in these categories will not appear on any kitchen or packing ticket.
+            Items in these categories will not appear on any {food ? 'kitchen or packing' : 'packing'} ticket.
           </p>
         </div>
       )}
@@ -198,8 +210,9 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
                 {busy === 'seed' ? 'Creating…' : 'Create default stations'}
               </button>
               <p className="text-xs text-gray-600">
-                Creates Kitchen, Packing and POS, and routes every category — cooked ones to
-                Kitchen, all of them to Packing — so nothing prints nowhere. Adjust anytime.
+                {food
+                  ? 'Creates Kitchen, Packing and POS, and routes every category — cooked ones to Kitchen, all of them to Packing — so nothing prints nowhere. Adjust anytime.'
+                  : 'Creates Packing and POS, and routes every category to Packing — so nothing prints nowhere. Adjust anytime.'}
               </p>
             </>
           )}
@@ -218,7 +231,7 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
                   >
                     <span className="text-white text-sm font-medium">{st.name}</span>
                     <span className="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-gray-700 text-gray-300">
-                      {KIND_LABEL[st.kind]}
+                      {kindLabel(st.kind, food)}
                     </span>
                     <span className="ml-2 text-xs text-gray-500">
                       {st.category_ids.length === 0
@@ -237,7 +250,7 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
 
                 {open && (
                   <div className="px-3 py-3 space-y-3 border-t border-gray-700">
-                    <p className="text-xs text-gray-400">{KIND_HELP[st.kind]}</p>
+                    <p className="text-xs text-gray-400">{kindHelp(st.kind, food)}</p>
 
                     <div>
                       <label className="block text-xs text-gray-400 mb-1.5">
@@ -318,7 +331,7 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
               value={newName}
               onChange={e => setNewName(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') void addStation(); }}
-              placeholder="e.g. Grill"
+              placeholder={food ? 'e.g. Grill' : 'e.g. Packing'}
               className={field}
             />
             <select
@@ -326,7 +339,7 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
               onChange={e => setNewKind(e.target.value as StationKind)}
               className="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm"
             >
-              <option value="kitchen">Kitchen</option>
+              {food && <option value="kitchen">Kitchen</option>}
               <option value="dispatch">Packing</option>
               <option value="receipt">Customer</option>
             </select>
@@ -340,7 +353,7 @@ export default function StationsPanel({ printers, settings, save, canEdit }: Pro
             </button>
           </div>
           <p className="text-[11px] text-gray-500">
-            {KIND_HELP[newKind]}
+            {kindHelp(newKind, food)}
           </p>
         </div>
       )}

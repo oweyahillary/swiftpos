@@ -8,7 +8,7 @@
  * and `verticals` — the business types it applies to (absent = every business). The page still guards every request, so
  * this only decides what the search OFFERS.
  */
-import { FOOD_SERVICE_TYPES } from '@zaptill/core/businessTerms';
+import { FOOD_SERVICE_TYPES, NON_FOOD_SERVICE_TYPES } from '@zaptill/core/businessTerms';
 
 export interface Destination {
   to: string;
@@ -24,6 +24,8 @@ export interface Destination {
 }
 
 const FOOD: string[] = [...FOOD_SERVICE_TYPES];
+// A571/A577: the label destinations (Print labels, Scale labels) are a shop's — hidden from restaurants and cafés.
+const SHOP: string[] = [...NON_FOOD_SERVICE_TYPES];
 const REPORT_KEYS = ['reports.overview', 'reports.sales', 'reports.items', 'reports.staff', 'reports.shifts', 'reports.voids',
   'reports.inventory', 'reports.fuel', 'reports.tax', 'reports.costs', 'reports.labour', 'reports.monthly_pack',
   'reports.payments', 'reports.export'];
@@ -48,7 +50,7 @@ export const DESTINATIONS: Destination[] = [
   { to: '/dashboard/menus',         label: 'Menus',           group: 'Menu', keywords: ['menu', 'departments', 'groups', 'catalogue'], keys: ['products.view', 'menu.edit'] },
   { to: '/dashboard/categories',    label: 'Categories',      group: 'Menu', keywords: ['category', 'sections'], keys: ['products.view', 'menu.edit'] },
   { to: '/dashboard/products',      label: 'Products',        group: 'Menu', keywords: ['items', 'menu items', 'prices', 'what you sell'], keys: ['products.view', 'menu.edit'] },
-  { to: '/dashboard/products/labels', label: 'Print labels',  group: 'Menu', keywords: ['barcode', 'labels', 'shelf labels'], keys: ['products.view', 'menu.edit', 'inventory.view'] },
+  { to: '/dashboard/products/labels', label: 'Print labels',  group: 'Menu', keywords: ['barcode', 'labels', 'shelf labels'], keys: ['products.view', 'menu.edit', 'inventory.view'], verticals: SHOP },
   { to: '/dashboard/discounts',     label: 'Discounts',       group: 'Menu', keywords: ['discount', 'promo code'], keys: ['menu.offers'] },
   { to: '/dashboard/offers',        label: 'Offers',          group: 'Menu', keywords: ['offers', 'specials', 'deals'], keys: ['menu.offers'] },
   { to: '/dashboard/combos',        label: 'Combo meals',     group: 'Menu', keywords: ['combo', 'set meal', 'bundle'], keys: ['menu.edit'], verticals: FOOD },
@@ -96,7 +98,7 @@ export const DESTINATIONS: Destination[] = [
   { to: '/dashboard/settings/business/pos-options', label: 'POS options',           group: 'Settings · Business', keywords: ['delivery fee', 'pay later', 'sign-in codes', 'loyalty', 'web pos', 'online pos'], keys: ['settings.pos'] },
   { to: '/dashboard/settings/business/loss-alerts', label: 'Loss-prevention alerts', group: 'Settings · Business', keywords: ['watch list', 'voids', 'void', 'alerts', 'loss'], keys: ['settings.business', 'reports.voids'] },
   { to: '/dashboard/settings/business/credit-approvals', label: 'Credit approvals',  group: 'Settings · Business', keywords: ['who approves credit', 'credit limit'], keys: ['customers.credit'] },
-  { to: '/dashboard/settings/business/scale-labels', label: 'Scale labels',         group: 'Settings · Business', keywords: ['weighing', 'scale', 'barcode scale'], keys: ['settings.business'] },
+  { to: '/dashboard/settings/business/scale-labels', label: 'Scale labels',         group: 'Settings · Business', keywords: ['weighing', 'scale', 'barcode scale'], keys: ['settings.business'], verticals: SHOP },
   { to: '/dashboard/settings/business/setup',     label: 'Vertical setup',          group: 'Settings · Business', keywords: ['restaurant setup', 'parking setup', 'petrol setup', 'minimart setup'], keys: ['settings.business'] },
   { to: '/dashboard/settings/business/integrations',         label: 'Integrations',  group: 'Settings · Business', keywords: ['mpesa', 'kra', 'etims', 'webhooks', 'qr ordering'], keys: ['settings.integrations'] },
   { to: '/dashboard/settings/business/integrations/mpesa',   label: 'M-Pesa number', group: 'Settings · Business', keywords: ['mpesa', 'paybill', 'buy goods', 'store number'], keys: ['settings.mpesa', 'settings.integrations'] },

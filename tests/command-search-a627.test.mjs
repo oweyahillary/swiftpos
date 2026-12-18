@@ -78,6 +78,11 @@ ok('search is gated by permission AND the business vertical (same as the sidebar
   assert.match(destSrc, /d\.verticals[\s\S]*includes\(v\)/);              // business-type filter
   // fuel/kitchen/reservations destinations carry the food/fuel verticals so a shop never finds them
   assert.match(destSrc, /verticals:\s*FOOD/);
+  // A571/A577 (owner, 2026-12-16): the label destinations are a shop's — Print labels and Scale labels are tagged shop-only,
+  // so a restaurant or café never finds them in search (the mirror of FOOD).
+  assert.match(destSrc, /const SHOP: string\[\] = \[\.\.\.NON_FOOD_SERVICE_TYPES\]/);
+  assert.match(destSrc, /to: '\/dashboard\/products\/labels'[\s\S]*?verticals: SHOP }/);
+  assert.match(destSrc, /to: '\/dashboard\/settings\/business\/scale-labels'[\s\S]*?verticals: SHOP }/);
 });
 
 ok('the palette opens on Cmd/Ctrl-K and on the Search button event, and closes on Esc', () => {

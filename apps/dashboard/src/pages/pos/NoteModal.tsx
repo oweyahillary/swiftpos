@@ -12,9 +12,11 @@ interface Props {
   kind: 'item' | 'order';
   onSave: (note: string | null) => void;
   onClose: () => void;
+  /** A573: a shop has no kitchen — the note prints on the order ticket, not a "kitchen ticket". Defaults to food. */
+  food?: boolean;
 }
 
-export default function NoteModal({ title, initial, picks, kind, onSave, onClose }: Props) {
+export default function NoteModal({ title, initial, picks, kind, onSave, onClose, food = true }: Props) {
   const [text, setText] = useState(initial ?? '');
   const max = kind === 'order' ? ORDER_NOTE_MAX : ITEM_NOTE_MAX;
 
@@ -42,7 +44,7 @@ export default function NoteModal({ title, initial, picks, kind, onSave, onClose
                   onChange={(e) => setText(e.target.value)} style={st.text}
                   placeholder={kind === 'order' ? 'e.g. Deliver to gate B · Collect at 1pm' : 'e.g. 3 normal, 2 spicy · No salt'} />
         <div style={{ fontSize: 11, color: '#64748b', margin: '6px 0 14px' }}>
-          Prints on the kitchen ticket and the receipt. A note never changes the price.
+          Prints on the {food ? 'kitchen ticket' : 'order ticket'} and the receipt. A note never changes the price.
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>

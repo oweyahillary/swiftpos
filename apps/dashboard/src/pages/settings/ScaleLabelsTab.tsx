@@ -11,7 +11,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { money } from '../../lib/format';
+import { Navigate } from 'react-router-dom';
 import { useBusiness } from '../../context/BusinessContext';
+import { businessTypeOf, FOOD_SERVICE_TYPES } from '@zaptill/core/businessTerms';   // A577: weighing-scale labels are a shop's
 import {
   SCALE_PRESETS, SCALE_SETTINGS_KEY, cleanScaleSettings, scaleSettingsOrDefault, presetSettings, explainScaleBarcode,
   findScaleProduct, scaleLine, formatWeight, layoutLength, type ScaleSettings,
@@ -76,6 +78,12 @@ export default function ScaleLabelsTab() {
   const weighed = products.filter((p) => p.sold_by === 'weight');
   const noCode = weighed.filter((p) => !p.plu_code);
   const preset = SCALE_PRESETS.find((p) => p.id === settings.preset);
+
+  // A577: weighing-scale labels are a shop's — Settings › Business hides this tab for a restaurant or café; if one reaches
+  // it by an old link, send it back to the business settings. Null/unknown type is not food, so a shop is never bounced
+  // while the business is still loading (the same rule as the sidebar).
+  const bizType = businessTypeOf(business?.type);
+  if (bizType && FOOD_SERVICE_TYPES.includes(bizType)) return <Navigate to="/dashboard/settings/business" replace />;
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl space-y-5" data-testid="scale-labels">

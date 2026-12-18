@@ -75,6 +75,16 @@ ok('a shop (not a restaurant): Sales has no Item Mix; no web POS → no Stock', 
   assert.equal(nav.find((g) => g.key === 'stock'), undefined);
 });
 
+ok('A571 (owner 2026-12-16 "hide it automatically by type"): Labels is a shop\'s — shown to a shop, hidden from a restaurant/café', () => {
+  const keys = (a) => N.groupOf(N.buildManagerNav(a), 'stock')?.tabs.map((t) => t.key) ?? [];
+  // a shop with the licence and the right: Labels is there
+  assert.ok(keys({ ...FULL, isRestaurant: false, canLabels: true }).includes('labels'), 'shop sees Labels');
+  // the same rights at a restaurant or café: never
+  assert.ok(!keys({ ...FULL, isRestaurant: true, canLabels: true }).includes('labels'), 'restaurant never sees Labels');
+  // and the online licence is still required (A460)
+  assert.ok(!keys({ ...FULL, isRestaurant: false, canLabels: true, online: false }).includes('labels'), 'no licence → no Labels');
+});
+
 ok('every tab keeps its own permission: Settings shows only what the role may open', () => {
   const printOnly = N.buildManagerNav({ ...FULL, canSettings: false, ...NO_MENU, canStaff: false });
   assert.deepEqual(N.groupOf(printOnly, 'printers').tabs.map((t) => t.key), ['printers'], 'one tab → no tab bar');

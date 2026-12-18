@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { cleanOffer, offerRunsAt, offerWhatLabel, offerWhenLabel, type MealPart, type Offer, type OfferKind } from '@zaptill/core/offers';
+import { useTerm } from '../lib/terminology';   // A573: neutral offer examples for shops, not burgers / pizza
 
 export interface OffersClient {
   get: <T>(path: string) => Promise<T>;
@@ -20,14 +21,26 @@ export interface OffersClient {
 type Row = Offer & { editable?: boolean; created_by_name?: string | null };
 interface Named { id: string; name: string }
 
-const KINDS: Array<{ kind: OfferKind; label: string; hint: string }> = [
-  { kind: 'percent_off', label: '% off', hint: 'e.g. 20% off all drinks' },
-  { kind: 'amount_off', label: 'Amount off', hint: 'e.g. 100 off each burger' },
-  { kind: 'special_price', label: 'Special price', hint: 'e.g. pizza at 700 instead of 900' },
-  { kind: 'buy_get', label: 'Buy X get Y', hint: 'e.g. buy 2 get 1 free, or buy 2 burgers get a soda free' },
-  { kind: 'spend_get', label: 'Spend over', hint: 'e.g. spend 2,000 get 10% off the bill' },
-  { kind: 'meal', label: 'Meal deal', hint: 'e.g. burger + side + drink for 750' },
-];
+// A573: the examples (burger, pizza) and the "Meal deal" label read oddly for a shop or petrol station — a shop reads
+// neutral examples and "Bundle". Offers is the same feature for every type; only the words a cashier reads change.
+const offerKinds = (food: boolean): Array<{ kind: OfferKind; label: string; hint: string }> =>
+  food
+    ? [
+        { kind: 'percent_off', label: '% off', hint: 'e.g. 20% off all drinks' },
+        { kind: 'amount_off', label: 'Amount off', hint: 'e.g. 100 off each burger' },
+        { kind: 'special_price', label: 'Special price', hint: 'e.g. pizza at 700 instead of 900' },
+        { kind: 'buy_get', label: 'Buy X get Y', hint: 'e.g. buy 2 get 1 free, or buy 2 burgers get a soda free' },
+        { kind: 'spend_get', label: 'Spend over', hint: 'e.g. spend 2,000 get 10% off the bill' },
+        { kind: 'meal', label: 'Meal deal', hint: 'e.g. burger + side + drink for 750' },
+      ]
+    : [
+        { kind: 'percent_off', label: '% off', hint: 'e.g. 20% off all drinks' },
+        { kind: 'amount_off', label: 'Amount off', hint: 'e.g. 50 off each item' },
+        { kind: 'special_price', label: 'Special price', hint: 'e.g. 2L cooking oil at 450 instead of 520' },
+        { kind: 'buy_get', label: 'Buy X get Y', hint: 'e.g. buy 2 get 1 free, or buy 2 soaps get a sponge free' },
+        { kind: 'spend_get', label: 'Spend over', hint: 'e.g. spend 2,000 get 10% off the bill' },
+        { kind: 'meal', label: 'Bundle', hint: 'e.g. three items together for one price' },
+      ];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const blank = (): Partial<Offer> => ({
   name: '', kind: 'percent_off', value: 0, spend_type: 'percent', applies_to: 'all', product_ids: [], category_ids: [],
@@ -151,6 +164,8 @@ function OfferForm({ draft, onChange, onSave, onCancel, saving, error, products,
   draft: Partial<Offer>; onChange: (d: Partial<Offer>) => void; onSave: () => void; onCancel: () => void; saving: boolean; error: string;
   products: Named[]; categories: Named[]; branches: Named[]; isOwner: boolean; currency: string;
 }) {
+  const { isFood } = useTerm();
+  const KINDS = offerKinds(isFood);
   const set = (patch: Partial<Offer>) => onChange({ ...draft, ...patch });
   const kind = draft.kind ?? 'percent_off';
   const usesItems = kind === 'percent_off' || kind === 'amount_off' || kind === 'special_price' || kind === 'buy_get';

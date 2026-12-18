@@ -40,6 +40,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
 import { analyticsWords, type AnalyticsWords } from '@zaptill/core/analyticsTerms';
+import { isFoodService } from '@zaptill/core/businessTerms';   // A573: a shop has no recipes or portions
 import { useBranch } from '../../context/BranchContext';
 import { useTheme } from '../../context/ThemeContext';
 import { localDateStr } from '../../lib/localDate';
@@ -188,13 +189,19 @@ const TABLE_ROWS = 10;
 
 // ── Small pieces ──────────────────────────────────────────────────────────────
 
-const CLASS_META: Record<MenuClass, { label: string; hint: string }> = {
-  star:      { label: 'Star',        hint: 'Popular and profitable — keep it prominent.' },
-  plowhorse: { label: 'Plowhorse',   hint: 'Popular but earns little — check the recipe cost or portion, or pair it with a higher-margin item.' },
-  puzzle:    { label: 'Puzzle',      hint: 'Profitable but slow — feature it, have staff suggest it.' },
-  dog:       { label: 'Dog',         hint: 'Slow and low margin — rework it or take it off.' },
-  no_cost:   { label: 'No cost set', hint: 'Set a cost or a recipe to see its margin.' },
-};
+// A573: the Plowhorse and No-cost hints mention recipes and portions, which a shop does not have — a shop reads
+// "check what you pay for it" and "set a cost".
+function classMeta(food: boolean): Record<MenuClass, { label: string; hint: string }> {
+  return {
+    star:      { label: 'Star',        hint: 'Popular and profitable — keep it prominent.' },
+    plowhorse: { label: 'Plowhorse',   hint: food
+      ? 'Popular but earns little — check the recipe cost or portion, or pair it with a higher-margin item.'
+      : 'Popular but earns little — check what you pay for it, or pair it with a higher-margin item.' },
+    puzzle:    { label: 'Puzzle',      hint: 'Profitable but slow — feature it, have staff suggest it.' },
+    dog:       { label: 'Dog',         hint: 'Slow and low margin — rework it or take it off.' },
+    no_cost:   { label: 'No cost set', hint: food ? 'Set a cost or a recipe to see its margin.' : 'Set a cost to see its margin.' },
+  };
+}
 const pct = (x: number | null | undefined, dp = 1) => (x === null || x === undefined ? '—' : `${(x * 100).toFixed(dp)}%`);
 const hh = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
@@ -491,7 +498,7 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
                 </div>
               : <p className="text-sm text-gray-500">Loading…</p>)
             : forbidden ? <p className="text-sm text-gray-400" data-testid="analytics-area-forbidden">{forbidden}</p>
-            : tab === 'menu' ? <MenuSection m={current as MenuAnswer} p={p} currency={currency} words={words} />
+            : tab === 'menu' ? <MenuSection m={current as MenuAnswer} p={p} currency={currency} words={words} food={isFoodService(businessType)} />
             : tab === 'heatmap' ? <HeatmapSection h={current as HeatAnswer} p={p} currency={currency} />
             : tab === 'leaks' ? <LeaksSection l={current as LeaksAnswer} p={p} currency={currency} words={words} />
             : tab === 'stock' ? <StockSection s={current as StockAnswer} />
@@ -810,7 +817,8 @@ const SORT_WORD: Record<SortKey, string> = {
   totalMargin: 'by total margin', share: 'by share', class: 'by class',
 };
 
-function MenuSection({ m, p, currency, words }: { m: MenuAnswer; p: ChartPalette; currency: string; words: AnalyticsWords }) {
+function MenuSection({ m, p, currency, words, food }: { m: MenuAnswer; p: ChartPalette; currency: string; words: AnalyticsWords; food: boolean }) {
+  const CLASS_META = classMeta(food);   // A573: recipe/portion wording only for food-service
   // A558: the top 10 by the column that matters for the decision — what the item brings in (total margin with costs,
   // else revenue); the headers still sort, the cap stays 10
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: m.costsHidden ? 'revenue' : 'totalMargin', desc: true });

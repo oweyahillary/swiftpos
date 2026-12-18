@@ -18,6 +18,7 @@ import type { BranchPrinter } from '../../lib/printKOT';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { useBusiness } from '../../context/BusinessContext';
 import { foodAreas } from '@zaptill/core/businessTerms';
+import { useTerm } from '../../lib/terminology';   // A573: "Catalogue → Categories" at a shop; no kitchen wording
 import KitchenTicketSettings from './KitchenTicketSettings';   // A620
 
 interface Category { id: string; name: string; }
@@ -40,10 +41,18 @@ const FULL_ORDER_SLOTS: FullOrderSlot[] = [
   { type: 'expeditor', icon: '🚀', label: 'Dispatcher',       desc: 'Packaging and presentation copy. All items. Used at the pass or packing station.' },
 ];
 
-const STATION_TYPES: { type: StationType; icon: string; label: string; hint: string }[] = [
-  { type: 'kitchen', icon: '👨‍🍳', label: 'Kitchen',       hint: 'e.g. Grill, Salads, Oven — pick which food categories go here' },
-  { type: 'bar',     icon: '☕',  label: 'Beverages',     hint: 'e.g. Hot drinks, Cold drinks — pick which drink categories go here' },
-];
+// A573: a shop has no kitchen — the "kitchen" station type (the value is unchanged) reads as a neutral prep/pick
+// station, and the examples drop the food references.
+const stationTypes = (food: boolean): { type: StationType; icon: string; label: string; hint: string }[] =>
+  food
+    ? [
+        { type: 'kitchen', icon: '👨‍🍳', label: 'Kitchen',   hint: 'e.g. Grill, Salads, Oven — pick which food categories go here' },
+        { type: 'bar',     icon: '☕',  label: 'Beverages', hint: 'e.g. Hot drinks, Cold drinks — pick which drink categories go here' },
+      ]
+    : [
+        { type: 'kitchen', icon: '📦', label: 'Prep',      hint: 'e.g. Packing, Chilled — pick which categories print here' },
+        { type: 'bar',     icon: '🧃', label: 'Beverages', hint: 'e.g. Drinks, Chilled — pick which categories go here' },
+      ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -169,6 +178,8 @@ function HardwareFields({
 export default function PrintersPage({ branchId: propBranchId, branchName }: { branchId?: string; branchName?: string } = {}) {
   const { activeBranchId, branches: contextBranches } = useBranch();
   const kitchenTicket = foodAreas(useBusiness().business?.type).tables;   // A620: where Restaurant setup showed it (a business with tables)
+  const { isFood, terms } = useTerm();   // A573: a shop has no kitchen; "Catalogue → Categories"
+  const STATION_TYPES = stationTypes(isFood);
 
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const [printers, setPrinters]     = useState<BranchPrinter[]>([]);
@@ -383,7 +394,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white">Printers</h1>
-          <p className="text-sm text-gray-500 mt-1">Configure receipt and kitchen printers for this branch</p>
+          <p className="text-sm text-gray-500 mt-1">Configure receipt and {isFood ? 'kitchen' : 'station'} printers for this branch</p>
         </div>
         <div className="flex items-center gap-3">
           <QZStatus status={qzStatus} />
@@ -527,7 +538,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
               <div className="border border-dashed border-gray-700 rounded-xl py-10 text-center">
                 <div className="text-3xl mb-2">🖨️</div>
                 <p className="text-sm text-gray-500">No station printers yet</p>
-                <p className="text-xs text-gray-600 mt-1">Add a Kitchen, Beverages, or custom station to route KOTs to specific printers.</p>
+                <p className="text-xs text-gray-600 mt-1">{isFood ? 'Add a Kitchen, Beverages, or custom station to route KOTs to specific printers.' : 'Add a station to route orders to specific printers.'}</p>
                 <button onClick={openAddStation} className="mt-4 text-xs text-swift-text hover:text-swift-text-hover transition-colors">+ Add first station →</button>
               </div>
             ) : (
@@ -683,7 +694,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
               {/* Station name */}
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Station name</label>
-                <input type="text" placeholder="e.g. Kitchen, Grill, Hot Drinks"
+                <input type="text" placeholder={isFood ? 'e.g. Kitchen, Grill, Hot Drinks' : 'e.g. Packing, Chilled, Drinks'}
                   value={stName} onChange={e => setStName(e.target.value)}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift" />
               </div>
@@ -694,7 +705,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                   Categories that print here
                 </label>
                 {categories.length === 0 ? (
-                  <p className="text-xs text-gray-500">No categories found — add categories in Menu → Categories first.</p>
+                  <p className="text-xs text-gray-500">No categories found — add categories in {terms.catalogueGroup} → Categories first.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {categories.map(cat => (
