@@ -49,7 +49,9 @@ const db = {
   businesses: [{ id: BZ, owner_id: OWNER }],
   roles: [{ id: R_MGR, name: 'manager' }, { id: R_CASH, name: 'cashier' }, { id: R_OWNER, name: 'owner' }],
   users: [
-    { id: OWNER, business_id: BZ, name: 'Owner', status: 'active', permissions_version: 0, pin_hash: null, roles: perms('*'), user_permissions: [] },
+    // A631: the owner carries the owner role so resolveOwnerUserId finds their public.users row (the change-approval
+    // notice is addressed to it, not to businesses.owner_id, which is an auth.users id).
+    { id: OWNER, business_id: BZ, name: 'Owner', status: 'active', permissions_version: 0, pin_hash: null, roles: { name: 'owner', ...perms('*') }, user_permissions: [] },
     { id: ABDI, business_id: BZ, name: 'Abdi', status: 'active', permissions_version: 0, pin_hash: null,
       roles: perms('products.manage', 'stations.manage', 'staff.manage'), user_permissions: [] },
     { id: TOM, business_id: BZ, name: 'Tom', status: 'active', permissions_version: 0, pin_hash: null, roles: perms('orders.create'), user_permissions: [] },
