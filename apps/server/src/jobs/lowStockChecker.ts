@@ -134,7 +134,12 @@ export async function checkLowStock(
         .insert({
           business_id: businessId,
           branch_id:   branchId,
-          user_id:     business?.owner_id ?? null,
+          // A631: branch-wide, not owner-addressed. user_id is a public.users.id (FK → public.users); the old
+          // business.owner_id is an auth.users id, so this insert violated the FK and no stock alert was ever stored —
+          // the owner's bell and the branch manager's both stayed empty while the email went out. null addresses the
+          // whole branch (register A74: a branch-scoped manager dashboard reads its own stock alerts), and the owner
+          // reads every branch, so both see it.
+          user_id:     null,
           type:        item.alertType,
           title,
           message,
@@ -291,7 +296,9 @@ export async function checkLowIngredients(
       await supabase.from('notifications').insert({
         business_id: businessId,
         branch_id:   branchId,
-        user_id:     business?.owner_id ?? null,
+        // A631: branch-wide, not owner-addressed — see the product path above. owner_id is an auth.users id and broke
+        // the notifications.user_id → public.users FK, so the ingredient alert was never stored for anyone.
+        user_id:     null,
         type:        'low_stock',
         title,
         message,

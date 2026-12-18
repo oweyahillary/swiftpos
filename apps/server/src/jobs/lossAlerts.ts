@@ -20,6 +20,7 @@ import { writeGen, memoEnabled } from '../lib/writeActivity';   // A591
 import { traffic } from '../lib/trafficStats';   // A591
 import cron from 'node-cron';
 import { supabase } from '../lib/supabase';
+import { resolveOwnerUserId } from '../lib/ownerBusiness';   // A631: owner's users row, not the auth id
 import { chunkIn, pageAll } from '../lib/pgQuery';
 import { getDayCutoff } from '../lib/dayCutoff';
 import { businessDateEAT, businessRangeEAT } from '@zaptill/core/businessDay';
@@ -250,11 +251,16 @@ export async function runLossAlertsForBusiness(biz: Biz, now: Date = new Date())
   const pending = fresh.length;   // A591: something to tell this run — the next run is not skipped
   const told: LossAlert[] = [];
   const ownerIds = [...new Set([biz.owner_id, ...ownerRoleIds].filter(Boolean) as string[])];
+  // A631: the owner's bell copy must carry the owner's public.users.id (FK → public.users); biz.owner_id is an auth.users
+  // id, so it violated the FK and the whole insert was dropped — the owner saw no loss alerts (the managers' team copies
+  // below carry real users ids and were unaffected). Resolved once per business; the owner copy is skipped only if their
+  // users row can't be identified (never leak a loss alert to staff via a null-addressed, business-wide row).
+  const ownerUid = biz.owner_id ? await resolveOwnerUserId(biz.id) : null;
   for (const a of fresh) {
     const notes: any[] = [];
     const title = notificationTitle(a.kind, biz.type);
-    if (biz.owner_id && ownerTold(a, ownerIds, settings)) {
-      notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: biz.owner_id, type: LOSS_NOTIFY_TYPE, title, message: a.message, link: a.link });
+    if (ownerUid && ownerTold(a, ownerIds, settings)) {
+      notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: ownerUid, type: LOSS_NOTIFY_TYPE, title, message: a.message, link: a.link });
     }
     for (const uid of teamRecipients(a, people, settings)) {
       notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: uid, type: LOSS_TEAM_NOTIFY_TYPE, title, message: a.message, link: a.link });
