@@ -11,7 +11,11 @@ import { useAuth }  from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth();
+  // Gate on `authed` (a Supabase session OR a stored 30-day ZapTill token), not `session`
+  // alone. The Supabase session is only 1 hour and cannot stay refreshed on the Android
+  // WebView across backgrounding, so gating on it signed the owner out "after 24 hrs" while
+  // their real ZapTill session was still valid. See AuthContext for the full note.
+  const { authed, loading } = useAuth();
   const { mustChangePassword } = usePermissions();
   const { pathname } = useLocation();
 
@@ -26,7 +30,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     );
   }
 
-  if (!session) return <Navigate to="/login" replace />;
+  if (!authed) return <Navigate to="/login" replace />;
 
   // A568: the owner still has the password the ZapTill agent (or an admin reset) gave them — nothing else until they
   // set their own. The cloud says so on GET /api/auth/session; only a new password clears it.
