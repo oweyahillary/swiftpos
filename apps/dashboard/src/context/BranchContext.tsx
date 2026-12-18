@@ -58,7 +58,7 @@ interface BranchContextValue {
 const BranchContext  = createContext<BranchContextValue | null>(null);
 const STORAGE_KEY    = 'swiftpos_active_branch';
 export function BranchProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, authed } = useAuth();
   const [branches,       setBranches]        = useState<Branch[]>([]);
   const [activeBranch,   setActiveBranchState] = useState<Branch | null>(null);
   const [loading,        setLoading]         = useState(true);
@@ -110,8 +110,10 @@ export function BranchProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!session) {
-      // Sign-out: reset immediately so next login starts clean
+    if (!authed) {
+      // Genuinely signed out (no Supabase session AND no ZapTill token) — reset so the next
+      // login starts clean. A dropped Supabase session alone keeps authed true (live ZapTill
+      // token), so we re-fetch on it instead of emptying the branch picker after 24 hrs.
       setBranches([]);
       setActiveBranchState(null);
       setAllMine(false);   // A582
@@ -121,16 +123,18 @@ export function BranchProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true);
     fetchBranches();
-  }, [session, fetchBranches]);
+  // user.id so a different user on the same device re-fetches; authed for sign-in/out.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed, session?.user.id, fetchBranches]);
 
   // A612: the cloud refused a paused branch that was picked (BRANCH_PICKED_PAUSED, lib/api.ts) — reload the list; the
   // paused branch drops out and an open one is picked.
   useEffect(() => {
-    if (!session) return;
+    if (!authed) return;
     const on = () => { void fetchBranches(); };
     window.addEventListener('zaptill:branch-picked-paused', on);
     return () => window.removeEventListener('zaptill:branch-picked-paused', on);
-  }, [session, fetchBranches]);
+  }, [authed, fetchBranches]);
 
   function setActiveBranch(branch: Branch | null) {
     setActiveBranchState(branch);

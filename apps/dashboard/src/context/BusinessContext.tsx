@@ -23,17 +23,17 @@ interface BusinessContextType {
 const BusinessContext = createContext<BusinessContextType | null>(null);
 
 export function BusinessProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, authed } = useAuth();
   const [business, setBusiness] = useState<Business | null>(null);
   const [loading, setLoading]   = useState(true);
   const [tick, setTick]         = useState(0);
 
   useEffect(() => {
-    // ── Auth gate: only fetch when we have a confirmed session.
-    // Also handles POS surface: cashier POS token lives in localStorage
-    // as 'swiftpos_pos_token'; api.ts picks it up via accessKey().
-    const hasPosToken = !!localStorage.getItem('swiftpos_pos_token');
-    if (!session && !hasPosToken) {
+    // ── Auth gate: fetch whenever we are signed in — `authed` is a Supabase session OR a
+    //    stored ZapTill token (owner or POS; api.ts picks the right one via accessKey()).
+    //    Gating on the Supabase `session` alone blanked the business/brand after ~24 hrs on
+    //    mobile when that session lapsed though the ZapTill token was still live.
+    if (!authed) {
       setBusiness(null);
       setLoading(false);
       return;
@@ -47,7 +47,9 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       .finally(() => { if (live) setLoading(false); });
 
     return () => { live = false; };
-  }, [session, tick]);
+  // user.id so a different user on the same device re-fetches; authed for sign-in/out.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed, session?.user?.id, tick]);
 
   const refresh = useCallback(() => setTick(t => t + 1), []);
 

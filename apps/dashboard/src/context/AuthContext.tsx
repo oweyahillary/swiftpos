@@ -17,10 +17,26 @@ import {
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { clearAllTokens, signalSessionExpired } from '../lib/api';
+import { hasSignInToken } from '../lib/themeBoot';
 
 interface AuthContextType {
   session:  Session | null;
   user:     User | null;
+  /**
+   * The durable "are we signed in?" signal — the one every gate (ProtectedRoute,
+   * Permissions/Branch/Business contexts) must use, NOT `session` alone.
+   *
+   * The dashboard's real credential is the 30-day SwiftPOS refresh token (lib/api.ts
+   * uses it as the primary Authorization; the Supabase session is only a fallback + the
+   * live-overview realtime channel). But the Supabase access token is just 1 hour and,
+   * on the Android WebView, cannot be kept refreshed across backgrounding/kills — so it
+   * lapses after about a day. Gating sign-in on `session` therefore signed the owner out
+   * "after 24 hrs" while their ZapTill session was still valid for 30 days. `authed` is
+   * true whenever a Supabase session OR a stored ZapTill token exists, so the session
+   * lasts as long as the real credential does. A genuinely dead ZapTill token still signs
+   * out: the next request 401s → signalSessionExpired() → clearAllTokens() → authed false.
+   */
+  authed:   boolean;
   /** True only during the initial session check on cold boot. */
   loading:  boolean;
   signOut:  () => Promise<void>;
@@ -71,8 +87,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut(); // triggers onAuthStateChange → session = null
   };
 
+  // Recomputed on every AuthProvider render — and the provider re-renders whenever
+  // `session` changes (setSession), which is exactly when sign-in / sign-out / the
+  // Supabase token dropping happens. So a null session with a live ZapTill token keeps
+  // `authed` true, and clearing both (real sign-out) flips it false.
+  const authed = !!session || hasSignInToken();
+
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signOut }}>
+    <AuthContext.Provider value={{ session, user: session?.user ?? null, authed, loading, signOut }}>
       {children}
     </AuthContext.Provider>
   );
