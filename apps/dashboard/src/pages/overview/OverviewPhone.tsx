@@ -24,7 +24,10 @@ interface BranchR  { branch_id: string; name: string; revenue: number; orders: n
 export interface OverviewPhoneProps {
   currency: string;
   branchLabel: string;
-  todayLabel: string;
+  todayLabel: string;         // the selected window's date line under the hero number
+  periodPicker: ReactNode;    // the date / period selector, placed in its own row ABOVE the hero card (so its menu isn't clipped)
+  live: boolean;              // today → the live dot + the 60-minute pulse; a past window → settled totals
+  compareNote: string;        // what the delta compares against ("vs yesterday", "vs prev. 7d")
   loading: boolean;
   onRefresh: () => void;
   // money
@@ -114,25 +117,24 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
   return (
     <div className="px-4 pt-3 pb-6">
 
+      {/* ── Date / period selector — ABOVE the card so its drop-down menu is never clipped by the hero's overflow-hidden ── */}
+      <div className="flex items-center justify-between mb-3">
+        {p.periodPicker}
+        <button onClick={p.onRefresh} disabled={p.loading} aria-label="Refresh"
+          className="h-8 w-8 -mr-1 grid place-items-center rounded-lg text-gray-500 active:bg-white/5 disabled:opacity-40">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+            className={p.loading ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
+        </button>
+      </div>
+
       {/* ── Money hero — the one bold thing ──────────────────────────────── */}
       <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-800">
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
-            <span className="w-[7px] h-[7px] rounded-full bg-green-400 ring-4 ring-green-400/20" />
-            Today · live
-          </span>
-          <button onClick={p.onRefresh} disabled={p.loading} aria-label="Refresh"
-            className="h-8 w-8 -mr-1 grid place-items-center rounded-lg text-gray-500 active:bg-white/5 disabled:opacity-40">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-              className={p.loading ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
-          </button>
-        </div>
-        <p className="mt-1.5 leading-none font-extrabold tracking-tight text-white">
+        <p className="leading-none font-extrabold tracking-tight text-white">
           <span className="text-lg font-bold text-gray-400 mr-1.5 align-baseline">{p.currency}</span>
           <span className="text-[44px]">{num(p.rev)}</span>
         </p>
         <div className="mt-2.5">
-          <DeltaPill d={revDelta} note="vs yesterday" />
+          <DeltaPill d={revDelta} note={p.compareNote} />
         </div>
         <Spark series={p.dailySeries} />
         <p className="mt-3 text-[12px] font-medium text-gray-500">{p.branchLabel} · {p.todayLabel}</p>
@@ -143,7 +145,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
         <div className="rounded-2xl p-4 bg-gray-900 border border-gray-800">
           <p className="text-[13px] font-semibold text-gray-400">{p.ordersLabel}</p>
           <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white tabular-nums">{p.orders}</p>
-          {ordDelta && <p className={`mt-0.5 text-xs font-semibold ${ordDelta.up ? 'text-green-400' : 'text-red-400'}`}>{ordDelta.up ? '▲' : '▼'} {ordDelta.pct}% vs yesterday</p>}
+          {ordDelta && <p className={`mt-0.5 text-xs font-semibold ${ordDelta.up ? 'text-green-400' : 'text-red-400'}`}>{ordDelta.up ? '▲' : '▼'} {ordDelta.pct}% {p.compareNote}</p>}
         </div>
         <div className="rounded-2xl p-4 bg-gray-900 border border-gray-800">
           <p className="text-[13px] font-semibold text-gray-400">{p.avgLabel}</p>
@@ -155,8 +157,8 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       {/* ── Business-type live panel — pumps (petrol) or bays (parking) ──── */}
       {p.livePanel && <div className="mt-3">{p.livePanel}</div>}
 
-      {/* ── Last 60 minutes — live pulse ─────────────────────────────────── */}
-      {p.orders60count > 0 && (
+      {/* ── Last 60 minutes — live pulse (today only) ────────────────────── */}
+      {p.live && p.orders60count > 0 && (
         <div className="mt-3 rounded-2xl p-4 bg-gray-900 border border-gray-800 flex items-center justify-between gap-3">
           <div>
             <p className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
@@ -172,7 +174,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       <SectionTitle>How they paid</SectionTitle>
       <div className="rounded-2xl px-4 bg-gray-900 border border-gray-800">
         {payEntries.length === 0 ? (
-          <p className="py-4 text-sm text-gray-600">No payments yet today.</p>
+          <p className="py-4 text-sm text-gray-600">{p.live ? 'No payments yet today.' : 'No payments in this period.'}</p>
         ) : payEntries.map(([method, amount]) => {
           const pct = p.rev > 0 ? Math.round((amount / p.rev) * 100) : 0;
           return (
@@ -190,7 +192,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       <SectionTitle link="/dashboard/reports?tab=items" linkLabel="Item mix">{p.topLabel}</SectionTitle>
       <div className="rounded-2xl overflow-hidden bg-gray-900 border border-gray-800">
         {p.topProducts.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-gray-600">No sales yet today.</p>
+          <p className="px-4 py-4 text-sm text-gray-600">{p.live ? 'No sales yet today.' : 'No sales in this period.'}</p>
         ) : p.topProducts.map((t, i) => (
           <div key={t.product_id} className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-800 last:border-b-0">
             <span className="w-5 text-center font-extrabold text-gray-600 flex-shrink-0 tabular-nums">{i + 1}</span>
@@ -274,7 +276,9 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
         );
       })()}
 
-      <p className="mt-6 text-center text-[11px] text-gray-600 select-none">Updates live as cashiers ring up sales</p>
+      <p className="mt-6 text-center text-[11px] text-gray-600 select-none">
+        {p.live ? 'Updates live as cashiers ring up sales' : 'Tap the date above to change the period'}
+      </p>
     </div>
   );
 }
