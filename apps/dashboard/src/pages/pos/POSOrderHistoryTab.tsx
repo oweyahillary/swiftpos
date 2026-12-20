@@ -13,11 +13,15 @@ import { usePOSAuth } from '../../context/POSAuthContext';
 import { reprintOrderReceipt } from '../../lib/reprintReceipt';
 import { canRefundOrder, canVoidOrder, isRefunded, REFUND_REASONS } from '../orderRefund';
 import { historyView, orderMethod, type HistorySort } from '@zaptill/core/historyView';
-import { orderTypeLabel, customerDeliveryFee } from '@zaptill/core/delivery';
+import { customerDeliveryFee } from '@zaptill/core/delivery';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { ORDER_WORDS } from '@zaptill/core/words/orders';
+import { SALE_WORDS } from '@zaptill/core/words/sale';
 import { businessDateLocal } from '@zaptill/core/businessDay';   // 0.6.34
 import { getWebDayCutoff } from '../../lib/webDayCutoff';   // 0.6.33: + free delivery
 import OrderItems from '../../components/OrderItems';   // A444
-import { parseReversalRules, DEFAULT_VOID_WINDOW_MINUTES, windowLabel } from '@zaptill/core/reversalRules';   // A444
+import { parseReversalRules, DEFAULT_VOID_WINDOW_MINUTES } from '@zaptill/core/reversalRules';   // A444
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -69,7 +73,21 @@ const paidOf = (o: { total: number; tip_amount?: number | null; delivery_fee?: n
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
+/** The refund reasons are recorded in English (the audit trail and the reports read them); the screen says them in its own words. */
+const REASON_KEY: Record<string, keyof typeof ORDER_WORDS.en> = {
+  'Item returned': 'rr_returned', 'Wrong order given': 'rr_wrongOrder', 'Quality complaint': 'rr_quality', 'Charged twice': 'rr_twice',
+  'Order not delivered': 'rr_notDelivered', Other: 'other',
+};
+
 export default function POSOrderHistoryTab({ currency }: { currency: string }) {
+  const w = useWords(ORDER_WORDS);
+  const sw = useWords(SALE_WORDS);
+  const mw = useMethodWords();
+  const typeWords = (t: string | null | undefined, rider?: string | null) => {
+    const r = String(rider ?? '').trim();
+    if (t === 'delivery') return r ? sw('typeDelivery', { rider: r }) : sw('delivery');
+    return t === 'dine_in' ? sw('dineIn') : t === 'takeaway' ? sw('takeaway') : !t || t === 'retail' ? sw('retail') : t.replace(/_/g, ' ');
+  };
   const { posApi, session, hasPermission, held } = usePOSAuth();
   // A359: refund from this list (web POS → Orders, manager dashboard → Orders); the cloud asks a manager's (or the
   // owner's) own PIN and records who approved (A355). A490: void is sales.void and refund is sales.refund — each on
@@ -97,19 +115,19 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
 
   const submitRefund = async (order: Order) => {
     const reason = (refundReason === 'Other' ? refundOther : refundReason).trim();
-    if (!reason) { setRefundMsg({ id: order.id, text: 'A reason is required.', ok: false }); return; }
-    if (!ownerSelf && !refundPin.trim()) { setRefundMsg({ id: order.id, text: `A manager PIN is required to ${revMode}.`, ok: false }); return; }
+    if (!reason) { setRefundMsg({ id: order.id, text: w('h_reasonRequired'), ok: false }); return; }
+    if (!ownerSelf && !refundPin.trim()) { setRefundMsg({ id: order.id, text: revMode === 'void' ? w('h_pinToVoid') : w('h_pinToRefund'), ok: false }); return; }
     setRefundBusy(true); setRefundMsg(null);
     try {
       await posApi.post(`/api/orders/${order.id}/${revMode}`, { reason, ...(ownerSelf ? {} : { override_pin: refundPin.trim() }) });
       setRefunding(null); setRefundReason(''); setRefundOther(''); setRefundPin('');
       setRefundMsg({ id: order.id, ok: true, text: revMode === 'void'
-        ? `Voided — the sale is removed; hand back ${fmt(paidOf(order), currency)} in the tender it came in.`
-        : `Refunded ${fmt(order.total, currency)} — hand it back in the tender it came in.` });
+        ? w('h_voidedHandBack', { amount: fmt(paidOf(order), currency) })
+        : w('h_refundedHandBack', { amount: fmt(order.total, currency) }) });
       await load(page);
     } catch (e: any) {
       // The cloud's own words (a wrong PIN, a missing permission, already refunded).
-      setRefundMsg({ id: order.id, text: e?.message ?? 'Refund failed', ok: false });
+      setRefundMsg({ id: order.id, text: e?.message ?? (revMode === 'void' ? w('voidFailed') : w('refundFailed')), ok: false });
       setRefundPin('');
     } finally { setRefundBusy(false); }
   };
@@ -164,7 +182,7 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
       { const hm = res.history_methods ?? []; setMethodChoices(hm.length ? hm : METHOD_CHOICES); }   // A627
       setPage(p);
     } catch (e: any) {
-      setError(e?.message ?? 'Failed to load orders');
+      setError(e?.message ?? w('h_loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -188,38 +206,38 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
       <form style={s.searchRow} onSubmit={handleSearch}>
         <input
           style={s.searchInput}
-          placeholder="Order # …"
+          placeholder={w('h_searchPh')}
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
-        <button style={s.searchBtn} type="submit">Search</button>
+        <button style={s.searchBtn} type="submit">{w('h_search')}</button>
       </form>
 
       {/* 0.6.27: narrow by type or payment (the cloud filters), order this page by time, payment or type. */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 8, fontSize: 12 }} data-testid="history-filters">
         <select style={s.searchInput} value={typeFilter} data-testid="history-type"
           onChange={e => { setTypeFilter(e.target.value); void load(1, search, e.target.value, methodFilter); }}>
-          <option value="">All types</option>
-          {TYPE_CHOICES.map(t => <option key={t} value={t}>{orderTypeLabel(t)}</option>)}
+          <option value="">{sw('allTypes')}</option>
+          {TYPE_CHOICES.map(t => <option key={t} value={t}>{typeWords(t)}</option>)}
         </select>
         {methodChoices.length > 1 && (
           <select style={s.searchInput} value={methodFilter} data-testid="history-method"
             onChange={e => { setMethodFilter(e.target.value); void load(1, search, typeFilter, e.target.value); }}>
-            <option value="">All payments</option>
-            {methodChoices.map(m => <option key={m} value={m}>{m}</option>)}
+            <option value="">{sw('allPayments')}</option>
+            {methodChoices.map(m => <option key={m} value={m}>{mw.name(m, m)}</option>)}
           </select>
         )}
         <select style={s.searchInput} value={sortBy} data-testid="history-sort" onChange={e => setSortBy(e.target.value as HistorySort)}>
-          <option value="time">Order by time</option>
-          <option value="method">Order by payment</option>
-          <option value="type">Order by type</option>
+          <option value="time">{w('h_byTime')}</option>
+          <option value="method">{w('h_byPayment')}</option>
+          <option value="type">{w('h_byType')}</option>
         </select>
-        {ownOnly && <span style={{ color: '#94a3b8' }}>Your sales only</span>}
+        {ownOnly && <span style={{ color: '#94a3b8' }}>{w('h_yourSalesOnly')}</span>}
       </div>
       {sums && (
         <div data-testid="history-total" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '6px 2px', marginBottom: 8, borderBottom: '1px solid #1e293b' }}>
-          <span style={{ color: '#94a3b8' }}>{sums.orders} order{sums.orders === 1 ? '' : 's'}{typeFilter || methodFilter || search ? ' (filtered)' : ''} today</span>
-          <strong>Sales {fmt(sums.sales, currency)}</strong>
+          <span style={{ color: '#94a3b8' }}>{w(typeFilter || methodFilter || search ? 'h_ordersTodayFiltered' : 'h_ordersToday', { count: sums.orders })}</span>
+          <strong>{sw('sales', { amount: fmt(sums.sales, currency) })}</strong>
         </div>
       )}
 
@@ -228,7 +246,7 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
       {loading && <div style={s.center}><span style={s.spinner} /></div>}
 
       {!loading && orders.length === 0 && (
-        <p style={s.empty}>No orders found.</p>
+        <p style={s.empty}>{w('h_noOrders')}</p>
       )}
 
       {/* Order list */}
@@ -244,20 +262,20 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
                   <span style={s.orderNum}>#{order.order_number}</span>
                   <span style={s.orderMeta}>
                     {fmtTime(order.created_at)}
-                    {` · ${orderTypeLabel(order.order_type, order.delivery_person)}`}
+                    {` · ${typeWords(order.order_type, order.delivery_person)}`}
                     {order.customer_name ? ` · ${order.customer_name}` : ''}
                   </span>
                 </div>
                 <div style={s.cardRight}>
-                  <span style={s.methodBadge}><MethodDot method={method} />{METHOD_ICON[method] ?? '💰'} {method}</span>
+                  <span style={s.methodBadge}><MethodDot method={method} />{METHOD_ICON[method] ?? '💰'} {mw.name(method, method)}</span>
                   <span style={{ ...s.statusDot, color: STATUS_COLOR[order.status] ?? '#94a3b8' }}>
                     ●
                   </span>
-                  {isRefunded(order.payments) && <span style={s.refundedBadge}>refunded</span>}
+                  {isRefunded(order.payments) && <span style={s.refundedBadge}>{sw('refunded')}</span>}
                   {/* 0.6.29 (owner, D2): what the customer PAID — the bill + tip + delivery fee (the fee was hidden). */}
-                  <span style={s.total} data-testid="history-paid">{order.history_partial
-                    ? `${fmt(Number(order.history_shown_total ?? 0), currency)} (part of a split payment)`
-                    : <>{fmt(paidOf(order), currency)}{Number(order.delivery_fee ?? 0) > 0 ? (order.delivery_free ? ' (free delivery)' : ` (incl. delivery ${fmt(Number(order.delivery_fee), currency)})`) : ''}</>}</span>
+                  <span style={s.total} dir="ltr" data-testid="history-paid">{order.history_partial
+                    ? w('h_partSplit', { amount: fmt(Number(order.history_shown_total ?? 0), currency) })
+                    : <>{fmt(paidOf(order), currency)}{Number(order.delivery_fee ?? 0) > 0 ? (order.delivery_free ? w('h_freeDelivery') : w('h_inclDelivery', { amount: fmt(Number(order.delivery_fee), currency) })) : ''}</>}</span>
                   <span style={s.chevron}>{isOpen ? '▲' : '▼'}</span>
                 </div>
               </button>
@@ -266,23 +284,23 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
               {isOpen && (
                 <div style={s.detail}>
                   <div style={s.detailRow}>
-                    <span style={s.detailLabel}>Type</span>
-                    <span style={s.detailVal}>{orderTypeLabel(order.order_type, order.delivery_person)}</span>
+                    <span style={s.detailLabel}>{sw('type')}</span>
+                    <span style={s.detailVal}>{typeWords(order.order_type, order.delivery_person)}</span>
                   </div>
                   {/* 0.6.37 (A387): a cashier's part of a split sale shows only its allowed payments, not the bill. */}
                   {!order.history_partial && <>
                   <div style={s.detailRow}>
-                    <span style={s.detailLabel}>Subtotal</span>
+                    <span style={s.detailLabel}>{w('h_subtotal')}</span>
                     <span style={s.detailVal}>{fmt(order.subtotal, currency)}</span>
                   </div>
                   {Number(order.discount_amount) > 0 && (
                     <div style={s.detailRow}>
-                      <span style={s.detailLabel}>Discount</span>
+                      <span style={s.detailLabel}>{w('discount')}</span>
                       <span style={{ ...s.detailVal, color: '#f59e0b' }}>−{fmt(order.discount_amount, currency)}</span>
                     </div>
                   )}
                   <div style={{ ...s.detailRow, borderTop: '1px solid #1e293b', paddingTop: 6, marginTop: 4 }}>
-                    <span style={{ ...s.detailLabel, fontWeight: 700, color: '#f1f5f9' }}>Total</span>
+                    <span style={{ ...s.detailLabel, fontWeight: 700, color: '#f1f5f9' }}>{w('h_total')}</span>
                     <span style={{ ...s.detailVal, fontWeight: 700, color: '#22c55e' }}>{fmt(order.total, currency)}</span>
                   </div>
                   </>}
@@ -294,7 +312,7 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
                   )}
                   {order.payments.map((p, i) => (
                     <div key={i} style={{ ...s.detailRow, marginTop: 2 }}>
-                      <span style={s.detailLabel}><MethodDot method={p.method} />{METHOD_ICON[p.method] ?? '💰'} {p.method}</span>
+                      <span style={s.detailLabel}><MethodDot method={p.method} />{METHOD_ICON[p.method] ?? '💰'} {mw.name(p.method, p.method)}</span>
                       <span style={s.detailVal}>{fmt(p.amount, currency)}</span>
                     </div>
                   ))}
@@ -309,7 +327,7 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
                     style={{ marginTop: 10, padding: '6px 12px', fontSize: 12, fontWeight: 600,
                       borderRadius: 8, border: '1px solid rgb(var(--act-fill, 59 130 246) / 0.4)', color: 'rgb(var(--act-text, 96 165 250))',
                       background: 'transparent', cursor: 'pointer', opacity: reprintingId === order.id ? 0.5 : 1 }}
-                  >{reprintingId === order.id ? 'Printing…' : 'Reprint receipt'}</button>}
+                  >{reprintingId === order.id ? w('printing') : w('reprintReceipt')}</button>}
                   {reprintMsg?.id === order.id && (
                     <div style={{ marginTop: 6, fontSize: 11, color: '#94a3b8' }}>{reprintMsg.text}</div>
                   )}
@@ -318,45 +336,45 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
                     {canVoidOrder(order, mayVoid) && inVoidWindow(order) && (
                       <button data-testid="history-void"
                         onClick={(e) => { e.stopPropagation(); setRevMode('void'); setRefunding(order.id); setRefundReason(''); setRefundOther(''); setRefundPin(''); setRefundMsg(null); }}
-                        style={{ ...s.refundBtn, marginRight: 6 }}
-                        title={`Inside the ${windowLabel(windowMin)} void window`}
-                      >Void</button>
+                        style={{ ...s.refundBtn, marginInlineEnd: 6 }}
+                        title={w('h_insideWindow', { window: [Math.floor(windowMin / 60) ? w('hours', { count: Math.floor(windowMin / 60) }) : '', windowMin % 60 || windowMin < 60 ? w('minutes', { count: windowMin % 60 }) : ''].filter(Boolean).join(' ') })}
+                      >{sw('void')}</button>
                     )}
                     {canRefundOrder(order, mayRefund) && (
                     <button
                       onClick={(e) => { e.stopPropagation(); setRevMode('refund'); setRefunding(order.id); setRefundReason(''); setRefundOther(''); setRefundPin(''); setRefundMsg(null); }}
                       style={s.refundBtn}
-                    >Refund</button>
+                    >{sw('refund')}</button>
                     )}
                   </>)}
                   {refunding === order.id && (
                     <div style={s.refundForm} onClick={e => e.stopPropagation()}>
                       <div style={{ fontSize: 12, color: '#cbd5e1', marginBottom: 6 }}>
                         {revMode === 'void'
-                          ? `Void — the sale is removed as if it never happened; hand back ${fmt(paidOf(order), currency)}.`
-                          : `Refund ${fmt(order.total, currency)} — the sale stays on the books; only the money goes back.`}
+                          ? w('h_voidExplain', { amount: fmt(paidOf(order), currency) })
+                          : w('h_refundExplain', { amount: fmt(order.total, currency) })}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
                         {REFUND_REASONS.map(r => (
                           <button key={r} type="button" onClick={() => setRefundReason(r)}
-                            style={{ ...s.reasonBtn, ...(refundReason === r ? s.reasonOn : {}) }}>{r}</button>
+                            style={{ ...s.reasonBtn, ...(refundReason === r ? s.reasonOn : {}) }}>{w(REASON_KEY[r] ?? 'other')}</button>
                         ))}
                       </div>
                       {refundReason === 'Other' && (
-                        <input style={{ ...s.searchInput, width: '100%', marginBottom: 6 }} placeholder="Reason"
+                        <input style={{ ...s.searchInput, width: '100%', marginBottom: 6 }} placeholder={w('h_reason')}
                           value={refundOther} onChange={e => setRefundOther(e.target.value)} />
                       )}
                       {!ownerSelf && (
-                      <input type="password" inputMode="numeric" maxLength={6} placeholder="Manager or owner PIN"
+                      <input type="password" inputMode="numeric" maxLength={6} placeholder={w('managerOrOwnerPin')}
                         style={{ ...s.searchInput, width: '100%', marginBottom: 6, letterSpacing: 4 }}
                         value={refundPin} onChange={e => setRefundPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                       )}
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button type="button" disabled={refundBusy} onClick={() => void submitRefund(order)}
                           style={{ ...s.refundBtn, marginTop: 0, opacity: refundBusy ? 0.5 : 1 }}>
-                          {refundBusy ? (revMode === 'void' ? 'Voiding…' : 'Refunding…') : (revMode === 'void' ? 'Void this sale' : `Refund ${fmt(order.total, currency)}`)}
+                          {refundBusy ? (revMode === 'void' ? w('voiding') : w('refunding')) : (revMode === 'void' ? w('h_voidThisSale') : w('refundAmount', { amount: fmt(order.total, currency) }))}
                         </button>
-                        <button type="button" disabled={refundBusy} onClick={() => setRefunding(null)} style={s.searchBtn}>Cancel</button>
+                        <button type="button" disabled={refundBusy} onClick={() => setRefunding(null)} style={s.searchBtn}>{w('cancel')}</button>
                       </div>
                     </div>
                   )}
@@ -377,13 +395,13 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
             style={{ ...s.pageBtn, opacity: page === 1 ? 0.4 : 1 }}
             disabled={page === 1}
             onClick={() => load(page - 1)}
-          >← Prev</button>
+          >{w('h_prev')}</button>
           <span style={s.pageInfo}>{page} / {totalPages}</span>
           <button
             style={{ ...s.pageBtn, opacity: page >= totalPages ? 0.4 : 1 }}
             disabled={page >= totalPages}
             onClick={() => load(page + 1)}
-          >Next →</button>
+          >{w('h_next')}</button>
         </div>
       )}
     </div>

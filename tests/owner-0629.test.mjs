@@ -36,8 +36,8 @@ await ok('one table at confirm — cashier, shift open–close; per method: cash
     const s = read(p);
     assert.match(s, /data-testid="confirm-head"/, p);
     assert.match(s, /data-testid="confirm-table"/, p);
-    assert.match(s, />Cashier<\/th>\}/, p);
-    assert.match(s, />Manager( \(\{currency\}\))?<\/th>/, p);
+    assert.match(s, />(Cashier|\{w\('cashier'\)\})<\/th>\}/, p);   // the web POS: its words (multilingual 2b)
+    assert.match(s, />(Manager( \(\{currency\}\))?|\{w\('managerCol', \{ currency \}\)\})<\/th>/, p);
     assert.match(s, /data-testid=\{`reason-\$\{(c|m)\}`\}/, p);
   }
   const till = read('apps/desktop/src/renderer/components/ConfirmShiftModal.tsx');

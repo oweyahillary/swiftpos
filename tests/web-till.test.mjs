@@ -153,7 +153,8 @@ if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.WEB_TILL_TS) {
   await ok('the picker offers the web till first and spells out "join it, or start your own"', () => {
     const m = read('apps/dashboard/src/pages/pos/ShiftModal.tsx');
     assert.match(m, /<option value=\{WEB_TILL_VALUE\}>/);
-    assert.match(m, /Join it, or start your own shift on <b>\{webTill\.name\}<\/b>\./);
+    assert.match(m, /w\('joinOrOwn', \{ name: webTill\.name \}\)/);   // multilingual 2b
+    assert.match(read('packages/core/src/words/shift.ts'), /joinOrOwn: 'Join it, or start your own shift on \{name\}\.',/);
     assert.match(m, /\{ device_id: '', terminal_code: null, device_label: webTill\.name, open_shift: webTill\.open_shift \}/);
   });
   await ok('the desktop is unchanged: another cashier on the till still proceeds into its running shift', () => {

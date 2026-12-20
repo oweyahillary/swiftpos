@@ -7,6 +7,8 @@
  * Each app passes its look (./paint.ts).
  */
 import { painted, type Paint } from './paint';
+import { PAY_PARTS_WORDS } from '@zaptill/core/words/payParts';
+import { useWords } from './i18n';
 
 export type DiscountMode = 'amount' | 'percent';
 
@@ -29,13 +31,14 @@ export default function DiscountBox({ value, mode, onValue, onMode, currency, ca
   capped?: string | null;
   look: DiscountBoxLook;
 }) {
+  const w = useWords(PAY_PARTS_WORDS);
   return (
     <div {...painted(look.box)} data-testid="discount-box">
-      <label {...painted(look.label)}>Discount</label>
+      <label {...painted(look.label)}>{w('discount')}</label>
       <div {...painted(look.row)}>
-        <input type="number" min="0" inputMode="decimal" value={value} placeholder="0" aria-label="Discount"
+        <input type="number" min="0" inputMode="decimal" value={value} placeholder="0" aria-label={w('discount')}
           onChange={(e) => onValue(e.target.value)} {...painted(look.input)} />
-        <button type="button" title="Toggle amount / percent" onClick={() => onMode(mode === 'amount' ? 'percent' : 'amount')}
+        <button type="button" title={w('toggleMode')} onClick={() => onMode(mode === 'amount' ? 'percent' : 'amount')}
           {...painted(look.mode)}>
           {mode === 'amount' ? currency : '%'}
         </button>

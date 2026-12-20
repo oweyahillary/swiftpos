@@ -18,6 +18,9 @@ import TipPicker from '@zaptill/ui/TipPicker';
 import DiscountBox from '@zaptill/ui/DiscountBox';
 import type { BillLine } from '@zaptill/ui/BillSplit';
 import { QUICK_CASH_LOOK, TIP_LOOK, DISCOUNT_LOOK } from './paymentLooks';
+import { PAY_WORDS } from '@zaptill/core/words/payment';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
 
 // Payment modal — split tender + discount + tip.
 //
@@ -117,6 +120,8 @@ interface Props {
 // the drawer: cash reconciliation filters on method = 'cash' specifically, so no other method can inflate expected cash.
 
 export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate = 0, maxDiscountPct = DEFAULT_MAX_DISCOUNT_PCT, allowDiscount = true, currency, placing, error, customMethods = [], enabledMethods = null, deliveryFee: feeIn = 0, rider = null, offers: rungOffers = [], onAccount = null, onConfirm, onClose, onDisplay, stkPhone, stkMasked, platformCart, lines = [], startSplit = false, rooms = false }: Props) {
+  const w = useWords(PAY_WORDS);
+  const mw = useMethodWords();
   const buttons = useMemo(() => withRoomCharge(paymentButtons(enabledFromSetting(enabledMethods), customMethods, 'till'), rooms),
     [enabledMethods, customMethods, rooms]);
   // A552: On account only where this till offers it (a credit customer held; main/creditSale.ts decides again at the sale).
@@ -194,10 +199,10 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
   }, [custSearch, creditIdx]);
   const needsPin = !onAccount?.selfApproves;
   const creditProblem = creditIdx < 0 ? ''
-    : !customer ? 'Choose the customer this sale goes on account to.'
-    : customer.credit_limit <= 0 ? `${customer.name} has no credit limit.`
-    : creditAmount > customer.available + EPSILON ? `Over ${customer.name}'s credit limit.`
-    : needsPin && creditPin.trim().length < 4 ? (onAccount?.chosen ? 'The PIN of an approver the owner chose approves a sale on account.' : "A manager's PIN approves a sale on account.")
+    : !customer ? w('chooseCreditCustomer')
+    : customer.credit_limit <= 0 ? w('noCreditLimit', { name: customer.name })
+    : creditAmount > customer.available + EPSILON ? w('overCreditLimit', { name: customer.name })
+    : needsPin && creditPin.trim().length < 4 ? (onAccount?.chosen ? w('approverPinNeeded') : w('managerPinNeeded'))
     : '';
   const creditOk = !creditProblem;
 
@@ -243,8 +248,8 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
 
   const handleConfirm = () => {
     setLocalError('');
-    if (!balanced) { setLocalError(`Payments must add up to ${currency} ${amountDue.toLocaleString()}`); return; }
-    if (cashShort) { setLocalError('Cash tendered is less than the cash amount due'); return; }
+    if (!balanced) { setLocalError(w('mustAddUp', { amount: `${currency} ${amountDue.toLocaleString()}` })); return; }
+    if (cashShort) { setLocalError(w('cashShort')); return; }
     if (creditProblem) { setLocalError(creditProblem); return; }   // A552
     onConfirm({
       discountAmount,
@@ -280,65 +285,65 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 px-4 animate-fade-in">
       <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md p-6 space-y-4 max-h-[92vh] overflow-y-auto animate-pop-in">
         <div className="flex items-center justify-between">
-          <h2 className="text-white font-semibold text-lg">Payment</h2>
+          <h2 className="text-white font-semibold text-lg">{w('title')}</h2>
           <button onClick={onClose} className="text-gray-300 hover:text-white transition-colors">✕</button>
         </div>
 
         {/* Totals */}
         <div className="bg-gray-800/60 rounded-xl px-4 py-3 space-y-1 text-sm">
           <div className="flex justify-between text-gray-400">
-            <span>Subtotal</span><span>{fmt(subtotal)}</span>
+            <span>{w('subtotal')}</span><span>{fmt(subtotal)}</span>
           </div>
           {/* A619: the platform's prices, said plainly — never a "+15%" line */}
           {quote && (
-            <div className="text-sky-300 text-xs" data-testid="platform-prices">{platformName} prices: {quote.label}</div>
+            <div className="text-sky-300 text-xs" data-testid="platform-prices">{w('prices', { platform: platformName, changes: quote.label })}</div>
           )}
           {/* A445: each offer by name, then the cashier's own discount. */}
           {offerDiscount > 0 && offers.map((o) => (
             <div key={o.offer_id} data-testid="payment-offer" className="flex justify-between text-amber-300">
-              <span>Offer: {o.name}</span><span>−{fmt(o.amount)}</span>
+              <span>{w('offer', { name: o.name })}</span><span>−{fmt(o.amount)}</span>
             </div>
           ))}
           {manualDiscount > 0 && (
             <div className="flex justify-between text-amber-400">
-              <span>Discount{discountMode === 'percent' ? ` (${discountRaw}%)` : ''}</span>
+              <span>{discountMode === 'percent' ? w('discountPct', { pct: discountRaw }) : w('discount')}</span>
               <span>−{fmt(manualDiscount)}</span>
             </div>
           )}
           {tipAmount > 0 && (
             <div className="flex justify-between text-gray-400">
-              <span>Tip</span><span>{fmt(tipAmount)}</span>
+              <span>{w('tip')}</span><span>{fmt(tipAmount)}</span>
             </div>
           )}
           {deliveryFee > 0 && (
             <div className="flex justify-between text-gray-400" data-testid="pay-delivery-fee">
-              <span>Delivery fee{rider ? ` — ${rider}` : ''}</span><span>{fmt(deliveryFee)}</span>
+              <span>{rider ? w('deliveryFeeBy', { rider }) : w('deliveryFee')}</span><span>{fmt(deliveryFee)}</span>
             </div>
           )}
           {ctlRate > 0 && (
             <div className="flex justify-between text-gray-300 text-xs">
-              <span>incl. CTL ({ctlRate}%)</span><span>{fmt(ctlAmount)}</span>
+              <span>{w('inclCtl', { rate: ctlRate })}</span><span>{fmt(ctlAmount)}</span>
             </div>
           )}
           {vatRate > 0 && (
             <div className="flex justify-between text-gray-300 text-xs">
-              <span>incl. VAT ({vatRate}%)</span><span>{fmt(vatAmount)}</span>
+              <span>{w('inclVat', { rate: vatRate })}</span><span>{fmt(vatAmount)}</span>
             </div>
           )}
           <div className="flex justify-between text-white font-bold text-xl pt-1 border-t border-gray-700">
-            <span>Total due</span><span>{fmt(amountDue)}</span>
+            <span>{w('totalDue')}</span><span>{fmt(amountDue)}</span>
           </div>
         </div>
 
         {/* Discount (folded: most sales have none). 2026-11-04: one box for both POS (@zaptill/ui DiscountBox). */}
         {allowDiscount && (
           <button onClick={() => setShowAdjustments(s => !s)} className="text-xs text-gray-300 hover:text-white transition-colors">
-            {showAdjustments ? '▾' : '▸'} Discount
+            {showAdjustments ? '▾' : '▸'} {w('discount')}
           </button>
         )}
         {allowDiscount && showAdjustments && (
           <DiscountBox value={discountInput} mode={discountMode} onValue={setDiscountInput} onMode={setDiscountMode} currency={currency}
-            capped={discountCapped ? `Capped at ${maxDiscountPct}% — ${fmt(manualDiscount)} applied. Ask a manager for more.` : null}
+            capped={discountCapped ? w('capped', { pct: maxDiscountPct, amount: fmt(manualDiscount) }) : null}
             look={DISCOUNT_LOOK} />
         )}
 
@@ -352,7 +357,7 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
               {legs[i].who && <p className="text-xs font-semibold text-gray-300" data-testid="leg-who">{legs[i].who}</p>}
               <div className="flex items-center gap-2">
                 <div className="grid grid-cols-3 gap-1.5 flex-1">
-                  {methods.map(b => ({ code: b.code, label: b.name, icon: b.icon })).map(m => (
+                  {methods.map(b => ({ code: b.code, label: mw.name(b.code, b.name), icon: b.icon })).map(m => (
                     <button
                       key={m.code}
                       // A552: one leg on account per sale (one customer)
@@ -363,7 +368,7 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
                       // A344: each method in its own colour. A430: the SELECTED one solid in it, white text, a halo and a ✓.
                       style={leg.method === m.code ? { backgroundColor: methodSolid(m.code), borderColor: methodSolid(m.code), color: '#ffffff', boxShadow: `0 0 0 3px ${methodTint(m.code, 0.45)}` } : { backgroundColor: methodTint(m.code), borderColor: methodColour(m.code).dot }}
                     >
-                      {leg.method === m.code ? <span aria-hidden className="mr-1">✓</span> : <MethodDot method={m.code} />}{m.icon} {m.label}
+                      {leg.method === m.code ? <span aria-hidden className="me-1">✓</span> : <MethodDot method={m.code} />}{m.icon} {m.label}
                     </button>
                   ))}
                 </div>
@@ -374,7 +379,7 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs text-gray-300 mb-1">Amount</label>
+                  <label className="block text-xs text-gray-300 mb-1">{w('amount')}</label>
                   <input
                     type="number" min="0" value={legs[i].amount}
                     onChange={e => setLeg(i, { amount: e.target.value })}
@@ -384,7 +389,7 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
                 </div>
                 {leg.method === 'cash' ? (
                   <div>
-                    <label className="block text-xs text-gray-300 mb-1">Tendered</label>
+                    <label className="block text-xs text-gray-300 mb-1">{w('tendered')}</label>
                     <input
                       type="number" min="0" value={legs[i].tendered}
                       onChange={e => setLeg(i, { tendered: e.target.value })}
@@ -393,16 +398,16 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
                     />
                   </div>
                 ) : leg.method === 'credit' ? (
-                  <div className="text-xs text-gray-300 self-end pb-2" data-testid="credit-leg-note">On the customer's account</div>
+                  <div className="text-xs text-gray-300 self-end pb-2" data-testid="credit-leg-note">{w('onCustomerAccount')}</div>
                 ) : (
                   <div>
                     <label className="block text-xs text-gray-300 mb-1">
-                      Reference <span className="text-gray-400">(optional)</span>
+                      {w('reference')} <span className="text-gray-400">{w('optional')}</span>
                     </label>
                     <input
                       type="text" value={legs[i].reference}
                       onChange={e => setLeg(i, { reference: leg.method === 'mpesa' ? e.target.value.toUpperCase() : e.target.value })}
-                      placeholder={buttons.find(b => b.code === leg.method)?.reference ?? 'Txn ID'}
+                      placeholder={mw.reference(leg.method, buttons.find(b => b.code === leg.method)?.reference ?? PAY_WORDS.en.ref_card)}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-action-500"
                     />
                   </div>
@@ -425,46 +430,46 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
                     <div className="bg-gray-800 rounded-lg px-3 py-2 text-sm space-y-1">
                       <div className="flex justify-between items-center">
                         <span className="text-white font-semibold">{customer.name}{customer.phone ? <span className="text-gray-400 font-normal"> · {customer.phone}</span> : null}</span>
-                        <button onClick={() => setCustomer(null)} className="text-xs text-action-400 hover:text-action-300">Change</button>
+                        <button onClick={() => setCustomer(null)} className="text-xs text-action-400 hover:text-action-300">{w('changeIt')}</button>
                       </div>
-                      <div className="flex justify-between text-gray-300"><span>Credit limit</span><span>{fmt(customer.credit_limit)}</span></div>
+                      <div className="flex justify-between text-gray-300"><span>{w('creditLimit')}</span><span>{fmt(customer.credit_limit)}</span></div>
                       {customer.owed_here !== undefined
-                        ? <><div className="flex justify-between text-gray-300"><span>Owed here</span><span>{fmt(customer.owed_here)}</span></div>
-                            <div className="flex justify-between text-gray-400"><span>Owed in total</span><span>{fmt(customer.owed)}</span></div></>
-                        : <div className="flex justify-between text-gray-300"><span>Owed now</span><span>{fmt(customer.owed)}</span></div>}
+                        ? <><div className="flex justify-between text-gray-300"><span>{w('owedHere')}</span><span>{fmt(customer.owed_here)}</span></div>
+                            <div className="flex justify-between text-gray-400"><span>{w('owedTotal')}</span><span>{fmt(customer.owed)}</span></div></>
+                        : <div className="flex justify-between text-gray-300"><span>{w('owedNow')}</span><span>{fmt(customer.owed)}</span></div>}
                       <div className="flex justify-between font-semibold">
-                        <span className="text-gray-300">Left to use</span>
+                        <span className="text-gray-300">{w('leftToUse')}</span>
                         <span className={customer.available + EPSILON >= creditAmount ? 'text-white' : 'text-red-400'}>{fmt(Math.max(0, customer.available))}</span>
                       </div>
-                      {customer.pending > 0 && <p className="text-[11px] text-gray-400">Includes {fmt(customer.pending)} on account from this POS not yet on the cloud.</p>}
+                      {customer.pending > 0 && <p className="text-[11px] text-gray-400">{w('pendingHere', { amount: fmt(customer.pending) })}</p>}
                     </div>
                   ) : (
                     <div className="space-y-1">
                       <input
                         type="text" value={custSearch} autoFocus
                         onChange={e => setCustSearch(e.target.value)}
-                        placeholder="Customer name or phone"
+                        placeholder={w('customerSearch')}
                         className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-action-500"
                       />
                       <div className="max-h-40 overflow-y-auto space-y-1">
                         {custList.map(c => (
                           <button key={c.id} onClick={() => setCustomer(c)} disabled={c.status !== 'active'}
-                            className="w-full flex justify-between items-center bg-gray-800 hover:bg-gray-700 disabled:opacity-40 rounded-lg px-3 py-1.5 text-left text-sm">
+                            className="w-full flex justify-between items-center bg-gray-800 hover:bg-gray-700 disabled:opacity-40 rounded-lg px-3 py-1.5 text-start text-sm">
                             <span className="text-white">{c.name}{c.phone ? <span className="text-gray-400"> · {c.phone}</span> : null}</span>
-                            <span className={c.available > 0 ? 'text-gray-300 text-xs' : 'text-red-400 text-xs'}>{fmt(Math.max(0, c.available))} left</span>
+                            <span className={c.available > 0 ? 'text-gray-300 text-xs' : 'text-red-400 text-xs'}>{w('leftAmount', { amount: fmt(Math.max(0, c.available)) })}</span>
                           </button>
                         ))}
-                        {custList.length === 0 && <p className="text-xs text-gray-400 px-1">No customer with a credit account matches.</p>}
+                        {custList.length === 0 && <p className="text-xs text-gray-400 px-1">{w('noCreditMatch')}</p>}
                       </div>
                     </div>
                   )}
                   {needsPin && (
                     <div>
-                      <label className="block text-xs text-gray-300 mb-1">{onAccount?.chosen ? "Approver's PIN — someone the owner chose" : "Manager's PIN"} — approves this sale on account</label>
+                      <label className="block text-xs text-gray-300 mb-1">{onAccount?.chosen ? w('approverPinLabel') : w('managerPinLabel')}</label>
                       <input
                         type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={creditPin}
                         onChange={e => setCreditPin(e.target.value.replace(/\D/g, ''))}
-                        placeholder={onAccount?.chosen ? 'Approver PIN' : 'Manager PIN'} data-testid="credit-pin"
+                        placeholder={onAccount?.chosen ? w('approverPin') : w('managerPin')} data-testid="credit-pin"
                         className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-action-500"
                       />
                     </div>
@@ -475,7 +480,7 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
 
               {leg.method === 'cash' && leg.change > 0 && (
                 <div className="flex justify-between text-sm bg-gray-800 rounded-lg px-3 py-2">
-                  <span className="text-gray-400">Change</span>
+                  <span className="text-gray-400">{w('change')}</span>
                   <span className="text-white font-semibold">{fmt(leg.change)}</span>
                 </div>
               )}
@@ -484,20 +489,20 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
 
           <div className="flex items-center justify-between">
             {/* A619: no split while a delivery platform is chosen — it pays the whole bill */}
-            {platform ? <span className="text-xs text-gray-400">{platformName} pays the whole bill</span> : (
+            {platform ? <span className="text-xs text-gray-400">{w('paysWhole', { platform: platformName })}</span> : (
             <div className="flex items-center gap-4">
               <button onClick={addLeg} className="text-xs text-action-400 hover:text-action-300 transition-colors font-medium">
-                + Split payment
+                {w('splitPayment')}
               </button>
               <button onClick={() => setShowSplit((v) => !v)} data-testid="split-bill" aria-expanded={showSplit}
                 className="text-xs text-action-400 hover:text-action-300 transition-colors font-medium">
-                Split the bill
+                {w('splitBill')}
               </button>
             </div>
             )}
             {Math.abs(remaining) > EPSILON && (
               <span className={`text-xs font-medium ${remaining > 0 ? 'text-amber-400' : 'text-red-400'}`}>
-                {remaining > 0 ? `${fmt(remaining)} remaining` : `${fmt(Math.abs(remaining))} over`}
+                {remaining > 0 ? w('remaining', { amount: fmt(remaining) }) : w('over', { amount: fmt(Math.abs(remaining)) })}
               </span>
             )}
           </div>
@@ -515,29 +520,29 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
           // A619: "a confirmation of payment method when a cashier clicks charge glovo, uber but cash there is no need"
           <div className="bg-gray-800/60 border border-gray-700 rounded-xl p-3 space-y-3" data-testid="platform-confirm">
             <div>
-              <p className="text-white font-semibold">Charge to {platformName}?</p>
+              <p className="text-white font-semibold">{w('chargeToQ', { platform: platformName })}</p>
               <p className="text-sky-300 text-sm mt-0.5">
-                {platformName} prices: {quote?.label} · {fmt(amountDue)}
+                {w('prices', { platform: platformName, changes: quote?.label ?? '' })} · {fmt(amountDue)}
               </p>
             </div>
             <input
               type="text" value={legs[0]?.reference ?? ''} autoFocus
               onChange={e => setLeg(0, { reference: e.target.value })}
-              placeholder={buttons.find(b => b.code === platform)?.reference ?? 'Order #'}
+              placeholder={mw.reference(platform, buttons.find(b => b.code === platform)?.reference ?? w('orderRef'))}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-action-500"
             />
             <div className="flex gap-2">
               <button type="button" onClick={() => setConfirmingPlatform(false)} disabled={placing}
-                className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-3 text-sm font-medium">Back</button>
+                className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-3 text-sm font-medium">{w('back')}</button>
               <button type="button" onClick={handleConfirm} disabled={!canConfirm}
                 className="flex-[2] bg-action-500 hover:bg-action-400 disabled:opacity-40 disabled:cursor-not-allowed text-gray-950 font-bold rounded-xl py-3 transition-colors">
-                {placing && <span className="btn-spinner" aria-hidden="true" />}{placing ? 'Processing…' : `Charge to ${platformName}`}
+                {placing && <span className="btn-spinner" aria-hidden="true" />}{placing ? w('processing') : w('chargeTo', { platform: platformName })}
               </button>
             </div>
           </div>
         ) : stkOut ? (
           <p className="w-full rounded-xl bg-gray-800 py-3 text-center text-sm text-sky-300" data-testid="stk-completes">
-            The sale completes and prints when the customer pays
+            {w('completesWhenPaid')}
           </p>
         ) : (
         <button
@@ -545,7 +550,7 @@ export default function PaymentModal({ subtotal: rungSubtotal, vatRate, ctlRate 
           disabled={!canConfirm}
           className="w-full bg-action-500 hover:bg-action-400 disabled:opacity-40 disabled:cursor-not-allowed text-gray-950 font-bold rounded-xl py-3 transition-colors"
         >
-          {placing && <span className="btn-spinner" aria-hidden="true" />}{placing ? 'Processing…' : `Charge ${fmt(amountDue)}`}
+          {placing && <span className="btn-spinner" aria-hidden="true" />}{placing ? w('processing') : w('charge', { amount: fmt(amountDue) })}
         </button>
         )}
       </div>

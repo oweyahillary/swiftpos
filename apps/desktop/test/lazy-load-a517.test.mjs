@@ -86,11 +86,15 @@ if (!vite) {
   const inEntry = (rel) => mods(entry).some((m) => m.endsWith(`/src/renderer/${rel}`));
   const kb = (c) => (c.code.length / 1024).toFixed(1);
   console.log(`  (built: main chunk ${kb(entry)} kB; ${chunks.filter((c) => !c.isEntry).map((c) => `${c.name} ${kb(c)} kB`).join(', ')})`);
-  ok('the main chunk holds the PIN screen, the POS and what a sale needs',
-    ['pages/PinPage.tsx', 'pages/POSPage.tsx', 'components/PaymentModal.tsx', 'pages/ShiftPanel.tsx', 'components/HeldOrdersModal.tsx',
-      'lib/printReceipt.ts', 'lib/cart.ts', 'components/LockCurtain.tsx'].every(inEntry),
-    ['pages/PinPage.tsx', 'pages/POSPage.tsx', 'components/PaymentModal.tsx', 'pages/ShiftPanel.tsx', 'components/HeldOrdersModal.tsx',
-      'lib/printReceipt.ts', 'lib/cart.ts', 'components/LockCurtain.tsx'].filter((m) => !inEntry(m)).join(', '));
+  // Multilingual (2026-12-20): lib/printReceipt.ts left this list. A sale prints in the main process (window.swiftpos.escpos
+  // printProduction / reprintReceiptForOrder); printReceipt.ts is the test-print and calibration path, and it sat here only
+  // because the printer settings window loaded at start-up. That window now loads on demand (POSPage), and so does it.
+  const SALE = ['pages/PinPage.tsx', 'pages/POSPage.tsx', 'components/PaymentModal.tsx', 'pages/ShiftPanel.tsx',
+    'components/HeldOrdersModal.tsx', 'lib/cart.ts', 'components/LockCurtain.tsx'];
+  ok('the main chunk holds the PIN screen, the POS and what a sale needs', SALE.every(inEntry), SALE.filter((m) => !inEntry(m)).join(', '));
+  ok('…and the POS prints a sale through the main process, not the renderer\'s test-print path',
+    /window\.swiftpos\.escpos\.printProduction\(/.test(fs.readFileSync(path.join(desktop, 'src/renderer/pages/POSPage.tsx'), 'utf8'))
+    && !/^import[^\n]*'\.\.\/lib\/printReceipt'/m.test(fs.readFileSync(path.join(desktop, 'src/renderer/pages/POSPage.tsx'), 'utf8')));
   const managerOnly = ['pages/ManagerPage.tsx', 'pages/ManageTabs.tsx', 'pages/MenuWorkbench.tsx', 'pages/BranchCloseTab.tsx',
     'pages/DayCloseTab.tsx', 'components/SettingsPanel.tsx', 'components/MonthlyPackTab.tsx', 'components/TransfersTab.tsx',
     'screens/OffersScreen.tsx', 'screens/PrintersScreen.tsx', 'components/TillWastage.tsx'];

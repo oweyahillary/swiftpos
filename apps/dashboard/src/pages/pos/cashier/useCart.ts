@@ -157,7 +157,7 @@ export function useCart(): CartActions {
     // The modifier picker passes a flat option list; SelectedModifier needs the
     // group it came from, so the group fields are filled in below rather than
     // left off (which silently produced modifier-less cart lines).
-    modifiers: { id: string; name: string; price: number; groupId?: string; groupName?: string }[],
+    modifiers: { id: string; name: string; price: number; groupId?: string; groupName?: string; name_second?: string | null }[],
   ) => {
     if (!variantProduct) return;
     const variants = Object.values(selectedVariants);
@@ -174,6 +174,7 @@ export function useCart(): CartActions {
         groupName:       v.groupName,
         optionId:        v.id,
         optionName:      v.name,
+        optionNameSecond: v.name_second ?? null,   // multilingual phase 3: the printouts' second-language name
         priceAdjustment: Number(v.price_adjustment ?? 0),
       })),
       // SelectedModifier requires the owning group. The picker only supplies
@@ -184,6 +185,7 @@ export function useCart(): CartActions {
         groupName:  m.groupName ?? '',
         optionId:   m.id,
         optionName: m.name,
+        optionNameSecond: m.name_second ?? null,
         price:      Number(m.price ?? 0),
       })),
       unitPrice,

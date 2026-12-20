@@ -52,6 +52,7 @@
 //   - LabelsPage printing without generating first                            → W "generates before printing" fails
 //   - clashesWithScaleCodes never true for EAN-13                             → M "prefix warnings" fails
 import assert from 'node:assert';
+import { loadCore } from './lib-core.mjs';   // multilingual: core files that import their word lists
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -66,10 +67,10 @@ let pass = 0, fail = 0;
 const ok = async (n, f) => { try { await f(); pass++; console.log(`PASS  ${n}`); } catch (e) { fail++; console.log(`FAIL  ${n}\n      ${e.stack?.split('\n').slice(0, 3).join('\n      ') ?? e.message}`); } };
 if (!fs.existsSync(path.join(DIST, 'routes/products.js'))) { console.log('\nBuild the server first:\n  cd apps/server && npm run build\n'); process.exit(1); }
 
-const BC = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/barcode.ts')).href);
-const LB = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/labels.ts')).href);
-const PG = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/paginate.ts')).href);
-const BT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/businessTerms.ts')).href);   // A571/A577: label printing is a shop's
+const BC = await loadCore('barcode.ts');
+const LB = await loadCore('labels.ts');
+const PG = await loadCore('paginate.ts');
+const BT = await loadCore('businessTerms.ts');   // A571/A577: label printing is a shop's
 
 // ── independent references (published tables, not the module's own) ──
 const L_CODES = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];

@@ -28,6 +28,7 @@
  *   - buildReceiptBusinessConfig's kitchenTickets always true               → K "a shop's receipt has no Kots" fails
  */
 import assert from 'node:assert';
+import { loadCore } from './lib-core.mjs';   // multilingual: core files that import their word lists
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -67,9 +68,9 @@ const h = React.createElement;
 try {
   // ── L. Later ───────────────────────────────────────────────────────────────
   log('\nL. menu hours: "Later" (the closed menus greyed, view only)\n');
-  const H = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/menuHours.ts')).href);
-  const MF = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/menuFilter.ts')).href);
-  const T = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/businessTerms.ts')).href);
+  const H = await loadCore('menuHours.ts');
+  const MF = await loadCore('menuFilter.ts');
+  const T = await loadCore('businessTerms.ts');
   const at = (s) => new Date(s);
   // A shop: Groceries always; Alcohol Mon–Sat 17:00–23:00 (licensed hours). Friday 10:00.
   const ALC = { days: [1, 2, 3, 4, 5, 6], windows: [{ start: '17:00', end: '23:00' }] };
@@ -333,7 +334,7 @@ try {
 
   // ── R. roles ───────────────────────────────────────────────────────────────
   log('\nR. Waiter, Kitchen and Kitchen Manager: a restaurant\'s or café\'s only\n');
-  const PM = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+  const PM = await loadCore('permissions.ts');
   const seed = require(path.join(DIST, 'lib/defaultRolePermissions.js'));
   const KITCHEN_ROLES = ['Waiter', 'Kitchen', 'Kitchen Manager'];
   await ok('every business type: a restaurant and a café get them; a shop, a petrol station, a car park and "other" do not — Cashier, Supervisor, Manager for all', () => {

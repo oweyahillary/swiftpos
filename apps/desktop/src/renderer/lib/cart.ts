@@ -5,6 +5,8 @@ export interface SelectedVariant {
   groupName: string;
   optionId: string;
   optionName: string;
+  /** Multilingual phase 3: the option's second-language name, for the screens (printouts read it by optionId). */
+  optionNameSecond?: string | null;
   priceAdjustment: number;
 }
 
@@ -13,6 +15,7 @@ export interface SelectedModifier {
   groupName: string;
   optionId: string;
   optionName: string;
+  optionNameSecond?: string | null;
   price: number;
 }
 

@@ -62,14 +62,15 @@ export function readLocal(db: Database.Database, entity: ChangeEntity, id: strin
     }
     if (entity === 'category') {
       // A537: menu_id — the menu it is under (local schema 73)
-      const r = db.prepare(`SELECT name, color, icon, sort_order, status, is_kitchen, menu_id FROM categories WHERE id = ?`).get(id) as any;
+      // name_second: multilingual phase 3 (local schema 80)
+      const r = db.prepare(`SELECT name, name_second, color, icon, sort_order, status, is_kitchen, menu_id FROM categories WHERE id = ?`).get(id) as any;
       return r ? { ...r, is_kitchen: !!r.is_kitchen } : null;
     }
     if (entity === 'product') {
-      const r = db.prepare(`SELECT name, description, base_price, category_id, status, show_days, barcode, plu, is_kitchen, track_stock FROM products WHERE id = ?`).get(id) as any;
+      const r = db.prepare(`SELECT name, name_second, description, base_price, category_id, status, show_days, barcode, plu, is_kitchen, track_stock FROM products WHERE id = ?`).get(id) as any;
       if (!r) return null;
       let days: unknown = null; try { days = r.show_days ? JSON.parse(r.show_days) : null; } catch { days = null; }
-      return { name: r.name, description: r.description, base_price: r.base_price, category_id: r.category_id, status: r.status,
+      return { name: r.name, name_second: r.name_second ?? null, description: r.description, base_price: r.base_price, category_id: r.category_id, status: r.status,
         show_days: days, barcode: r.barcode, plu_code: r.plu, is_kitchen: r.is_kitchen === null ? null : !!r.is_kitchen, track_stock: !!r.track_stock };
     }
     if (entity === 'staff' || entity === 'staff_pin') {
@@ -106,7 +107,7 @@ export function applyLocal(db: Database.Database, c: Pick<TillChange, 'entity' |
   if (c.entity === 'category') {
     if (c.op === 'delete') { db.prepare(`DELETE FROM category_stations WHERE category_id = ?`).run(c.entity_id); db.prepare(`DELETE FROM categories WHERE id = ?`).run(c.entity_id); return; }
     if (c.op === 'create') db.prepare(`INSERT OR IGNORE INTO categories (id, name, status, sort_order) VALUES (?, ?, 'active', 0)`).run(c.entity_id, d.name);
-    set('categories', { name: d.name, color: d.color, icon: d.icon, sort_order: d.sort_order, status: d.status,
+    set('categories', { name: d.name, name_second: d.name_second, color: d.color, icon: d.icon, sort_order: d.sort_order, status: d.status,
       is_kitchen: d.is_kitchen === undefined ? undefined : bit(d.is_kitchen),
       menu_id: d.menu_id === undefined ? undefined : (d.menu_id ?? null) });   // A537
     return;
@@ -115,7 +116,7 @@ export function applyLocal(db: Database.Database, c: Pick<TillChange, 'entity' |
     if (c.op === 'delete') { set('products', { status: 'inactive' }); return; }
     if (c.op === 'create') db.prepare(`INSERT OR IGNORE INTO products (id, name, base_price, status, track_stock, has_variants, has_modifiers) VALUES (?, ?, ?, 'active', 1, 0, 0)`)
       .run(c.entity_id, d.name, Number(d.base_price) || 0);
-    set('products', { name: d.name, description: d.description, base_price: d.base_price, category_id: d.category_id, status: d.status,
+    set('products', { name: d.name, name_second: d.name_second, description: d.description, base_price: d.base_price, category_id: d.category_id, status: d.status,
       show_days: d.show_days === undefined ? undefined : json(d.show_days), barcode: d.barcode, plu: d.plu_code,
       is_kitchen: d.is_kitchen === undefined ? undefined : bit(d.is_kitchen), track_stock: d.track_stock === undefined ? undefined : bit(d.track_stock) });
     return;

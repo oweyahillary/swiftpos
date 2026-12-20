@@ -18,9 +18,10 @@ import { useTenant, tenantSignInFields } from '../../lib/tenant';
 import { TenantBrand, UnknownTenantAddress } from '../../components/TenantBrand';
 import { readOtpTrust, saveOtpTrust, dropOtpTrust } from '../../lib/otpTrust';   // A391
 import OtpCodeStep, { type OtpPrompt } from '../../components/OtpCodeStep';
+import { useWords } from '@zaptill/ui/i18n';
+import { SIGNIN_WORDS } from '@zaptill/core/words/signin';
 const BASE_URL = API_URL;
 /** A608: said when the cloud gives no words of its own. */
-const DASHBOARD_NOTE = 'Managers sign in to the web dashboard with their email and password, then use Open POS — no PIN on the web. Your PIN still works on the desktop POS.';
 const PIN_MIN = 4;
 const PIN_MAX = 6;
 
@@ -28,6 +29,7 @@ interface Branch { id: string; name: string; licensed: boolean; }
 type Step = 'login' | 'branch';
 
 export default function POSLoginScreen() {
+  const w = useWords(SIGNIN_WORDS);
   const navigate = useNavigate();
   const { setCashierSession, session } = usePOSAuth();
   const { business } = useBusiness();
@@ -59,7 +61,7 @@ export default function POSLoginScreen() {
   useEffect(() => {
     if (sessionStorage.getItem('swiftpos_pos_expired')) {
       sessionStorage.removeItem('swiftpos_pos_expired');
-      setError('Your session expired from inactivity. Please sign in again.');
+      setError(w('sessionExpired'));
     }
   }, []);
 
@@ -111,19 +113,19 @@ export default function POSLoginScreen() {
         // A391: the PIN was right — now the code. The PIN is kept for the next try.
         if (data.code === 'OTP_REQUIRED') {
           dropOtpTrust(emailVal);
-          setOtp({ method: data.method, sentTo: data.sent_to, note: otpExtra?.otp_resend ? 'A new code is on its way.' : '' });
+          setOtp({ method: data.method, sentTo: data.sent_to, note: otpExtra?.otp_resend ? w('newCodeSent') : '' });
           setOtpCode('');
           return;
         }
         if (otp && ['OTP_INVALID', 'OTP_EXPIRED', 'OTP_EMAIL_FAILED'].includes(data.code)) {
-          setError(data.error ?? 'That code is not right.'); setOtpCode('');
+          setError(data.error ?? w('codeWrong')); setOtpCode('');
           return;
         }
         // Server signals device gating via `code` (not `device_status`).
         if (data.code === 'DEVICE_REJECTED')       { setDeviceRejected(true); return; }
         if (data.code === 'DEVICE_NOT_REGISTERED')  { setDevicePending(true);  return; }
-        if (data.code === 'USE_WEB_DASHBOARD')      { setPin(''); setUseDashboard(data.error ?? DASHBOARD_NOTE); return; }   // A608
-        triggerError(data.error ?? 'Login failed');
+        if (data.code === 'USE_WEB_DASHBOARD')      { setPin(''); setUseDashboard(data.error ?? w('dashboardNote')); return; }   // A608
+        triggerError(data.error ?? w('loginFailed'));
         return;
       }
 
@@ -151,7 +153,7 @@ export default function POSLoginScreen() {
         setTimeout(() => finishLogin(data, branchId, branchName), 600);
       }
     } catch {
-      triggerError('Network error — please try again.');
+      triggerError(w('networkError'));
     } finally {
       setLoading(false);
     }
@@ -170,7 +172,7 @@ export default function POSLoginScreen() {
     // here; this is for a cloud that does not yet).
     if (dest === '/manager') {
       localStorage.removeItem('swiftpos_pos_token'); localStorage.removeItem('swiftpos_pos_refresh_token');
-      setStep('login'); setSuccessName(''); setPin(''); setUseDashboard(DASHBOARD_NOTE);
+      setStep('login'); setSuccessName(''); setPin(''); setUseDashboard(w('dashboardNote'));
       return;
     }
 
@@ -194,7 +196,7 @@ export default function POSLoginScreen() {
   // ── Branch selection (multi-branch users) ─────────────────────────────────
   async function selectBranch(branch: Branch) {
     if (!branch.licensed) {
-      setError(`${branch.name} doesn't have a desktop licence.`);
+      setError(w('branchNoLicence', { name: branch.name }));
       return;
     }
     setLoading(true); setError('');
@@ -219,13 +221,13 @@ export default function POSLoginScreen() {
         // A506: as the first step does (the picker renders before these screens, so leave it).
         if (data.code === 'DEVICE_REJECTED')      { setStep('login'); setDeviceRejected(true); return; }
         if (data.code === 'DEVICE_NOT_REGISTERED') { setStep('login'); setDevicePending(true);  return; }
-        setError(data.error ?? 'Failed'); return;
+        setError(data.error ?? w('failed')); return;
       }
       localStorage.setItem('swiftpos_pos_token', data.accessToken ?? data.token);
       if (data.refreshToken) localStorage.setItem('swiftpos_pos_refresh_token', data.refreshToken);
       finishLogin(data, branch.id, branch.name);
     } catch {
-      setError('Network error — please try again.');
+      setError(w('networkError'));
     } finally {
       setLoading(false);
     }
@@ -264,8 +266,8 @@ export default function POSLoginScreen() {
         <div style={st.main}>
           <div style={{ ...st.card, maxWidth: 420 }}>
             <div style={{ fontSize: 32, marginBottom: 6 }}>👋</div>
-            <h2 style={st.title}>Welcome, {successName}!</h2>
-            <p style={st.subtitle}>Which branch are you opening today?</p>
+            <h2 style={st.title}>{w('welcome', { name: successName })}</h2>
+            <p style={st.subtitle}>{w('whichBranch')}</p>
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
               {branches.map(b => (
                 <button key={b.id} onClick={() => selectBranch(b)} disabled={loading}
@@ -279,7 +281,7 @@ export default function POSLoginScreen() {
                   }}>
                   <div style={{ textAlign: 'left' }}>
                     <div style={{ fontSize: 15, fontWeight: 700, color: b.licensed ? '#f1f5f9' : '#64748b' }}>{b.name}</div>
-                    {!b.licensed && <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>No desktop licence</div>}
+                    {!b.licensed && <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{w('noDesktopLicenceShort')}</div>}
                   </div>
                   {b.licensed && <span style={{ color: 'rgb(var(--act-text, 96 165 250))' }}>→</span>}
                 </button>
@@ -288,7 +290,7 @@ export default function POSLoginScreen() {
             {error && <p style={{ ...st.errorText, opacity: 1, marginTop: 14 }}>{error}</p>}
             <button style={{ marginTop: 20, background: 'transparent', border: 'none', color: '#475569', fontSize: 13, cursor: 'pointer' }}
               onClick={() => { setStep('login'); setSuccessName(''); setPin(''); setError(''); }}>
-              ← Back to login
+              {w('backToLogin')}
             </button>
           </div>
         </div>
@@ -307,8 +309,8 @@ export default function POSLoginScreen() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
         <div className="bg-gray-900 border border-red-500/40 rounded-2xl p-8 max-w-sm w-full text-center space-y-4">
           <div className="w-12 h-12 rounded-xl bg-red-500/15 text-red-400 text-2xl flex items-center justify-center mx-auto">✕</div>
-          <h2 className="text-white font-bold text-lg">Device blocked</h2>
-          <p className="text-gray-400 text-sm">This device has been blocked by your manager. Please contact them to resolve this.</p>
+          <h2 className="text-white font-bold text-lg">{w('deviceBlocked')}</h2>
+          <p className="text-gray-400 text-sm">{w('deviceBlockedNote')}</p>
         </div>
       </div>
     );
@@ -319,16 +321,15 @@ export default function POSLoginScreen() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
         <div className="bg-gray-900 border border-amber-500/40 rounded-2xl p-8 max-w-sm w-full text-center space-y-4">
           <div className="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-400 text-2xl flex items-center justify-center mx-auto animate-pulse">⏳</div>
-          <h2 className="text-white font-bold text-lg">Waiting for approval</h2>
+          <h2 className="text-white font-bold text-lg">{w('waitingApproval')}</h2>
           <p className="text-gray-400 text-sm">
-            Your manager has been notified. Once they approve this device in
-            <span className="text-white font-medium"> Settings → Devices</span>, you can log in.
+            {w('approvalNote')}
           </p>
           <button
             onClick={() => { setDevicePending(false); setError(''); }}
             className="text-sm text-gray-500 hover:text-gray-300 transition-colors mt-2"
           >
-            Try again
+            {w('tryAgain')}
           </button>
         </div>
       </div>
@@ -340,14 +341,14 @@ export default function POSLoginScreen() {
     return (
       <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
         <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 max-w-sm w-full text-center space-y-4" data-testid="pos-use-dashboard">
-          <h2 className="text-white font-bold text-lg">Sign in to the web dashboard, then Open POS</h2>
+          <h2 className="text-white font-bold text-lg">{w('signInDashboardFirst')}</h2>
           <p className="text-gray-400 text-sm">{useDashboard}</p>
           <a href="/login" className="block w-full bg-swift hover:bg-swift-light text-gray-950 rounded-xl py-2.5 text-sm font-semibold">
-            Go to the dashboard sign-in
+            {w('goToDashboard')}
           </a>
           <button onClick={() => { setUseDashboard(''); setError(''); }}
             className="text-sm text-gray-500 hover:text-gray-300 transition-colors">
-            Back
+            {w('back')}
           </button>
         </div>
       </div>
@@ -388,8 +389,8 @@ export default function POSLoginScreen() {
       <div style={st.main}>
         <div style={st.card}>
           {business?.name && tenant.status !== 'found' && <div style={st.bizPill}>{business.name}</div>}
-          <h2 style={st.title}>Staff Login</h2>
-          <p style={st.subtitle}>Enter your email and PIN</p>
+          <h2 style={st.title}>{w('staffLogin')}</h2>
+          <p style={st.subtitle}>{w('emailAndPin')}</p>
 
           <div style={st.emailWrap}>
             <input ref={emailRef} type="email" placeholder="your@email.com" value={email}
@@ -408,7 +409,7 @@ export default function POSLoginScreen() {
 
           {pin.length >= PIN_MIN && !successName && (
             <button style={st.confirmBtn} onClick={pressConfirm} disabled={loading || !pinReady}>
-              ✓ Confirm PIN
+              {w('confirmPin')}
             </button>
           )}
 
@@ -431,12 +432,12 @@ export default function POSLoginScreen() {
             })}
           </div>
 
-          {!pinReady && <p style={{ fontSize: 11, color: '#475569', marginTop: 10, textAlign: 'center' }}>Enter your email to enable the keypad</p>}
+          {!pinReady && <p style={{ fontSize: 11, color: '#475569', marginTop: 10, textAlign: 'center' }}>{w('emailFirst')}</p>}
 
           {loading && (
             <div style={st.loadingRow}>
               <div style={st.spinner} />
-              <span style={{ fontSize: 13, color: '#64748b' }}>Verifying…</span>
+              <span style={{ fontSize: 13, color: '#64748b' }}>{w('verifying')}</span>
             </div>
           )}
         </div>

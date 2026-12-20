@@ -15,9 +15,13 @@
  * The slideshow is an ordered list of the owner's uploaded images (the same image store as product pictures) and how many
  * seconds each shows, kept in business_settings under CUSTOMER_SCREEN_KEY — no migration.
  *
- * Pure, no imports. One module in packages/core (@zaptill/core/customerScreen), used by the cloud, the desktop POS (main
+ * Pure (its imports are core's own words: the screen's words are the customer word list, words/customer.ts). One module in packages/core (@zaptill/core/customerScreen), used by the cloud, the desktop POS (main
  * and renderer) and the web dashboard; the view itself is packages/ui's CustomerScreenView.
  */
+import { inEnglish, type Say } from './words/define';
+import { CUSTOMER_WORDS } from './words/customer';
+import type { CustomerWord } from './customerDetails';
+
 
 // ── The slideshow (owner's images) ──────────────────────────────────────────────────────────────────────────────────
 
@@ -202,37 +206,42 @@ export function displayMethod(code: unknown): DisplayMethod | null {
 
 // ── The words, by business type ─────────────────────────────────────────────────────────────────────────────────────
 
+/** Customer word list keys (words/customer.ts): the screen shows them in its language. */
 export interface DisplayWords {
   /** Over the list: "Your order" (food), "Your purchase" (petrol), "Your items". */
-  heading: string;
+  heading: CustomerWord;
   /** The idle line under the business name. */
-  welcome: string;
+  welcome: CustomerWord;
   /** Shown when the list is empty during a sale. */
-  empty: string;
-  thanks: string;
+  empty: CustomerWord;
+  thanks: CustomerWord;
 }
 
 export function displayWords(mode: DisplayMode): DisplayWords {
   if (mode === 'restaurant' || mode === 'cafe') {
-    return { heading: 'Your order', welcome: 'Welcome', empty: 'Your order will show here.', thanks: 'Thank you — enjoy your meal' };
+    return { heading: 'headingOrder', welcome: 'welcome', empty: 'emptyOrder', thanks: 'thanksMeal' };
   }
   if (mode === 'petrol_station') {
-    return { heading: 'Your purchase', welcome: 'Welcome', empty: 'Your fuel and items will show here.', thanks: 'Thank you — drive safely' };
+    return { heading: 'headingPurchase', welcome: 'welcome', empty: 'emptyFuel', thanks: 'thanksDrive' };
   }
   if (mode === 'parking') {
-    return { heading: 'Your parking', welcome: 'Welcome', empty: 'Your parking fee will show here.', thanks: 'Thank you — drive safely' };
+    return { heading: 'headingParking', welcome: 'welcome', empty: 'emptyParking', thanks: 'thanksDrive' };
   }
-  return { heading: 'Your items', welcome: 'Welcome', empty: 'Your items will show here.', thanks: 'Thank you for shopping with us' };
+  return { heading: 'headingItems', welcome: 'welcome', empty: 'emptyItems', thanks: 'thanksShop' };
 }
 
 const fmtN = (n: number, dp: number) => n.toLocaleString('en-KE', { minimumFractionDigits: dp, maximumFractionDigits: dp });
 
-/** The quantity line under an item: "2 × 150.00", fuel "24.390 L × 184.50 per litre", weighed "0.452 kg × 650.00 per kg". */
-export function lineQuantityText(l: Pick<DisplayLine, 'qty' | 'unit' | 'unitPrice'>): string {
-  if (l.unit === 'L') return `${fmtN(l.qty, 3)} L × ${fmtN(l.unitPrice, 2)} per litre`;
-  if (l.unit === 'kg') return `${fmtN(l.qty, 3)} kg × ${fmtN(l.unitPrice, 2)} per kg`;
-  if (l.unit === 'g') return `${fmtN(Math.round(l.qty * 1000), 0)} g × ${fmtN(l.unitPrice, 2)} per kg`;
-  return `${fmtN(l.qty, Number.isInteger(l.qty) ? 0 : 3)} × ${fmtN(l.unitPrice, 2)}`;
+/**
+ * The quantity line under an item: "2 × 150.00", fuel "24.390 L × 184.50 per litre", weighed "0.452 kg × 650.00 per kg" —
+ * in the customer words the screen passes (useWords(CUSTOMER_WORDS)); English when none.
+ */
+export function lineQuantityText(l: Pick<DisplayLine, 'qty' | 'unit' | 'unitPrice'>, say: Say<typeof CUSTOMER_WORDS.en> = inEnglish(CUSTOMER_WORDS)): string {
+  const price = fmtN(l.unitPrice, 2);
+  if (l.unit === 'L') return say('qtyLitres', { qty: fmtN(l.qty, 3), price });
+  if (l.unit === 'kg') return say('qtyKg', { qty: fmtN(l.qty, 3), price });
+  if (l.unit === 'g') return say('qtyGrams', { qty: fmtN(Math.round(l.qty * 1000), 0), price });
+  return say('qtyEach', { qty: fmtN(l.qty, Number.isInteger(l.qty) ? 0 : 3), price });
 }
 
 // ── Premium content: what the customer's screen may wear ───────────────────────────────────────────────────────────

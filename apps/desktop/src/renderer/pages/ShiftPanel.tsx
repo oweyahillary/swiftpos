@@ -1,15 +1,21 @@
 import MethodDot from '@zaptill/ui/MethodDot';
-import { useEffect, useRef, useState } from 'react';
-import { printShiftReport } from '../lib/printShiftReport';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { printShiftReport as PrintShiftReport } from '../lib/printShiftReport';
 import { posApi } from '../lib/posApi';
 import { checkTypeName } from '../lib/expenseTypes';
 import type { ZReport, OpenKitchenOrder } from '../lib/posApi';
-import ZReportView from '../components/ZReportView';
-import ConfirmShiftModal from '../components/ConfirmShiftModal';
+// Multilingual (2026-12-20): what only a CLOSE needs loads then, off the POS's start-up chunk (lazy-load-a517's 460 kB) —
+// the manager's confirm-the-count window and the Z-report printer. (The hidden printable ZReportView that sat here went:
+// the Z-report prints through ESC/POS in printShiftReport, and nothing read its ref since the browser print was retired.)
+const ConfirmShiftModal = lazy(() => import('../components/ConfirmShiftModal'));
+const printShiftReport: typeof PrintShiftReport = async (...args) => (await import('../lib/printShiftReport')).printShiftReport(...args);
 import { methodName, methodsToDeclare, readAmounts, confirmationLabel, type MethodOption } from '@zaptill/core/shiftConfirm';
 import { expenseLabel } from '@zaptill/core/expenseMethod';
 import { methodLabel } from '@zaptill/core/paymentCatalogue';   // A442
-import { CASH_MOVEMENT_REASON_REQUIRED, CASH_MOVEMENT_ASK_MANAGER, EXPENSE_ASK_MANAGER, DRAWER_COUNT_WARNING, cashInAddsText, cashMovementNeedsApprover } from '@zaptill/core/posFeatures';   // A594
+import { DRAWER_COUNT_WARNING, cashMovementNeedsApprover } from '@zaptill/core/posFeatures';   // A594 (its texts: core/words/shift)
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { SHIFT_WORDS } from '@zaptill/core/words/shift';
 import { can, mayMoveMoney, type SessionLike } from '../lib/access';   // A490 / A594: the main process's rules
 
 /** 0.6.27: what an expense can be paid with — cash, M-Pesa, card and the business's own methods. */
@@ -40,6 +46,8 @@ function webPart(report: { totals: { webSales?: { orders: number; cash_sales: nu
 }
 
 export default function ShiftPanel({ business, canForceClose = false, canAddExpenseType = false, onClose, onShiftChange, onSignOut }: Props) {
+  const w = useWords(SHIFT_WORDS);   // multilingual (phase 2b)
+  const mw = useMethodWords();
   const [report, setReport] = useState<ZReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -69,6 +77,16 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
   const [closeNotes, setCloseNotes] = useState('');
   // A365: the cashier declares every other payment method too; a manager then confirms (now, or later from Close).
   const [methodOptions, setMethodOptions] = useState<MethodOption[]>([]);
+  // Multilingual: a payment method's name in the POS's language (a built-in's word; the owner's own methods as typed).
+  const mName = (m: string) => mw.name(m, methodName(m, methodOptions));
+  // The manager's check, as core's confirmationLabel says it — in the POS's language.
+  const confirmWords = (c: Parameters<typeof confirmationLabel>[0]) => {
+    if (!c) return null;
+    if (c.status === 'awaiting') return w('awaitingCheck');
+    const t = c.confirmed_at ? new Date(c.confirmed_at) : null;
+    const hm = t && !isNaN(t.getTime()) ? ` ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+    return w('confirmedBy', { name: c.confirmed_by_name ?? w('aManager'), time: hm }) + (c.self ? w('selfConfirmed') : '');
+  };
   const [declaredInputs, setDeclaredInputs] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
   // A366: only the shift's owner or a manager may close it (another cashier still sells, pays in/out, records expenses).
@@ -110,13 +128,12 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
       setCategories(list.length ? list : [...categories, created]);
       setExpCatId(created.id);
       setAddingType(false); setNewTypeName('');
-      setExpSuccess(`Expense type "${created.name}" added`);
+      setExpSuccess(w('typeAdded', { name: created.name }));
     } catch (e: any) {
-      setExpError(e?.message ?? 'Could not add the expense type.');
+      setExpError(e?.message ?? w('couldNotAddType'));
     } finally { setTypeBusy(false); }
   };
 
-  const printRef = useRef<HTMLDivElement>(null);
   const currency = business.currency ?? 'KES';
 
   const refresh = async () => {
@@ -164,23 +181,23 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
     // opened at 0 while the last float stayed in the drawer counts over by that float at every confirmation.
     const amount = Number(openingFloat);
     if (openingFloat.trim() === '' || !Number.isFinite(amount) || amount < 0) {
-      setError('Count the cash in the drawer and enter it as the opening float. Enter 0 if the drawer is empty.');
+      setError(w('countFloat'));
       return;
     }
     setBusy(true); setError('');
     try {
       const r = await posApi.shift.open(amount);
       setReport(r); onShiftChange(r); setOpeningFloat('');
-    } catch (e: any) { setError(e?.message ?? 'Could not open shift'); }
+    } catch (e: any) { setError(e?.message ?? w('couldNotOpen')); }
     finally { setBusy(false); }
   };
 
   // A594: check the form, then (a cash in) confirm "This ADDS …" before anything is sent.
   const handleFloat = async () => {
-    if (!(Number(floatAmount) > 0)) { setError('Enter an amount greater than zero'); return; }
-    if (!floatReason.trim()) { setError(CASH_MOVEMENT_REASON_REQUIRED); return; }
+    if (!(Number(floatAmount) > 0)) { setError(w('amountOverZero')); return; }
+    if (!floatReason.trim()) { setError(w('reasonNeeded')); return; }
     if (floatNeedsPin && !floatPin.trim()) {
-      setError(floatType === 'float_out' ? 'A manager must approve a pay out — enter a manager’s PIN.' : CASH_MOVEMENT_ASK_MANAGER); return;
+      setError(floatType === 'float_out' ? w('payOutNeedsManager') : w('cashAskManager')); return;
     }
     setError('');
     if (floatType === 'float_in' && floatStep === 'form') { setFloatStep('adds'); return; }
@@ -196,15 +213,15 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
     } catch (e: any) {
       const msg = String(e?.message ?? '');
       if (msg.includes(DRAWER_COUNT_WARNING)) { setFloatStep('count'); return; }   // A594: asked again, nothing written
-      setFloatStep('form'); setError(msg || 'Could not record float');
+      setFloatStep('form'); setError(msg || w('couldNotRecordFloat'));
     }
     finally { setBusy(false); }
   };
 
   const handleExpense = async () => {
-    if (!expDesc.trim())           { setExpError('Description is required'); return; }
-    if (!(Number(expAmount) > 0))  { setExpError('Enter a valid amount'); return; }
-    if (!isManager && !expPin.trim()) { setExpError('A manager must approve an expense — enter a manager’s PIN.'); return; }
+    if (!expDesc.trim())           { setExpError(w('descriptionRequired')); return; }
+    if (!(Number(expAmount) > 0))  { setExpError(w('validAmount')); return; }
+    if (!isManager && !expPin.trim()) { setExpError(w('expenseNeedsManager')); return; }
     setExpBusy(true); setExpError(''); setExpSuccess('');
     try {
       const saved = await posApi.expense.create({
@@ -217,10 +234,10 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
         pin: expPin.trim() || undefined,   // 0.6.37 (A388)
       });
       setExpDesc(''); setExpAmount(''); setExpCatId(''); setExpMethod('cash'); setExpPin('');
-      setExpSuccess(`Expense saved${saved?.approvedBy ? ` — approved by ${saved.approvedBy}` : ''}. It syncs on the next connection.`);
+      setExpSuccess(saved?.approvedBy ? w('expenseSavedBy', { name: saved.approvedBy }) : w('expenseSaved'));
       const list = await posApi.expense.list();
       setExpList(list);
-    } catch (e: any) { setExpError(e?.message ?? 'Could not save expense'); }
+    } catch (e: any) { setExpError(e?.message ?? w('couldNotSaveExpense')); }
     finally { setExpBusy(false); }
   };
 
@@ -250,15 +267,15 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
       setFinalReport(z);
       onShiftChange?.(null);
     } catch (e: any) {
-      setError(e?.message ?? 'Could not close the shift.');
+      setError(e?.message ?? w('couldNotClose'));
     } finally { setBusy(false); }
   };
 
   const handleClose = async () => {
-    if (!hasCount)    { setError('Enter the counted cash amount'); return; }
-    if (noteRequired) { setError('A note is required to close with a variance'); return; }
+    if (!hasCount)    { setError(w('enterCounted')); return; }
+    if (noteRequired) { setError(w('noteForClose')); return; }
     if (declaredRead.ok === false) {
-      setError(`Enter the total for: ${declaredRead.missing.map((m) => methodName(m, methodOptions)).join(', ')} (0 if none).`);
+      setError(w('enterTotals', { methods: declaredRead.missing.map(mName).join(', ') }));
       return;
     }
     setBusy(true); setError('');
@@ -270,18 +287,17 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
       if ((r as any)?.blind && onSignOut) {
         const declared = { ...(declaredRead.ok ? declaredRead.map : {}), cash: counted };
         const p = await printShiftReport(r, { cashierCopy: { declared } })
-          .catch((e: any) => ({ ok: false, error: e?.message ?? 'the printer did not answer' }));
-        onSignOut(p.ok ? 'Shift closed — your count is saved and your slip printed. A manager checks it.'
-          : `Shift closed — your count is saved. A manager checks it. Your slip did not print: ${p.error ?? 'the printer did not answer'}`);
+          .catch((e: any) => ({ ok: false, error: e?.message ?? w('printerSilent') }));
+        onSignOut(p.ok ? w('closedSlip') : w('closedNoSlip', { error: p.error ?? w('printerSilent') }));
         return;
       }
       setFinalReport(r);
       onShiftChange(null);
       // Owner, 2026-10-10: "the close and print Z report button only closes but never prints" — it prints now (a manager's
       // close; a cashier's is blind and has no paper). A failed print says so on the closed panel, with Print Z-report.
-      printShiftReport(r).then((p) => { if (!p.ok) setPrintMsg(p.error ?? 'Could not print the Z-report.'); })
-        .catch(() => setPrintMsg('Could not print the Z-report.'));
-    } catch (e: any) { setError(e?.message ?? 'Could not close shift'); }
+      printShiftReport(r).then((p) => { if (!p.ok) setPrintMsg(p.error ?? w('zFailed')); })
+        .catch(() => setPrintMsg(w('zFailed')));
+    } catch (e: any) { setError(e?.message ?? w('couldNotClose')); }
     finally { setBusy(false); }
   };
 
@@ -295,11 +311,11 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
     // spools through the driver and rasterises. Slow on a thermal roll and it
     // wrapped unpredictably. Same ESC/POS renderer as every other ticket now.
     const res = await printShiftReport(r);
-    if (!res.ok) setPrintMsg(res.error ?? 'Could not print the Z-report.');
+    if (!res.ok) setPrintMsg(res.error ?? w('zFailed'));
   };
 
   // A421: once the shift is closed, leaving the panel (Done or ✕) signs out — the next person signs in and opens their own.
-  const leave = finalReport && onSignOut ? () => onSignOut('Shift closed.') : onClose;
+  const leave = finalReport && onSignOut ? () => onSignOut(w('closedShort')) : onClose;
 
   const inputCls = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-400 focus:outline-none focus:border-action-500 transition-colors';
 
@@ -310,7 +326,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800 flex-shrink-0">
           <h2 className="text-white font-bold">
-            {finalReport ? 'Shift closed' : report ? 'Current shift' : 'Open shift'}
+            {finalReport ? w('shiftClosed') : report ? w('currentShift') : w('openShift')}
           </h2>
           <button onClick={leave} className="text-gray-300 hover:text-white transition-colors">✕</button>
         </div>
@@ -328,15 +344,15 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                     : 'text-gray-300 hover:text-white'
                 }`}>
                 {t === 'expenses' && expList.length > 0
-                  ? `Expenses (${expList.length})`
-                  : t === 'shift' ? 'Shift' : 'Expenses'}
+                  ? w('tabExpensesN', { count: expList.length })
+                  : t === 'shift' ? w('tabShift') : w('tabExpenses')}
               </button>
             ))}
           </div>
         )}
 
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
-          {loading && <p className="text-gray-300 text-sm">Loading…</p>}
+          {loading && <p className="text-gray-300 text-sm">{w('loading')}</p>}
 
           {error && (
             <p className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-2.5">{error}</p>
@@ -347,7 +363,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
             <>
               {(finalReport as any).blind ? (
                 <div className="bg-gray-950 border border-gray-800 rounded-xl p-4 text-sm text-gray-300" data-testid="blind-closed">
-                  Your count is saved. A manager checks it against the POS's figures.
+                  {w('countSaved')}
                 </div>
               ) : (
                 <div className="bg-gray-950 border border-gray-800 rounded-xl p-4">
@@ -357,20 +373,20 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
               {/* A365: a manager confirms now (recommended) — or later from Manager → Close. */}
               {finalReport.confirmation && (
                 <div data-testid="shift-confirmation" className={`text-sm rounded-lg px-3 py-2 border ${finalReport.confirmation.status === 'awaiting' ? 'text-amber-300 bg-amber-400/10 border-amber-400/20' : 'text-gray-200 bg-gray-800 border-gray-700'}`}>
-                  {confirmationLabel(finalReport.confirmation)}
+                  {confirmWords(finalReport.confirmation)}
                   {finalReport.confirmation.status === 'awaiting' && (
                     <button onClick={() => setConfirming(true)} data-testid="confirm-now"
                       className="block w-full mt-2 bg-action-500 hover:bg-action-400 text-gray-950 font-bold rounded-lg py-2 text-sm">
-                      Manager: confirm now
+                      {w('confirmNow')}
                     </button>
                   )}
                 </div>
               )}
               <div className="flex gap-3">
                 {!(finalReport as any).blind && (
-                  <button onClick={() => void handlePrint()} className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-2.5 text-sm font-medium transition-colors">Print Z-report</button>
+                  <button onClick={() => void handlePrint()} className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-2.5 text-sm font-medium transition-colors">{w('printZ')}</button>
                 )}
-                <button onClick={leave} className="flex-1 bg-action-500 hover:bg-action-400 text-gray-950 font-bold rounded-xl py-2.5 text-sm transition-colors">{onSignOut ? 'Done — sign out' : 'Done'}</button>
+                <button onClick={leave} className="flex-1 bg-action-500 hover:bg-action-400 text-gray-950 font-bold rounded-xl py-2.5 text-sm transition-colors">{onSignOut ? w('doneSignOut') : w('done')}</button>
               </div>
               {/* A print that silently does nothing is the worst outcome here —
                   the drawer is counted and the paper trail is what is left. */}
@@ -381,13 +397,13 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
           {/* ── No open shift ── */}
           {!loading && !report && !finalReport && (
             <>
-              <p className="text-gray-400 text-sm">No shift is open. Open one to start tracking the drawer.</p>
+              <p className="text-gray-400 text-sm">{w('noShiftOpen')}</p>
               <div>
-                <label className="block text-sm text-gray-400 mb-1.5">Opening float ({currency})</label>
+                <label className="block text-sm text-gray-400 mb-1.5">{w('openingFloat', { currency })}</label>
                 <input type="number" inputMode="decimal" value={openingFloat} onChange={e => setOpeningFloat(e.target.value)} placeholder="0.00" autoFocus className={inputCls} />
               </div>
               <button onClick={handleOpen} disabled={busy} className="w-full bg-action-500 hover:bg-action-400 disabled:opacity-40 text-gray-950 font-bold rounded-xl py-3 transition-colors">
-                {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? 'Opening…' : 'Open shift'}
+                {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? w('opening') : w('openShift')}
               </button>
             </>
           )}
@@ -397,12 +413,12 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
             <>
               {blind ? (
                 <div className="bg-gray-950 border border-gray-800 rounded-xl p-4 text-sm text-gray-300" data-testid="blind-shift">
-                  {report.shift.cashier_name} · opened {new Date(report.shift.opened_at).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}
+                  {w('openedAt', { name: report.shift.cashier_name, time: new Date(report.shift.opened_at).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }) })}
                   {/* A416: the owner's switch (off by default) — the cashier's own sales; never expected cash or a method's figure. */}
                   {report.cashierSales && (
                     <p className="mt-2 text-white" data-testid="cashier-sales">
-                      Your sales this shift: <span className="font-bold tabular-nums">{money(report.cashierSales.total)}</span>
-                      <span className="text-gray-400"> · {report.cashierSales.orders} order{report.cashierSales.orders === 1 ? '' : 's'}</span>
+                      <span className="font-bold">{w('yourSales', { amount: money(report.cashierSales.total) })}</span>
+                      <span className="text-gray-400"> · {w('ordersN', { count: report.cashierSales.orders })}</span>
                     </p>
                   )}
                   {/* A442: when more than one person sold on this drawer, each person's own part. */}
@@ -410,7 +426,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                     <div className="mt-1.5 space-y-0.5" data-testid="cashier-sales-by-person">
                       {report.cashierSales!.byCashier!.map((c) => (
                         <p key={c.name} className="flex justify-between text-xs text-gray-300">
-                          <span>{c.name} · {c.orders} order{c.orders === 1 ? '' : 's'}</span>
+                          <span>{c.name} · {w('ordersN', { count: c.orders })}</span>
                           <span className="tabular-nums text-white">{money(c.sales)}</span>
                         </p>
                       ))}
@@ -429,52 +445,52 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                   cash in is confirmed, and again when it looks like a count. */}
               {(mayCashIn || can(me, 'shifts.cash_out')) && (
               <div className="border border-gray-800 rounded-xl p-4 space-y-3" data-testid="cash-movement">
-                <p className="text-sm text-gray-300 font-medium">Cash movement</p>
+                <p className="text-sm text-gray-300 font-medium">{w('cashMovement')}</p>
                 <div className="flex gap-2">
                   {(['float_out', 'float_in'] as const).map(t => (
                     <button key={t} onClick={() => { setFloatType(t); setFloatStep('form'); }} disabled={floatStep !== 'form'}
                       className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${floatType === t ? 'bg-action-500 text-gray-950' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-                      {t === 'float_out' ? 'Cash out' : 'Cash in'}
+                      {t === 'float_out' ? w('cashOut') : w('cashIn')}
                     </button>
                   ))}
                 </div>
                 {!ownRight && !isManager && (
-                  <p className="text-xs text-amber-200" data-testid="cash-ask-manager">{CASH_MOVEMENT_ASK_MANAGER}</p>
+                  <p className="text-xs text-amber-200" data-testid="cash-ask-manager">{w('cashAskManager')}</p>
                 )}
                 <input type="number" inputMode="decimal" value={floatAmount} disabled={floatStep !== 'form'}
-                  onChange={e => setFloatAmount(e.target.value)} placeholder={`Amount (${currency})`} className={inputCls} />
+                  onChange={e => setFloatAmount(e.target.value)} placeholder={w('amountIn', { currency })} className={inputCls} />
                 <input type="text" value={floatReason} maxLength={200} disabled={floatStep !== 'form'} data-testid="float-reason"
-                  onChange={e => setFloatReason(e.target.value)} placeholder="Reason (required)" className={inputCls} />
+                  onChange={e => setFloatReason(e.target.value)} placeholder={w('reasonRequired')} className={inputCls} />
                 {floatNeedsPin && (
                   <input type="password" inputMode="numeric" autoComplete="off" value={floatPin} data-testid="payout-pin"
                     onChange={e => setFloatPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                    placeholder={`Manager PIN (approves the ${floatType === 'float_out' ? 'cash out' : 'cash in'})`} className={inputCls} />
+                    placeholder={w('pinApproves', { what: floatType === 'float_out' ? w('cashOutLower') : w('cashInLower') })} className={inputCls} />
                 )}
                 {floatStep === 'form' && (
                   <button onClick={handleFloat} disabled={busy} className="w-full bg-gray-800 hover:bg-gray-700 disabled:opacity-40 text-white rounded-lg py-2.5 text-sm font-medium transition-colors">
-                    Record {floatType === 'float_out' ? 'cash out' : 'cash in'}
+                    {w('recordWhat', { what: floatType === 'float_out' ? w('cashOutLower') : w('cashInLower') })}
                   </button>
                 )}
                 {floatStep === 'adds' && (
                   <div className="border border-amber-500/40 bg-amber-500/10 rounded-lg p-3 space-y-2" data-testid="cash-in-adds">
-                    <p className="text-sm text-amber-100">{cashInAddsText(money(Number(floatAmount)))}</p>
+                    <p className="text-sm text-amber-100">{w('cashInAdds', { amount: money(Number(floatAmount)) })}</p>
                     <div className="flex gap-2">
                       <button onClick={() => void sendFloat(false)} disabled={busy} data-testid="cash-in-adds-yes"
-                        className="flex-1 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-gray-950 rounded-lg py-2 text-sm font-semibold">Yes, add it</button>
+                        className="flex-1 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-gray-950 rounded-lg py-2 text-sm font-semibold">{w('yesAdd')}</button>
                       <button onClick={() => setFloatStep('form')} disabled={busy}
-                        className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-lg py-2 text-sm">Back</button>
+                        className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-lg py-2 text-sm">{w('back')}</button>
                     </div>
                   </div>
                 )}
                 {floatStep === 'count' && (
                   <div className="border border-red-500/40 bg-red-500/10 rounded-lg p-3 space-y-2" data-testid="cash-in-count-warning">
-                    <p className="text-sm text-red-100 font-medium">{DRAWER_COUNT_WARNING}</p>
-                    <p className="text-xs text-red-100/80">To count the drawer, close the shift below. Record this only if it really is cash put into the drawer.</p>
+                    <p className="text-sm text-red-100 font-medium">{w('looksLikeCount')}</p>
+                    <p className="text-xs text-red-100/80">{w('countBelow')}</p>
                     <div className="flex gap-2">
                       <button onClick={() => { setFloatStep('form'); setFloatAmount(''); }} disabled={busy}
-                        className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-lg py-2 text-sm">No — I will close the shift</button>
+                        className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-lg py-2 text-sm">{w('noWillClose')}</button>
                       <button onClick={() => void sendFloat(true)} disabled={busy} data-testid="cash-in-count-yes"
-                        className="flex-1 bg-red-500/90 hover:bg-red-500 disabled:opacity-40 text-white rounded-lg py-2 text-sm font-semibold">Yes, it is a cash in</button>
+                        className="flex-1 bg-red-500/90 hover:bg-red-500 disabled:opacity-40 text-white rounded-lg py-2 text-sm font-semibold">{w('yesCashIn')}</button>
                     </div>
                   </div>
                 )}
@@ -484,10 +500,9 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
               {/* A366: another cashier cannot count out this drawer — its owner or a manager does. */}
               {!closeRights.allowed && (
                 <div className="border border-amber-500/30 bg-amber-500/5 rounded-xl p-4" data-testid="close-not-yours">
-                  <p className="text-sm text-amber-200 font-medium">Close shift</p>
+                  <p className="text-sm text-amber-200 font-medium">{w('closeShift')}</p>
                   <p className="text-xs text-amber-100/80 mt-1">
-                    This shift belongs to {closeRights.ownerName ?? 'another cashier'}. Only {closeRights.ownerName ?? 'they'} or a manager can close it —
-                    ask them to sign in.
+                    {w('notYours', { name: closeRights.ownerName ?? w('anotherCashier'), who: closeRights.ownerName ?? w('they') })}
                   </p>
                 </div>
               )}
@@ -496,68 +511,68 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                   the shift may end). */}
               {closeRights.allowed && unpaidKitchen.length > 0 && (
                 <div className="border border-amber-500/30 bg-amber-500/5 rounded-xl p-4" data-testid="close-unpaid-kitchen">
-                  <p className="text-sm text-amber-200 font-medium">Sent to the kitchen, not paid ({unpaidKitchen.length})</p>
+                  <p className="text-sm text-amber-200 font-medium">{w('unpaidKitchen', { count: unpaidKitchen.length })}</p>
                   {unpaidKitchen.map((o) => (
                     <p key={o.order_number} className="text-xs text-amber-100/80 mt-1">
-                      #{o.order_number}{o.table_number ? ` · Table ${o.table_number}` : ''}{o.held ? ' · on hold' : ''} — {currency} {o.value.toLocaleString()}
+                      #{o.order_number}{o.table_number ? w('dotTable', { table: o.table_number }) : ''}{o.held ? w('onHold') : ''} — {currency} {o.value.toLocaleString()}
                     </p>
                   ))}
                   <p className="text-xs text-amber-100/80 mt-2">{payLater
-                    ? 'Eat now, pay later is on: you may end the shift — these stay on hold until they are paid.'
-                    : 'Charge each one, or have a manager remove its items, before ending the shift.'}</p>
+                    ? w('eatNowPayLater')
+                    : w('chargeEach')}</p>
                 </div>
               )}
 
               {/* Close shift */}
               {closeRights.allowed && (
               <div className="border border-gray-800 rounded-xl p-4 space-y-3">
-                <p className="text-sm text-gray-300 font-medium">Close shift</p>
+                <p className="text-sm text-gray-300 font-medium">{w('closeShift')}</p>
                 <div>
-                  <label className="block text-xs text-gray-300 mb-1">Counted cash in drawer ({currency}) — include the opening float</label>
+                  <label className="block text-xs text-gray-300 mb-1">{w('countedCash', { currency })}</label>
                   <input type="number" inputMode="decimal" value={closingFloat} onChange={e => setClosingFloat(e.target.value)} placeholder="0.00" className={inputCls} />
                 </div>
                 {/* A365: every other method, from the M-Pesa statement, the card machine's total, the delivery app. */}
                 {toDeclare.map((m) => (
                   <div key={m}>
-                    <label className="block text-xs text-gray-300 mb-1"><MethodDot method={m} />{methodName(m, methodOptions)} total ({currency})</label>
+                    <label className="block text-xs text-gray-300 mb-1"><MethodDot method={m} />{w('methodTotal', { method: mName(m), currency })}</label>
                     <input type="number" inputMode="decimal" value={declaredInputs[m] ?? ''} placeholder="0.00" className={inputCls}
                       data-testid={`declare-${m}`}
                       onChange={e => setDeclaredInputs({ ...declaredInputs, [m]: e.target.value })} />
                   </div>
                 ))}
                 {blind && (
-                  <p className="text-xs text-gray-400" data-testid="blind-note">Count the drawer and enter each method's total. A manager checks them.</p>
+                  <p className="text-xs text-gray-400" data-testid="blind-note">{w('blindNote')}</p>
                 )}
                 {hasCount && !blind && (
                   <div className={`text-sm rounded-lg px-3 py-2 border ${variance === 0 ? 'text-green-400 bg-green-400/10 border-green-400/20' : 'text-amber-400 bg-amber-400/10 border-amber-400/20'}`}>
-                    Expected {money(expected)} · {variance === 0 ? 'balances' : `${variance > 0 ? 'over' : 'short'} ${money(Math.abs(variance))}`}
+                    {variance === 0 ? w('expectedBalances', { amount: money(expected) })
+                      : w(variance > 0 ? 'expectedOver' : 'expectedShort', { amount: money(expected), diff: money(Math.abs(variance)) })}
                   </div>
                 )}
                 {/* A334 + cross-sync stage 1: a shared drawer — what the web POS rang into it is part of the count, whether
                     already downloaded onto this till (webSales) or still only in the cloud (foreign). */}
                 {!blind && webPart(report).show ? (
                   <p className="text-xs text-gray-400" data-testid="foreign-cash">
-                    Includes the web POS on this drawer: {webPart(report).sales} sale{webPart(report).sales === 1 ? '' : 's'}, {money(webPart(report).cash)} cash.
+                    {w('webPart', { count: webPart(report).sales, cash: money(webPart(report).cash) })}
                   </p>
                 ) : null}
                 {!blind && (report?.totals.foreign?.siblings?.count ?? 0) > 0 && (
                   <p className="text-xs text-amber-300" data-testid="sibling-shifts">
                     {/* A342: one count covers both — the cloud closes the web's shift with this close. */}
-                    Also counted in this drawer: the web POS's own shift on this desktop POS
-                    ({report!.totals.foreign!.siblings!.shifts?.map(x => x.opened_by_name ?? 'another cashier').join(', ') || 'another cashier'}),
-                    expected {money(report!.totals.foreign!.siblings!.expected)}. Closing here closes it too.
+                    {w('siblings', { names: report!.totals.foreign!.siblings!.shifts?.map(x => x.opened_by_name ?? w('anotherCashier')).join(', ') || w('anotherCashier'),
+                      amount: money(report!.totals.foreign!.siblings!.expected) })}
                   </p>
                 )}
                 {report && report.totals.foreign === null ? (
                   <p className="text-xs text-gray-500" data-testid="foreign-cash-unknown">
-                    Web POS sales on this drawer could not be checked (offline) — the cloud reconciles them after sync.
+                    {w('webUnchecked')}
                   </p>
                 ) : null}
                 {(noteRequired || closeNotes) && (
-                  <textarea value={closeNotes} onChange={e => setCloseNotes(e.target.value)} placeholder={noteRequired ? 'Note required to explain the variance' : 'Notes (optional)'} rows={2} className={inputCls} />
+                  <textarea value={closeNotes} onChange={e => setCloseNotes(e.target.value)} placeholder={noteRequired ? w('noteForVariance') : w('notesOptional')} rows={2} className={inputCls} />
                 )}
                 <button onClick={handleClose} disabled={busy || !hasCount || noteRequired || declaredRead.ok === false} className="w-full bg-red-500/90 hover:bg-red-500 disabled:opacity-40 text-white font-bold rounded-xl py-2.5 text-sm transition-colors">
-                  {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? 'Closing…' : blind ? 'Close shift' : 'Close shift & print Z-report'}
+                  {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? w('closing') : blind ? w('closeShift') : w('closeAndPrint')}
                 </button>
 
                 {/* The escape hatch for a shift nobody counted — typically one
@@ -572,20 +587,17 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                     onClick={() => setShowForce(true)}
                     className="w-full text-xs text-gray-400 hover:text-amber-400 transition-colors pt-1"
                   >
-                    Can't count the drawer?
+                    {w('cantCount')}
                   </button>
                 ) : (
                   <div className="border border-amber-500/30 bg-amber-500/5 rounded-lg p-3 space-y-2">
                     <p className="text-xs text-amber-200">
-                      This closes the shift <span className="font-semibold">without a cash count</span>.
-                      The variance will be recorded as unknown, not zero, and the shift is marked
-                      unreconciled permanently. Use it only when the drawer genuinely cannot be counted —
-                      a POS left open overnight, for example.
+                      {w('forceNote')}
                     </p>
                     <textarea
                       value={forceReason}
                       onChange={e => setForceReason(e.target.value)}
-                      placeholder="Why can the drawer not be counted?"
+                      placeholder={w('whyNoCount')}
                       rows={2}
                       className={inputCls}
                     />
@@ -594,14 +606,14 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                         onClick={() => { setShowForce(false); setForceReason(''); }}
                         className="flex-1 py-2 rounded-lg text-xs border border-gray-700 text-gray-200 hover:bg-gray-800 transition-colors"
                       >
-                        Cancel
+                        {w('cancel')}
                       </button>
                       <button
                         onClick={handleForceClose}
                         disabled={busy || !forceReason.trim()}
                         className="flex-1 py-2 rounded-lg text-xs bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white transition-colors"
                       >
-                        {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? 'Closing…' : 'Close unreconciled'}
+                        {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? w('closing') : w('closeUnreconciled')}
                       </button>
                     </div>
                   </div>
@@ -616,7 +628,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
             <>
               {/* New expense form */}
               <div className="border border-gray-800 rounded-xl p-4 space-y-3">
-                <p className="text-sm text-gray-300 font-medium">Record expense</p>
+                <p className="text-sm text-gray-300 font-medium">{w('recordExpense')}</p>
 
                 {/* Category picker (+ A341: a manager adds a type) */}
                 <div className="flex gap-2">
@@ -624,7 +636,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                     value={expCatId}
                     onChange={e => setExpCatId(e.target.value)}
                     className={inputCls + ' appearance-none'}>
-                    <option value="">— No category —</option>
+                    <option value="">{w('noCategory')}</option>
                     {categories.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
@@ -632,7 +644,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                   {canAddExpenseType && !addingType && (
                     <button type="button" onClick={() => { setAddingType(true); setExpError(''); }}
                       className="flex-shrink-0 text-sm text-gray-200 hover:text-white border border-gray-600 hover:border-gray-400 rounded-lg px-3 transition-colors">
-                      + Add type
+                      {w('addType')}
                     </button>
                   )}
                 </div>
@@ -643,16 +655,16 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                       value={newTypeName}
                       onChange={e => setNewTypeName(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter') void saveNewType(); if (e.key === 'Escape') setAddingType(false); }}
-                      placeholder="New expense type (e.g. Gas refill)"
+                      placeholder={w('newTypePh')}
                       className={inputCls}
                     />
                     <button type="button" disabled={typeBusy} onClick={() => void saveNewType()}
                       className="flex-shrink-0 text-sm font-medium bg-action-500 hover:bg-action-400 disabled:opacity-50 text-gray-950 rounded-lg px-3 transition-colors">
-                      {typeBusy ? 'Saving…' : 'Save'}
+                      {typeBusy ? w('saving') : w('save')}
                     </button>
                     <button type="button" disabled={typeBusy} onClick={() => { setAddingType(false); setNewTypeName(''); }}
                       className="flex-shrink-0 text-sm text-gray-300 hover:text-white px-2 transition-colors">
-                      Cancel
+                      {w('cancel')}
                     </button>
                   </div>
                 )}
@@ -661,7 +673,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                   type="text"
                   value={expDesc}
                   onChange={e => setExpDesc(e.target.value)}
-                  placeholder="Description (e.g. Airtime, Cleaning supplies)"
+                  placeholder={w('descriptionPh')}
                   className={inputCls}
                 />
                 <input
@@ -669,13 +681,13 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                   inputMode="decimal"
                   value={expAmount}
                   onChange={e => setExpAmount(e.target.value)}
-                  placeholder={`Amount (${currency})`}
+                  placeholder={w('amountIn', { currency })}
                   className={inputCls}
                 />
 
                 {/* 0.6.27: paid with — cash leaves the drawer; M-Pesa etc. come off that method's total at close. */}
                 <div data-testid="expense-method">
-                  <p className="text-xs text-gray-300 mb-1.5">Paid with</p>
+                  <p className="text-xs text-gray-300 mb-1.5">{w('paidWith')}</p>
                   <div className="flex flex-wrap gap-2">
                     {expenseMethodChoices(methodOptions).map(m => (
                       <button key={m} type="button" onClick={() => setExpMethod(m)} aria-pressed={expMethod === m}
@@ -686,17 +698,17 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                     ))}
                   </div>
                   {expMethod !== 'cash' && (
-                    <p className="text-[11px] text-gray-400 mt-1">Not taken from the drawer — it comes off {methodName(expMethod, methodOptions)} at close.</p>
+                    <p className="text-[11px] text-gray-400 mt-1">{w('notFromDrawer', { method: mName(expMethod) })}</p>
                   )}
                 </div>
 
                 {/* 0.6.37 (A388): a manager approves every expense — signed in, or their PIN here. A594: without "Record
                     expenses" the screen says so first (ask a manager). */}
-                {!isManager && !expenseOwnRight && <p className="text-xs text-amber-200" data-testid="expense-ask-manager">{EXPENSE_ASK_MANAGER}</p>}
+                {!isManager && !expenseOwnRight && <p className="text-xs text-amber-200" data-testid="expense-ask-manager">{w('expenseAskManager')}</p>}
                 {!isManager && (
                   <input type="password" inputMode="numeric" autoComplete="off" value={expPin} data-testid="expense-pin"
                     onChange={e => setExpPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                    placeholder="Manager PIN (approves the expense)" className={inputCls} />
+                    placeholder={w('pinApprovesExpense')} className={inputCls} />
                 )}
                 {expError   && <p className="text-red-400 text-xs">{expError}</p>}
                 {expSuccess && <p className="text-green-400 text-xs">{expSuccess}</p>}
@@ -705,14 +717,14 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                   onClick={handleExpense}
                   disabled={expBusy}
                   className="w-full bg-action-500 hover:bg-action-400 disabled:opacity-40 text-gray-950 font-bold rounded-xl py-2.5 text-sm transition-colors">
-                  {expBusy ? 'Saving…' : 'Save expense'}
+                  {expBusy ? w('saving') : w('saveExpense')}
                 </button>
               </div>
 
               {/* List of expenses this shift */}
               {expList.length > 0 ? (
                 <div className="border border-gray-800 rounded-xl overflow-hidden">
-                  <p className="text-xs text-gray-300 px-4 py-2 border-b border-gray-800">This shift</p>
+                  <p className="text-xs text-gray-300 px-4 py-2 border-b border-gray-800">{w('thisShift')}</p>
                   <div className="divide-y divide-gray-800">
                     {expList.map(e => (
                       <div key={e.id} className="flex items-center justify-between px-4 py-2.5 gap-2">
@@ -720,7 +732,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                           <p className="text-white text-sm truncate">{expenseLabel(e.category_name, e.description, e.payment_method, methodName(e.payment_method ?? 'cash', methodOptions))}</p>
                           <p className="text-gray-400 text-xs">
                             {new Date(e.created_at).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}
-                            {e.sync_status === 'pending' && <span className="ml-1.5 text-amber-500">● not synced</span>}
+                            {e.sync_status === 'pending' && <span className="ms-1.5 text-amber-500">{w('notSynced')}</span>}
                           </p>
                         </div>
                         <span className="text-white font-semibold tabular-nums text-sm flex-shrink-0">
@@ -729,13 +741,13 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
                       </div>
                     ))}
                     <div className="flex justify-between px-4 py-2.5 text-sm font-semibold border-t border-gray-700">
-                      <span className="text-gray-400">Total</span>
+                      <span className="text-gray-400">{w('total')}</span>
                       <span className="text-white">{money(expList.reduce((s, e) => s + Number(e.amount), 0))}</span>
                     </div>
                   </div>
                 </div>
               ) : (
-                <p className="text-gray-400 text-sm text-center py-4">No expenses recorded this shift.</p>
+                <p className="text-gray-400 text-sm text-center py-4">{w('noExpenses')}</p>
               )}
             </>
           )}
@@ -743,7 +755,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
       </div>
 
       {confirming && finalReport && (
-        <ConfirmShiftModal
+        <Suspense fallback={null}><ConfirmShiftModal
           shiftId={finalReport.shift.id}
           cashierName={finalReport.shift.cashier_name}
           openedAt={finalReport.shift.opened_at} closedAt={finalReport.shift.closed_at}
@@ -754,48 +766,45 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
             setConfirming(false);
             try { setFinalReport(await posApi.shift.zreport(finalReport.shift.id)); } catch { /* keep the closed report */ }
           }}
-        />
+        /></Suspense>
       )}
-
-      {/* Hidden printable Z-report */}
-      <div style={{ position: 'fixed', left: '-9999px', top: 0 }}>
-        {(finalReport ?? report) && <ZReportView ref={printRef} report={(finalReport ?? report)!} />}
-      </div>
     </div>
   );
 }
 
 // Compact on-screen rows (the printable version is ZReportView).
 function ZReportRows({ report, money }: { report: ZReport; money: (n: number) => string }) {
+  const w = useWords(SHIFT_WORDS);
+  const mw = useMethodWords();
   const { shift, byMethod, totals } = report;
   const people = report.byCashier ?? [];   // A442: who sold what on this drawer
   const Line = ({ l, v, strong, dot }: { l: string; v: string; strong?: boolean; dot?: string }) => (
     <div className={`flex justify-between text-sm ${strong ? 'font-semibold text-white' : 'text-gray-400'}`}>
-      <span>{dot && <MethodDot method={dot} />}{l}</span><span>{v}</span>
+      <span>{dot && <MethodDot method={dot} />}{l}</span><span dir="ltr">{v}</span>
     </div>
   );
   return (
     <div className="space-y-1.5">
       {/* A442: with more than one person selling, the shift is the drawer that one of them opened. */}
-      <Line l={people.length > 1 ? 'Opened by' : 'Cashier'} v={shift.cashier_name} />
-      <Line l="Orders"  v={String(totals.orderCount)} />
-      <Line l="Gross sales" v={money(totals.grossSales)} strong />
+      <Line l={people.length > 1 ? w('openedBy') : w('cashier')} v={shift.cashier_name} />
+      <Line l={w('orders')}  v={String(totals.orderCount)} />
+      <Line l={w('grossSales')} v={money(totals.grossSales)} strong />
       <div className="border-t border-gray-800 my-2" />
       {byMethod.length === 0
-        ? <p className="text-xs text-gray-400">No sales yet this shift</p>
+        ? <p className="text-xs text-gray-400">{w('noSalesYet')}</p>
         : byMethod.map(m => (
-          <Line key={m.method} dot={m.method} l={`${m.method === 'mpesa' ? 'M-Pesa' : m.method[0].toUpperCase() + m.method.slice(1)} (${m.orders})`} v={money(m.amount)} />
+          <Line key={m.method} dot={m.method} l={`${mw.name(m.method, m.method[0].toUpperCase() + m.method.slice(1))} (${m.orders})`} v={money(m.amount)} />
         ))}
       {people.length > 0 && (
         <div data-testid="zreport-by-cashier">
           <div className="border-t border-gray-800 my-2" />
-          <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Sales by cashier</p>
+          <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">{w('salesByCashier')}</p>
           {people.map((c) => (
             <div key={c.cashier_id ?? 'none'} className="mb-1.5">
               <Line l={`${c.name} (${c.orders})`} v={money(c.sales)} strong />
               {c.byMethod.map((m) => (
-                <div key={m.method} className="flex justify-between text-xs text-gray-400 pl-3">
-                  <span><MethodDot method={m.method} />{methodLabel(m.method)}</span><span className="tabular-nums">{money(m.amount)}</span>
+                <div key={m.method} className="flex justify-between text-xs text-gray-400 ps-3">
+                  <span><MethodDot method={m.method} />{mw.name(m.method, methodLabel(m.method))}</span><span className="tabular-nums">{money(m.amount)}</span>
                 </div>
               ))}
             </div>
@@ -803,11 +812,11 @@ function ZReportRows({ report, money }: { report: ZReport; money: (n: number) =>
         </div>
       )}
       <div className="border-t border-gray-800 my-2" />
-      <Line l="Opening float" v={money(shift.opening_float)} />
-      <Line l="Cash sales"    v={money(totals.cashSales)} />
-      <Line l="Float in / out" v={`${money(totals.floatIn)} / ${money(totals.floatOut)}`} />
-      <Line l="Expected cash" v={money(shift.expected_cash)} strong />
-      {totals.voidCount > 0 && <Line l="Voids" v={String(totals.voidCount)} />}
+      <Line l={w('openingFloatPlain')} v={money(shift.opening_float)} />
+      <Line l={w('cashSales')}    v={money(totals.cashSales)} />
+      <Line l={w('floatInOut')} v={`${money(totals.floatIn)} / ${money(totals.floatOut)}`} />
+      <Line l={w('expectedCash')} v={money(shift.expected_cash)} strong />
+      {totals.voidCount > 0 && <Line l={w('voids')} v={String(totals.voidCount)} />}
     </div>
   );
 }

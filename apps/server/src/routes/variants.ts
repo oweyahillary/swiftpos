@@ -8,6 +8,8 @@ import { supabase } from '../lib/supabase';
 import { buildChoiceImport, importKey } from '../lib/productImport';
 import { tillChoiceGroups } from '../lib/choiceGroups';   // A591
 
+import { nameSecondPatchOr, nameSecondPatchesOr } from '../lib/menuSecondNames';   // multilingual phase 3
+
 const router = safeRouter();
 router.use(requireAuth);
 
@@ -205,10 +207,13 @@ router.post('/groups', requirePermission('menu.edit'), async (req, res) => {
   const refusal = priceRefusal(req, options.map((o: any) => [null, o?.price_adjustment ?? 0] as [unknown, unknown]));   // A494
   if (refusal) { res.status(refusal.status).json(refusal.body); return; }
   if (!(await linksOk(req.businessId, options))) { res.status(400).json({ error: "An option takes stock from an item that is not this business's." }); return; }
+  // Multilingual phase 3: the group's and each option's name in the second language (lib/menuSecondNames.ts).
+  const seconds = await nameSecondPatchesOr(res, req.businessId, [req.body, ...options]);
+  if (!seconds) return;
 
   const { data: group, error: gErr } = await supabase
     .from('variant_groups')
-    .insert({ product_id, name, required, sort_order: 0 })
+    .insert({ product_id, name, ...seconds[0], required, sort_order: 0 })
     .select()
     .single();
 
@@ -220,6 +225,7 @@ router.post('/groups', requirePermission('menu.edit'), async (req, res) => {
       .insert(options.map((o: { name: string; price_adjustment: number }, i: number) => ({
         variant_group_id: group.id,
         name: o.name,
+        ...seconds[i + 1],
         price_adjustment: o.price_adjustment ?? 0,
         sort_order: i,
         ...stockFields(o),
@@ -282,6 +288,9 @@ router.patch('/groups/:id', requirePermission('menu.edit'), async (req, res) => 
     .single();
 
   if (!product) { res.status(403).json({ error: 'Forbidden' }); return; }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
+  Object.assign(patch, second);
 
   // A group declared a free CHOICE cannot carry prices — that is the whole
   // distinction. Zeroing the options here rather than trusting the client keeps
@@ -380,10 +389,12 @@ router.post('/options', requirePermission('menu.edit'), async (req, res) => {
   const refusal = priceRefusal(req, [[null, price_adjustment]]);   // A494
   if (refusal) { res.status(refusal.status).json(refusal.body); return; }
   if (!(await linksOk(req.businessId, [req.body]))) { res.status(400).json({ error: "The option takes stock from an item that is not this business's." }); return; }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
 
   const { data, error } = await supabase
     .from('variant_options')
-    .insert({ variant_group_id, name, price_adjustment, sort_order: 0, ...stockFields(req.body) })
+    .insert({ variant_group_id, name, ...second, price_adjustment, sort_order: 0, ...stockFields(req.body) })
     .select()
     .single();
 
@@ -411,10 +422,12 @@ router.patch('/options/:id', requirePermission('menu.edit'), async (req, res) =>
   // can't accidentally reset a factor or clear a link.
   const hasStockIntent = ['stock_factor', 'linked_product_id', 'linked_ingredient_id', 'deduct_qty']
     .some(k => k in (req.body ?? {}));
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
 
   const { data, error } = await supabase
     .from('variant_options')
-    .update({ name, price_adjustment, ...(hasStockIntent ? stockFields(req.body) : {}) })
+    .update({ name, price_adjustment, ...second, ...(hasStockIntent ? stockFields(req.body) : {}) })
     .eq('id', id)
     .select()
     .single();

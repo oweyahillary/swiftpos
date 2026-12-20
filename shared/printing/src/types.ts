@@ -1,3 +1,4 @@
+import type { PrintLanguagesByKind } from './words';
 import type { MonoRaster } from './raster';
 /**
  * types — the contract between the POS and the printer.
@@ -26,6 +27,8 @@ export type Cents = number;
 export interface UnitAttribute {
   group: string;
   option: string;
+  /** Multilingual phase 3: the option's name in the business's second language, when the owner typed one (itemNames.ts). */
+  optionSecond?: string;
   /** How many portions of the unit carry this option. */
   count: number;
   priceDelta: Cents;
@@ -44,6 +47,11 @@ export interface OrderUnit {
   productId: string;
   /** Snapshot. Never look this up live. */
   name: string;
+  /**
+   * Multilingual phase 3: the product's name in the business's second language, when the owner typed one. Read from the
+   * menu when the paper is printed (the order keeps English names only), so a reprint shows today's translation.
+   */
+  nameSecond?: string;
   /** How many of this product. */
   quantity: number;
   /** How many individually-choosable portions one unit contains. 3PC Chicken = 3. */
@@ -65,6 +73,8 @@ export interface OrderUnit {
 export interface OrderLine {
   /** Snapshot of the sellable item's name. */
   name: string;
+  /** Multilingual phase 3: the item's name in the business's second language, when the owner typed one (as OrderUnit). */
+  nameSecond?: string;
   quantity: number;
   /**
    * Where the LINE ITSELF routes, for a flat product that has no units — a
@@ -258,4 +268,9 @@ export interface PrintContext {
   /** Owner, 2026-11-05: Transfer table — the items the kitchen already has, again under MOVED, with the table they left
    *  (the order's tableNumber is the new one). Production tickets only. */
   moved?: { from: string };
+  /**
+   * Multilingual (docs/SCOPE-MULTILINGUAL.md §5.3): each printout's language(s), in print order — the owner's choice per
+   * printout (receipt, kitchen, dispatch: English, the second language, or both). Absent = English, as before.
+   */
+  languages?: PrintLanguagesByKind;
 }

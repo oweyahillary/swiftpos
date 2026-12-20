@@ -13,6 +13,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { evenShares, itemShares, itemSplitReady, round2 } from '@zaptill/core/tender';
 import { painted, type Paint } from './paint';
+import { PAY_PARTS_WORDS } from '@zaptill/core/words/payParts';
+import { useWords } from './i18n';
 
 export type SplitWay = 'even' | 'items';
 
@@ -76,14 +78,15 @@ export default function BillSplit({ total, lines = [], initialWay = 'even', form
     setAssign((prev) => prev.map((g) => (g >= next ? 0 : g)));   // a removed guest's lines go back to guest 1
   };
 
+  const w = useWords(PAY_PARTS_WORDS);
   const { shares, ready } = useMemo(() => {
     if (way === 'even') {
       const amounts = evenShares(total, people);
-      return { shares: amounts.map((amount, i) => ({ who: `Person ${i + 1}`, amount })), ready: total > 0 };
+      return { shares: amounts.map((amount, i) => ({ who: w('person', { n: i + 1 }), amount })), ready: total > 0 };
     }
     const amounts = itemShares(lines.map((l) => l.amount), assign, guests, total);
-    return { shares: amounts.map((amount, g) => ({ who: `Guest ${g + 1}`, amount })), ready: itemSplitReady(amounts, total) };
-  }, [way, total, people, guests, assign, lines]);
+    return { shares: amounts.map((amount, g) => ({ who: w('guest', { n: g + 1 }), amount })), ready: itemSplitReady(amounts, total) };
+  }, [way, total, people, guests, assign, lines, w]);
 
   const count = way === 'even' ? people : guests;
   const setCount = way === 'even' ? (n: number) => setPeople(Math.max(2, Math.min(MAX_PEOPLE, n))) : changeGuests;
@@ -94,22 +97,22 @@ export default function BillSplit({ total, lines = [], initialWay = 'even', form
   return (
     <div {...painted(look.box)} data-testid="bill-split">
       {byItemOffered && (
-        <div {...painted(look.ways)} role="tablist" aria-label="Split the bill">
-          <button type="button" role="tab" aria-selected={way === 'even'} onClick={() => setWay('even')} {...painted(look.way(way === 'even'))}>Evenly</button>
-          <button type="button" role="tab" aria-selected={way === 'items'} onClick={() => setWay('items')} data-testid="split-by-item" {...painted(look.way(way === 'items'))}>By item</button>
+        <div {...painted(look.ways)} role="tablist" aria-label={w('splitBill')}>
+          <button type="button" role="tab" aria-selected={way === 'even'} onClick={() => setWay('even')} {...painted(look.way(way === 'even'))}>{w('evenly')}</button>
+          <button type="button" role="tab" aria-selected={way === 'items'} onClick={() => setWay('items')} data-testid="split-by-item" {...painted(look.way(way === 'items'))}>{w('byItem')}</button>
         </div>
       )}
       <div {...painted(look.stepRow)}>
-        <span {...painted(look.stepLabel)}>{way === 'even' ? 'People' : 'Guests'}</span>
+        <span {...painted(look.stepLabel)}>{way === 'even' ? w('people') : w('guests')}</span>
         <div {...painted(look.stepper)}>
-          <button type="button" aria-label="One fewer" disabled={count <= 2} onClick={() => setCount(count - 1)} {...painted(look.stepButton)}>−</button>
+          <button type="button" aria-label={w('oneFewer')} disabled={count <= 2} onClick={() => setCount(count - 1)} {...painted(look.stepButton)}>−</button>
           <span {...painted(look.count)} data-testid="split-count">{count}</span>
-          <button type="button" aria-label="One more" disabled={count >= max} onClick={() => setCount(count + 1)} {...painted(look.stepButton)}>+</button>
+          <button type="button" aria-label={w('oneMore')} disabled={count >= max} onClick={() => setCount(count + 1)} {...painted(look.stepButton)}>+</button>
         </div>
       </div>
       {way === 'even' ? (
         <p {...painted(look.hint)}>
-          {format(even[even.length - 1])} each{rounding > 0 ? ` · person 1 pays ${format(even[0])} (rounding)` : ''}
+          {w('each', { amount: format(even[even.length - 1]) })}{rounding > 0 ? w('rounding', { amount: format(even[0]) }) : ''}
         </p>
       ) : (
         <div {...painted(look.lines)}>
@@ -123,7 +126,7 @@ export default function BillSplit({ total, lines = [], initialWay = 'even', form
                 {Array.from({ length: guests }, (_, g) => (
                   <button key={g} type="button" aria-pressed={assign[i] === g} onClick={() => setAssign((prev) => prev.map((x, idx) => (idx === i ? g : x)))}
                     {...painted(look.guest(assign[i] === g))}>
-                    G{g + 1}
+                    {w('guestShort', { n: g + 1 })}
                   </button>
                 ))}
               </div>

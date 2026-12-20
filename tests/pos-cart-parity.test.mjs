@@ -23,13 +23,13 @@ ok('Send to Kitchen shows for any restaurant order — not gated on order_first'
   assert.doesNotMatch(c, /isRestaurant && orderMode === 'order_first' \? \(/);  // old mode gating gone
 });
 ok('Hold (parkOrder) sits beside Send to Kitchen', () => {
-  assert.match(c, /onClick=\{parkOrder\}[\s\S]{0,80}Hold/);
+  assert.match(c, /onClick=\{parkOrder\}[\s\S]{0,80}w\('hold'\)/);
 });
 ok('premium extras (Print Bill/Transfer/Split/Room) are below Charge', () => {
   const charge = c.indexOf('data-testid="charge-button"');
   const extras = c.indexOf('Web-only premium extras');
   assert.ok(charge > 0 && extras > charge, 'premium extras block must come after the Charge button');
-  assert.match(c, /Print Bill/); assert.match(c, /Split Bill/); assert.match(c, /🏨 Room/);
+  assert.match(c, /w\('printBill'\)/); assert.match(c, /w\('splitBill'\)/); assert.match(c, /🏨 \{ww\('room'\)\}/);
 });
 
 ok('A265: receiptHeader/receiptFooter are destructured from usePOSData (Charge no longer crashes)', () => {
@@ -62,8 +62,10 @@ ok('A268: pay-first payment does not re-fire the kitchen if Send to Kitchen alre
 
 ok('A269: Print Bill is a proforma BILL (no fiscal number), distinct from the payment receipt', () => {
   const rnd = fs.readFileSync(path.join(root, 'shared/printing/src/render.ts'), 'utf8');
-  assert.match(rnd, /if \(ctx\.proforma\) \{[\s\S]{0,120}BILL - NOT A RECEIPT/);
-  assert.match(rnd, /if \(!ctx\.proforma\) (?:d\.line|info)\(`Bill No\./);      // proforma carries no bill number (A540: info() adds the thin gap)
+  // Multilingual: the banner's words are keyed ('proforma' = 'BILL - NOT A RECEIPT' in shared/printing words.ts).
+  assert.match(rnd, /if \(ctx\.proforma\) \{[\s\S]{0,120}v\.banner\('proforma'/);
+  assert.match(fs.readFileSync(path.join(root, 'shared/printing/src/words.ts'), 'utf8'), /'proforma': 'BILL - NOT A RECEIPT'/);
+  assert.match(rnd, /if \(!ctx\.proforma\) (?:d\.line|info)\((?:`Bill No\.|'receipt\.billNo')/);      // proforma carries no bill number (A540: info() adds the thin gap)
   const cs = fs.readFileSync(path.join(root, 'apps/dashboard/src/pages/pos/CashierScreen.tsx'), 'utf8');
   assert.match(cs, /proforma: true,/);                                      // Print Bill sets it
   const pr = fs.readFileSync(path.join(root, 'apps/dashboard/src/lib/printRouted.ts'), 'utf8');

@@ -10,7 +10,9 @@
  * Each app passes its look (./paint.ts) and keeps its own layout around them (the web's phone grid, the desktop's).
  */
 import type { ReactNode } from 'react';
-import { LOW_PCT, PUMP_STATE_LABEL, litresText, moneyText, type Gauge, type PumpState } from '@zaptill/core/forecourt';
+import { LOW_PCT, PUMP_STATE_WORD, litresText, moneyText, type Gauge, type PumpState } from '@zaptill/core/forecourt';
+import { FUEL_WORDS } from '@zaptill/core/words/fuel';
+import { useWords } from './i18n';
 import { painted, type Paint } from './paint';
 
 export interface GradeGaugeLook {
@@ -34,6 +36,7 @@ export function GradeGauge({ name, colour, gauge, look }: { name: string; colour
   const pct = gauge?.pct ?? 0;
   const low = gauge?.kind === 'tank' && gauge.low;
   const stroke = low ? '#ef4444' : colour;
+  const w = useWords(FUEL_WORDS);
   const fmtL = (n: number) => `${Math.round(n).toLocaleString('en-KE')} L`;
   const mark = (k: number) => ({ x: 50 - 40 * Math.cos(Math.PI * LOW_PCT / 100) * k, y: 50 - 40 * Math.sin(Math.PI * LOW_PCT / 100) * k });
   return (
@@ -62,14 +65,14 @@ export function GradeGauge({ name, colour, gauge, look }: { name: string; colour
             <span {...painted(look.sub)}>…</span>
           ) : gauge.kind === 'tank' ? (
             <>
-              <div {...painted(look.main(!!low))} data-testid="gauge-left">{fmtL(gauge.left)} left</div>
-              <div {...painted(look.sub)}>of {fmtL(gauge.capacity)}{gauge.tanks > 1 ? ` · ${gauge.tanks} tanks` : ''}</div>
-              {low && <div {...painted(look.low)}>Low</div>}
+              <div {...painted(look.main(!!low))} data-testid="gauge-left">{w('left', { litres: fmtL(gauge.left) })}</div>
+              <div {...painted(look.sub)}>{w('ofCapacity', { litres: fmtL(gauge.capacity) })}{gauge.tanks > 1 ? w('tanks', { count: gauge.tanks }) : ''}</div>
+              {low && <div {...painted(look.low)}>{w('low')}</div>}
             </>
           ) : (
             <>
-              <div {...painted(look.main(false))} data-testid="gauge-today">{litresText(gauge.today)} today</div>
-              <div {...painted(look.sub)}>{litresText(gauge.yesterday)} yesterday</div>
+              <div {...painted(look.main(false))} data-testid="gauge-today">{w('today', { litres: litresText(gauge.today) })}</div>
+              <div {...painted(look.sub)}>{w('yesterday', { litres: litresText(gauge.yesterday) })}</div>
             </>
           )}
         </div>
@@ -119,30 +122,31 @@ export function Dispenser<P extends DispenserPump>({ pump, currency, colour, sta
   pump: P; currency: string; colour: string; state: PumpState; day?: DispenserDay | null;
   onTap: (p: P) => void; look: DispenserLook; extra?: ReactNode;
 }) {
+  const w = useWords(FUEL_WORDS);
   const usable = state !== 'off' && state !== 'no_price';
   const last = day?.last_sale_at ? new Date(day.last_sale_at) : null;
   return (
     <button type="button" onClick={() => onTap(pump)} disabled={!usable} data-testid="pump-card" data-state={state} {...painted(look.card(state, usable))}>
       <div {...painted(look.band)} style={{ ...painted(look.band).style, background: colour }}>
-        <span {...painted(look.grade)}>{pump.fuel_product_name ?? 'No fuel product'}</span>
+        <span {...painted(look.grade)}>{pump.fuel_product_name ?? w('noFuelProduct')}</span>
         <span aria-hidden {...painted(look.icon)}>⛽</span>
       </div>
       <div {...painted(look.body)}>
         <div {...painted(look.head)}>
           <span {...painted(look.name)}>{pump.name}</span>
-          <span {...painted(look.state(state))}>{PUMP_STATE_LABEL[state]}</span>
+          <span {...painted(look.state(state))}>{w(PUMP_STATE_WORD[state])}</span>
         </div>
         {/* The dispenser's display: the last sale */}
         <div {...painted(look.display)} data-testid="pump-display">
-          <div {...painted(look.displayHead)}><span>Last sale</span><span>{last ? last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>
+          <div {...painted(look.displayHead)}><span>{w('lastSale')}</span><span>{last ? last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>
           <div {...painted(look.displayAmount)}>{day?.last_sale_amount != null ? `${currency} ${moneyText(day.last_sale_amount)}` : '— —'}</div>
           <div {...painted(look.displayLitres)}>{day?.last_sale_litres != null ? litresText(day.last_sale_litres) : ''}</div>
         </div>
         <div {...painted(look.foot)}>
           {state === 'no_price'
-            ? <span {...painted(look.noPrice)}>Map a fuel product in the dashboard</span>
+            ? <span {...painted(look.noPrice)}>{w('mapProduct')}</span>
             : <span {...painted(look.price)}>{currency} {moneyText(pump.price_per_litre ?? 0)}<span {...painted(look.perLitre)}>/L</span></span>}
-          {day && <span {...painted(look.today)} data-testid="pump-today">Today {litresText(day.litres_today)}</span>}
+          {day && <span {...painted(look.today)} data-testid="pump-today">{w('todayLitres', { litres: litresText(day.litres_today) })}</span>}
         </div>
         {extra}
       </div>

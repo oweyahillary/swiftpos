@@ -127,7 +127,7 @@ console.log('\nThe pull calls it\n');
 const se = src('main/syncEngine.ts');
 const tx = se.slice(se.indexOf('// Write everything in a single transaction'), se.indexOf('// Stock levels — remote wins'));
 ok('the pull replaces variants and add-ons inside its one transaction, after the upserts',
-  /for \(const o of modifierOptions\) upsertMO\.run\(o\);[\s\S]*pruneChoices\(db, VARIANT_TABLES, variantScope, variantGroups, variantOptions\);\s*\n\s*const mp = pruneChoices\(db, MODIFIER_TABLES, modifierScope, modifierGroups, modifierOptions\);/.test(tx));
+  /for \(const o of modifierOptions\) upsertMO\.run\(\{ \.\.\.o, \.\.\.secondName\(o\) \}\);[\s\S]*pruneChoices\(db, VARIANT_TABLES, variantScope, variantGroups, variantOptions\);\s*\n\s*const mp = pruneChoices\(db, MODIFIER_TABLES, modifierScope, modifierGroups, modifierOptions\);/.test(tx));
 ok('a failed fetch keeps that product out of scope (only a 2xx adds it)',
   // (till sync audit, item F13: inside a per-product try, after the groups are read and checked — still only on a 2xx)
   /if \(vRes\.ok\) \{\s*\n\s*const groups = await vRes\.json\(\);[\s\S]{0,400}?variantScope\.push\(String\(p\.id\)\);/.test(se)

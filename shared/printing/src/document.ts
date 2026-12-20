@@ -37,7 +37,34 @@ export interface GapBlock { kind: 'gap'; dots: number }
 export interface CutBlock { kind: 'cut' }
 export interface DrawerBlock { kind: 'drawer' }
 
-export type Block = TextBlock | ImageBlock | FeedBlock | GapBlock | CutBlock | DrawerBlock;
+/**
+ * Multilingual (docs/SCOPE-MULTILINGUAL.md §5.3): one piece of a line drawn as an image — at `x` (0 = the paper's left
+ * edge, 1 = its right edge), held there by its `anchor` side.
+ */
+export interface ScriptPart { text: string; x: number; anchor: Align }
+
+/**
+ * Multilingual: a line the printer's own font cannot print (Arabic — joined letters, right to left), drawn as an image
+ * across the paper before it is sent (scriptRaster.ts turns each into an ImageBlock). A part that does not fit wraps,
+ * when the line has only one. `fallback` is the line in English, as the printer prints text: what goes out if nothing
+ * drew it (escpos.ts), so a ticket is never lost to a missing font — it prints in English instead.
+ */
+export interface ScriptBlock {
+  kind: 'script';
+  parts: ScriptPart[];
+  dir: 'ltr' | 'rtl';
+  lang: string;
+  size: Size;
+  bold: boolean;
+  /** The paper's printable width in dots (576 on 80 mm, 384 on 58 mm). */
+  widthDots: number;
+  /** The line in English as printer text — or null for a line that only repeats one above it in another language (the
+   *  second language under the English one, "both"): undrawn, it prints nothing. */
+  fallback: string | null;
+  fallbackAlign: Align;
+}
+
+export type Block = TextBlock | ImageBlock | FeedBlock | GapBlock | CutBlock | DrawerBlock | ScriptBlock;
 
 export interface Document {
   /** Character columns this document was laid out for. A serialiser must not
@@ -83,6 +110,12 @@ export class DocBuilder {
 
   blank(n = 1): this {
     for (let i = 0; i < n; i++) this.line('');
+    return this;
+  }
+
+  /** Multilingual: a line drawn as an image (ScriptBlock). */
+  script(block: Omit<ScriptBlock, 'kind'>): this {
+    this.blocks.push({ kind: 'script', ...block });
     return this;
   }
 

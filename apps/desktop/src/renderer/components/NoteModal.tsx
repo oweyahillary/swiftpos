@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import { cleanNote, hasPick, togglePick, ITEM_NOTE_MAX, ORDER_NOTE_MAX } from '@zaptill/core/orderNotes';
 
 /**
@@ -22,6 +24,7 @@ interface Props {
 }
 
 export default function NoteModal({ title, initial, picks, kind, onSave, onClose, food = true }: Props) {
+  const w = useWords(DIALOG_WORDS);
   const [text, setText] = useState(initial ?? '');
   const max = kind === 'order' ? ORDER_NOTE_MAX : ITEM_NOTE_MAX;
   const save = () => onSave(cleanNote(text, max));
@@ -31,7 +34,7 @@ export default function NoteModal({ title, initial, picks, kind, onSave, onClose
       <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-5 space-y-4 animate-pop-in"
            onClick={(e) => e.stopPropagation()} data-testid="note-modal">
         <div>
-          <h3 className="text-white font-semibold">{kind === 'order' ? 'Note for the order' : 'Note'}</h3>
+          <h3 className="text-white font-semibold">{kind === 'order' ? w('noteForOrder') : w('note')}</h3>
           <p className="text-gray-400 text-sm truncate">{title}</p>
         </div>
 
@@ -54,21 +57,21 @@ export default function NoteModal({ title, initial, picks, kind, onSave, onClose
         <textarea
           autoFocus rows={kind === 'order' ? 3 : 4} maxLength={max} value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={kind === 'order' ? 'e.g. Deliver to gate B · Customer will collect at 1pm' : 'e.g. 3 normal, 2 spicy · No salt'}
+          placeholder={kind === 'order' ? w('orderNoteEg') : w('lineNoteEg')}
           className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-gray-500"
         />
-        <p className="text-xs text-gray-500">Prints on the {food ? 'kitchen ticket' : 'order ticket'} and the receipt. A note never changes the price.</p>
+        <p className="text-xs text-gray-500">{food ? w('printsKitchen') : w('printsOrder')}</p>
 
         <div className="flex gap-2">
           <button onClick={save} className="flex-1 bg-action-700 hover:bg-action-600 text-white font-semibold rounded-lg py-2.5">
-            Save note
+            {w('saveNote')}
           </button>
           {(initial ?? '') !== '' && (
             <button onClick={() => onSave(null)} className="px-4 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg py-2.5">
-              Remove
+              {w('remove')}
             </button>
           )}
-          <button onClick={onClose} className="px-4 text-gray-400 hover:text-gray-200">Cancel</button>
+          <button onClick={onClose} className="px-4 text-gray-400 hover:text-gray-200">{w('cancel')}</button>
         </div>
       </div>
     </div>

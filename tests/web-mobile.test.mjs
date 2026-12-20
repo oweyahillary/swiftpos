@@ -48,13 +48,13 @@ ok('the web POS cart is a sheet on a phone, opened from the cart bar',
   && /data-testid="pos-cart-back"[^>]*onClick=\{\(\) => setCartSheet\(false\)\}/.test(pos));
 // A464: the bar charges in one tap, names the open order, flashes the last item added, clears the iPhone home bar
 const bar = pos.slice(pos.indexOf('data-testid="pos-cart-bar"'), pos.indexOf('data-testid="pos-cart-bar"') + 3000);
-ok('A464: the bar shows the open order and the item count', /\{activeOrderLabel \? `\$\{activeOrderLabel\} · ` : ''\}\{cartCount\} item/.test(bar));
+ok('A464: the bar shows the open order and the item count', /\{activeOrderLabel \? `\$\{activeOrderLabel\} · ` : ''\}\{w\('itemsN', \{ count: cartCount \}\)\}/.test(bar));
 ok('A464: Charge on the bar — a shift first, a delivery problem opens the cart, else payment',
   /data-testid="pos-cart-charge"/.test(bar) && /if \(!currentShift\) \{ setShiftModal\('open'\); return; \}/.test(bar)
   && /if \(problem\) \{ setDeliveryMsg\(problem\); setCartSheet\(true\); return; \}\s*openPayment\(false\)/.test(bar)
-  && /Charge \{fmt\(orderTotal, currency\)\}/.test(bar));
+  && /\{w\('charge', \{ amount: fmt\(orderTotal, currency\) \}\)\}/.test(bar));
 ok('A464: the last item added shows for 2 s (not when switching to another order)',
-  /\{cartFlash \?\? 'Tap to see the order'\}/.test(bar) && /setCartFlash\(`\+ \$\{names\[added\]\} ×/.test(pos)
+  /\{cartFlash \?\? ww\('tapToSee'\)\}/.test(bar) && /setCartFlash\(`\+ \$\{names\[added\]\} ×/.test(pos)
   && /cartKeyRef\.current === activeKey \? cartQtyRef\.current : null/.test(pos) && /setTimeout\(\(\) => setCartFlash\(null\), 2000\)/.test(pos));
 ok('A464: the bar and the product list clear the iPhone home bar',
   /bottom: 'calc\(10px \+ env\(safe-area-inset-bottom, 0px\)\)'/.test(bar) && /paddingBottom: 'calc\(76px \+ env\(safe-area-inset-bottom/.test(pos)

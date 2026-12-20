@@ -79,6 +79,7 @@ ok('only a real true turns one on; unknown keys are dropped',
                                                 approval_pin: false,   // A562: a separate approval PIN, opt-in (admin portal)
                                                 stock_zero_sold_out: false, stock_zero_hide: false,   // A563: when stock reaches zero (owner's choice; off = sell)
                                                 rooms: false,   // owner 2026-11-04: Rooms (charge to a room), off unless the owner sets it
+                                                multilingual: false,   // 2026-12-20: Languages, switched on per client in the admin portal
                                                 blind_shift_close: true, confirm_shows_cashier_figures: true, kitchen_void_approval: true }),   // 0.6.29 / A461: standard ones last, always on
   JSON.stringify(C.getPosFeatures()));
 C.setPosFeatures(undefined);

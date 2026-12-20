@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
 import MigrationsPage from "./MigrationsPage";
 import { visibleVersions, RECENT_VERSIONS, tillUpdateLine } from "./desktopVersions";   // A534: tillUpdateLine
-import { POS_FEATURES, POS_FEATURE_KEYS, RECEIPT_OPTION_KEYS, KITCHEN_OPTION_KEYS, RETIRED_POS_FEATURE_KEYS, STANDARD_POS_FEATURES } from "@zaptill/core/posFeatures";   // A538; A543 (A594: the approval PIN is the owner's); A604
+import { POS_FEATURES, POS_FEATURE_KEYS, RECEIPT_OPTION_KEYS, KITCHEN_OPTION_KEYS, LANGUAGE_OPTION_KEYS, RETIRED_POS_FEATURE_KEYS, STANDARD_POS_FEATURES } from "@zaptill/core/posFeatures";   // A538; A543 (A594: the approval PIN is the owner's); A604
 // A491: the POS options, the cashier switches and till updates moved to the owner (A490) — shown here read-only.
 import { PER_ROLE_SWITCHES, OWNER_POS_OPTIONS_WHERE, PER_ROLE_WHERE, adminSwitches, ownerSetsMessage,
   OWNER_POS_OPTIONS_HEADING, OWNER_POS_OPTIONS_NOTE, PER_ROLE_NOTE, ALWAYS_ON_NOTE, OWNER_LOYALTY, OTHER_FLAG_LABELS, ownerValueText } from "./ownerSettings";   // A604
@@ -1727,6 +1727,7 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
           {POS_FEATURES.map(pf => {
             if ((RECEIPT_OPTION_KEYS as readonly string[]).includes(pf.key)) return null;   // A530: switched below
             if ((KITCHEN_OPTION_KEYS as readonly string[]).includes(pf.key)) return null;   // A543: switched below
+            if ((LANGUAGE_OPTION_KEYS as readonly string[]).includes(pf.key)) return null;   // multilingual: switched below
             if (PER_ROLE_SWITCHES[pf.key]) return null;   // A604: a role permission now — the one line below
             // A594: the approval PIN (A562 STAFF_OPTION_KEYS) is the owner's now — listed here, read-only, like the rest.
             const on = features.some(f => f.key === pf.key && f.enabled);
@@ -1787,6 +1788,23 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
                   <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{kf?.description}</div>
                 </div>
                 {toggle(on, () => toggleFeature(key, !on), kf?.label ?? key)}
+              </div>
+            );
+          })}
+          {/* Multilingual (owner, 2026-12-20: "leave it as a feature on the admin panel i can switch it on or off"): ZapTill
+              switches Languages on for a client; the owner then picks the language (Settings › Business › Languages). */}
+          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, margin: "18px 0 0", textTransform: "uppercase", letterSpacing: 0.4 }}>Languages</div>
+          <div data-testid="language-switches-note" style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Off = English only. On: the owner chooses a second language in their dashboard (Settings › Business › Languages), for the screens and each printout.</div>
+          {LANGUAGE_OPTION_KEYS.map(key => {
+            const lf = POS_FEATURES.find(x => x.key === key);
+            const on = features.some(f => f.key === key && f.enabled);
+            return (
+              <div key={key} data-testid={`language-feature-${key}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: `1px solid ${C.border}` }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{lf?.label ?? key}</div>
+                  <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{lf?.description}</div>
+                </div>
+                {toggle(on, () => toggleFeature(key, !on), lf?.label ?? key)}
               </div>
             );
           })}

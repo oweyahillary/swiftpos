@@ -13,18 +13,21 @@
  * the web dashboard; its rules come from @zaptill/core/customerDetails.
  */
 import { useState, type CSSProperties } from 'react';
-import { CONSENT_LINE, SAVE_LABEL, stkWords, type AskRequest, type StkView } from '@zaptill/core/customerDetails';
+import { stkWords, type AskRequest, type StkView } from '@zaptill/core/customerDetails';
+import { CUSTOMER_WORDS } from '@zaptill/core/words/customer';
+import { sayEither } from '@zaptill/core/words/define';
+import { useWords } from './i18n';
 
 export interface AskValues { id: string; name: string; phone: string; kraPin: string; save: boolean }
 type Field = 'phone' | 'name' | 'kraPin';
 
 export interface CustomerAskFormProps {
   ask: AskRequest;
-  /** Errors by field (shown under it), or null when the answer was taken. */
+  /** Errors by field (shown under it: a customer word key, or words as they are), or null when the answer was taken. */
   onSubmit: (v: AskValues) => Promise<Record<string, string> | null> | Record<string, string> | null;
   onSkip: () => void;
-  /** "Skip" on the customer screen; "Back to the cashier" on the cashier's screen. */
-  skipLabel?: string;
+  /** "Skip" on the customer screen (the default); 'back' = "Back to the cashier", on the cashier's screen. */
+  skip?: 'skip' | 'back';
   /** The customer screen takes no keyboard: typing is by the on-screen keys only (the fields are read-only). */
   keysOnly?: boolean;
   /** For a page that already has its own full-screen backdrop. */
@@ -68,7 +71,9 @@ const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 const LETTERS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const money = (n: number) => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function CustomerAskForm({ ask, onSubmit, onSkip, skipLabel = 'Skip', keysOnly = false, style }: CustomerAskFormProps) {
+export default function CustomerAskForm({ ask, onSubmit, onSkip, skip = 'skip', keysOnly = false, style }: CustomerAskFormProps) {
+  const w = useWords(CUSTOMER_WORDS);
+  const said = (e: string) => sayEither(CUSTOMER_WORDS, w, e);
   const mpesa = ask.purpose === 'mpesa';
   const [v, setV] = useState<AskValues>({ id: ask.id, name: '', phone: '', kraPin: '', save: false });
   const [active, setActive] = useState<Field>('phone');
@@ -94,7 +99,7 @@ export default function CustomerAskForm({ ask, onSubmit, onSkip, skipLabel = 'Sk
         readOnly={keysOnly} inputMode={keysOnly ? 'none' : f === 'phone' ? 'tel' : 'text'} autoComplete="off" spellCheck={false}
         onFocus={() => setActive(f)} onClick={() => setActive(f)}
         onChange={(e) => put(f, f === 'kraPin' ? e.target.value.toUpperCase() : e.target.value)} />
-      {errors[f] && <div className="ca-e" data-testid={`ca-err-${f}`}>{errors[f]}</div>}
+      {errors[f] && <div className="ca-e" data-testid={`ca-err-${f}`}>{said(errors[f])}</div>}
     </div>
   );
   const digitsOnly = active === 'phone';
@@ -103,35 +108,35 @@ export default function CustomerAskForm({ ask, onSubmit, onSkip, skipLabel = 'Sk
       <style>{CSS}</style>
       <div className="ca-card">
         <div>
-          <h1 className="ca-h">{mpesa ? 'Your M-Pesa number' : 'Add your details'}</h1>
-          <p className="ca-sub">{mpesa ? 'The M-Pesa prompt will be sent to this phone.' : 'Type your details, then press Done.'}</p>
-          {ask.amount > 0 && <div className="ca-total" data-testid="ca-total">Total <b>{ask.currency} {money(ask.amount)}</b></div>}
-          {field('phone', mpesa ? 'M-Pesa phone number' : 'Phone number', '07XX XXX XXX')}
-          {!mpesa && field('name', 'Name', 'Your name')}
-          {!mpesa && ask.needPin && field('kraPin', 'KRA PIN (for a tax invoice)', 'A123456789Z')}
+          <h1 className="ca-h">{mpesa ? w('mpesaTitle') : w('detailsTitle')}</h1>
+          <p className="ca-sub">{mpesa ? w('mpesaSub') : w('detailsSub')}</p>
+          {ask.amount > 0 && <div className="ca-total" data-testid="ca-total">{w('total')} <b dir="ltr">{ask.currency} {money(ask.amount)}</b></div>}
+          {field('phone', mpesa ? w('mpesaPhone') : w('phone'), '07XX XXX XXX')}
+          {!mpesa && field('name', w('name'), w('yourName'))}
+          {!mpesa && ask.needPin && field('kraPin', w('kraPinTax'), 'A123456789Z')}
           {!mpesa && (
             <label className="ca-c" data-testid="ca-save">
               <input type="checkbox" checked={v.save} onChange={(e) => setV((o) => ({ ...o, save: e.target.checked }))} />
-              {SAVE_LABEL}
+              {w('saveMine')}
             </label>
           )}
-          {errors.save && <div className="ca-e">{errors.save}</div>}
-          {errors.form && <div className="ca-e">{errors.form}</div>}
-          {!mpesa && <p className="ca-p" data-testid="ca-consent">{CONSENT_LINE}</p>}
+          {errors.save && <div className="ca-e">{said(errors.save)}</div>}
+          {errors.form && <div className="ca-e">{said(errors.form)}</div>}
+          {!mpesa && <p className="ca-p" data-testid="ca-consent">{w('consent')}</p>}
           <div className="ca-b">
-            <button className="ca-btn ca-no" onClick={onSkip} data-testid="ca-skip">{skipLabel}</button>
-            <button className="ca-btn ca-ok" onClick={submit} disabled={busy} data-testid="ca-done">Done</button>
+            <button className="ca-btn ca-no" onClick={onSkip} data-testid="ca-skip">{skip === 'back' ? w('backToCashier') : w('skip')}</button>
+            <button className="ca-btn ca-ok" onClick={submit} disabled={busy} data-testid="ca-done">{w('done')}</button>
           </div>
         </div>
-        <div className="ca-k" aria-label="Keyboard">
+        <div className="ca-k" aria-label={w('keyboard')} dir="ltr">
           <div className="ca-r">{DIGITS.slice(0, 5).map((d) => <button key={d} className="ca-key" onClick={() => key(d)}>{d}</button>)}</div>
           <div className="ca-r">{DIGITS.slice(5).map((d) => <button key={d} className="ca-key" onClick={() => key(d)}>{d}</button>)}</div>
           {!digitsOnly && LETTERS.map((row) => (
             <div key={row} className="ca-r">{row.split('').map((c) => <button key={c} className="ca-key" onClick={() => key(c)}>{c}</button>)}</div>
           ))}
           <div className="ca-r">
-            {!digitsOnly && active === 'name' && <button className="ca-key ca-wide" onClick={() => key(' ')}>Space</button>}
-            <button className="ca-key" onClick={() => key('⌫')} aria-label="Delete">⌫</button>
+            {!digitsOnly && active === 'name' && <button className="ca-key ca-wide" onClick={() => key(' ')}>{w('space')}</button>}
+            <button className="ca-key" onClick={() => key('⌫')} aria-label={w('delete')}>⌫</button>
           </div>
         </div>
       </div>
@@ -141,15 +146,16 @@ export default function CustomerAskForm({ ask, onSubmit, onSkip, skipLabel = 'Sk
 
 /** The M-Pesa prompt, as the customer sees it: waiting (check your phone), paid, or not completed. Nothing when idle. */
 export function StkBanner({ stk }: { stk: StkView }) {
-  if (stk.stage === 'idle') return null;
-  const w = stkWords(stk.stage);
+  const w = useWords(CUSTOMER_WORDS);
+  const said = stkWords(stk.stage);
+  if (!said) return null;
   return (
     <div className={`ca-stk ${stk.stage}`} data-testid="stk-banner" role="status">
       <style>{CSS}</style>
       <div className="ca-stk-box">
-        <p className="ca-stk-t">{w.title}</p>
-        <p className="ca-stk-s">{w.sub}</p>
-        {stk.amount > 0 && <p className="ca-stk-a">{stk.currency} {money(stk.amount)}</p>}
+        <p className="ca-stk-t">{w(said.title)}</p>
+        <p className="ca-stk-s">{w(said.sub)}</p>
+        {stk.amount > 0 && <p className="ca-stk-a" dir="ltr">{stk.currency} {money(stk.amount)}</p>}
       </div>
     </div>
   );

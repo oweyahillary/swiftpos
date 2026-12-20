@@ -18,6 +18,7 @@ export interface Category {
   id: string;
   business_id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3 (migration 215): the tab's name in the second language
   color: string | null;
   icon: string | null;
   sort_order: number;
@@ -46,6 +47,8 @@ export interface Product {
   business_id: string;
   category_id: string | null;
   name: string;
+  /** Multilingual phase 3 (migration 215): the name in the business's second language; null = English (core itemNames). */
+  name_second?: string | null;
   description: string | null;
   base_price: number;
   image_url: string | null;
@@ -72,6 +75,7 @@ export interface VariantOption {
   id: string;
   variant_group_id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3
   price_adjustment: number;
   sort_order: number;
   // Track C — stock impact (all optional; default = no effect)
@@ -85,6 +89,7 @@ export interface VariantGroup {
   id: string;
   product_id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3
   required: boolean;
   sort_order: number;
   variant_options: VariantOption[];
@@ -94,6 +99,7 @@ export interface ModifierOption {
   id: string;
   modifier_group_id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3
   price: number;
   sort_order: number;
 }
@@ -102,6 +108,7 @@ export interface ModifierGroup {
   id: string;
   product_id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3
   min_select: number;
   max_select: number | null;
   sort_order: number;
@@ -112,6 +119,7 @@ export interface ModifierGroup {
 export interface ComboComponent {
   product_id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3: the part's second-language name
   quantity: number;
   is_kitchen: boolean;
   category_id: string | null;   // A248: routes each component on its own category
@@ -122,6 +130,8 @@ export interface SelectedVariant {
   groupName: string;
   optionId: string;
   optionName: string;
+  /** Multilingual phase 3: the option's second-language name, set by the POS picker from VariantOption.name_second. */
+  optionNameSecond?: string | null;
   priceAdjustment: number;
 }
 
@@ -130,6 +140,8 @@ export interface SelectedModifier {
   groupName: string;
   optionId: string;
   optionName: string;
+  /** Multilingual phase 3: the option's second-language name, set by the POS picker from ModifierOption.name_second. */
+  optionNameSecond?: string | null;
   price: number;
 }
 

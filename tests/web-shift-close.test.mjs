@@ -50,7 +50,8 @@ ok('force-close stays — for a drawer nobody can count', /Force close/.test(own
 console.log('\nA closed drawer cascades to the web POS\n');
 ok('the web POS learns within 20 s that its drawer was closed elsewhere, and asks for a new shift',
   /`\/api\/shifts\/state\?ids=\$\{encodeURIComponent\(id\)\}`/.test(pos) && /setInterval\(\(\) => \{ void check\(\); \}, 20_000\)/.test(pos)
-  && /setCurrentShift\(null\);\s*setClosedElsewhere\(/.test(pos) && /data-testid="shift-closed-elsewhere"/.test(pos));
+  && /setCurrentShift\(null\);\s*const forced = [^;]+;\s*setClosedElsewhere\(/.test(pos)   // multilingual 2b: forced picks the words
+  && /w\(forced \? 'shiftForceClosedBy' : 'shiftClosedBy', \{ name: st\.closed_by_name \}\)/.test(pos) && /data-testid="shift-closed-elsewhere"/.test(pos));
 ok('…not when the cashier closed it themselves', /if \(st\.closed_by && st\.closed_by === session\?\.staffId\) return;/.test(pos));
 ok('a web sale into a closed drawer is refused (SHIFT_CLOSED); a till\'s never is (it may have been rung offline)',
   /if \(\(drawer as \{ status\?: string \}\)\.status !== 'open' && !req\.isTill && req\.surface !== 'desktop'\) \{\s*res\.status\(409\)\.json\(\{ code: 'SHIFT_CLOSED'/.test(orders));

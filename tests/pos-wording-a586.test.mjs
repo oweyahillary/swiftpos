@@ -16,6 +16,7 @@
 //   - posWording() returning its input                                         → P fails
 //   - the shift report's "+ Web shift, this POS" back to "this till"           → G and R fail
 import assert from 'node:assert/strict';
+import { loadCore } from './lib-core.mjs';   // multilingual: core files that import their word lists
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -66,8 +67,8 @@ await ok('kept: M-Pesa\'s Till number, identifiers, comments, developer logs, SQ
 });
 
 console.log('\nP. the frozen catalogue, read through posWording\n');
-const T = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/businessTerms.ts')).href);
-const PM = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const T = await loadCore('businessTerms.ts');
+const PM = await loadCore('permissions.ts');
 const stripMpesa = (s) => s.replace(/buy[\s-]*goods(?:\s*till)?(?:\s*(?:no\.?|numbers?))?/gi, '');
 await ok('posWording: labels, sentences, plurals, the desktop POS beside the web POS, M-Pesa kept', () => {
   const cases = [
@@ -114,7 +115,8 @@ await ok('the screens that show them translate: the roles picker and the roles l
 console.log('\nS. key screens and messages\n');
 await ok('desktop: technician console, PIN page, lock, manager', () => {
   assert.match(read('apps/desktop/src/renderer/pages/TechPage.tsx'), /Rejoin this POS/);
-  assert.match(read('apps/desktop/src/renderer/pages/PinPage.tsx'), /This POS/);
+  assert.match(read('apps/desktop/src/renderer/pages/PinPage.tsx'), /w\('thisPos'\)/);
+  assert.match(read('packages/core/src/words/signin.ts'), /thisPos: 'This POS',/);   // multilingual 2b
   assert.match(read('apps/desktop/src/renderer/components/LockCurtain.tsx'), /POS locked/);
   assert.match(read('apps/desktop/src/renderer/pages/ManagerPage.tsx'), /Lock POS/);
 });

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
 import { cleanCutoff, cutoffLabel, MAX_CUTOFF_MINUTES } from '@zaptill/core/businessDay';   // 0.6.34
+import LanguagesSection from './LanguagesSection';   // multilingual
 
 // Settings › Business › Profile (A134). The one vertical-neutral home for
 // company-level settings: editable identity (via PATCH /api/business) plus the
@@ -176,6 +177,9 @@ export default function BusinessProfileTab() {
       </section>
 
       <div className="border-t border-gray-800" />
+
+      {/* ── Multilingual: only while ZapTill has switched it on (the section — and its divider — render nothing otherwise) ── */}
+      <LanguagesSection settings={settings} onToast={showToast} />
 
       {/* ── Hours ── */}
       <section>

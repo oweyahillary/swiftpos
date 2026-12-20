@@ -27,6 +27,8 @@ import { cleanScaleSettings, scaleSettingsOrDefault, type ScaleSettings } from '
 import { cleanPricing, type PlatformPricing } from '@zaptill/core/platformPrices';   // A619
 import { categoryLayoutOf, categoryLayoutSettingValue, type CategoryLayout } from '@zaptill/core/categoryLayout';   // 8n
 import { onscreenKeyboardOf, onscreenKeyboardSettingValue, type OnscreenKeyboard } from '@zaptill/core/onscreenKeyboard';   // owner 2026-11-09
+import { secondLanguageSettingValue, secondLanguageIn, defaultLanguageOf, printLanguagesStored,
+  type DefaultLanguageMode, type PrintLanguages } from '@zaptill/core/languages';   // multilingual
 
 export type DeployMode = 'cloud' | 'local';
 
@@ -427,6 +429,50 @@ export function getOnscreenKeyboard(): OnscreenKeyboard {
     const row = getLocalDb().prepare(`SELECT value FROM maintenance_state WHERE key = ?`).get(ONSCREEN_KEYBOARD_STATE_KEY) as { value?: string } | undefined;
     return onscreenKeyboardOf(row?.value);
   } catch { return onscreenKeyboardOf(null); }
+}
+
+/**
+ * Multilingual (docs/SCOPE-MULTILINGUAL.md): the business's second language, its default screen language and each
+ * printout's language, as the cloud (or the branch server) last said — kept in maintenance_state like the category layout
+ * (no local schema change), so a till keeps its languages offline. Stored AS SENT; the readers apply the admin portal's
+ * switch and the second language (languages.ts secondLanguageIn / activeLanguage / printLanguagesFor). undefined = not
+ * said → keep. '' is a real second-language answer (none) and is kept as such.
+ */
+export const SECOND_LANGUAGE_STATE_KEY = 'second_language';
+export const DEFAULT_LANGUAGE_STATE_KEY = 'default_language';
+export const PRINT_LANGUAGES_STATE_KEY = 'print_languages';
+function putState(key: string, value: string): void {
+  getLocalDb().prepare(`INSERT OR REPLACE INTO maintenance_state (key, value, updated_at) VALUES (?, ?, ?)`)
+    .run(key, value, new Date().toISOString());
+}
+function getState(key: string): string | null {
+  try {
+    const row = getLocalDb().prepare(`SELECT value FROM maintenance_state WHERE key = ?`).get(key) as { value?: string } | undefined;
+    return typeof row?.value === 'string' ? row.value : null;
+  } catch { return null; }
+}
+export function setLanguageSettings(c: { secondLanguage?: unknown; defaultLanguage?: unknown; printLanguages?: unknown }): void {
+  if (typeof c.secondLanguage === 'string') {
+    const v = secondLanguageSettingValue(c.secondLanguage);
+    if (v !== null) putState(SECOND_LANGUAGE_STATE_KEY, v);
+  }
+  if (typeof c.defaultLanguage === 'string') putState(DEFAULT_LANGUAGE_STATE_KEY, defaultLanguageOf(c.defaultLanguage));
+  if (c.printLanguages && typeof c.printLanguages === 'object') putState(PRINT_LANGUAGES_STATE_KEY, JSON.stringify(printLanguagesStored(c.printLanguages)));
+}
+
+/** What the till's screens and printers use — the admin switch and the second language applied. Works offline. */
+export interface LanguageSettings {
+  /** The second language in force (null = English only: none chosen, or the admin portal's switch is off). */
+  second: string | null;
+  defaultLanguage: DefaultLanguageMode;
+  printLanguages: PrintLanguages;
+}
+export function getLanguageSettings(): LanguageSettings {
+  return {
+    second: secondLanguageIn(getPosFeatures(), getState(SECOND_LANGUAGE_STATE_KEY)),
+    defaultLanguage: defaultLanguageOf(getState(DEFAULT_LANGUAGE_STATE_KEY)),
+    printLanguages: printLanguagesStored(getState(PRINT_LANGUAGES_STATE_KEY)),
+  };
 }
 
 /** 0.6.27: the switches as the till last heard them (all off until told). */

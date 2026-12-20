@@ -19,6 +19,7 @@ import {
   type StationIds, type CategoryRouting,
 } from './escposRenderer';
 import { buildReceiptBusinessConfig } from './buildReceiptOrder';
+import { webPrintLanguages } from './posLanguageCache';   // multilingual: each printout in its chosen language(s)
 import { getQZStatus, printBytesToServer } from './localPrintServer';
 import type { BranchPrinter } from './printKOT';
 import type { CartItem } from './cart';
@@ -139,6 +140,7 @@ export async function printRoutedStations(a: PrintRoutedArgs): Promise<PrintRout
       product: {
         id: item.product?.id ?? '',
         name: item.product?.name ?? 'Item',
+        name_second: item.product?.name_second ?? null,   // multilingual phase 3: the menu's second-language names travel
         category_id: cat,
         description: (item.product as any)?.description ?? null,
       },
@@ -151,8 +153,10 @@ export async function printRoutedStations(a: PrintRoutedArgs): Promise<PrintRout
     const exc = kitchenExclusionTerms(a.kitchenExclusions ?? []);
     const units = toUnits(routable, ids, lineStationIds, routing)
       .map(u => ({ ...u, stationIds: stripKitchenIfExcluded(u.name, u.stationIds, ids, exc) }));
+    const nameSecond = item.product?.name_second?.trim();
     return {
       name: item.product?.name ?? 'Item',
+      ...(nameSecond ? { nameSecond } : {}),   // multilingual phase 3
       quantity: item.quantity,
       ...(item.measureUnit ? { measureUnit: item.measureUnit } : {}),   // A577: "0.750 kg   GOAT MEAT" on the kitchen ticket
       unitPrice: toCents(item.unitPrice),
@@ -179,7 +183,8 @@ export async function printRoutedStations(a: PrintRoutedArgs): Promise<PrintRout
     note: a.orderNote || undefined,   // A367
   } as any;
   const biz = buildReceiptBusinessConfig(a.business, a.footerMessage, a.ctlRate ?? 0,
-    { branchName: a.branchName, header: a.receiptHeader, footerText: a.receiptFooter, logoRaster: a.receiptLogo, pay: a.receiptPay,
+    { languages: webPrintLanguages(),   // multilingual
+      branchName: a.branchName, header: a.receiptHeader, footerText: a.receiptFooter, logoRaster: a.receiptLogo, pay: a.receiptPay,
       posFeatures: a.posFeatures });   // A530
 
   let printed = 0, failed = 0;

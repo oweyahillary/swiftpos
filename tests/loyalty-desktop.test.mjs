@@ -175,8 +175,8 @@ try {
     assert.doesNotMatch(charge, /loyaltyPoints\(/, 'the charge does not ask (or wait)');
     assert.match(charge, /loyalty: loyaltyBefore \? pointsAfterSale\(loyaltyBefore, payment\.total\) : null/);
     assert.match(p, /\{completedOrder\.loyalty && \(\s+<div data-testid="loyalty-after-sale">/);
-    assert.match(p, /<Row l="Points earned" v=\{`\+ \$\{completedOrder\.loyalty\.earned\.toLocaleString\(\)\} pts`\} \/>/);
-    assert.match(p, /<Row l="New balance" v=\{`\$\{completedOrder\.loyalty\.balance\.toLocaleString\(\)\} pts`\} \/>/);
+    assert.match(p, /<Row l=\{w\('pointsEarned'\)\} v=\{w\('plusPts', \{ points: completedOrder\.loyalty\.earned\.toLocaleString\(\) \}\)\} \/>/);   // multilingual 2b
+    assert.match(p, /<Row l=\{w\('newBalance'\)\} v=\{w\('pts', \{ points: completedOrder\.loyalty\.balance\.toLocaleString\(\) \}\)\} \/>/);
   });
 } finally {
   server.close();

@@ -17,9 +17,12 @@
  *     add-ons too) with that platform's rule; any other method restores the normal prices. The platform pays the whole
  *     bill (no split). Lines with no catalogue product (a parking bill, a quick charge) keep their price.
  *
- * Pure: no imports. One module in packages/core (@zaptill/core/platformPrices) — the web POS and the desktop POS payment
+ * Pure (its only imports are core's payment words, for changesText). One module in packages/core (@zaptill/core/platformPrices) — the web POS and the desktop POS payment
  * screens, the desktop's main process (the sale), the cloud's check of a sale and the branch server all price with it.
  */
+import { inEnglish, type Say } from './words/define';
+import { PAY_WORDS } from './words/payment';
+
 
 export type PlatformRounding = 'exact' | 'shilling' | 'up5' | 'up10';
 export type UpliftKind = 'percent' | 'amount';
@@ -246,11 +249,11 @@ export function platformQuote<T extends PriceableLine>(lines: T[], platform: str
 }
 
 /** "1,000 → 1,150" — the first change (and how many more), or "normal prices" when nothing changed. */
-export function changesText(changes: Array<{ from: number; to: number }>): string {
-  if (!changes.length) return 'normal prices';
+export function changesText(changes: Array<{ from: number; to: number }>, say: Say<typeof PAY_WORDS.en> = inEnglish(PAY_WORDS)): string {
+  if (!changes.length) return say('normalPrices');
   const f = (n: number) => n.toLocaleString('en-KE', { maximumFractionDigits: 2 });
   const first = `${f(changes[0].from)} → ${f(changes[0].to)}`;
-  return changes.length > 1 ? `${first} (+${changes.length - 1} more)` : first;
+  return changes.length > 1 ? say('morePrices', { first, count: changes.length - 1 }) : first;
 }
 
 // ── The sale ─────────────────────────────────────────────────────────────────────────────────────────────────────────

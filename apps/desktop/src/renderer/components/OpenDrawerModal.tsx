@@ -24,6 +24,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { posApi } from '../lib/posApi';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 
 interface Props {
   cashierName?: string;
@@ -42,6 +44,7 @@ interface Props {
 }
 
 export default function OpenDrawerModal({ cashierName, currency, onOpened, onLogout }: Props) {
+  const w = useWords(DIALOG_WORDS);
   const [float, setFloat] = useState('');
   const [terminal, setTerminal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +69,7 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
     // how a shift starts with an unknown opening balance and can never be
     // reconciled afterwards.
     if (float.trim() === '' || !Number.isFinite(amount) || amount < 0) {
-      setError('Count the cash in the drawer and enter it. Enter 0 if the drawer is empty.');
+      setError(w('countOrZero'));
       inputRef.current?.focus();
       return;
     }
@@ -82,7 +85,7 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
       if ((res as any)?.error) { setError(String((res as any).error)); return; }
       onOpened();
     } catch (err: any) {
-      setError(err?.message ?? 'Could not open the drawer');
+      setError(err?.message ?? w('couldNotOpenDrawer'));
     } finally {
       setBusy(false);
     }
@@ -92,15 +95,15 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 animate-fade-in">
       <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl animate-pop-in">
         <div className="px-6 pt-6 pb-4 border-b border-gray-800">
-          <h2 className="text-lg font-semibold text-white">Open your drawer</h2>
+          <h2 className="text-lg font-semibold text-white">{w('openDrawer')}</h2>
           <p className="text-sm text-gray-400 mt-1">
-            {cashierName ? `${cashierName} — ` : ''}count the cash in the drawer before you start.
+            {cashierName ? w('countBeforeNamed', { name: cashierName }) : w('countBefore')}
           </p>
           {/* Detected, not asked. Shown so the cashier can confirm which terminal
               they are at — useful when three tills sit side by side. */}
           {terminal && (
             <p className="text-xs text-gray-500 mt-1.5">
-              POS <span className="text-gray-300 font-medium">{terminal}</span>
+              {w('posLabel')} <span className="text-gray-300 font-medium">{terminal}</span>
             </p>
           )}
         </div>
@@ -108,7 +111,7 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
         <div className="px-6 py-5 space-y-4">
           <div>
             <label className="block text-sm text-gray-300 mb-1.5">
-              Opening float ({currency})
+              {w('openingFloat', { currency })}
             </label>
             <input
               ref={inputRef}
@@ -123,7 +126,7 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
                          disabled:opacity-50"
             />
             <p className="text-[11px] text-gray-500 mt-1.5">
-              What is physically in the drawer now — not what it should be.
+              {w('physically')}
             </p>
           </div>
 
@@ -138,7 +141,7 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
                        disabled:text-gray-500 text-white rounded-xl py-3 text-sm
                        font-semibold transition-colors"
           >
-            {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? 'Opening…' : 'Start selling'}
+            {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? w('opening') : w('startSelling')}
           </button>
 
           {/* The way out. This modal cannot be dismissed, so without this the
@@ -150,7 +153,7 @@ export default function OpenDrawerModal({ cashierName, currency, onOpened, onLog
             className="w-full text-xs text-gray-400 hover:text-red-400 disabled:text-gray-600
                        py-1 transition-colors"
           >
-            Not you? Sign out
+            {w('notYou')}
           </button>
         </div>
       </div>

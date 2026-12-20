@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { posApi, type Forecourt, type Pump } from '../lib/posApi';
 import { gradeColour, gradeGauge, pumpGrades, pumpState, type Gauge, type PumpState } from '@zaptill/core/forecourt';
 import FuelKeypad, { type FuelKeypadLook } from '@zaptill/ui/FuelKeypad';
+import { FUEL_WORDS } from '@zaptill/core/words/fuel';
+import { useWords } from '@zaptill/ui/i18n';
 import { GradeGauge as SharedGauge, Dispenser as SharedDispenser, type GradeGaugeLook, type DispenserLook } from '@zaptill/ui/Pumps';
 
 // The petrol POS's forecourt (A588; owner, 2026-10-24: "FIX the petrol pos shop item, make it feel petrol-like, you can
@@ -34,6 +36,7 @@ interface Props {
 const REFRESH_MS = 60_000;
 
 export default function PumpsView({ pumps, currency, onAddFuel, products = [], onSale = new Set(), refreshKey = '' }: Props) {
+  const w = useWords(FUEL_WORDS);
   const [data, setData] = useState<Forecourt | null>(null);
   const [active, setActive] = useState<Pump | null>(null);
 
@@ -69,11 +72,11 @@ export default function PumpsView({ pumps, currency, onAddFuel, products = [], o
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* The gauges: one per grade */}
         {grades.length > 0 && (
-          <section aria-label="Fuel levels" data-testid="fuel-gauges">
+          <section aria-label={w('fuelLevels')} data-testid="fuel-gauges">
             <div className="flex items-baseline justify-between mb-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">{tanksKnown ? 'Tank levels' : 'Litres today'}</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">{tanksKnown ? w('tankLevels') : w('litresToday')}</h2>
               <span className="text-[11px] text-gray-500" data-testid="gauge-source">
-                {tanksKnown ? `As of ${asOf}` : 'Sold on this POS today, against yesterday'}
+                {tanksKnown ? w('asOf', { time: asOf ?? '' }) : w('soldToday')}
               </span>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -85,11 +88,11 @@ export default function PumpsView({ pumps, currency, onAddFuel, products = [], o
         )}
 
         {/* The pumps */}
-        <section aria-label="Pumps">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Pumps</h2>
+        <section aria-label={w('pumps')}>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">{w('pumps')}</h2>
           {pumps.length === 0 ? (
             <div className="text-center text-gray-300 text-sm mt-12 px-6">
-              No pumps configured. Add pumps in the dashboard (Settings → Pumps), then press Sync on the POS.
+              {w('noPumps')}
             </div>
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -105,7 +108,7 @@ export default function PumpsView({ pumps, currency, onAddFuel, products = [], o
       {/* The keypad (@zaptill/ui FuelKeypad) */}
       {active && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 animate-fade-in" onClick={close}>
-          <FuelKeypad title={active.name} grade={active.fuel_product_name ?? 'Fuel'} colour={colourOf(active.fuel_product_id)}
+          <FuelKeypad title={active.name} grade={active.fuel_product_name ?? w('fuel')} colour={colourOf(active.fuel_product_id)}
             price={active.price_per_litre ?? 0} currency={currency} look={KEYPAD_LOOK} onClose={close}
             onAdd={(litres, amount) => { onAddFuel(active, litres, amount); setActive(null); }} />
         </div>

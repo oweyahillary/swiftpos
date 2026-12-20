@@ -98,7 +98,7 @@ try {
     ok('"Pumps | Shop" at the top of both petrol views; the old "Shop items →" and "← Pumps" gone',
       (pos.match(/<ForecourtTabs view=\{view\} onView=\{setView\} \/>/g) ?? []).length === 2
       && pos.includes("{flags.isPetrol && <ForecourtTabs view={view} onView={setView} />}")
-      && /data-testid=\{`forecourt-tab-\$\{v === 'pumps' \? 'pumps' : 'shop'\}`\}/.test(pos) && pos.includes("{tab('products', 'Shop', '🛒')}")
+      && /data-testid=\{`forecourt-tab-\$\{v === 'pumps' \? 'pumps' : 'shop'\}`\}/.test(pos) && pos.includes("{tab('products', w('shop'), '🛒')}")
       && !pos.includes('← Pumps') && !src('renderer/components/PumpsView.tsx').includes('Shop items'));
     ok('a petrol POS still opens on the pumps, and goes back to them after a sale',
       pos.includes("setView('pumps');                         // petrol opens on the pump grid") && pos.includes("if (flags.isPetrol) setView('pumps');"));
@@ -245,7 +245,7 @@ try {
       && server.includes("fuelTanksRouter.get('/', canReadFuel,"));
     const pv = src('renderer/components/PumpsView.tsx');
     ok('the screen says where the gauges come from (tank levels "As of …" / "Sold on this POS today, against yesterday")',
-      pv.includes("{tanksKnown ? `As of ${asOf}` : 'Sold on this POS today, against yesterday'}"));
+      pv.includes("{tanksKnown ? w('asOf', { time: asOf ?? '' }) : w('soldToday')}"));   // multilingual 2b (words/fuel.ts)
   }
 
   console.log('\n5. The keypad');

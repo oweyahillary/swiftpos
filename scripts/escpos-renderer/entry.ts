@@ -4,6 +4,7 @@
 import { renderTicket, hasPrintableContent } from '../../shared/printing/src/render';
 import { renderShiftReport } from '../../shared/printing/src/shiftReport';
 import { toEscPos } from '../../shared/printing/src/escpos';
+import { rasterizeScriptsSync } from '../../shared/printing/src/scriptRaster';
 import { isExcludedFromKitchen, toUnits, stationsForCategory, idsByKind, kitchenExclusionTerms, stripKitchenIfExcluded } from '../../shared/printing/src/routing';
 
 const withDate = (order) => ({ ...order, soldAt: order.soldAt ? new Date(order.soldAt) : new Date() });
@@ -14,9 +15,15 @@ const withDate = (order) => ({ ...order, soldAt: order.soldAt ? new Date(order.s
 function emit(station, order, business, reprint, proforma, voided, moved) {
   // 0.6.28: `voided` — a kitchen void: the kitchen/dispatch ticket prints under the VOID banner so the cook stops.
   // 2026-11-05: `moved` — Transfer table: what the kitchen has, again under MOVED, with the table it left.
-  const doc = renderTicket({ order: withDate(order), business, station, reprint, proforma,
+  // Multilingual: business.languages (buildReceiptBusinessConfig) is each printout's language(s). Arabic lines are drawn
+  // on this page's canvas, now; if that fails the ticket prints in English — it is never lost.
+  const { languages, ...biz } = business ?? {};
+  const ctx = { order: withDate(order), business: biz, station, reprint, proforma,
     voided: voided ? { at: new Date(), by: String(voided.by ?? ''), reason: voided.reason } : undefined,
-    moved: moved ? { from: String(moved.from ?? '') } : undefined });
+    moved: moved ? { from: String(moved.from ?? '') } : undefined };
+  let doc = renderTicket({ ...ctx, languages });
+  try { doc = rasterizeScriptsSync(doc); }
+  catch (err) { console.error('[print] second-language lines could not be drawn — printing in English:', err); doc = renderTicket(ctx); }
   return toEscPos(doc, {
     cut:           station.cutPaper,
     feedBeforeCut: station.feedBeforeCut,

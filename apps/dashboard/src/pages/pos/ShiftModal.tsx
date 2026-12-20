@@ -19,10 +19,13 @@
 
 import { useState, useEffect } from 'react';
 import { usePOSAuth } from '../../context/POSAuthContext';
-import { methodName, methodsToDeclare, methodsToCount, maySignedInConfirm, readAmounts, confirmationLabel, type MethodOption } from '@zaptill/core/shiftConfirm';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { SHIFT_WORDS } from '@zaptill/core/words/shift';
+import { methodName, methodsToDeclare, methodsToCount, maySignedInConfirm, readAmounts, type MethodOption } from '@zaptill/core/shiftConfirm';
 import { getCoveredTerminal, setCoveredTerminal, tillName, openShiftLine, loadOpenDrawers, withOpenShifts, loadWebTill, WEB_TILL_VALUE, currentShiftPath, ownTerminal, type CoveredTerminal, type WebTill } from '../../lib/posTerminal';
 import { reasonsNeeded, missingReasons, REASON_MAX } from '@zaptill/core/confirmReasons';
-import { CASH_MOVEMENT_REASON_REQUIRED, CASH_MOVEMENT_ASK_MANAGER, EXPENSE_ASK_MANAGER, DRAWER_COUNT_WARNING, DRAWER_COUNT_CODE, cashInAddsText, cashMovementNeedsApprover } from '@zaptill/core/posFeatures';   // A594
+import { DRAWER_COUNT_CODE, cashMovementNeedsApprover } from '@zaptill/core/posFeatures';   // A594
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -87,6 +90,8 @@ export default function ShiftModal({
   currency = 'KES',
 }: Props) {
   const { posApi, session, hasPermission } = usePOSAuth();
+  const w = useWords(SHIFT_WORDS);   // multilingual (phase 2b): the desktop's shift panel speaks the same words
+  const mw = useMethodWords();
   // 0.6.23: a manager signed in on the web POS confirms as themselves — no PIN.
   const signedInManager = maySignedInConfirm(session);
 
@@ -110,6 +115,13 @@ export default function ShiftModal({
   const [closeResult, setCloseResult] = useState<Shift | null>(null);
   // A365: every other payment method declared at close; then a manager confirms (PIN + blind recount), now or later.
   const [methodOptions, setMethodOptions] = useState<MethodOption[]>([]);
+  const mName = (m: string) => mw.name(m, methodName(m, methodOptions));   // multilingual: a method's name in the POS's language
+  // core's confirmationLabel for a confirmed shift, in the POS's language.
+  const confirmedWords = (name: string | null | undefined, at: string | undefined, self: boolean | undefined) => {
+    const t = at ? new Date(at) : null;
+    const hm = t && !isNaN(t.getTime()) ? ` ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+    return w('confirmedBy', { name: name ?? w('aManager'), time: hm }) + (self ? w('selfConfirmed') : '');
+  };
   const [declaredInputs, setDeclaredInputs] = useState<Record<string, string>>({});
   const [confirmStep, setConfirmStep] = useState(false);
   const [confirmPin, setConfirmPin] = useState('');
@@ -205,22 +217,22 @@ export default function ShiftModal({
       const existing = await posApi.get<Shift | null>(currentShiftPath(branchId));
       if (existing) { onShiftOpened?.(existing); return; }
       setCoveredTerminal(null);
-      setError('That drawer has just been closed. Pick the POS again to open a new shift.');
+      setError(w('drawerJustClosed'));
     } catch (e: any) {
       setCoveredTerminal(null);
-      setError(e?.message ?? 'Could not join the drawer');
+      setError(e?.message ?? w('couldNotJoin'));
     } finally {
       setLoading(false);
     }
   };
 
   const handleOpen = async () => {
-    if (!branchId) { setError('Branch not found'); return; }
+    if (!branchId) { setError(w('branchNotFound')); return; }
     const till = pick(selectedDeviceId);
-    if (!till) { setError('Choose a POS — or your own shift on the web POS'); return; }
+    if (!till) { setError(w('choosePos')); return; }
     if (till.open_shift) { await handleJoin(till); return; }
     const amount = parseFloat(openFloat);
-    if (isNaN(amount) || amount < 0) { setError('Enter a valid opening float (0 or more)'); return; }
+    if (isNaN(amount) || amount < 0) { setError(w('validFloat')); return; }
 
     setLoading(true);
     setError('');
@@ -242,7 +254,7 @@ export default function ShiftModal({
         if (existing) { onShiftOpened?.(existing); return; }
       } catch { /* fall through to the error */ }
       setCoveredTerminal(null); // open failed and no existing shift — don't keep a stale identity
-      setError(e?.message ?? 'Failed to open shift');
+      setError(e?.message ?? w('couldNotOpen'));
     } finally {
       setLoading(false);
     }
@@ -283,12 +295,12 @@ export default function ShiftModal({
     if (!closeResult) return;
     const codes = methodsToCount(closeResult.declared_methods, blind ? blindMethods.map((m) => ({ method: m, amount: 1 })) : taken);
     const r = readAmounts(confirmInputs, codes);
-    if (r.ok === false) { setError(`Enter the counted amount for: ${r.missing.map((m) => methodName(m, methodOptions)).join(', ')}.`); return; }
+    if (r.ok === false) { setError(w('enterCountedFor', { methods: r.missing.map(mName).join(', ') })); return; }
     if (confirmView.showCashier) {
       const missing = missingReasons(reasonsNeeded(confirmView.declared, r.map), confirmReasons);
-      if (missing.length) { setError(`Give a reason where your count differs from the cashier's: ${missing.map((m) => methodName(m, methodOptions)).join(', ')}.`); return; }
+      if (missing.length) { setError(w('giveReasons', { methods: missing.map(mName).join(', ') })); return; }
     }
-    if (!signedInManager && !confirmPin.trim()) { setError('Enter the manager\'s PIN.'); return; }
+    if (!signedInManager && !confirmPin.trim()) { setError(w('enterManagerPin')); return; }
     setLoading(true); setError('');
     try {
       const reasonsBody = confirmView.showCashier ? { confirm_reasons: confirmReasons } : {};
@@ -297,17 +309,17 @@ export default function ShiftModal({
       setConfirmed({ lines: res.lines ?? [], confirmer_name: res.confirmer_name ?? null, confirmed_at: res.confirmed_at, confirm_self: !!res.confirm_self });
       setConfirmPin('');
     } catch (e: any) {
-      setError(e?.message ?? 'Could not confirm the shift');
+      setError(e?.message ?? w('couldNotConfirm'));
     } finally { setLoading(false); }
   };
 
   const handleClose = async () => {
     if (!shiftId) return;
     const amount = parseFloat(closeFloat);
-    if (isNaN(amount) || amount < 0) { setError('Enter the cash counted in the drawer'); return; }
+    if (isNaN(amount) || amount < 0) { setError(w('enterCountedDrawer')); return; }
     const declared = readAmounts(declaredInputs, toDeclare);
     if (declared.ok === false) {
-      setError(`Enter the total for: ${declared.missing.map((m) => methodName(m, methodOptions)).join(', ')} (0 if none).`);
+      setError(w('enterTotals', { methods: declared.missing.map(mName).join(', ') }));
       return;
     }
 
@@ -325,7 +337,7 @@ export default function ShiftModal({
       // so /current keeps resolving to this till.)
       setCoveredTerminal(null);
     } catch (e: any) {
-      setError(e?.message ?? 'Failed to close shift');
+      setError(e?.message ?? w('couldNotClose'));
     } finally {
       setLoading(false);
     }
@@ -336,10 +348,10 @@ export default function ShiftModal({
   const handleFloat = async (countAck = false) => {
     if (!shiftId) return;
     const amount = parseFloat(floatAmount);
-    if (isNaN(amount) || amount <= 0) { setError('Enter an amount greater than zero'); return; }
-    if (!floatReason.trim()) { setError(CASH_MOVEMENT_REASON_REQUIRED); return; }
+    if (isNaN(amount) || amount <= 0) { setError(w('amountOverZero')); return; }
+    if (!floatReason.trim()) { setError(w('reasonNeeded')); return; }
     if (floatNeedsPin && !approvePin.trim()) {
-      setError(floatType === 'float_out' ? 'A manager must approve a pay out — enter a manager’s PIN.' : CASH_MOVEMENT_ASK_MANAGER); return;
+      setError(floatType === 'float_out' ? w('payOutNeedsManager') : w('cashAskManager')); return;
     }
     if (floatType === 'float_in' && floatStep === 'form') { setError(''); setFloatStep('adds'); return; }
 
@@ -360,7 +372,7 @@ export default function ShiftModal({
     } catch (e: any) {
       if (e?.code === DRAWER_COUNT_CODE) { setFloatStep('count'); return; }   // A594: nothing written yet
       setFloatStep('form');
-      setError(e?.message ?? 'Failed to record float transaction');
+      setError(e?.message ?? w('couldNotRecordFloat'));
     } finally {
       setLoading(false);
     }
@@ -379,9 +391,9 @@ export default function ShiftModal({
     if (!shiftId) return;
     const description = expDesc.trim();
     const amount = parseFloat(expAmount);
-    if (!description) { setError('Say what the money was for'); return; }
-    if (isNaN(amount) || amount <= 0) { setError('Enter an amount greater than zero'); return; }
-    if (!signedInManager && !approvePin.trim()) { setError('A manager must approve an expense — enter a manager’s PIN.'); return; }
+    if (!description) { setError(w('sayWhatFor')); return; }
+    if (isNaN(amount) || amount <= 0) { setError(w('amountOverZero')); return; }
+    if (!signedInManager && !approvePin.trim()) { setError(w('expenseNeedsManager')); return; }
 
     setLoading(true);
     setError('');
@@ -396,7 +408,7 @@ export default function ShiftModal({
       setApprovePin('');
       setExpDone({ description, amount, approvedBy: saved?.approved_by_name ?? null });
     } catch (e: any) {
-      setError(e?.message ?? 'Could not record the expense');
+      setError(e?.message ?? w('couldNotRecordExpense'));
     } finally {
       setLoading(false);
     }
@@ -407,7 +419,7 @@ export default function ShiftModal({
   // ── Clock in/out handler ────────────────────────────────────────────────────
 
   const handleClock = async () => {
-    if (clockPin.length < 4) { setError('Enter your 4-digit PIN'); return; }
+    if (clockPin.length < 4) { setError(w('pin4')); return; }
     setLoading(true); setError('');
     try {
       const result = await posApi.post<{ type: string; time: string; staff_name: string }>(
@@ -418,7 +430,7 @@ export default function ShiftModal({
       setClockDone(true);
       onClockRecorded?.();
     } catch (e: any) {
-      setError(e?.message ?? 'Clock failed — check PIN');
+      setError(e?.message ?? w('clockFailed'));
     } finally {
       setLoading(false);
     }
@@ -436,30 +448,28 @@ export default function ShiftModal({
             <div style={s.iconRow}>
               <span style={s.icon}>🏦</span>
             </div>
-            <h2 style={s.title}>{joining ? 'Join Shift' : 'Open Shift'}</h2>
-            <p style={s.subtitle}>{joining
-              ? 'This POS\'s drawer is already open — you will sell into it. No float to count.'
-              : 'Count the cash in the drawer and enter the opening float below.'}</p>
+            <h2 style={s.title}>{joining ? w('joinShiftTitle') : w('openShiftTitle')}</h2>
+            <p style={s.subtitle}>{joining ? w('drawerAlreadyOpen') : w('countFloatBelow')}</p>
 
             {/* A273 — pick the till this web POS is covering so the shift folds
                 into that till's drawer, not the shared web session. */}
             {othersOpen.length > 0 && webTill && (
               <p style={s.subtitle} data-testid="join-or-own">
-                {othersOpen.map(t => `${t.open_shift?.opened_by_name ?? 'Another cashier'}'s shift is running on ${tillName(t)}`).join(' · ')}.
-                {' '}Join it, or start your own shift on <b>{webTill.name}</b>.
+                {othersOpen.map(t => w('othersShift', { name: t.open_shift?.opened_by_name ?? w('anotherCashierCap'), pos: tillName(t) })).join(' · ')}.
+                {' '}{w('joinOrOwn', { name: webTill.name })}
               </p>
             )}
             {!ownTerminal() && (<>
-            <label style={s.label}>Which POS are you selling on?</label>
+            <label style={s.label}>{w('whichPos')}</label>
             <select
               style={s.input}
               value={selectedDeviceId}
               onChange={e => setSelectedDeviceId(e.target.value)}
             >
-              <option value="">{terminalsLoading ? 'Loading points of sale…' : 'Select a POS…'}</option>
+              <option value="">{terminalsLoading ? w('loadingPos') : w('selectPos')}</option>
               {webTill && (
                 <option value={WEB_TILL_VALUE}>
-                  {webTill.name}{webTill.open_shift ? ` · ${openShiftLine({ device_id: '', terminal_code: null, device_label: webTill.name, open_shift: webTill.open_shift })}` : ' · your own shift'}
+                  {webTill.name}{webTill.open_shift ? ` · ${openShiftLine({ device_id: '', terminal_code: null, device_label: webTill.name, open_shift: webTill.open_shift })}` : w('yourOwnShift')}
                 </option>
               )}
               {terminals.map(t => (
@@ -469,12 +479,12 @@ export default function ShiftModal({
               ))}
             </select>
             {!terminalsLoading && terminals.length === 0 && (
-              <p style={s.subtitle}>No points of sale are enrolled for this branch yet. Open the desktop POS once to register it.</p>
+              <p style={s.subtitle}>{w('noPosEnrolled')}</p>
             )}
             </>)}
 
             {!joining && (<>
-            <label style={s.label}>Opening Float ({currency})</label>
+            <label style={s.label}>{w('openingFloat', { currency })}</label>
             <input
               style={s.input}
               type="number"
@@ -490,10 +500,10 @@ export default function ShiftModal({
             {error && <p style={s.error}>{error}</p>}
 
             <div style={s.actions}>
-              <button style={s.cancelBtn} onClick={onClose} disabled={loading}>Cancel</button>
+              <button style={s.cancelBtn} onClick={onClose} disabled={loading}>{w('cancel')}</button>
               <button style={s.primaryBtn} onClick={handleOpen} disabled={loading}>
                 {loading && <span className="spin-dot" aria-hidden />}
-                {loading ? (joining ? 'Joining…' : 'Opening…') : (joining ? 'Join this drawer' : 'Open Shift')}
+                {loading ? (joining ? w('joining') : w('opening')) : (joining ? w('joinDrawer') : w('openShiftTitle'))}
               </button>
             </div>
           </>
@@ -504,37 +514,37 @@ export default function ShiftModal({
         {mode === 'close' && !closeResult && !mayClose && (
           <div data-testid="close-not-yours">
             <div style={s.iconRow}><span style={s.icon}>🔒</span></div>
-            <h2 style={s.title}>Close Shift</h2>
+            <h2 style={s.title}>{w('closeShiftTitle')}</h2>
             <p style={s.subtitle}>
-              This shift belongs to {shiftOwner?.name ?? 'another cashier'}. Only {shiftOwner?.name ?? 'they'} or a manager can close it — ask them to sign in.
+              {w('notYours', { name: shiftOwner?.name ?? w('anotherCashier'), who: shiftOwner?.name ?? w('they') })}
             </p>
             <div style={s.actions}>
-              <button style={s.cancelBtn} onClick={onClose}>Back</button>
+              <button style={s.cancelBtn} onClick={onClose}>{w('back')}</button>
             </div>
           </div>
         )}
         {mode === 'close' && !closeResult && mayClose && (
           <>
             <div style={s.iconRow}><span style={s.icon}>🔒</span></div>
-            <h2 style={s.title}>Close Shift</h2>
-            <p style={s.subtitle}>{blind ? 'Count the drawer and enter each method\'s total. A manager checks them.' : 'Count the cash in the drawer. We\'ll calculate the variance for you.'}</p>
+            <h2 style={s.title}>{w('closeShiftTitle')}</h2>
+            <p style={s.subtitle}>{blind ? w('blindNote') : w('varianceNote')}</p>
             {blind && cashierSales && (
               <p style={s.subtitle} data-testid="cashier-sales">
-                Your sales this shift: <strong>{fmt(cashierSales.total, currency)}</strong> · {cashierSales.orders} order{cashierSales.orders === 1 ? '' : 's'}
+                <strong>{w('yourSales', { amount: fmt(cashierSales.total, currency) })}</strong> · {w('ordersN', { count: cashierSales.orders })}
               </p>
             )}
             {sellers.length > 1 && (
               <div style={{ ...s.subtitle, marginTop: 4 }} data-testid="sales-by-cashier">
                 {sellers.map((c) => (
                   <div key={c.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span>{c.name} · {c.orders} order{c.orders === 1 ? '' : 's'}</span>
+                    <span>{c.name} · {w('ordersN', { count: c.orders })}</span>
                     <strong>{fmt(c.sales, currency)}</strong>
                   </div>
                 ))}
               </div>
             )}
 
-            <label style={s.label}>Cash Counted ({currency}) — include the opening float</label>
+            <label style={s.label}>{w('cashCountedLabel', { currency })}</label>
             <input
               style={s.input}
               type="number"
@@ -550,17 +560,17 @@ export default function ShiftModal({
             {/* A365: every other method, from the M-Pesa statement, the card machine's total, the delivery app. */}
             {toDeclare.map((m) => (
               <div key={m}>
-                <label style={s.label}>{methodName(m, methodOptions)} total ({currency})</label>
+                <label style={s.label}>{w('methodTotal', { method: mName(m), currency })}</label>
                 <input style={s.input} type="number" min="0" step="any" inputMode="decimal" placeholder="0"
                   data-testid={`declare-${m}`}
                   value={declaredInputs[m] ?? ''} onChange={e => setDeclaredInputs({ ...declaredInputs, [m]: e.target.value })} />
               </div>
             ))}
 
-            <label style={s.label}>{blind ? 'Notes (optional)' : 'Notes (required if cash doesn\'t match)'}</label>
+            <label style={s.label}>{blind ? w('notesOptional') : w('notesIfMismatch')}</label>
             <textarea
               style={s.textarea}
-              placeholder="Any discrepancies, handover notes…"
+              placeholder={w('notesPh')}
               value={notes}
               onChange={e => setNotes(e.target.value)}
               rows={2}
@@ -569,10 +579,10 @@ export default function ShiftModal({
             {error && <p style={s.error}>{error}</p>}
 
             <div style={s.actions}>
-              <button style={s.cancelBtn} onClick={onClose} disabled={loading}>Cancel</button>
+              <button style={s.cancelBtn} onClick={onClose} disabled={loading}>{w('cancel')}</button>
               <button style={{ ...s.primaryBtn, background: '#ef4444' }} onClick={handleClose} disabled={loading}>
                 {loading && <span className="spin-dot" aria-hidden />}
-                {loading ? 'Closing…' : 'Close Shift'}
+                {loading ? w('closing') : w('closeShiftTitle')}
               </button>
             </div>
           </>
@@ -582,28 +592,28 @@ export default function ShiftModal({
         {mode === 'close' && closeResult && (
           <>
             <div style={s.iconRow}><span style={s.icon}>✅</span></div>
-            <h2 style={s.title}>Shift Closed</h2>
+            <h2 style={s.title}>{w('shiftClosedTitle')}</h2>
 
             {(closeResult as any).blind && (
-              <p style={s.subtitle} data-testid="blind-closed">Your count is saved. A manager checks it against the POS's figures.</p>
+              <p style={s.subtitle} data-testid="blind-closed">{w('countSaved')}</p>
             )}
             {!(closeResult as any).blind && <>
             <div style={s.summaryBox}>
               <div style={s.summaryRow}>
-                <span style={s.summaryLabel}>Opening Float</span>
+                <span style={s.summaryLabel}>{w('openingFloatPlain')}</span>
                 <span style={s.summaryValue}>{fmt(closeResult.opening_float, currency)}</span>
               </div>
               <div style={s.summaryRow}>
-                <span style={s.summaryLabel}>Expected Cash</span>
+                <span style={s.summaryLabel}>{w('expectedCash')}</span>
                 <span style={s.summaryValue}>{fmt(closeResult.expected_cash ?? 0, currency)}</span>
               </div>
               <div style={s.summaryRow}>
-                <span style={s.summaryLabel}>Cash Counted</span>
+                <span style={s.summaryLabel}>{w('cashCounted')}</span>
                 <span style={s.summaryValue}>{fmt(closeResult.closing_float ?? 0, currency)}</span>
               </div>
               <div style={{ ...s.summaryDivider }} />
               <div style={s.summaryRow}>
-                <span style={{ ...s.summaryLabel, fontWeight: 700 }}>Variance</span>
+                <span style={{ ...s.summaryLabel, fontWeight: 700 }}>{w('variance')}</span>
                 <span
                   style={{
                     ...s.summaryValue,
@@ -623,12 +633,12 @@ export default function ShiftModal({
 
             {(closeResult.cash_variance ?? 0) < 0 && (
               <p style={{ ...s.subtitle, color: '#fca5a5', marginTop: 8 }}>
-                ⚠️ Cash is short. Investigate before handing over.
+                {w('cashShort')}
               </p>
             )}
             {(closeResult.cash_variance ?? 0) > 0 && (
               <p style={{ ...s.subtitle, color: '#86efac', marginTop: 8 }}>
-                Cash is over — check for any unrecorded float transactions.
+                {w('cashOver')}
               </p>
             )}
             </>}
@@ -636,35 +646,35 @@ export default function ShiftModal({
             {/* A365: a manager confirms now (recommended) — or later from the dashboard's Shifts. */}
             {closeResult.declared_methods && !confirmed && !confirmStep && (
               <div data-testid="shift-awaiting" style={{ ...s.subtitle, marginTop: 12 }}>
-                Awaiting manager check.
+                {w('awaitingCheckDot')}
                 <button style={{ ...s.primaryBtn, width: '100%', marginTop: 8 }} data-testid="confirm-now"
                   onClick={() => {
                     setConfirmStep(true); setError('');
                     posApi.get<{ showCashier: boolean; declared: Record<string, number> | null }>(`/api/shifts/${closeResult.id}/confirm-view`)
                       .then(setConfirmView).catch(() => {});
-                  }}>Manager: confirm now</button>
+                  }}>{w('confirmNow')}</button>
               </div>
             )}
             {confirmStep && !confirmed && (
               <div data-testid="confirm-shift" style={{ marginTop: 12 }}>
                 <p style={s.subtitle}>
                   {confirmView.showCashier
-                    ? 'Manager: count every payment method yourself and enter what you find beside the cashier\'s figure. Where they differ, say why.'
-                    : 'Manager: count every payment method yourself — the drawer, the M-Pesa statement, the card machine\'s total — and enter what you find. The cashier\'s figures are shown after you save.'}
+                    ? w('managerCountSide')
+                    : w('managerCountBlind')}
                 </p>
                 {/* 0.6.29 (owner): one table — who, when, and per method the cashier's figure, the manager's own count
                     (the confirm or the dispute) and the reason where they differ. */}
                 <div data-testid="confirm-head" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 12px', fontSize: 12, color: '#cbd5e1', margin: '6px 0 10px' }}>
-                  <span style={{ color: '#64748b' }}>Cashier</span><span style={{ textAlign: 'right' }}>{shiftOwner?.name ?? session?.staffName ?? '—'}</span>
-                  <span style={{ color: '#64748b' }}>Shift</span>
-                  <span style={{ textAlign: 'right' }}>{shortTime(closeResult.opened_at)} – {closeResult.closed_at ? shortTime(closeResult.closed_at) : 'now'}</span>
+                  <span style={{ color: '#64748b' }}>{w('cashier')}</span><span style={{ textAlign: 'end' }}>{shiftOwner?.name ?? session?.staffName ?? '—'}</span>
+                  <span style={{ color: '#64748b' }}>{w('shift')}</span>
+                  <span style={{ textAlign: 'right' }}>{shortTime(closeResult.opened_at)} – {closeResult.closed_at ? shortTime(closeResult.closed_at) : w('now')}</span>
                 </div>
                 <table data-testid="confirm-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
                     <tr style={{ color: '#64748b', fontSize: 11, textAlign: 'left' }}>
-                      <th style={{ fontWeight: 400, paddingBottom: 4 }}>Method</th>
-                      {confirmView.showCashier && <th style={{ fontWeight: 400, paddingBottom: 4, textAlign: 'right', paddingRight: 8 }}>Cashier</th>}
-                      <th style={{ fontWeight: 400, paddingBottom: 4 }}>Manager ({currency})</th>
+                      <th style={{ fontWeight: 400, paddingBottom: 4 }}>{w('method')}</th>
+                      {confirmView.showCashier && <th style={{ fontWeight: 400, paddingBottom: 4, textAlign: 'end', paddingInlineEnd: 8 }}>{w('cashier')}</th>}
+                      <th style={{ fontWeight: 400, paddingBottom: 4 }}>{w('managerCol', { currency })}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -688,7 +698,7 @@ export default function ShiftModal({
                           <tr key={`${m}-reason`}>
                             <td colSpan={confirmView.showCashier ? 3 : 2} style={{ paddingBottom: 6 }}>
                               <input style={{ ...s.input, margin: 0, borderColor: '#f59e0b' }} type="text" maxLength={REASON_MAX} data-testid={`reason-${m}`}
-                                placeholder={`Reason — ${methodName(m, methodOptions)} is ${Number(typed) > (cashierSaid ?? 0) ? 'more' : 'less'} than the cashier's`}
+                                placeholder={w(Number(typed) > (cashierSaid ?? 0) ? 'reasonMore' : 'reasonLess', { method: mName(m) })}
                                 value={confirmReasons[m] ?? ''} onChange={e => setConfirmReasons({ ...confirmReasons, [m]: e.target.value })} />
                             </td>
                           </tr>
@@ -699,35 +709,35 @@ export default function ShiftModal({
                 </table>
                 {!signedInManager && (
                   <>
-                    <label style={s.label}>Manager PIN</label>
+                    <label style={s.label}>{w('managerPin')}</label>
                     <input style={s.input} type="password" inputMode="numeric" value={confirmPin} onChange={e => setConfirmPin(e.target.value)} data-testid="confirm-pin" />
                   </>
                 )}
                 {error && <p style={s.error}>{error}</p>}
                 <button style={{ ...s.primaryBtn, width: '100%', marginTop: 8 }} onClick={handleConfirm} disabled={loading}>
                   {loading && <span className="spin-dot" aria-hidden />}
-                  {loading ? 'Confirming…' : 'Confirm shift'}
+                  {loading ? w('confirming') : w('confirmShift')}
                 </button>
               </div>
             )}
             {confirmed && (
               <div data-testid="shift-confirmed" style={{ ...s.summaryBox, marginTop: 12 }}>
                 <p style={{ ...s.subtitle, fontWeight: 700 }}>
-                  {confirmationLabel({ status: 'confirmed', confirmed_by_name: confirmed.confirmer_name, confirmed_at: confirmed.confirmed_at, self: confirmed.confirm_self })}
+                  {confirmedWords(confirmed.confirmer_name, confirmed.confirmed_at, confirmed.confirm_self)}
                 </p>
                 {confirmed.lines.map((l) => (
                   <div key={l.method} style={s.summaryRow}>
                     <span style={{ ...s.summaryLabel, fontWeight: l.mismatch ? 700 : undefined }}>
-                      {methodName(l.method, methodOptions)}{l.mismatch ? ` (cashier ${fmt(l.declared ?? 0, currency)})` : ''}
+                      {mName(l.method)}{l.mismatch ? w('cashierFigure', { amount: fmt(l.declared ?? 0, currency) }) : ''}
                     </span>
                     <span style={s.summaryValue}>
                       {fmt(l.confirmed ?? 0, currency)} / {fmt(l.expected ?? 0, currency)}
-                      {Math.round((l.variance ?? 0) * 100) !== 0 ? ` (${(l.variance ?? 0) > 0 ? 'over' : 'short'} ${fmt(Math.abs(l.variance ?? 0), currency)})` : ''}
+                      {Math.round((l.variance ?? 0) * 100) !== 0 ? w((l.variance ?? 0) > 0 ? 'overBy' : 'shortBy', { amount: fmt(Math.abs(l.variance ?? 0), currency) }) : ''}
                     </span>
                   </div>
                 ))}
                 {confirmed.lines.filter((l) => l.reason).map((l) => (
-                  <p key={`r-${l.method}`} style={{ ...s.subtitle, margin: '4px 0 0' }}>{methodName(l.method, methodOptions)} — reason: {l.reason}</p>
+                  <p key={`r-${l.method}`} style={{ ...s.subtitle, margin: '4px 0 0' }}>{w('methodReason', { method: mName(l.method), reason: l.reason ?? '' })}</p>
                 ))}
               </div>
             )}
@@ -736,7 +746,7 @@ export default function ShiftModal({
               style={{ ...s.primaryBtn, width: '100%', marginTop: 16 }}
               onClick={() => onShiftClosed?.(closeResult)}
             >
-              Done
+              {w('done')}
             </button>
           </>
         )}
@@ -745,8 +755,8 @@ export default function ShiftModal({
         {mode === 'float' && !floatDone && (
           <>
             <div style={s.iconRow}><span style={s.icon}>💵</span></div>
-            <h2 style={s.title}>Cash Drawer Movement</h2>
-            <p style={s.subtitle}>Record cash added to or taken from the drawer.</p>
+            <h2 style={s.title}>{w('cashDrawerMovement')}</h2>
+            <p style={s.subtitle}>{w('cashMovementSub')}</p>
 
             {/* Float type toggle */}
             <div style={s.toggle}>
@@ -754,17 +764,17 @@ export default function ShiftModal({
                 style={{ ...s.toggleBtn, ...(floatType === 'float_in' ? s.toggleActive : {}) }}
                 onClick={() => { setFloatType('float_in'); setFloatStep('form'); }}
               >
-                ↓ Cash In
+                ↓ {w('cashIn')}
               </button>
               <button
                 style={{ ...s.toggleBtn, ...(floatType === 'float_out' ? s.toggleActive : {}) }}
                 onClick={() => { setFloatType('float_out'); setFloatStep('form'); }}
               >
-                ↑ Cash Out
+                ↑ {w('cashOut')}
               </button>
             </div>
 
-            <label style={s.label}>Amount ({currency})</label>
+            <label style={s.label}>{w('amountIn', { currency })}</label>
             <input
               style={s.input}
               type="number"
@@ -777,16 +787,16 @@ export default function ShiftModal({
             />
 
             {/* A594: without the right, a manager approves each one here (their PIN). */}
-            {!signedInManager && !(floatType === 'float_in' ? mayCashIn : hasPermission('shifts.cash_out')) && <p style={s.subtitle} data-testid="cash-ask-manager">{CASH_MOVEMENT_ASK_MANAGER}</p>}
+            {!signedInManager && !(floatType === 'float_in' ? mayCashIn : hasPermission('shifts.cash_out')) && <p style={s.subtitle} data-testid="cash-ask-manager">{w('cashAskManager')}</p>}
 
-            <label style={s.label}>Reason (required)</label>
+            <label style={s.label}>{w('reasonRequired')}</label>
             <input
               style={s.input}
               type="text"
               maxLength={200}
               data-testid="float-reason"
               disabled={floatStep !== 'form'}
-              placeholder={floatType === 'float_in' ? 'e.g. Change top-up' : 'e.g. Banking run'}
+              placeholder={floatType === 'float_in' ? w('reasonInEg') : w('reasonOutEg')}
               value={floatReason}
               onChange={e => setFloatReason(e.target.value)}
             />
@@ -794,7 +804,7 @@ export default function ShiftModal({
             {/* 0.6.37 (A388): a manager approves a pay out on the spot. A594: and a cash in by anyone without the right. */}
             {floatNeedsPin && (
               <>
-                <label style={s.label}>Manager PIN (approves the {floatType === 'float_out' ? 'cash out' : 'cash in'})</label>
+                <label style={s.label}>{w('pinApproves', { what: floatType === 'float_out' ? w('cashOutLower') : w('cashInLower') })}</label>
                 <input style={s.input} type="password" inputMode="numeric" autoComplete="off" value={approvePin}
                   onChange={e => setApprovePin(e.target.value.replace(/\D/g, '').slice(0, 8))} data-testid="payout-pin" />
               </>
@@ -802,21 +812,21 @@ export default function ShiftModal({
 
             {/* A594: the cash in confirmations. */}
             {floatStep === 'adds' && (
-              <p style={{ ...s.subtitle, color: '#fcd34d' }} data-testid="cash-in-adds">{cashInAddsText(fmt(parseFloat(floatAmount) || 0, currency))}</p>
+              <p style={{ ...s.subtitle, color: '#fcd34d' }} data-testid="cash-in-adds">{w('cashInAdds', { amount: fmt(parseFloat(floatAmount) || 0, currency) })}</p>
             )}
             {floatStep === 'count' && (
               <p style={{ ...s.subtitle, color: '#fca5a5', fontWeight: 600 }} data-testid="cash-in-count-warning">
-                {DRAWER_COUNT_WARNING} To count the drawer, use End Shift. Record this only if it really is cash put into the drawer.
+                {w('looksLikeCount')} {w('countEndShift')}
               </p>
             )}
 
             {error && <p style={s.error}>{error}</p>}
 
             <div style={s.actions}>
-              <button style={s.cancelBtn} onClick={floatStep === 'form' ? onClose : () => setFloatStep('form')} disabled={loading}>{floatStep === 'form' ? 'Cancel' : 'Back'}</button>
+              <button style={s.cancelBtn} onClick={floatStep === 'form' ? onClose : () => setFloatStep('form')} disabled={loading}>{floatStep === 'form' ? w('cancel') : w('back')}</button>
               <button style={s.primaryBtn} onClick={() => void handleFloat(floatStep === 'count')} disabled={loading} data-testid="float-record">
                 {loading && <span className="spin-dot" aria-hidden />}
-                {loading ? 'Saving…' : floatStep === 'adds' ? 'Yes, add it' : floatStep === 'count' ? 'Yes, it is a cash in' : 'Record'}
+                {loading ? w('saving') : floatStep === 'adds' ? w('yesAdd') : floatStep === 'count' ? w('yesCashIn') : w('record')}
               </button>
             </div>
           </>
@@ -826,32 +836,32 @@ export default function ShiftModal({
         {mode === 'expense' && !expDone && (
           <>
             <div style={s.iconRow}><span style={s.icon}>🧾</span></div>
-            <h2 style={s.title}>Record an Expense</h2>
-            <p style={s.subtitle}>Paid in cash, it comes off the drawer's expected cash; paid by M-Pesa or another method, it comes off that method's total.</p>
+            <h2 style={s.title}>{w('recordAnExpense')}</h2>
+            <p style={s.subtitle}>{w('expenseSub')}</p>
 
-            <label style={s.label}>Expense type</label>
+            <label style={s.label}>{w('expenseType')}</label>
             <select
               style={s.input}
               value={expTypeId}
               onChange={e => setExpTypeId(e.target.value)}
               data-testid="expense-type"
             >
-              <option value="">{expTypes.length ? '— Select a type —' : 'No types yet (a manager adds them)'}</option>
+              <option value="">{expTypes.length ? w('selectType') : w('noTypesYet')}</option>
               {expTypes.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
 
-            <label style={s.label}>What was it for?</label>
+            <label style={s.label}>{w('whatFor')}</label>
             <input
               style={s.input}
               type="text"
               maxLength={255}
-              placeholder="e.g. Gas refill"
+              placeholder={w('gasEg')}
               value={expDesc}
               onChange={e => setExpDesc(e.target.value)}
               autoFocus
             />
 
-            <label style={s.label}>Amount ({currency})</label>
+            <label style={s.label}>{w('amountIn', { currency })}</label>
             <input
               style={s.input}
               type="number"
@@ -863,7 +873,7 @@ export default function ShiftModal({
             />
 
             {/* 0.6.27: paid with */}
-            <label style={s.label}>Paid with</label>
+            <label style={s.label}>{w('paidWith')}</label>
             <select style={s.input} value={expMethod} onChange={e => setExpMethod(e.target.value)} data-testid="expense-method">
               {[...new Set(['cash', 'mpesa', 'card', ...methodOptions.map(o => String(o.code).toLowerCase())])].map(m => (
                 <option key={m} value={m}>{methodName(m, methodOptions)}</option>
@@ -873,8 +883,8 @@ export default function ShiftModal({
             {/* 0.6.37 (A388): a manager approves every expense on the spot. */}
             {!signedInManager && (
               <>
-                {!hasPermission('expenses.record') && <p style={s.subtitle} data-testid="expense-ask-manager">{EXPENSE_ASK_MANAGER}</p>}   {/* A594 */}
-                <label style={s.label}>Manager PIN (approves the expense)</label>
+                {!hasPermission('expenses.record') && <p style={s.subtitle} data-testid="expense-ask-manager">{w('expenseAskManager')}</p>}   {/* A594 */}
+                <label style={s.label}>{w('pinApprovesExpense')}</label>
                 <input style={s.input} type="password" inputMode="numeric" autoComplete="off" value={approvePin}
                   onChange={e => setApprovePin(e.target.value.replace(/\D/g, '').slice(0, 8))} data-testid="expense-pin" />
               </>
@@ -883,10 +893,10 @@ export default function ShiftModal({
             {error && <p style={s.error}>{error}</p>}
 
             <div style={s.actions}>
-              <button style={s.cancelBtn} onClick={onClose} disabled={loading}>Cancel</button>
+              <button style={s.cancelBtn} onClick={onClose} disabled={loading}>{w('cancel')}</button>
               <button style={s.primaryBtn} onClick={handleExpense} disabled={loading}>
                 {loading && <span className="spin-dot" aria-hidden />}
-                {loading ? 'Saving…' : 'Record'}
+                {loading ? w('saving') : w('record')}
               </button>
             </div>
           </>
@@ -895,11 +905,12 @@ export default function ShiftModal({
         {mode === 'expense' && expDone && (
           <>
             <div style={s.iconRow}><span style={s.icon}>✅</span></div>
-            <h2 style={s.title}>Expense recorded</h2>
-            <p style={s.subtitle}>{expDone.description} — {fmt(expDone.amount, currency)}, recorded under your name{expDone.approvedBy ? `, approved by ${expDone.approvedBy}` : ''}.</p>
+            <h2 style={s.title}>{w('expenseRecorded')}</h2>
+            <p style={s.subtitle}>{expDone.approvedBy ? w('expenseDoneBy', { what: expDone.description, amount: fmt(expDone.amount, currency), name: expDone.approvedBy })
+              : w('expenseDone', { what: expDone.description, amount: fmt(expDone.amount, currency) })}</p>
             <div style={s.actions}>
-              <button style={s.cancelBtn} onClick={anotherExpense}>Record another</button>
-              <button style={s.primaryBtn} onClick={onClose}>Close</button>
+              <button style={s.cancelBtn} onClick={anotherExpense}>{w('recordAnother')}</button>
+              <button style={s.primaryBtn} onClick={onClose}>{w('close')}</button>
             </div>
           </>
         )}
@@ -908,10 +919,10 @@ export default function ShiftModal({
         {mode === 'float' && floatDone && (
           <>
             <div style={s.iconRow}><span style={s.icon}>✅</span></div>
-            <h2 style={s.title}>Recorded</h2>
-            <p style={s.subtitle}>Cash drawer movement saved successfully.</p>
+            <h2 style={s.title}>{w('recorded')}</h2>
+            <p style={s.subtitle}>{w('movementSaved')}</p>
             <button style={{ ...s.primaryBtn, width: '100%', marginTop: 8 }} onClick={onClose}>
-              Close
+              {w('close')}
             </button>
           </>
         )}

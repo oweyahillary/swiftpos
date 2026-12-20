@@ -22,6 +22,8 @@ function priceRefusal(req: any, changes: Array<[unknown, unknown]>): { status: n
 import { supabase } from '../lib/supabase';
 import { tillChoiceGroups } from '../lib/choiceGroups';   // A591
 
+import { nameSecondPatchOr, nameSecondPatchesOr } from '../lib/menuSecondNames';   // multilingual phase 3
+
 const router = safeRouter();
 router.use(requireAuth);
 
@@ -80,10 +82,13 @@ router.post('/groups', requirePermission('menu.edit'), async (req, res) => {
   if (!Array.isArray(options)) { res.status(400).json({ error: 'options must be a list' }); return; }
   const refusal = priceRefusal(req, options.map((o: any) => [null, o?.price ?? 0] as [unknown, unknown]));   // A494
   if (refusal) { res.status(refusal.status).json(refusal.body); return; }
+  // Multilingual phase 3: the group's and each option's name in the second language (lib/menuSecondNames.ts).
+  const seconds = await nameSecondPatchesOr(res, req.businessId, [req.body, ...options]);
+  if (!seconds) return;
 
   const { data: group, error: gErr } = await supabase
     .from('modifier_groups')
-    .insert({ product_id, name, min_select, max_select, sort_order: 0 })
+    .insert({ product_id, name, ...seconds[0], min_select, max_select, sort_order: 0 })
     .select()
     .single();
 
@@ -95,6 +100,7 @@ router.post('/groups', requirePermission('menu.edit'), async (req, res) => {
       .insert(options.map((o: { name: string; price: number }, i: number) => ({
         modifier_group_id: group.id,
         name: o.name,
+        ...seconds[i + 1],
         price: o.price ?? 0,
         sort_order: i,
       })));
@@ -133,10 +139,12 @@ router.patch('/groups/:id', requirePermission('menu.edit'), async (req, res) => 
     .single();
 
   if (!product) { res.status(403).json({ error: 'Forbidden' }); return; }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
 
   const { data, error } = await supabase
     .from('modifier_groups')
-    .update({ name, min_select, max_select })
+    .update({ name, min_select, max_select, ...second })
     .eq('id', id)
     .select()
     .single();
@@ -214,10 +222,12 @@ router.post('/options', requirePermission('menu.edit'), async (req, res) => {
   }
   const refusal = priceRefusal(req, [[null, price]]);   // A494
   if (refusal) { res.status(refusal.status).json(refusal.body); return; }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
 
   const { data, error } = await supabase
     .from('modifier_options')
-    .insert({ modifier_group_id, name, price, sort_order: 0 })
+    .insert({ modifier_group_id, name, ...second, price, sort_order: 0 })
     .select()
     .single();
 
@@ -238,10 +248,12 @@ router.patch('/options/:id', requirePermission('menu.edit'), async (req, res) =>
     const refusal = priceRefusal(req, [[(cur as { price?: unknown } | null)?.price ?? 0, price]]);
     if (refusal) { res.status(refusal.status).json(refusal.body); return; }
   }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
 
   const { data, error } = await supabase
     .from('modifier_options')
-    .update({ name, price })
+    .update({ name, price, ...second })
     .eq('id', id)
     .select()
     .single();

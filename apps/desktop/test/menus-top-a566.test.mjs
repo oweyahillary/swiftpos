@@ -165,7 +165,7 @@ try {
     && BS.outHereNote([{ name: 'Coke' }]) === 'Coke is out here.' && BS.outHereNote([{ name: 'Coke' }, { name: 'Chips' }]) === 'Coke, Chips are out here.');
   ok('…on the sale screen: worked out only when allowed (sold out or hidden by A563; fuel never), shown as a strip with the button',
     /const outHere = useMemo\(\(\) => \(mayCheckBranches\s+\? outHereMatches\(products, search, \(p: any\) => !p\.is_fuel && \(hiddenOutOfStock\(stockView\.mode, stockView, p\.id\) \|\| showsSoldOut\(stockView\.mode, stockView, p\.id\)\)\)\s+: \[\]\)/.test(pos)
-    && /\{outHere\.length > 0 && \(\s*<div data-testid="branch-check-offer"/.test(pos) && /Check other branches\s*<\/button>/.test(pos));
+    && /\{outHere\.length > 0 && \(\s*<div data-testid="branch-check-offer"/.test(pos) && /\{w\('checkBranches'\)\}\s*<\/button>/.test(pos));   // multilingual 2b
   ok('the gate on the sale screen: inventory.view from the session, the licence from the till (useOnlineLicence)',
     /setCanViewStock\(can\(ss, 'inventory\.view'\)\);/.test(pos) && /const onlineLicence = useOnlineLicence\(\);/.test(pos)
     && /const mayCheckBranches = mayCheckOtherBranches\(onlineLicence, canViewStock\);/.test(pos));
@@ -176,7 +176,8 @@ try {
     && /if \(!on\) return \{ consume: \(\) => false, handlers: \{\} \};/.test(pos) && /onContextMenu: \(e: ReactMouseEvent\) => \{ e\.preventDefault\(\);/.test(pos));
   ok('the view is A564\'s lookup, read only (no Request — asking stays a manager\'s), and only while allowed',
     /\{branchCheck !== null && mayCheckBranches && \(/.test(pos) && /<FindInBranches key=\{branchCheck\} initial=\{branchCheck\} autoSearch \/>/.test(pos)
-    && !/<FindInBranches[^>]*onRequest/.test(pos) && /a manager uses Manager › Stock › Other branches/.test(pos));
+    && !/<FindInBranches[^>]*onRequest/.test(pos) && /\{w\('askBranch'\)\}/.test(pos)
+    && /askBranch: 'To ask a branch to send some here, a manager uses Manager › Stock › Other branches\.',/.test(fs.readFileSync(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'words', 'sale.ts'), 'utf8')));
   const bst = src('renderer/components/BranchStockTab.tsx');
   ok('…FindInBranches looks at once when opened with the item named (autoSearch); offline it says "Needs a connection" (A564, main)',
     /useEffect\(\(\) => \{ if \(autoSearch && initial\.trim\(\)\.length >= 2\) void find\(\); \}, \[\]\);/.test(bst)

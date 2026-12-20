@@ -29,13 +29,13 @@ ok('a wrong PIN shakes the dots (re-keyed so each wrong try shakes again) and sa
   && /shake: \{ '0%, 100%': \{ translate: '0 0' \}/.test(tw) && tw.includes("shake: 'shake 180ms ease-in-out',"));
 ok('…and holds still under reduced motion', /\.animate-bump, \.animate-shake,/.test(css));
 ok('OK shows a busy ring and "Checking…" while the PIN is checked',
-  src.includes('{busy ? <><span className="btn-spinner" aria-hidden />Checking…</> : \'OK\'}'));
+  src.includes("{busy ? <><span className=\"btn-spinner\" aria-hidden />{w('checking')}</> : w('ok')}"));   // multilingual 2b
 ok('the time and the day are shown', src.includes('data-testid="lock-clock"') && src.includes("hour12: false"));
 ok('centred and compact — logo, time, name, then the keypad reachable without scrolling (owner, 2026-11-09)',
   src.includes('className="m-auto w-full max-w-sm px-6 py-8 text-center"')
   && /maxHeight: 100, maxWidth: 200/.test(src)
-  && src.includes('<h1 className="text-lg font-semibold text-white mt-5">POS locked</h1>')
-  && /Enter \{staffName\}&apos;s PIN to continue/.test(src));
+  && src.includes("<h1 className=\"text-lg font-semibold text-white mt-5\">{w('posLocked')}</h1>")
+  && src.includes("{w('enterPinOf', { name: staffName })}"));
 ok('the keys press (A470)', src.includes("const key = 'press h-14 rounded-xl"));
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -30,9 +30,9 @@ ok("a cashier's close signs out at once (before the closed panel is shown)",
   // A454: the cashier's copy prints first (their count, no reconciliation), then the sign-out — still before the panel.
   /const r = await posApi\.shift\.close\(counted[^\n]*\);(\s*\/\/[^\n]*\n)+\s*if \(\(r as any\)\?\.blind && onSignOut\) \{[^}]*\{[^}]*\}[^]*?onSignOut\(p\.ok[^]*?\);\s*return;\s*\}\s*setFinalReport\(r\);/.test(panel));
 ok('leaving a closed shift signs out (Done and ✕)',
-  /const leave = finalReport && onSignOut \? \(\) => onSignOut\('[^']+'\) : onClose;/.test(panel)
+  /const leave = finalReport && onSignOut \? \(\) => onSignOut\(w\('closedShort'\)\) : onClose;/.test(panel)
   && /<button onClick=\{leave\}[^>]*>✕<\/button>/.test(panel)
-  && /<button onClick=\{leave\}[^>]*>\{onSignOut \? 'Done — sign out' : 'Done'\}<\/button>/.test(panel));
+  && /<button onClick=\{leave\}[^>]*>\{onSignOut \? w\('doneSignOut'\) : w\('done'\)\}<\/button>/.test(panel));
 ok('a manager can still confirm the closed shift now', /data-testid="confirm-now"/.test(panel));
 ok('POSPage hands the sign-out to the shift panel', /onSignOut=\{onShiftClosed\}/.test(pos));
 ok('"Opening float" never shows over the shift panel', /\{needsShift && !needsManager && !showShift && \(\s*<OpenDrawerModal/.test(pos));

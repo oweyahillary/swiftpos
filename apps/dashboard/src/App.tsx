@@ -14,6 +14,7 @@ import ThemeLayer              from './components/ThemeLayer';
 import { BranchProvider }      from './context/BranchContext';
 import { PermissionsProvider } from './context/PermissionsContext';
 import { POSAuthProvider }     from './context/POSAuthContext';
+import { DashboardLanguages, PosLanguages } from './context/LanguageProviders';   // multilingual
 import ErrorBoundary           from './components/ErrorBoundary';
 import CloudPausedScreen       from './components/CloudPausedScreen';   // A584: the paused cloud covers every page
 import ProtectedRoute          from './components/ProtectedRoute';
@@ -125,9 +126,11 @@ export default function App() {
               {/* ── POS surface — cashier PIN auth ──────────────────── */}
               <Route path="/pos/*" element={
                 <ErrorBoundary>
+                  <PosLanguages>
                   <POSAuthProvider>
                     <POSEntryPage />
                   </POSAuthProvider>
+                  </PosLanguages>
                 </ErrorBoundary>
               } />
 
@@ -139,6 +142,7 @@ export default function App() {
               {/* ── Owner dashboard — Supabase session ──────────────── */}
               <Route path="*" element={
                 <ErrorBoundary>
+                  <DashboardLanguages>
                   <PermissionsProvider>
                   <Routes>
                     <Route path="/login"           element={<LoginPage />} />
@@ -235,6 +239,7 @@ export default function App() {
                     <Route path="*" element={<Navigate to="/login" replace />} />
                   </Routes>
                 </PermissionsProvider>
+                </DashboardLanguages>
                 </ErrorBoundary>
               } />
 

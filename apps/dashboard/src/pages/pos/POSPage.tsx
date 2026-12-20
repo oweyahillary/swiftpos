@@ -15,6 +15,8 @@ import { useBranch } from '../../context/BranchContext';
 import { useBusiness } from '../../context/BusinessContext';
 import { storeCashierSession, dashboardPosSession, type BusinessMode } from '../../context/POSAuthContext';
 import { getDeviceHint } from '../../lib/deviceFingerprint';
+import { useWords } from '@zaptill/ui/i18n';
+import { SIGNIN_WORDS } from '@zaptill/core/words/signin';
 
 interface PosBranch { id: string; name: string }
 interface PosSessionAnswer {
@@ -27,6 +29,7 @@ interface PosSessionAnswer {
 }
 
 export default function POSPage() {
+  const w = useWords(SIGNIN_WORDS);
   const navigate = useNavigate();
   const { activeBranchId } = useBranch();
   const { business } = useBusiness();
@@ -57,7 +60,7 @@ export default function POSPage() {
       });
       navigate('/pos/cashier');
     } catch (e: any) {
-      setError(e?.message ?? 'Could not open the POS');
+      setError(e?.message ?? w('couldNotOpen'));
     } finally { setBusy(false); }
   };
 
@@ -66,17 +69,17 @@ export default function POSPage() {
 
   return (
     <div className="max-w-md mx-auto p-6 space-y-4" data-testid="open-pos">
-      <h1 className="text-xl font-bold text-white">Open POS</h1>
-      {busy && <p className="text-sm text-gray-400">Opening the POS…</p>}
+      <h1 className="text-xl font-bold text-white">{w('openPos')}</h1>
+      {busy && <p className="text-sm text-gray-400">{w('openingPos')}</p>}
       {error && (
         <div className="space-y-2">
           <p className="text-sm text-red-400" data-testid="open-pos-error">{error}</p>
-          <Link to="/dashboard" className="text-sm text-gray-400 underline">Back to the dashboard</Link>
+          <Link to="/dashboard" className="text-sm text-gray-400 underline">{w('backToDashboard')}</Link>
         </div>
       )}
       {choices && !busy && (
         <div className="space-y-2">
-          <p className="text-sm text-gray-400">Which branch are you selling at?</p>
+          <p className="text-sm text-gray-400">{w('whichBranchSelling')}</p>
           {choices.map((b) => (
             <button key={b.id} type="button" onClick={() => void open(b.id)} data-testid="open-pos-branch"
               className="w-full text-left bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white">

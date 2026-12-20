@@ -14,6 +14,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { displayWords, lineQuantityText, shownStage, THANKS_MS, type DisplayState, type DisplayContent } from '@zaptill/core/customerScreen';
 import { brandPalette, resolveTheme, labelOn } from '@zaptill/core/themes';
+import { CUSTOMER_WORDS } from '@zaptill/core/words/customer';
+import { useWords } from './i18n';
 
 export interface ScreenPalette { panel: string; onPanel: string; mark: string; markSoft: string }
 
@@ -43,7 +45,7 @@ const CSS = `
 .cs-top{display:flex;align-items:center;gap:1.4vh;padding:2.6vh 3.2vw 1.8vh}
 .cs-logo{height:6.4vh;max-width:18vw;object-fit:contain}
 .cs-name{font-size:3.1vh;font-weight:600;letter-spacing:-.01em}
-.cs-table{margin-left:auto;font-size:2.6vh;color:#5e6b78}
+.cs-table{margin-inline-start:auto;font-size:2.6vh;color:#5e6b78}
 .cs-body{flex:1;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:2.4vw;padding:0 3.2vw 3.2vh;min-height:0}
 .cs-list{display:flex;flex-direction:column;min-height:0;background:#fff;border:1px solid #e2e6ea;border-radius:1.6vh}
 .cs-h{font-size:2.3vh;color:#5e6b78;padding:2.2vh 2.4vw 1.2vh;border-bottom:1px solid #e2e6ea}
@@ -52,9 +54,9 @@ const CSS = `
 .cs-line:first-child{border-top:0}
 .cs-line.last{box-shadow:inset .45vw 0 0 var(--mark);background:var(--mark-soft)}
 .cs-ln{font-size:3vh;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cs-lt{font-size:3vh;font-weight:600;text-align:right}
+.cs-lt{font-size:3vh;font-weight:600;text-align:end}
 .cs-lq{font-size:2.2vh;color:#5e6b78;margin-top:.3vh}
-.cs-ld{font-size:2.1vh;color:#5e6b78;text-align:right;margin-top:.3vh}
+.cs-ld{font-size:2.1vh;color:#5e6b78;text-align:end;margin-top:.3vh}
 .cs-off{color:var(--mark)}
 .cs-empty{flex:1;display:flex;align-items:center;justify-content:center;font-size:2.6vh;color:#8a96a3}
 .cs-side{display:flex;flex-direction:column;gap:2vh;min-height:0}
@@ -107,6 +109,7 @@ export default function CustomerScreenView({ state, content, slides, now }: Cust
     return () => clearTimeout(t);
   }, [state.stage, state.since, now]);
   const stage = shownStage(state, clock);
+  const w = useWords(CUSTOMER_WORDS);
   const words = displayWords(state.mode);
   const pal = useMemo(() => screenPalette(content.brand), [content.brand]);
   const vars = { '--panel': pal.panel, '--on-panel': pal.onPanel, '--mark': pal.mark, '--mark-soft': pal.markSoft } as CSSProperties;
@@ -140,7 +143,7 @@ export default function CustomerScreenView({ state, content, slides, now }: Cust
           <div className="cs-mid">
             {logo && <img className="cs-logo" src={logo} alt="" data-testid="cs-logo" />}
             <div className="cs-hero" data-testid="cs-name">{name}</div>
-            <div className="cs-sub">{words.welcome}</div>
+            <div className="cs-sub">{w(words.welcome)}</div>
           </div>
         )}
       </div>
@@ -153,9 +156,9 @@ export default function CustomerScreenView({ state, content, slides, now }: Cust
         <style>{CSS}</style>
         <div className="cs-mid">
           {logo && <img className="cs-logo" src={logo} alt="" />}
-          <div className="cs-hero">{words.thanks}</div>
-          <div className="cs-sub">Paid {cur} {money(state.amountDue || state.total)}</div>
-          {state.change > 0 && <div className="cs-chg" data-testid="cs-change">Your change<b>{cur} {money(state.change)}</b></div>}
+          <div className="cs-hero">{w(words.thanks)}</div>
+          <div className="cs-sub">{w('paid', { amount: `${cur} ${money(state.amountDue || state.total)}` })}</div>
+          {state.change > 0 && <div className="cs-chg" data-testid="cs-change">{w('yourChange')}<b dir="ltr">{cur} {money(state.change)}</b></div>}
         </div>
       </div>
     );
@@ -170,32 +173,32 @@ export default function CustomerScreenView({ state, content, slides, now }: Cust
       <div className="cs-top">
         {logo && <img className="cs-logo" src={logo} alt="" data-testid="cs-logo" />}
         <span className="cs-name">{name}</span>
-        {state.table && <span className="cs-table" data-testid="cs-table">Table {state.table}</span>}
+        {state.table && <span className="cs-table" data-testid="cs-table">{w('table', { table: state.table })}</span>}
       </div>
       <div className="cs-body">
         {mpesa ? (
           <div className="cs-mp" data-testid="cs-mpesa">
-            <div className="cs-mpt">Pay with M-Pesa</div>
+            <div className="cs-mpt">{w('payMpesa')}</div>
             <div className="cs-sub">{mpesa.kind === 'paybill' ? 'Lipa na M-Pesa › Pay Bill' : 'Lipa na M-Pesa › Buy Goods and Services'}</div>
-            <div className="cs-mpk">{mpesa.kind === 'paybill' ? 'Business number' : 'Buy Goods till number'}</div>
-            <div className="cs-mpn">{groupDigits(mpesa.number)}</div>
+            <div className="cs-mpk">{mpesa.kind === 'paybill' ? w('businessNumber') : w('tillNumber')}</div>
+            <div className="cs-mpn" dir="ltr">{groupDigits(mpesa.number)}</div>
             {mpesa.kind === 'paybill' && mpesa.account && (<>
-              <div className="cs-mpk">Account number</div>
-              <div className="cs-mpn">{mpesa.account}</div>
+              <div className="cs-mpk">{w('accountNumber')}</div>
+              <div className="cs-mpn" dir="ltr">{mpesa.account}</div>
             </>)}
-            <div className="cs-mpk">Amount {cur} {money(due)}</div>
+            <div className="cs-mpk">{w('amount', { amount: `${cur} ${money(due)}` })}</div>
           </div>
         ) : (
           <div className="cs-list">
-            <div className="cs-h">{words.heading}</div>
-            {state.lines.length === 0 ? <div className="cs-empty">{words.empty}</div> : (
+            <div className="cs-h">{w(words.heading)}</div>
+            {state.lines.length === 0 ? <div className="cs-empty">{w(words.empty)}</div> : (
               <div className="cs-lines">
                 {state.lines.map((l, i) => (
                   <div key={i} className={`cs-line${i === state.lines.length - 1 ? ' last' : ''}`} data-testid="cs-line">
                     <div className="cs-ln">{l.name}</div>
                     <div className="cs-lt">{money(l.lineTotal)}</div>
-                    <div className="cs-lq">{lineQuantityText(l)}{l.detail ? ` · ${l.detail}` : ''}</div>
-                    <div className="cs-ld">{l.discount > 0 && <span className="cs-off">Offer −{money(l.discount)}</span>}</div>
+                    <div className="cs-lq">{lineQuantityText(l, w)}{l.detail ? ` · ${l.detail}` : ''}</div>
+                    <div className="cs-ld">{l.discount > 0 && <span className="cs-off">{w('offer', { amount: money(l.discount) })}</span>}</div>
                   </div>
                 ))}
               </div>
@@ -205,18 +208,18 @@ export default function CustomerScreenView({ state, content, slides, now }: Cust
         <div className="cs-side">
           {(state.discount > 0 || state.subtotal !== state.total) && (
             <div className="cs-sums" data-testid="cs-sums">
-              <div className="cs-row"><span>Subtotal</span><span>{money(state.subtotal)}</span></div>
-              {state.discount > 0 && <div className="cs-row cs-off" data-testid="cs-discount"><span>Discount</span><span>−{money(state.discount)}</span></div>}
+              <div className="cs-row"><span>{w('subtotal')}</span><span>{money(state.subtotal)}</span></div>
+              {state.discount > 0 && <div className="cs-row cs-off" data-testid="cs-discount"><span>{w('discount')}</span><span>−{money(state.discount)}</span></div>}
             </div>
           )}
           <div className="cs-total" data-testid="cs-total">
-            <div className="cs-tl">{paying ? 'To pay' : 'Total'}</div>
+            <div className="cs-tl">{paying ? w('toPay') : w('total')}</div>
             <div className="cs-cur">{cur}</div>
             <div className="cs-big">{money(due)}</div>
             {paying && state.method === 'cash' && state.paid > 0 && (
               <div className="cs-pay" data-testid="cs-cash">
-                <div>Given<b>{money(state.paid)}</b></div>
-                <div>Change<b data-testid="cs-change">{money(state.change)}</b></div>
+                <div>{w('given')}<b>{money(state.paid)}</b></div>
+                <div>{w('change')}<b data-testid="cs-change">{money(state.change)}</b></div>
               </div>
             )}
           </div>

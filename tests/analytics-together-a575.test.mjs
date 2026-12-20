@@ -28,6 +28,7 @@
  *   - analyticsWords giving a shop "Menu engineering"                             → "Analytics words" and "page" fail
  */
 import assert from 'node:assert';
+import { loadCore } from './lib-core.mjs';   // multilingual: core files that import their word lists
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -57,7 +58,7 @@ const BT = await (async () => {
   await createRequire(path.join(DASH, 'package.json'))('esbuild').build({ entryPoints: [path.join(ROOT, 'packages/core/src/analyticsTerms.ts')], bundle: true,
     format: 'esm', platform: 'node', outfile: out, logLevel: 'silent' });
   const A = await import(pathToFileURL(out).href);
-  const T = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/businessTerms.ts')).href);
+  const T = await loadCore('businessTerms.ts');
   return { ...T, ...A };
 })();
 const TYPES = ['restaurant', 'cafe', 'retail', 'minimart', 'parking', 'petrol_station', 'other'];
@@ -201,7 +202,7 @@ await ok('Analytics words: Product performance, items you sell, cost of sales fo
   assert.match(read('apps/server/src/lib/analyticsRules.ts'), /from '@zaptill\/core\/analyticsTerms'/);
 });
 await ok('Help: a shop never reads the kitchen-ticket step; a restaurant (or a type not known yet) does', async () => {
-  const H = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/helpTopics.ts')).href);
+  const H = await loadCore('helpTopics.ts');
   const printer = (food) => H.helpTopicsFor(food).find((t) => t.id === 'printer');
   assert.ok(printer(true).steps.some((s) => /kitchen ticket/i.test(s)));
   assert.ok(!printer(false).steps.some((s) => /kitchen/i.test(s)));

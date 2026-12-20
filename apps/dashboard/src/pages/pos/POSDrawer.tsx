@@ -15,6 +15,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { usePOSAuth } from '../../context/POSAuthContext';
 import ReleaseBadge from '../../components/ReleaseBadge';
+import { useWords } from '@zaptill/ui/i18n';
+import { MPESA_WORDS } from '@zaptill/core/words/mpesa';
 import POSReportsTab, { POS_REPORT_KEYS } from './POSReportsTab';
 import POSOrderHistoryTab  from './POSOrderHistoryTab';
 import POSInventoryTab     from './POSInventoryTab';
@@ -80,6 +82,7 @@ export function drawerScreens(held: ReadonlySet<string>): string[] {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function POSDrawer({ isOpen, onClose, currency, posTheme, onToggleTheme, onCustomerScreen, onHelp, isPhone }: Props) {
+  const w = useWords(MPESA_WORDS);
   const { session, posApi, held } = usePOSAuth();
 
   const screens = drawerScreens(held);
@@ -123,18 +126,18 @@ export default function POSDrawer({ isOpen, onClose, currency, posTheme, onToggl
           <div style={s.headerLeft}>
             <span style={s.headerIcon}>⚡</span>
             <div>
-              <p style={s.headerTitle}>POS Menu</p>
+              <p style={s.headerTitle}>{w('menuTitle')}</p>
               <p style={s.headerSub}>{session?.staffName} · {session?.role}</p>
             </div>
           </div>
-          <button style={s.closeBtn} onClick={onClose} aria-label="Close">✕</button>
+          <button style={s.closeBtn} onClick={onClose} aria-label={w('close')}>✕</button>
         </div>
 
         {/* Empty state */}
         {screens.length === 0 && (
           <div style={s.empty}>
             <p style={{ fontSize: 36, margin: '0 0 12px' }}>🔒</p>
-            <p style={s.emptyText}>Nothing else has been given to your role.</p>
+            <p style={s.emptyText}>{w('nothingForRole')}</p>
           </div>
         )}
 
@@ -182,20 +185,20 @@ export default function POSDrawer({ isOpen, onClose, currency, posTheme, onToggl
           <div style={s.quickRow}>
             {onToggleTheme && (
               <button style={s.quickBtn} onClick={onToggleTheme}
-                title={posTheme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} data-testid="drawer-theme">
+                title={posTheme === 'light' ? w('toDark') : w('toLight')} data-testid="drawer-theme">
                 <span style={{ fontSize: 18 }}>{posTheme === 'light' ? '🌙' : '☀️'}</span>
-                <span>{posTheme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+                <span>{posTheme === 'light' ? w('darkMode') : w('lightMode')}</span>
               </button>
             )}
             {onCustomerScreen && !isPhone && (
               <button style={s.quickBtn} onClick={() => { onClose(); onCustomerScreen(); }}
-                title="Open the customer screen — drag it to the customer's monitor" data-testid="drawer-customer-screen">
-                <span style={{ fontSize: 18 }}>🖥</span><span>Customer screen</span>
+                title={w('customerScreenTitle')} data-testid="drawer-customer-screen">
+                <span style={{ fontSize: 18 }}>🖥</span><span>{w('customerScreen')}</span>
               </button>
             )}
             {onHelp && (
-              <button style={s.quickBtn} onClick={() => { onClose(); onHelp(); }} title="What to do when…" data-testid="drawer-help">
-                <span style={{ fontSize: 18 }}>❔</span><span>Help</span>
+              <button style={s.quickBtn} onClick={() => { onClose(); onHelp(); }} title={w('helpTitle')} data-testid="drawer-help">
+                <span style={{ fontSize: 18 }}>❔</span><span>{w('help')}</span>
               </button>
             )}
           </div>

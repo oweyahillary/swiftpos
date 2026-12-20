@@ -699,6 +699,12 @@ declare global {
         paymentMethodsEnabled: () => Promise<{ enabled: string[] | null; platformPrices?: unknown }>;
         /** 8n: how this branch's POS shows its categories (the cached value; 'panel' until the cloud says). */
         categoryLayout: () => Promise<{ layout: import('@zaptill/core/categoryLayout').CategoryLayout }>;
+        /** Multilingual: the second language in force (null = English only), the default, each printout's language. */
+        languages: () => Promise<{
+          second: string | null;
+          defaultLanguage: import('@zaptill/core/languages').DefaultLanguageMode;
+          printLanguages: import('@zaptill/core/languages').PrintLanguages;
+        }>;
         onscreenKeyboard: () => Promise<{ value: import('@zaptill/core/onscreenKeyboard').OnscreenKeyboard }>;   // owner 2026-11-09
         /** A445: the branch's offers as the till holds them, and its branch (an offer may be for chosen branches). */
         offers: () => Promise<{ offers: import('@zaptill/core/offers').Offer[]; branchId: string | null }>;

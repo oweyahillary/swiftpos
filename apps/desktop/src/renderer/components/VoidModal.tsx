@@ -22,7 +22,8 @@
 import { useState } from 'react';
 import { posApi } from '../lib/posApi';
 import { ageMinutes, VOID_WINDOW_MIN, reverseErrorMessage, isWindowClosed, type ReverseRights } from '../lib/voidRefund';
-import { windowLabel } from '@zaptill/core/reversalRules';
+import { useWords } from '@zaptill/ui/i18n';
+import { ORDER_WORDS } from '@zaptill/core/words/orders';
 
 interface Order {
   id: string;
@@ -64,12 +65,21 @@ const REFUND_REASONS = [
   'Other',
 ];
 
+/** The reasons are recorded in English (the audit trail and the reports read them); the screen says them in its own words. */
+const REASON_KEY: Record<string, keyof typeof ORDER_WORDS.en> = {
+  'Customer changed mind': 'vr_changedMind', 'Wrong items ordered': 'vr_wrongItems', 'Duplicate order': 'vr_duplicate', 'Test order': 'vr_test',
+  'Item returned': 'rr_returned', 'Wrong order given': 'rr_wrongOrder', 'Quality complaint': 'rr_quality', 'Charged twice': 'rr_twice',
+  'Order not delivered': 'rr_notDelivered', Other: 'other',
+};
+
 export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN, rights = { void: true, refund: true }, onSuccess, onClose }: Props) {
+  const w = useWords(ORDER_WORDS);
   const isPaid    = (order.payments ?? []).length > 0;
   const ageMin    = ageMinutes(order);
   // A490: without sales.void the void side is closed as if the window had (and without sales.refund, the refund side).
   const isExpired = ageMin > windowMin || !rights.void;
-  const windowText = windowLabel(windowMin);
+  const wh = Math.floor(windowMin / 60), wm = windowMin % 60;
+  const windowText = [wh ? w('hours', { count: wh }) : '', wm || !wh ? w('minutes', { count: wm }) : ''].filter(Boolean).join(' ');
 
   // Past the window, void is not an option the server will honour — open in the
   // mode that can actually succeed.
@@ -90,11 +100,11 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
     `${currency} ${Number(n).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const handleVoid = async () => {
-    if (!finalReason.trim()) { setError('A reason is required'); return; }
+    if (!finalReason.trim()) { setError(w('reasonRequired')); return; }
     // A refund always moves money, so it always needs authorising — unlike a
     // void, which can be free on an unpaid order.
     if ((isPaid || isRefund) && !pin.trim()) {
-      setError(isRefund ? 'A manager PIN is required to refund' : 'A manager PIN is required for paid orders');
+      setError(isRefund ? w('pinToRefund') : w('pinForPaid'));
       return;
     }
     setLoading(true); setError('');
@@ -103,21 +113,22 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
         ? await posApi.order.refund(order.id, finalReason.trim(), pin.trim())
         : await posApi.order.void(order.id, finalReason.trim(), isPaid ? pin.trim() : undefined);
       if (r?.offline) {
-        setOfflineDone(`${isRefund ? 'Refunded' : 'Voided'} on this POS while offline${r.approvedBy ? ` — approved by ${r.approvedBy}` : ''}. `
-          + 'It goes to the cloud as soon as the POS reconnects.');
+        setOfflineDone(r.approvedBy
+          ? w(isRefund ? 'refundedOfflineBy' : 'voidedOfflineBy', { name: r.approvedBy })
+          : w(isRefund ? 'refundedOffline' : 'voidedOffline'));
         return;
       }
       onSuccess();
     } catch (e: any) {
-      const msg = e?.message ?? (isRefund ? 'Refund failed' : 'Void failed');
+      const msg = e?.message ?? (isRefund ? w('refundFailed') : w('voidFailed'));
       if (!isRefund && isWindowClosed(msg) && rights.refund) {
         // Don't leave them stuck — switch to the thing that will work.
         setMode('refund');
-        setError(`This order is ${ageMin} minutes old, past the ${windowText} void window. Refund it instead.`);
+        setError(w('pastWindow', { age: ageMin, window: windowText }));
       } else {
         // A355: the cloud's own words (a wrong PIN, a missing permission, an already-refunded sale) — this used to
         // turn anything mentioning "PIN" into "Invalid supervisor PIN", hiding the real reason.
-        const shown = reverseErrorMessage(msg, isRefund ? 'Refund failed' : 'Void failed');
+        const shown = reverseErrorMessage(msg, isRefund ? w('refundFailed') : w('voidFailed'));
         setError(shown.message);
         if (shown.clearPin) setPin('');
       }
@@ -135,9 +146,9 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
         <div className="px-6 pt-6 pb-4 border-b border-gray-800">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-white font-semibold text-lg">{isRefund ? 'Refund Order' : 'Void Order'}</h2>
+              <h2 className="text-white font-semibold text-lg">{isRefund ? w('refundOrder') : w('voidOrder')}</h2>
               <p className="text-gray-400 text-sm mt-0.5">
-                {order.order_number} · {fmt(order.total)}
+                {order.order_number} · <span dir="ltr">{fmt(order.total)}</span>
               </p>
             </div>
             <button onClick={onClose} className="text-gray-300 hover:text-white transition-colors text-lg leading-none">✕</button>
@@ -147,17 +158,17 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
           <div className="flex gap-2 mt-3">
             {isPaid && (
               <span className="text-xs px-2.5 py-1 bg-amber-500/15 text-amber-400 rounded-full font-medium border border-amber-500/20">
-                Paid — manager PIN needed
+                {w('paidNeedsPin')}
               </span>
             )}
             {isExpired && (
               <span className="text-xs px-2.5 py-1 bg-red-500/15 text-red-400 rounded-full font-medium border border-red-500/20">
-                {ageMin}m old — past the {windowText} void window
+                {w('pastWindowBadge', { age: ageMin, window: windowText })}
               </span>
             )}
             {!isPaid && !isExpired && (
               <span className="text-xs px-2.5 py-1 bg-green-500/10 text-green-400 rounded-full font-medium border border-green-500/20">
-                Unpaid · {ageMin}m ago
+                {w('unpaidAgo', { age: ageMin })}
               </span>
             )}
           </div>
@@ -168,29 +179,28 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
             <button
               onClick={() => !isExpired && setMode('void')}
               disabled={isExpired}
-              title={isExpired ? `Too old to void — ${ageMin} minutes` : undefined}
+              title={isExpired ? w('tooOldToVoid', { age: ageMin }) : undefined}
               className={`flex-1 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 !isRefund ? 'bg-red-500/15 border-red-500/40 text-red-300'
                           : 'border-gray-700 text-gray-300 hover:bg-gray-800 disabled:opacity-40 disabled:hover:bg-transparent'
               }`}>
-              Void · cancels the sale
+              {w('voidCancels')}
             </button>
             <button
               onClick={() => rights.refund && setMode('refund')}
               disabled={!rights.refund}
-              title={!rights.refund ? 'Your role does not refund sales' : undefined}
+              title={!rights.refund ? w('roleNoRefund') : undefined}
               className={`flex-1 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 isRefund ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                          : 'border-gray-700 text-gray-300 hover:bg-gray-800'
               }`}>
-              Refund · money back
+              {w('refundMoneyBack')}
             </button>
           </div>
 
           {isRefund && (
             <p className="text-xs text-gray-300 mt-2">
-              The sale stays on the books and the tax on it still stands — only the money
-              is returned. Hand back {fmt(order.total)} in the same tender it came in.
+              {w('refundNote', { amount: fmt(order.total) })}
             </p>
           )}
         </div>
@@ -201,18 +211,18 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
           {/* Reason selector */}
           <div>
             <label className="block text-sm text-gray-400 mb-2 font-medium">
-              {isRefund ? 'Reason for refund' : 'Reason for void'}
+              {isRefund ? w('reasonForRefund') : w('reasonForVoid')}
             </label>
             <div className="grid grid-cols-1 gap-1.5">
               {(isRefund ? REFUND_REASONS : VOID_REASONS).map(r => (
                 <button key={r} onClick={() => setReason(r)}
-                  className={`text-left px-3 py-2 rounded-lg text-sm transition-colors border ${
+                  className={`text-start px-3 py-2 rounded-lg text-sm transition-colors border ${
                     reason === r
                       ? (isRefund ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                                   : 'bg-red-500/15 border-red-500/40 text-red-300')
                       : 'border-gray-700 text-gray-300 hover:bg-gray-800 hover:border-gray-600'
                   }`}>
-                  {r}
+                  {w(REASON_KEY[r] ?? 'other')}
                 </button>
               ))}
             </div>
@@ -221,11 +231,11 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
           {/* Custom reason */}
           {reason === 'Other' && (
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Describe the reason</label>
+              <label className="block text-sm text-gray-400 mb-1.5">{w('describeReason')}</label>
               <input
                 value={customReason}
                 onChange={e => setCustomReason(e.target.value)}
-                placeholder="Enter reason…"
+                placeholder={w('enterReason')}
                 autoFocus
                 className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-400 focus:outline-none focus:border-red-500/50"
               />
@@ -236,16 +246,16 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
               PIN; an override PIN set up before 0.6.18 still works. */}
           {(isPaid || isRefund) && (
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5 font-medium">Manager PIN</label>
+              <label className="block text-sm text-gray-400 mb-1.5 font-medium">{w('managerPin')}</label>
               <input
                 type="password"
                 inputMode="numeric"
                 value={pin}
                 onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Manager or owner PIN"
+                placeholder={w('managerOrOwnerPin')}
                 className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-gray-400 focus:outline-none focus:border-amber-500/50 tracking-widest"
               />
-              <p className="text-xs text-gray-400 mt-1">The PIN of the manager approving this — recorded with the sale.</p>
+              <p className="text-xs text-gray-400 mt-1">{w('pinRecorded')}</p>
             </div>
           )}
 
@@ -268,14 +278,14 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
         <div className="px-6 pb-6 flex gap-3">
           <button onClick={onSuccess}
             className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 text-white rounded-xl text-sm font-semibold transition-colors">
-            Done
+            {w('done')}
           </button>
         </div>
         ) : (
         <div className="px-6 pb-6 flex gap-3">
           <button onClick={onClose} disabled={loading}
             className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors disabled:opacity-50">
-            Cancel
+            {w('cancel')}
           </button>
           <button
             onClick={handleVoid}
@@ -285,8 +295,8 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
             }`}
           >
             {loading && <span className="btn-spinner" aria-hidden="true" />}{loading
-              ? (isRefund ? 'Refunding…' : 'Voiding…')
-              : (isRefund ? `Refund ${fmt(order.total)}` : 'Confirm Void')}
+              ? (isRefund ? w('refunding') : w('voiding'))
+              : (isRefund ? w('refundAmount', { amount: fmt(order.total) }) : w('confirmVoid'))}
           </button>
         </div>
         )}

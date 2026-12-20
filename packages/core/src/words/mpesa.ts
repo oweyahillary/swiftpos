@@ -1,0 +1,63 @@
+/**
+ * mpesa — taking an M-Pesa payment on the POS: the prompt to the customer's phone (STK), the manual code, and the
+ * payments received to the Paybill / Till number that the cashier taps to take. Also the POS menu's own buttons.
+ *
+ * English here; Arabic and Kiswahili in messages/screens.{ar,sw}.ts under 'pos.mpesa.<key>' (words/define.ts).
+ * Generated with the catalogues from one list — edit all three together.
+ */
+import { defineWords } from './define';
+
+export const MPESA_WORDS = defineWords('pos.mpesa', {
+  cancel: 'Cancel',
+  change: 'Change',
+  tryAgain: 'Try again',
+  customerTypesIt: 'Customer types it',
+  askCustomer: 'Ask the customer',
+  promptNotSent: 'The prompt could not be sent.',
+  screenCouldNotAsk: 'The customer screen could not ask.',
+  promptToPhone: 'M-Pesa prompt to the customer\'s phone',
+  phonePh: 'M-Pesa phone (07XX XXX XXX)',
+  sendPrompt: 'Send M-Pesa prompt',
+  customerTypingMpesa: 'The customer is typing their M-Pesa number on the customer screen…',
+  enterPhone: 'Enter the customer phone number',
+  timedOut: 'Timed out — customer did not respond',
+  failedOrCancelled: 'Payment failed or cancelled',
+  couldNotStart: 'Failed to initiate M-Pesa payment',
+  manualTitle: 'M-Pesa — manual reference',
+  useStk: '← Use STK push instead',
+  askToSend: 'Ask the customer to send {amount} to your Paybill or Till number, then enter the M-Pesa confirmation code below.',
+  notSetUp: 'M-Pesa prompts are not set up for this branch. The owner adds them in Settings › Business › Integrations › M-Pesa.',
+  codeLabel: 'M-Pesa code',
+  codePh: 'e.g. QJK7XT3L5P',
+  confirmPayment: 'Confirm payment',
+  stkTitle: 'M-Pesa STK push',
+  customerPhone: 'Customer phone number',
+  phoneShortPh: '7XX XXX XXX',
+  willReceive: 'Customer will receive a payment prompt on their phone',
+  customerTyping: 'The customer is typing their number on the customer screen…',
+  sendRequest: 'Send payment request',
+  enterManuallyInstead: 'Enter M-Pesa code manually instead',
+  waitingPayment: 'Waiting for payment',
+  promptSentTo: 'Prompt sent to {phone}',
+  secondsLeft: '{count}s remaining',
+  enterCodeManually: 'Enter code manually',
+  paymentReceived: 'Payment received',
+  mpesaConfirmed: 'M-Pesa payment confirmed',
+  paymentFailed: 'Payment failed',
+  manualCode: 'Manual code',
+  takeOff: 'Take off',
+  paymentsReceived: 'Payments received',
+  noPaymentYet: 'No payment of {amount} yet — it shows here as it arrives.',
+  taking: 'Taking…',
+  menuTitle: 'POS Menu',
+  close: 'Close',
+  nothingForRole: 'Nothing else has been given to your role.',
+  toDark: 'Switch to dark mode',
+  toLight: 'Switch to light mode',
+  darkMode: 'Dark mode',
+  lightMode: 'Light mode',
+  customerScreenTitle: 'Open the customer screen — drag it to the customer\'s monitor',
+  customerScreen: 'Customer screen',
+  helpTitle: 'What to do when…',
+  help: 'Help',
+});

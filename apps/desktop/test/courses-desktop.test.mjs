@@ -79,7 +79,7 @@ B.setEscposEnabled(true);
 db.prepare(`INSERT INTO print_stations (id, name, kind, sort_order, active) VALUES ('st-k', 'Kitchen', 'kitchen', 1, 1), ('st-d', 'Dispatch', 'dispatch', 2, 1), ('st-r', 'POS', 'receipt', 3, 1)`).run();
 db.prepare(`INSERT INTO category_stations (category_id, station_id) VALUES ('c-food', 'st-k')`).run();
 const queued = [];
-PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), skipped: [], failed: [] }; };
+PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), drawing: [], skipped: [], failed: [] }; };
 PW.assignments = () => ['st-k', 'st-d', 'st-r'].map((id, i) => ({ stationId: id, target: `tcp://10.0.0.${5 + i}:9100`, paperWidthMm: 80 }));
 const { queueThermal } = createIpcShared(() => {});
 

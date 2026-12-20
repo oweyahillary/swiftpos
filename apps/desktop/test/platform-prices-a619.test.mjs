@@ -25,6 +25,7 @@
 //   - checkPlatformSale not refusing a claim with a split        → 4 "Glovo + cash" fails
 //   - setPlatformPricing storing on undefined (an older cloud)    → 2 "an older cloud keeps" fails
 //   - writeProducts without platform_prices                      → 2 "the item's own platform price" fails
+import { loadCore } from '../../../tests/lib-core.mjs';   // core .ts with its word lists (multilingual 2b)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,7 +47,7 @@ Module._resolveFilename = function (req, parent, ...rest) { return req === 'elec
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { if (c) { console.log(`  ok   ${n}`); pass++; } else { console.log(`  FAIL ${n}  ${d}`); fail++; } };
 const throwsMsg = async (fn) => { try { await fn(); return null; } catch (e) { return e?.message ?? String(e); } };
-const PP = await import(pathToFileURL(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'platformPrices.ts')).href);
+const PP = await loadCore('platformPrices.ts');
 
 // ── The stand-in cloud ───────────────────────────────────────────────────────────────────────────────────────────────
 const BR = 'br-1';
@@ -189,8 +190,8 @@ try {
     ok('…and never charges a platform before its prices are there', /const platformWaiting = !!platform && !quote;/.test(modal) && /&& !platformWaiting;/.test(modal));
     ok('picking a platform leaves one leg (no split), and "+ Split payment" is not offered with it', /legsAfterPick\(prev, i, m\.code, isPlatform\)/.test(modal) && /pays the whole bill/.test(modal));
     ok('Charge asks first only for a platform — "Charge to Glovo?" with its order # — every other method charges at once',
-      /onClick=\{platform \? \(\) => setConfirmingPlatform\(true\) : handleConfirm\}/.test(modal) && /Charge to \{platformName\}\?/.test(modal) && /data-testid="platform-confirm"/.test(modal));
-    ok('the screen says the platform prices plainly ("Glovo prices: 1,000 → 1,150")', /\{platformName\} prices: \{quote\.label\}/.test(modal));
+      /onClick=\{platform \? \(\) => setConfirmingPlatform\(true\) : handleConfirm\}/.test(modal) && /w\('chargeToQ', \{ platform: platformName \}\)/.test(modal) && /data-testid="platform-confirm"/.test(modal));
+    ok('the screen says the platform prices plainly ("Glovo prices: 1,000 → 1,150")', /w\('prices', \{ platform: platformName, changes: quote\.label \}\)/.test(modal));
     const page = src('renderer/pages/POSPage.tsx');
     ok('the sale screen sends the platform\'s lines, its subtotal, the claim and the rung lines', /\(payment\.platform\?\.lines \?\? cart\)\.map/.test(page)
       && /price_list: payment\.platform\.platform/.test(page) && /normal: \{ unitPrice: cart\[idx\]\.unitPrice/.test(page));

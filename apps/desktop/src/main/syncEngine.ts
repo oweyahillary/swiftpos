@@ -20,7 +20,7 @@ import { readSessionTokens, readStaffTokens, writeSessionTokens, writeStaffToken
 import { deviceGrantBody } from './sessionRecovery';   // A407
 import { cleanNote, ORDER_NOTE_MAX } from '@zaptill/core/orderNotes';
 import { cleanDeliveryFee, riderPayoutReason, isFreeDelivery } from '@zaptill/core/delivery';
-import { getDeviceConfig, saveDeviceConfig, getCloudUrl, canSell, isNodeRole, ensureNodeSecret, setWebPosEnabled, setOrderNotePicks, setScaleBarcodes, setPosFeatures, setAttendanceFlag, setEtimsFlag, setThemesPremium, setReversalRules, setBusinessDayCutoff, setSupportContact, setStockCountFreeze, setPaymentMethodsEnabled, setPlatformPricing, setCategoryLayout, setOnscreenKeyboard } from './deviceConfig';
+import { getDeviceConfig, saveDeviceConfig, getCloudUrl, canSell, isNodeRole, ensureNodeSecret, setWebPosEnabled, setOrderNotePicks, setScaleBarcodes, setPosFeatures, setAttendanceFlag, setEtimsFlag, setThemesPremium, setReversalRules, setBusinessDayCutoff, setSupportContact, setStockCountFreeze, setPaymentMethodsEnabled, setPlatformPricing, setCategoryLayout, setOnscreenKeyboard, setLanguageSettings } from './deviceConfig';
 import { decideSecretAdoption } from './nodeSecretAdopt';   // SCOPE-SERVER-HANDOVER Slice C
 import { cleanOwnPrices } from '@zaptill/core/platformPrices';   // A619
 import { selectPushRefresh, lastCloudAnswerAt, cloudUnreachableNow } from './authTransport';   // A529
@@ -59,6 +59,7 @@ import {
 import { pruneNodeInstructions } from './branchClose';   // P3
 import { v4 as uuid } from 'uuid';
 import { cleanShowDays } from '@zaptill/core/productDays';
+import { cleanNameSecond } from '@zaptill/core/itemNames';   // multilingual phase 3
 import { pruneChoices, VARIANT_TABLES, MODIFIER_TABLES } from './choicePrune';   // A425
 import { storeSessionPermissions } from './tillAccess';   // A490
 import { claimOrderNumberForOwnSale } from './billNumber';   // A500
@@ -2231,6 +2232,8 @@ function applyReferenceConfig(c: AcquiredReference['config']): void {
   setCategoryLayout(c.posCategoryLayout);
   // Owner 2026-11-09: the branch's on-screen keyboard on/off (desktop). undefined = not said → keep.
   setOnscreenKeyboard(c.posOnscreenKeyboard);
+  // Multilingual: the second language, the default screen language, each printout's language. undefined = not said → keep.
+  setLanguageSettings({ secondLanguage: c.secondLanguage, defaultLanguage: c.defaultLanguage, printLanguages: c.printLanguages });
   // 0.6.27: the per-client POS switches. undefined = not said → keep.
   setPosFeatures(c.posFeatures);
   // A599: the 'attendance' flag (premium) — the branch server pulls the attendance devices only while it is on.
@@ -2300,6 +2303,10 @@ function configFromInit(_j: any, branchId: string | null): AcquiredReference['co
     platformPrices: _j.platformPrices && typeof _j.platformPrices === 'object' ? _j.platformPrices : undefined,   // A619
     posCategoryLayout: typeof _j.posCategoryLayout === 'string' ? _j.posCategoryLayout : undefined,   // 8n: absent → keep
     posOnscreenKeyboard: typeof _j.posOnscreenKeyboard === 'string' ? _j.posOnscreenKeyboard : undefined,   // owner 2026-11-09: absent → keep
+    // Multilingual: absent (an older cloud, a part of an answer on another topic) → keep. '' second language = none.
+    secondLanguage: typeof _j.secondLanguage === 'string' ? _j.secondLanguage : undefined,
+    defaultLanguage: typeof _j.defaultLanguage === 'string' ? _j.defaultLanguage : undefined,
+    printLanguages: _j.printLanguages && typeof _j.printLanguages === 'object' ? _j.printLanguages : undefined,
     posFeatures: _j.posFeatures && typeof _j.posFeatures === 'object' ? _j.posFeatures : undefined,   // 0.6.27
     attendanceDevice: typeof _j.attendanceDevice === 'boolean' ? _j.attendanceDevice : undefined,   // A599: absent → keep
     etimsEnabled: typeof _j.etimsEnabled === 'boolean' ? _j.etimsEnabled : undefined,   // A607: absent → keep
@@ -2597,12 +2604,22 @@ async function pullCatalogue(): Promise<boolean> {
 // the same way — one copy of each mapping, moved here unchanged from pullCatalogue's transaction. Each runs inside the
 // caller's transaction.
 type LocalDbT = ReturnType<typeof getLocalDb>;
+/**
+ * Multilingual phase 3: a menu row's second-language name (migration 215) as the till keeps it — `has_second` 0 when the
+ * source did not say (an older cloud or branch server), so the upsert keeps the till's own (SECOND_KEEP below).
+ */
+function secondName(row: any): { name_second: string | null; has_second: 0 | 1 } {
+  const has = !!row && Object.prototype.hasOwnProperty.call(row, 'name_second');
+  return { name_second: has ? cleanNameSecond(row.name_second) : null, has_second: has ? 1 : 0 };
+}
+/** The upsert's name_second: the source's when it sent one, else the till's (secondName). */
+const SECOND_KEEP = (table: string) => `name_second=CASE WHEN @has_second = 1 THEN excluded.name_second ELSE ${table}.name_second END`;
 function writeCategories(db: LocalDbT, categories: any[], now: string): void {
   const upsertCat = db.prepare(`
-    INSERT INTO categories (id, name, color, icon, sort_order, status, is_kitchen, menu_id, synced_at)
-    VALUES (@id, @name, @color, @icon, @sort_order, @status, @is_kitchen, @menu_id, @synced_at)
+    INSERT INTO categories (id, name, name_second, color, icon, sort_order, status, is_kitchen, menu_id, synced_at)
+    VALUES (@id, @name, @name_second, @color, @icon, @sort_order, @status, @is_kitchen, @menu_id, @synced_at)
     ON CONFLICT(id) DO UPDATE SET
-      name=excluded.name, color=excluded.color, icon=excluded.icon,
+      name=excluded.name, ${SECOND_KEEP('categories')}, color=excluded.color, icon=excluded.icon,
       sort_order=excluded.sort_order, status=excluded.status,
       is_kitchen=excluded.is_kitchen, synced_at=excluded.synced_at,
       menu_id=CASE WHEN @has_menu = 1 THEN excluded.menu_id ELSE categories.menu_id END
@@ -2610,7 +2627,7 @@ function writeCategories(db: LocalDbT, categories: any[], now: string): void {
   for (const c of categories) {
     // A537: menu_id — the menu it is under. A source that does not say (an older cloud or branch server) keeps the till's.
     const hasMenu = !!c && Object.prototype.hasOwnProperty.call(c, 'menu_id');
-    upsertCat.run({ ...c, is_kitchen: c.is_kitchen ? 1 : 0, menu_id: hasMenu ? (c.menu_id ?? null) : null, has_menu: hasMenu ? 1 : 0, synced_at: now });
+    upsertCat.run({ ...c, ...secondName(c), is_kitchen: c.is_kitchen ? 1 : 0, menu_id: hasMenu ? (c.menu_id ?? null) : null, has_menu: hasMenu ? 1 : 0, synced_at: now });
   }
 }
 /**
@@ -2703,14 +2720,15 @@ function writeComboItems(db: LocalDbT, comboItems: Record<string, any[]> | undef
   if (onlyCombos) { const del = db.prepare(`DELETE FROM combo_items WHERE combo_id = ?`); for (const id of onlyCombos) del.run(id); }
   else db.prepare(`DELETE FROM combo_items`).run();
   const upsertCombo = db.prepare(`
-    INSERT INTO combo_items (combo_id, product_id, name, quantity, sort_order, is_kitchen, synced_at)
-    VALUES (@combo_id, @product_id, @name, @quantity, @sort_order, @is_kitchen, @synced_at)
+    INSERT INTO combo_items (combo_id, product_id, name, name_second, quantity, sort_order, is_kitchen, synced_at)
+    VALUES (@combo_id, @product_id, @name, @name_second, @quantity, @sort_order, @is_kitchen, @synced_at)
   `);
   for (const [comboId, items] of Object.entries((comboItems ?? {}) as Record<string, any[]>)) {
     items.forEach((it, idx) => upsertCombo.run({
       combo_id:   comboId,
       product_id: it.product_id,
       name:       it.name,
+      name_second: cleanNameSecond(it.name_second),   // multilingual phase 3: the part's second-language name
       quantity:   Number(it.quantity) || 1,
       sort_order: idx,
       is_kitchen: it.is_kitchen ? 1 : 0,
@@ -2720,10 +2738,10 @@ function writeComboItems(db: LocalDbT, comboItems: Record<string, any[]> | undef
 }
 function writeProducts(db: LocalDbT, products: any[], now: string): void {
   const upsertProd = db.prepare(`
-    INSERT INTO products (id, category_id, name, description, base_price, branch_price, image_url, has_variants, has_modifiers, track_stock, status, barcode, plu, is_fuel, is_kitchen, show_days, sold_by, unit_label, platform_prices, synced_at)
-    VALUES (@id, @category_id, @name, @description, @base_price, @branch_price, @image_url, @has_variants, @has_modifiers, @track_stock, @status, @barcode, @plu, @is_fuel, @is_kitchen, @show_days, @sold_by, @unit_label, @platform_prices, @synced_at)
+    INSERT INTO products (id, category_id, name, name_second, description, base_price, branch_price, image_url, has_variants, has_modifiers, track_stock, status, barcode, plu, is_fuel, is_kitchen, show_days, sold_by, unit_label, platform_prices, synced_at)
+    VALUES (@id, @category_id, @name, @name_second, @description, @base_price, @branch_price, @image_url, @has_variants, @has_modifiers, @track_stock, @status, @barcode, @plu, @is_fuel, @is_kitchen, @show_days, @sold_by, @unit_label, @platform_prices, @synced_at)
     ON CONFLICT(id) DO UPDATE SET
-      category_id=excluded.category_id, name=excluded.name, description=excluded.description,
+      category_id=excluded.category_id, name=excluded.name, ${SECOND_KEEP('products')}, description=excluded.description,
       base_price=excluded.base_price, branch_price=excluded.branch_price, image_url=excluded.image_url,
       has_variants=excluded.has_variants, has_modifiers=excluded.has_modifiers,
       track_stock=excluded.track_stock, status=excluded.status,
@@ -2735,6 +2753,7 @@ function writeProducts(db: LocalDbT, products: any[], now: string): void {
   for (const p of products) {
     upsertProd.run({
       ...p,
+      ...secondName(p),   // multilingual phase 3
       has_variants:  p.has_variants  ? 1 : 0,
       has_modifiers: p.has_modifiers ? 1 : 0,
       track_stock:   p.track_stock   ? 1 : 0,
@@ -2772,30 +2791,30 @@ function writeProducts(db: LocalDbT, products: any[], now: string): void {
 function writeChoices(db: LocalDbT, variantGroups: any[], variantOptions: any[], modifierGroups: any[], modifierOptions: any[],
   variantScope: string[], modifierScope: string[]): void {
   const upsertVG = db.prepare(`
-    INSERT INTO variant_groups (id, product_id, name, required, sort_order)
-    VALUES (@id, @product_id, @name, @required, @sort_order)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name, required=excluded.required
+    INSERT INTO variant_groups (id, product_id, name, name_second, required, sort_order)
+    VALUES (@id, @product_id, @name, @name_second, @required, @sort_order)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name, ${SECOND_KEEP('variant_groups')}, required=excluded.required
   `);
   const upsertVO = db.prepare(`
-    INSERT INTO variant_options (id, variant_group_id, name, price_adjustment, sort_order)
-    VALUES (@id, @variant_group_id, @name, @price_adjustment, @sort_order)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name, price_adjustment=excluded.price_adjustment
+    INSERT INTO variant_options (id, variant_group_id, name, name_second, price_adjustment, sort_order)
+    VALUES (@id, @variant_group_id, @name, @name_second, @price_adjustment, @sort_order)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name, ${SECOND_KEEP('variant_options')}, price_adjustment=excluded.price_adjustment
   `);
-  for (const g of variantGroups) upsertVG.run({ ...g, required: g.required ? 1 : 0 });
-  for (const o of variantOptions) upsertVO.run(o);
+  for (const g of variantGroups) upsertVG.run({ ...g, ...secondName(g), required: g.required ? 1 : 0 });
+  for (const o of variantOptions) upsertVO.run({ ...o, ...secondName(o) });
 
   const upsertMG = db.prepare(`
-    INSERT INTO modifier_groups (id, product_id, name, min_select, max_select, sort_order)
-    VALUES (@id, @product_id, @name, @min_select, @max_select, @sort_order)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name, min_select=excluded.min_select, max_select=excluded.max_select
+    INSERT INTO modifier_groups (id, product_id, name, name_second, min_select, max_select, sort_order)
+    VALUES (@id, @product_id, @name, @name_second, @min_select, @max_select, @sort_order)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name, ${SECOND_KEEP('modifier_groups')}, min_select=excluded.min_select, max_select=excluded.max_select
   `);
   const upsertMO = db.prepare(`
-    INSERT INTO modifier_options (id, modifier_group_id, name, price, sort_order)
-    VALUES (@id, @modifier_group_id, @name, @price, @sort_order)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name, price=excluded.price
+    INSERT INTO modifier_options (id, modifier_group_id, name, name_second, price, sort_order)
+    VALUES (@id, @modifier_group_id, @name, @name_second, @price, @sort_order)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name, ${SECOND_KEEP('modifier_options')}, price=excluded.price
   `);
-  for (const g of modifierGroups) upsertMG.run(g);
-  for (const o of modifierOptions) upsertMO.run(o);
+  for (const g of modifierGroups) upsertMG.run({ ...g, ...secondName(g) });
+  for (const o of modifierOptions) upsertMO.run({ ...o, ...secondName(o) });
 
   // A425: replaced, not only upserted — a group or option the cloud removed (every menu upload replaces a group's
   // options) must leave the till, or each upload adds another "Size" that has to be picked before the item can be rung.

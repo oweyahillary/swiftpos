@@ -156,7 +156,7 @@ await ok('the desktop: Split the bill loads on demand and becomes one payment pe
   assert.match(desk, /const BillSplitPanel = lazy\(\(\) => import\('\.\/BillSplitPanel'\)\);/);
   assert.doesNotMatch(desk, /^import BillSplitPanel/m);
   assert.match(desk, /setLegs\(shares\.map\(\(sh\) => \(\{ method: firstMethod, amount: String\(sh\.amount\), tendered: '', reference: '', who: sh\.who \}\)\)\);/);
-  assert.match(read('apps/desktop/src/renderer/pages/POSPage.tsx'), /lines=\{cart\.map\(\(i\) => \(\{ name: i\.product\.name, qty: i\.quantity, amount: i\.lineTotal \}\)\)\}/);
+  assert.match(read('apps/desktop/src/renderer/pages/POSPage.tsx'), /lines=\{cart\.map\(\(i\) => \(\{ name: nameOf\(i\.product\), qty: i\.quantity, amount: i\.lineTotal \}\)\)\}/);
 });
 await ok('the web: the same pieces; Split the bill (evenly / by item) behind one choice; the Discount box with sales.discount', () => {
   for (const piece of ['QuickCash', 'TipPicker', 'DiscountBox']) assert.match(web, new RegExp(`import ${piece}[^\\n]* from '@zaptill/ui/${piece}';`));

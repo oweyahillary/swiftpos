@@ -28,6 +28,7 @@ const holdsAll = (held: Iterable<string>, keys: readonly string[]): boolean => {
   return keys.every((k) => hasPermission(set, k));
 };
 import { isDataError } from './orderErrors';
+import { nameSecondWrite } from './menuSecondNames';   // multilingual phase 3
 
 export type ChangeStatus = 'applied' | 'identical' | 'awaiting' | 'approved' | 'rejected' | 'refused';
 export interface ChangeResult { id: string; status: ChangeStatus; message?: string | null; canonical_id?: string | null;
@@ -180,8 +181,16 @@ async function write(ctx: ChangeContext, c: TillChange, targetId: string, create
 /** A537: a category's menu that is gone (deleted, or not this business's) — refused for good, never sent again. */
 export const MENU_GONE = 'its menu is not on the cloud any more (deleted, or not this business) — choose another menu';
 
+/** Multilingual phase 3: a second-language name typed on a POS while the admin portal's switch is off — refused for good. */
+export const LANGUAGES_OFF = 'languages are not switched on for this business — ask ZapTill support';
+
 /** Things a value names must be this business's (a product's category) and stay unique (a barcode). */
 async function namesAreOurs(ctx: ChangeContext, c: TillChange): Promise<string | null> {
+  // Multilingual phase 3: a typed name_second only while ZapTill's switch is on (lib/menuSecondNames.ts — as the web's routes).
+  if ((c.entity === 'product' || c.entity === 'category') && typeof c.data.name_second === 'string' && c.data.name_second) {
+    const w = await nameSecondWrite(ctx.businessId, { name_second: c.data.name_second });
+    if ('status' in w) return w.status === 403 ? LANGUAGES_OFF : w.error;
+  }
   if (c.entity === 'product' && c.data.category_id) {
     const { data } = await supabase.from('categories').select('id').eq('id', c.data.category_id).eq('business_id', ctx.businessId).maybeSingle();
     if (!data) return 'its category is not on the cloud (yet) — it goes again on the next sync';
@@ -297,7 +306,7 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
           { cloud_value: pick(same, Object.keys(c.data)) });
       }
       const bad = await namesAreOurs(ctx, c);
-      if (bad === MENU_GONE) return done({ id: c.id, status: 'refused', message: bad });   // A537: not fixable by waiting
+      if (bad === MENU_GONE || bad === LANGUAGES_OFF) return done({ id: c.id, status: 'refused', message: bad });   // A537: not fixable by waiting
       if (bad) return { id: c.id, status: 'refused', message: bad, retry: true };   // not recorded: it is sent again once fixable
       const err = await write(ctx, c, c.entity_id, true);
       return err ? { id: c.id, status: 'refused', message: err } : done({ id: c.id, status: 'applied' });
@@ -336,7 +345,7 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
       if (refusal) return done({ id: c.id, status: 'refused', message: refusal });
     }
     const bad = await namesAreOurs(ctx, c);
-    if (bad === MENU_GONE) return done({ id: c.id, status: 'refused', message: bad });   // A537: not fixable by waiting
+    if (bad === MENU_GONE || bad === LANGUAGES_OFF) return done({ id: c.id, status: 'refused', message: bad });   // A537: not fixable by waiting
     if (bad) return { id: c.id, status: 'refused', message: bad, retry: true };
     const v = judgeUpdate(c.entity, cur as Row, c.base, c.data);
     if (v.verdict === 'identical') return done({ id: c.id, status: 'identical' });

@@ -1,0 +1,181 @@
+# SCOPE — Multilingual ZapTill (English + a second language; Arabic first)
+
+Status: **Phase 1 (foundation) BUILT** on branch `feature/multilingual` (2026-12-20), not committed, not released.
+Phase 2a (printouts), 2b (POS screens) and 3 (product names) BUILT 2026-12-20, same branch; phases 4–5 not started.
+Before release: apply migration 215, the owner tests on their own printer, the client's reviewer checks the Arabic.
+
+Requested by a client (Kenya) on 2026-12-19, who wants Arabic + English. Owner direction 2026-12-19/20 (below).
+
+---
+
+## 1. Decisions (owner, 2026-12-20)
+
+| Question | Decision |
+|---|---|
+| Languages | English + **Arabic (first)** + Kiswahili. More languages later. |
+| Translation review | The client provides their own Arabic reviewer. Arabic stays marked "draft" until they have checked it. |
+| Pricing / control | **A switch in the admin portal**, per client (`posFeatures` → `multilingual`). The client cannot turn it on themselves. |
+| Scope of the language | **One second language for the whole business.** The business can **default** to it ("the whole system can be in arabic"), and **each till** can still switch between English and the second language, and keeps its own choice ("a single till can operate in english or vice versa"). |
+| Printouts | **Each printout is independent**: customer receipt, kitchen ticket and dispatch ticket each print in English, the second language, or both ("customer can be english, dispatcher and kitchen arabic"). |
+| Printer test | The owner tests image printing on their own thermal printer first, before the client's. |
+| Country | Kenya — KES, KRA rules unchanged. |
+
+## 2. The design in one paragraph
+
+ZapTill switches the feature on for a client in the admin portal. The owner then sets three things in **Settings › Business
+› Languages**: the **second language**, the language **screens start in** (English or the second), and the language of
+**each printout**. Every screen on every app (desktop till, web POS, Android Shop POS, dashboard, owner phone) can show
+either language: a till keeps its own choice when switched (one tap), and each dashboard user keeps theirs. Products,
+categories and modifiers get an optional second-language name (phase 3). Languages are data, not code: adding one later
+means adding a translation file. With the switch off (or no second language chosen), everything is English, exactly as
+today — the owner's settings are kept for when it is switched back on.
+
+## 3. Languages
+
+| Language | Script | Direction | Status |
+|---|---|---|---|
+| English | Latin | LTR | base, always present, fallback for any missing word |
+| **Arabic** (العربية) | Arabic | **RTL** | draft — client's reviewer to check |
+| Kiswahili | Latin | LTR | draft |
+
+Later, on request: French, Somali, Amharic, Hindi/Gujarati, Chinese, Urdu (RTL)… — each is one entry in
+`packages/core/src/languages.ts` plus one file in `packages/core/src/messages/`.
+
+## 4. Who controls what
+
+| Setting | Who | Where | Stored |
+|---|---|---|---|
+| Feature on/off for the client | **ZapTill** | Admin portal › POS switches › "Languages" | `feature_flags` `multilingual` |
+| Second language | Owner (settings.business) | Dashboard › Settings › Business › Languages | `business_settings.second_language` (`ar`, `sw`, `''` = none) |
+| Language screens start in | Owner | same | `business_settings.default_language` (`en` / `second`) |
+| Each printout's language | Owner | same | `business_settings.receipt_languages` (JSON `{ receipt, kitchen, dispatch }`, each `en` / `second` / `both`) |
+| This till's language | Anyone at the till, one tap | Till header | on the till (the PC / tablet), not per cashier |
+| My dashboard language | Each user | Sidebar / phone "More" menu | in that user's browser |
+
+No migration: the three settings ride `business_settings` and `/api/pos/init` like the receipt text. Their change-log
+topics come from migration 151's key rules (`second_language`, `default_language` → setup; `receipt_languages` → look).
+The cloud refuses the three settings while the switch is off.
+
+## 5. How it is built
+
+### 5.1 Screen text — DONE (foundation)
+- `packages/core/src/i18n.ts` — ZapTill's own small translation engine (core has no dependencies): `{placeholders}`,
+  plural forms by `Intl.PluralRules` (Arabic's six), fallback second language → English → key.
+- `packages/core/src/languages.ts` — the language list, the setting keys, the cloud's checks, the readers
+  (`secondLanguageIn` applies the admin switch; `activeLanguage` the till's own choice over the business default;
+  `printLanguagesFor` each printout).
+- `packages/core/src/messages/{en,ar,sw}.ts` — the words, bundled inside every app (offline). The compiler and the CI
+  test refuse a language missing a key, or a translation using a placeholder English does not fill.
+- `packages/ui/src/i18n.tsx` — `I18nProvider`, `useI18n()` (`t('key')`), `LanguageToggle`. Sets `<html lang dir>`, so the
+  page reads right to left in Arabic.
+- Phase 2b (BUILT): the POS screens read **word lists** — `packages/core/src/words/<list>.ts` (`defineWords(ns, en)`), each
+  imported only by its screens so the English stays in that screen's chunk (the desktop main chunk keeps its budget).
+  Arabic and Kiswahili sit in `messages/screens.{ar,sw}.ts`; `words/index.ts` lists every list (`ALL_WORD_SETS`).
+  A screen: `const w = useWords(SALE_WORDS); w('charge', { amount })`. 15 lists, 1,245 words. The sale screen's words
+  are split: `sale.ts` holds what both POS say, `saleWeb.ts` the web POS's own (its phone bar, parking, rooms), so the
+  desktop's start-up chunk carries only its own words.
+- The desktop's start-up chunk stays under its 460 kB budget (lazy-load-a517; 455.9 kB measured 2026-12-20). The word
+  lists add their keys on top of the moved English, so what only some moments need now loads then: the table map
+  (restaurants), the note editor, the shift close's confirm window and the Z-report printer. The hidden printable
+  ZReportView in the shift panel was removed — the Z-report prints through ESC/POS and nothing read it any more.
+- Moved, on BOTH POS: the sale screen (grid, cart, tabs, history), choice picker, payment (parts, customer, pager,
+  fuel), shifts and the Z summary, notes, weighing, kitchen void, held orders, tables + transfer, open drawer, lock,
+  sign-in (desktop PIN + technician access, web staff login, Open POS), void / refund, order detail, M-Pesa prompt +
+  payments received, the web POS menu and the web shop (scan-first) screen.
+- What is RECORDED stays English — void / refund reasons, kitchen payloads, a fallback cashier name — so the audit trail
+  and the reports read the same in every language; only the screen translates them.
+- Still English (known gaps): a few core messages (frozenMessage, hoursRefusal, outHereNote, filterSummary,
+  emptyGridMessage, posTerminal open-shift line), the desktop main-process messages, the customer display's parking
+  lines, the printed Z-report (ZReportView / web ZReportModal — a printable), the back-office tabs inside the web POS
+  menu (reports, stock, customers). ParkingPOS.tsx is not used anywhere and was left alone.
+
+### 5.2 Right-to-left (Arabic)
+- DONE: `dir="rtl"` on the page when Arabic is active.
+- Phase 2b (BUILT): the moved screens use direction-neutral classes (`ms-`/`me-`/`ps-`/`pe-`/`start-`/`end-`,
+  `text-start`, `marginInlineStart`), and amounts sit in `dir="ltr"` so a figure never mirrors inside Arabic text.
+- Amounts, phone numbers, M-Pesa codes and barcodes stay in Western digits (0–9) and never mirror.
+- Fonts: Windows and Android already carry Arabic fonts; nothing to download.
+
+### 5.3 Printouts — phase 2a, BUILT
+Sample paper (the exact pixels the printer gets for the Arabic lines): `docs/multilingual/*.png`.
+
+- English (and any printout set to English): byte for byte the paper before languages — the printing package's byte and
+  sample checks pass unchanged.
+- Kiswahili: the same layout in Kiswahili words, printer text.
+- Arabic only: the whole printout drawn and MIRRORED — labels and names on the right, amounts on the left. Values inside
+  an Arabic line (bill numbers, phone numbers, dates) are sealed left to right so they never come out reversed.
+- Both: each English line, with the second language's words under it — labels only, every value printed once.
+- Not translated, on purpose: the business's own text (name, header, footer) and M-Pesa's "Buy Goods" / "Paybill" (the
+  customer looks for those names in their M-Pesa menu). Product names stay English until phase 3.
+- Desktop: Arabic is drawn in one hidden, sandboxed window (`print/scriptRasterWindow.ts`); web POS / Android: on the
+  page's own canvas. If drawing fails for any reason, that ticket prints in English — never lost.
+- Test print on each printer station prints the sample in that printout's chosen language(s): how to check it on a
+  printer before the client does.
+- Words: `print.*` in `packages/core/src/messages/{en,ar,sw}.ts`; CI test `tests/i18n-printouts.test.mjs`.
+- Three printouts, each with its own language: customer receipt, kitchen (order) ticket, dispatch ticket.
+- Arabic prints as an **image** (shared/printing raster — already used for logos): a thermal printer's own fonts cannot
+  join Arabic letters or run them right to left. Kiswahili prints as plain text.
+- "Both" = each line in English with the second language under it; totals once.
+- The owner tests on their own thermal printer first.
+
+### 5.4 Product names — phase 3, BUILT
+Owner, 2026-12-20: "Can we translate menu items also on the receipt also".
+
+- **Data**: migration `215_menu_second_names.sql` adds a nullable `name_second` (1–120 characters) to `products` (so set
+  meals / combos and fuel grades too), `categories`, `variant_groups`, `variant_options`, `modifier_groups`,
+  `modifier_options`. **Apply it separately** before the cloud deploy that uses it. Nothing else changes meaning: NULL =
+  the English name. `/api/pos/init` reads whole rows (`*`), so it does not fail on a database 215 has not reached yet.
+- **The rule** (`packages/core/src/itemNames.ts`): `itemName(row, useSecond)` — the second name when wanted and typed,
+  else English. Never machine-translated: the owner or their reviewer types each one.
+- **Who may type it**: the cloud (`apps/server/src/lib/menuSecondNames.ts`) stores a typed name only while ZapTill's
+  `multilingual` switch is on (403 otherwise); clearing is always allowed. The same rule for a change made on a desktop
+  POS, offline too (`tillChanges` product/category `name_second`; `changeApply` refuses it for good while the switch is off).
+- **Editors**: Dashboard › Products (product, category, set meal, variant and add-on groups and options — a "Name in
+  Arabic" field, written right to left), and on the desktop POS the menu workbench (product) and Manage › Categories.
+  Shown only while a second language is in force; an editor sends nothing then, so it never clears a typed name.
+- **Desktop POS**: local schema 80 (REQUIRED moves) keeps `name_second` on the six tables and `combo_items`; a pull from an
+  older cloud or branch server that does not send it keeps the POS's own; the branch server relays it to the LAN's POS.
+- **Printouts**: each printout in its own language(s) (phase 2a) now says the menu's names in it too — Arabic drawn,
+  Kiswahili as text, "both" = the second name under the English row, only where one was typed. English printouts are
+  byte for byte unchanged. The desktop print bridge reads the names from its own menu (`print/menuSecondNames.ts`, by id
+  or, for a reprint, by English name); the web reads them from the cart (`buildReceiptOrder`, `printRouted`) and, for a
+  reprint, from `GET /api/orders/:id` (the cloud adds `product_name_second` / `option_name_second`). Orders keep English
+  names only — a reprint shows today's translation.
+- **POS screens** (BUILT with 2b): `useItemName()` (`@zaptill/ui/i18n`) shows `name_second` on the product grid, the
+  category tabs and panel, the cart (incl. the choices' chips) and the choice pickers, when the POS reads the second
+  language and a second name was typed.
+- Not yet: the spreadsheet menu import (MenuUpload) has no second-language column; descriptions are not translated.
+- CI test: `tests/i18n-product-names.test.mjs`.
+
+### 5.5 Not in the first release
+- Server-written text (emails, daily summary, SMS) — English for now; phase 5.
+- Training videos, /learn, the public website — stay English.
+
+### 5.6 Keeping it from breaking later
+- `tests/i18n-foundation.test.mjs` (27 checks) — the rules, the engine, the catalogues, and the wiring cloud → till →
+  screen.
+- `tests/i18n-screens.test.mjs` — every word list registered, Arabic plurals in all six forms, each moved screen reads
+  its list on both POS, no English left showing on a moved screen (`scripts/i18n/find-screen-text.cjs`), recorded
+  reasons stay English, amounts stay left-to-right.
+
+## 6. Phases
+
+| # | What | Status |
+|---|---|---|
+| 1 | Foundation: engine, catalogues (EN/AR/SW), admin switch, three settings (cloud + till cache + branch-server relay + web POS), the toggle on the desktop till / web POS / dashboard / owner phone, RTL page switch, Settings › Business › Languages, CI test | **BUILT** (branch `feature/multilingual`) |
+| 2a | **Printouts**: receipts, kitchen and dispatch tickets in their languages (image printing for Arabic), desktop + web/Android | **BUILT** |
+| 2b | **POS screens** (desktop + web/Android POS): sale, payment, shifts, orders, tables, sign-in, M-Pesa in word lists + RTL classes | **BUILT** |
+| 3 | **Product names** in the second language: migration 215, editors (dashboard + desktop), sync (local schema 80), printouts | **BUILT** — apply migration 215 |
+| 4 | **Dashboard**: reports, products, stock, staff, settings | |
+| 5 | Emails, SMS, alerts; more languages | |
+
+Phases 2 + 3 are what this client needs first. The client's Arabic reviewer checks phase 2's words before release.
+
+## 7. What phase 1 shows today (for testing on dev)
+
+1. Admin portal → the client → POS switches → turn on **"Languages (English + a second language)"**.
+2. Dashboard → Settings → Business → **Languages**: choose Arabic; choose what screens start in; choose each printout.
+3. The sidebar (and the phone's More menu) shows **العربية** / **English** — one tap switches this user's dashboard.
+   The Languages section itself reads in Arabic, and the page turns right to left.
+4. On the desktop till and the web POS the same button sits in the header, after the next sync. It switches that till only.
+5. The POS screens (both POS) read in the chosen language; the dashboard's back office stays English until phase 4.

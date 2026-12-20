@@ -106,7 +106,7 @@ if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.SHIFT_JOIN_TS) {
     const h = m.slice(m.indexOf('const handleOpen = async'));
     assert.ok(h.indexOf('if (till.open_shift) { await handleJoin(till); return; }') > -1 &&
       h.indexOf('if (till.open_shift) { await handleJoin(till); return; }') < h.indexOf('parseFloat(openFloat)'));
-    assert.match(m, /\{!joining && \(<>\s*<label style=\{s\.label\}>Opening Float/);
+    assert.match(m, /\{!joining && \(<>\s*<label style=\{s\.label\}>\{w\('openingFloat', \{ currency \}\)\}/);
     assert.match(m, /const handleJoin = async \(till: CoveredTerminal\) => \{[\s\S]{0,200}setCoveredTerminal\(till\);[\s\S]{0,120}currentShiftPath\(branchId\)/);
     // A343 (0.6.14): the web till loads alongside, so the window is wider; the merge is unchanged.
     assert.match(m, /loadOpenDrawers\(\(path\) => posApi\.get\(path\), branchId\)[\s\S]{0,320}withOpenShifts\(tills \?\? \[\], open\)/);

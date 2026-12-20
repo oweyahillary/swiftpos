@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import { cleanNote, hasPick, togglePick, ITEM_NOTE_MAX, ORDER_NOTE_MAX } from '@zaptill/core/orderNotes';
 
 /**
@@ -17,13 +19,14 @@ interface Props {
 }
 
 export default function NoteModal({ title, initial, picks, kind, onSave, onClose, food = true }: Props) {
+  const w = useWords(DIALOG_WORDS);
   const [text, setText] = useState(initial ?? '');
   const max = kind === 'order' ? ORDER_NOTE_MAX : ITEM_NOTE_MAX;
 
   return (
     <div className="animate-fade-in" style={st.overlay} onClick={onClose}>
       <div className="animate-pop-in" style={st.card} onClick={(e) => e.stopPropagation()} data-testid="note-modal">
-        <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{kind === 'order' ? 'Note for the order' : 'Note'}</div>
+        <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{kind === 'order' ? w('noteForOrder') : w('note')}</div>
         <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>{title}</div>
 
         {kind === 'item' && picks.length > 0 && (
@@ -42,15 +45,15 @@ export default function NoteModal({ title, initial, picks, kind, onSave, onClose
 
         <textarea autoFocus rows={kind === 'order' ? 3 : 4} maxLength={max} value={text}
                   onChange={(e) => setText(e.target.value)} style={st.text}
-                  placeholder={kind === 'order' ? 'e.g. Deliver to gate B · Collect at 1pm' : 'e.g. 3 normal, 2 spicy · No salt'} />
+                  placeholder={kind === 'order' ? w('orderNoteEgShort') : w('lineNoteEg')} />
         <div style={{ fontSize: 11, color: '#64748b', margin: '6px 0 14px' }}>
-          Prints on the {food ? 'kitchen ticket' : 'order ticket'} and the receipt. A note never changes the price.
+          {food ? w('printsKitchen') : w('printsOrder')}
         </div>
 
         <div style={{ display: 'flex', gap: 8 }}>
-          <button style={st.save} onClick={() => onSave(cleanNote(text, max))}>Save note</button>
-          {(initial ?? '') !== '' && <button style={st.plain} onClick={() => onSave(null)}>Remove</button>}
-          <button style={{ ...st.plain, background: 'transparent', border: 'none' }} onClick={onClose}>Cancel</button>
+          <button style={st.save} onClick={() => onSave(cleanNote(text, max))}>{w('saveNote')}</button>
+          {(initial ?? '') !== '' && <button style={st.plain} onClick={() => onSave(null)}>{w('remove')}</button>}
+          <button style={{ ...st.plain, background: 'transparent', border: 'none' }} onClick={onClose}>{w('cancel')}</button>
         </div>
       </div>
     </div>

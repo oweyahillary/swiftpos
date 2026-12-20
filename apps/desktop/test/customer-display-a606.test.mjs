@@ -49,6 +49,10 @@ let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { if (c) { console.log(`  ok   ${n}`); pass++; } else { console.log(`  FAIL ${n}  ${d}`); fail++; } };
 
 const CS = require('@zaptill/core/customerScreen');   // shared-components batch E: packages/core
+// Multilingual 2b: displayWords hands back keys of the customer word list (the customer screen says them in its language).
+const { CUSTOMER_WORDS } = require('@zaptill/core/words/customer');
+const { inEnglish } = require('@zaptill/core/words/define');
+const say = inEnglish(CUSTOMER_WORDS);
 const CD = require(path.join(dist, 'customerDisplay.js'));
 const SL = require(path.join(dist, 'customerSlides.js'));
 
@@ -321,15 +325,15 @@ try {
   console.log('\n5. The words by business type');
   {
     const line = (o) => CS.sanitiseDisplayState({ stage: 'sale', lines: [o] }).lines[0];
-    ok('shop: "Your items", "2 × 150.00"', CS.displayWords('retail').heading === 'Your items' && CS.lineQuantityText(line({ qty: 2, unitPrice: 150 })) === '2 × 150.00');
-    ok('restaurant / café: "Your order", the table on the bill', CS.displayWords('restaurant').heading === 'Your order' && CS.displayWords('cafe').heading === 'Your order'
+    ok('shop: "Your items", "2 × 150.00"', say(CS.displayWords('retail').heading) === 'Your items' && CS.lineQuantityText(line({ qty: 2, unitPrice: 150 })) === '2 × 150.00');
+    ok('restaurant / café: "Your order", the table on the bill', say(CS.displayWords('restaurant').heading) === 'Your order' && say(CS.displayWords('cafe').heading) === 'Your order'
       && html({ state: CS.sanitiseDisplayState({ stage: 'sale', mode: 'restaurant', table: '4', lines: [{ name: 'Pilau', qty: 1, unitPrice: 350, lineTotal: 350 }], total: 350 }), content: plain({}), slides: [] }).includes('Table 4'));
-    ok('petrol: litres and the price per litre', CS.displayWords('petrol_station').heading === 'Your purchase'
+    ok('petrol: litres and the price per litre', say(CS.displayWords('petrol_station').heading) === 'Your purchase'
       && CS.lineQuantityText(line({ qty: 10.8401, unit: 'L', unitPrice: 184.5 })) === '10.840 L × 184.50 per litre');
     ok('weighed: kg and the price per kg (grams shown in grams)', CS.lineQuantityText(line({ qty: 0.452, unit: 'kg', unitPrice: 650 })) === '0.452 kg × 650.00 per kg'
       && CS.lineQuantityText(line({ qty: 0.25, unit: 'g', unitPrice: 1200 })) === '250 g × 1,200.00 per kg');
-    ok('parking and every other type have their own words; "POS", never "till"', CS.displayWords('parking').heading === 'Your parking' && CS.displayWords('other').heading === 'Your items'
-      && ['restaurant', 'cafe', 'retail', 'minimart', 'parking', 'petrol_station', 'other'].every((m) => !/\btill\b/i.test(JSON.stringify(CS.displayWords(m)))));
+    ok('parking and every other type have their own words; "POS", never "till"', say(CS.displayWords('parking').heading) === 'Your parking' && say(CS.displayWords('other').heading) === 'Your items'
+      && ['restaurant', 'cafe', 'retail', 'minimart', 'parking', 'petrol_station', 'other'].every((m) => !/\btill\b/i.test(Object.values(CS.displayWords(m)).map((k) => say(k)).join(' '))));
     const out = html({ state: CS.sanitiseDisplayState({ stage: 'sale', mode: 'petrol_station', lines: [{ name: 'Super Petrol', qty: 10.84, unit: 'L', unitPrice: 184.5, lineTotal: 2000 }], total: 2000 }), content: plain({}), slides: [] });
     ok('the view, petrol: the grade, its litres and the amount', out.includes('Super Petrol') && out.includes('10.840 L × 184.50 per litre') && out.includes('2,000.00'));
     const fuelLines = UI.FEED.displayLines([{ product: { name: 'Super Petrol' }, quantity: 10.84, unitPrice: 184.5, lineTotal: 2000, isFuel: true, selectedVariants: [], selectedModifiers: [] },

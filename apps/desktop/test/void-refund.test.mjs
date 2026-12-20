@@ -95,7 +95,7 @@ ok('POSPage: History buttons from reverseActionFor, gated on the person\'s void 
   assert.match(pos, /const canVoid = reverseRights\.void \|\| reverseRights\.refund;/);
   assert.ok(!/const canVoid = true;/.test(pos));
   assert.match(pos, /const reverse  = reverseActionFor\(o, reverseRights, Date\.now\(\), voidWindowMin\);/);   // 0.6.30: the owner's window
-  assert.match(pos, /\{reverse && \(\s*<button[\s\S]*?\{reverse\.label\}/);
+  assert.match(pos, /\{reverse && \(\s*<button[\s\S]*?\{reverse\.label === 'Void \/ Refund' \? w\('voidRefund'\) : reverse\.label === 'Void' \? w\('void'\) : w\('refund'\)\}/);   // multilingual 2b: the label in the POS's words
   assert.ok(!/ageMin <= 30/.test(pos) && !/>expired</.test(pos), 'the 30-minute cut-off and the "expired" label are gone');
   assert.match(pos, /\{isRefunded\(o\) && \(/);
 });
@@ -111,8 +111,8 @@ ok('App passes the void / refund rights from the signed-in staff\'s permissions'
 });
 const vm = read('src/renderer/components/VoidModal.tsx');
 ok('VoidModal: "Manager PIN", the cloud\'s message, no "Invalid supervisor PIN" rewrite', () => {
-  assert.match(vm, />Manager PIN</);
-  assert.match(vm, /const shown = reverseErrorMessage\(msg, isRefund \? 'Refund failed' : 'Void failed'\);/);
+  assert.match(vm, />\{w\('managerPin'\)\}</);   // multilingual 2b: 'Manager PIN' (words/orders.ts)
+  assert.match(vm, /const shown = reverseErrorMessage\(msg, isRefund \? w\('refundFailed'\) : w\('voidFailed'\)\);/);
   const code = vm.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   assert.ok(!/Invalid supervisor PIN/.test(code) && !/Supervisor PIN/.test(code));
   assert.match(vm, /const isExpired = ageMin > windowMin \|\| !rights\.void;/);   // A490: no sales.void → as if the window had closed   // 0.6.30: the owner's window (default VOID_WINDOW_MIN)

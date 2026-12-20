@@ -97,8 +97,8 @@ const pos = read('apps/desktop/src/renderer/pages/POSPage.tsx');
 ok('managers only: the cashier filter, the "By cashier" report, the Cashier column and order', () => {
   assert.ok(pos.includes('{historyManager && (\n                  <select value={historyCashier}'));
   assert.ok(pos.includes('{historyManager && showByCashier && recentOrders.length > 0 && ('));
-  assert.ok(pos.includes("...(historyManager ? ['Cashier'] : [])"));
-  assert.ok(pos.includes('{historyManager && <option value="cashier">Cashier</option>}'));
+  assert.ok(pos.includes("...(historyManager ? [w('cashier')] : [])"));   // multilingual 2b
+  assert.ok(pos.includes("{historyManager && <option value=\"cashier\">{w('cashier')}</option>}"));
   assert.ok(pos.includes('setHistoryManager(h.scope.manager === true);'));
 });
 ok('the list and the total use the cashier filter (never for a cashier)', () => {

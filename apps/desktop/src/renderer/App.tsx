@@ -10,6 +10,7 @@ import ScreenBoundary from './components/ScreenBoundary';
 import UpdateBanner from './pages/UpdateBanner';
 import JoinPrompt from './components/JoinPrompt';   // A427
 import OnScreenKeyboard from './components/OnScreenKeyboard';   // A417
+import TillLanguages from './components/TillLanguages';   // multilingual
 import { computeThemeVars, applyThemeVars, stripBackground } from './lib/themeVars';
 import { schedulePreload, browserPreloadDeps } from './lib/preloadScreens';   // A517
 
@@ -66,8 +67,9 @@ type AppState = 'loading' | 'install' | 'enrol' | 'pin' | 'pos' | 'manager' | 't
 
 // A427: on the branch server, "a till wants to join" shows over every screen — PIN pad, till, manager, tech.
 // A417: the on-screen keyboard serves every screen too — it opens when a field is tapped with a finger or pen.
+// Multilingual: every screen inside the till's languages (TillLanguages — English until the business has a second one).
 export default function App() {
-  return (<><AppScreens /><JoinPrompt /><OnScreenKeyboard /></>);
+  return (<TillLanguages><AppScreens /><JoinPrompt /><OnScreenKeyboard /></TillLanguages>);
 }
 
 function AppScreens() {

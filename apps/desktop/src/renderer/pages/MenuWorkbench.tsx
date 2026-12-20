@@ -30,6 +30,9 @@ import { posApi, type OfflineManage } from '../lib/posApi';
 import ChoicesEditor from '../components/ChoicesEditor';
 import { useOnlineLicence } from '../lib/onlineLicence';   // A460
 import Pager, { usePageSize } from '../components/Pager';   // A472
+import { useI18n } from '@zaptill/ui/i18n';   // multilingual phase 3: the second language in force
+import { dirOf } from '@zaptill/core/languages';
+import type { MessageKey } from '@zaptill/core/messages/index';
 import { paginate } from '@zaptill/core/paginate';
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573: "Set Meals" (food) / "Combos" (shop)
 
@@ -37,6 +40,8 @@ interface Category { id: string; name: string }
 interface Product {
   id: string;
   name: string;
+  /** Multilingual phase 3 (migration 215, local schema 80): the name in the business's second language; null = English. */
+  name_second?: string | null;
   base_price: number;
   category_id: string | null;
   description?: string | null;
@@ -492,6 +497,8 @@ function ItemDetail({
   onSaved: () => void;
 }) {
   const [name, setName] = useState(product.name);
+  const [nameSecond, setNameSecond] = useState(product.name_second ?? '');   // multilingual phase 3
+  const { second, t } = useI18n();
   const [categoryId, setCategoryId] = useState(product.category_id ?? '');
   const [description, setDescription] = useState(product.description ?? '');
   const [modifiers, setModifiers] = useState<any[]>([]);
@@ -501,11 +508,12 @@ function ItemDetail({
 
   useEffect(() => {
     setName(product.name);
+    setNameSecond(product.name_second ?? '');
     setCategoryId(product.category_id ?? '');
     setDescription(product.description ?? '');
     setMsg('');
     posApi.manage.listModifierGroups(product.id).then(setModifiers).catch(() => setModifiers([]));
-  }, [product.id, product.name, product.category_id, product.description]);
+  }, [product.id, product.name, product.name_second, product.category_id, product.description]);
 
   const save = async () => {
     setBusy(true);
@@ -513,6 +521,9 @@ function ItemDetail({
     try {
       await posApi.manage.updateProduct(product.id, {
         name: name.trim(),
+        // Multilingual phase 3: sent only while a second language is in force (blank clears it) — never cleared by a POS
+        // that has none.
+        ...(second ? { name_second: nameSecond.replace(/\s+/g, ' ').trim() || null } : {}),
         category_id: categoryId || null,
         description: description.trim() || null,
       });
@@ -533,6 +544,16 @@ function ItemDetail({
         <label className={label}>Name</label>
         <input value={name} onChange={e => setName(e.target.value)} className={input} />
       </div>
+
+      {second && (
+        <div>
+          <label className={label}>{t('product.secondName.label', { language: t(`lang.name.${second}` as MessageKey) })}</label>
+          <input value={nameSecond} onChange={e => setNameSecond(e.target.value)} dir={dirOf(second)} lang={second}
+            maxLength={120} data-testid="workbench-name-second"
+            placeholder={name.trim() ? t('product.secondName.placeholder', { name: name.trim() }) : ''} className={input} />
+          <p className="text-[11px] text-gray-500 mt-1">{t('product.secondName.hint', { language: t(`lang.name.${second}` as MessageKey) })}</p>
+        </div>
+      )}
 
       <div>
         <label className={label}>Category</label>

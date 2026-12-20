@@ -11,7 +11,7 @@ import { tillBranchId } from '../deviceConfig';   // A446
 import { signedIn as sessionPerson, personKeys, hasMarker, isOwnerRole } from '../tillAccess';
 import { maySetMpesa } from '@zaptill/core/permissions';   // A492
 import { cleanMpesaReceive, mpesaLabel, mpesaReceiptNumber, type MpesaReceive } from '@zaptill/core/mpesaReceive';   // A492
-import { getDeviceConfig, saveDeviceConfig, getReversalRules, setReversalRules, getPaymentMethodsEnabled, setPaymentMethodsEnabled, getPlatformPricing, getCategoryLayout, setCategoryLayout, getOnscreenKeyboard, setOnscreenKeyboard } from '../deviceConfig';
+import { getDeviceConfig, saveDeviceConfig, getReversalRules, setReversalRules, getPaymentMethodsEnabled, setPaymentMethodsEnabled, getPlatformPricing, getCategoryLayout, setCategoryLayout, getOnscreenKeyboard, setOnscreenKeyboard, getLanguageSettings } from '../deviceConfig';
 import { CATEGORY_LAYOUT_KEY, CATEGORY_LAYOUT_PERMISSIONS, categoryLayoutSettingValue } from '@zaptill/core/categoryLayout';   // 8n
 import { ONSCREEN_KEYBOARD_KEY, ONSCREEN_KEYBOARD_PERMISSIONS, onscreenKeyboardSettingValue } from '@zaptill/core/onscreenKeyboard';   // owner 2026-11-09
 import { isReversalSettingKey, reversalSettingValue } from '@zaptill/core/reversalRules';
@@ -131,6 +131,11 @@ export function registerBranchSettingsHandlers(ctx: IpcShared) {
   // value, the permission and the branch again. This POS switches at once; the branch's other POS take it from the change
   // log, the web POS on its next load.
   handle('pos:categoryLayout', async () => ({ layout: getCategoryLayout() }));
+  // Multilingual: the business's second language in force (null = English only: none chosen, or the admin portal's switch
+  // off), its default screen language and each printout's language. Anyone signed in reads it (the cached value, offline
+  // too); the owner sets them on the web (Settings › Business › Languages). This till's OWN choice (English or the second)
+  // is the renderer's, kept on this PC (owner, 2026-12-20: "a single till can operate in english or vice versa").
+  handle('pos:languages', async () => getLanguageSettings());
   handle('manage:setCategoryLayout', async (_e, raw) => {
     requireKey([...CATEGORY_LAYOUT_PERMISSIONS], "Your role does not change how this branch's POS shows its categories.");
     const layout = categoryLayoutSettingValue(raw);

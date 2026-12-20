@@ -1,4 +1,6 @@
 import type { DiningTable } from '../lib/posApi';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import type { HeldOrder } from '../lib/heldOrders';
 
 /**
@@ -16,13 +18,14 @@ export default function TransferTableModal({ tables, heldOrders, current, onPick
   tables: DiningTable[]; heldOrders: HeldOrder[]; current: string;
   onPick: (table: DiningTable) => void; onClose: () => void;
 }) {
+  const w = useWords(DIALOG_WORDS);
   const free = freeTables(tables, heldOrders, current);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose} data-testid="transfer-table">
       <div className="w-full max-w-sm space-y-3 rounded-xl border border-gray-700 bg-gray-900 p-5" onClick={(e) => e.stopPropagation()}>
-        <p className="text-base font-semibold text-white">Move Table {current} to</p>
+        <p className="text-base font-semibold text-white">{w('moveTableTo', { table: current })}</p>
         {free.length === 0 ? (
-          <p className="text-sm text-gray-400">Every other table has an open order.</p>
+          <p className="text-sm text-gray-400">{w('everyTableOpen')}</p>
         ) : (
           <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto">
             {free.map((t) => (
@@ -34,7 +37,7 @@ export default function TransferTableModal({ tables, heldOrders, current, onPick
           </div>
         )}
         <button type="button" onClick={onClose} className="w-full rounded-lg border border-gray-700 py-2 text-sm text-gray-300 hover:border-gray-600">
-          Cancel
+          {w('cancel')}
         </button>
       </div>
     </div>

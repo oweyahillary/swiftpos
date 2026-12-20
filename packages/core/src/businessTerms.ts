@@ -17,9 +17,12 @@
  * where that list lives. A business whose type is not known yet (still loading) reads the food words, as the dashboard
  * always did.
  *
- * Pure: no imports. One module in packages/core (@zaptill/core/businessTerms), used by the web dashboard, the desktop
+ * Pure (its only imports are core's own words, for each type's words in the screen's language). One module in packages/core (@zaptill/core/businessTerms), used by the web dashboard, the desktop
  * POS and (A575: analyticsTerms.ts builds on it) the cloud.
  */
+import { inEnglish, type Say, type WordOf } from './words/define';
+import { TERMS_WORDS } from './words/terms';
+
 
 export const BUSINESS_TYPE_KEYS = ['restaurant', 'cafe', 'retail', 'minimart', 'parking', 'petrol_station', 'other'] as const;
 export type BusinessTypeKey = (typeof BUSINESS_TYPE_KEYS)[number];
@@ -89,65 +92,77 @@ export interface BusinessTerms {
   inventory: string;
 }
 
+type TermKey = WordOf<typeof TERMS_WORDS>;
+
 const FOOD_WORDS = {
-  product: 'Menu Item', products: 'Menu Items',
-  category: 'Menu Section', categories: 'Menu Sections',
-  promotion: 'Special', promotions: 'Specials',
-  combo: 'Set Meal', combos: 'Set Meals',
-  inventory: 'Bar & Packaged Stock',
-};
+  product: 'foodProduct', products: 'foodProducts',
+  category: 'foodCategory', categories: 'foodCategories',
+  promotion: 'foodPromotion', promotions: 'foodPromotions',
+  combo: 'foodCombo', combos: 'foodCombos',
+  inventory: 'foodInventory',
+} as const satisfies Record<string, TermKey>;
 const SHOP_WORDS = {
-  product: 'Product', products: 'Products',
-  category: 'Category', categories: 'Categories',
-  promotion: 'Promotion', promotions: 'Promotions',
-  combo: 'Combo', combos: 'Combos',
-  inventory: 'Inventory',
+  product: 'shopProduct', products: 'shopProducts',
+  category: 'shopCategory', categories: 'shopCategories',
+  promotion: 'shopPromotion', promotions: 'shopPromotions',
+  combo: 'shopCombo', combos: 'shopCombos',
+  inventory: 'shopInventory',
+} as const satisfies Record<keyof typeof FOOD_WORDS, TermKey>;
+
+/** What each type calls a group of categories (words: terms word list keys), with examples a business of that type would recognise. */
+const GROUPING: Record<BusinessTypeKey, { one: TermKey; many: TermKey; all: TermKey; none: TermKey; examples: readonly string[]; icon: string }> = {
+  restaurant:     { one: 'menu', many: 'menus', all: 'allMenus', none: 'noMenu', examples: ['Food', 'Soft drinks', 'Alcohol', 'Tea'], icon: '🍔' },
+  cafe:           { one: 'menu', many: 'menus', all: 'allMenus', none: 'noMenu', examples: ['Food', 'Soft drinks', 'Alcohol', 'Tea'], icon: '🍔' },
+  retail:         { one: 'department', many: 'departments', all: 'allDepartments', none: 'noDepartment', examples: ['Groceries', 'Beverages', 'Household', 'Personal care'], icon: '🛒' },
+  minimart:       { one: 'department', many: 'departments', all: 'allDepartments', none: 'noDepartment', examples: ['Groceries', 'Beverages', 'Household', 'Personal care'], icon: '🛒' },
+  petrol_station: { one: 'department', many: 'departments', all: 'allDepartments', none: 'noDepartment', examples: ['Lubricants', 'Shop', 'Gas', 'Car wash'], icon: '🛒' },
+  parking:        { one: 'group', many: 'groups', all: 'allGroups', none: 'noGroup', examples: ['Parking', 'Car wash', 'Permits'], icon: '🅿️' },
+  other:          { one: 'group', many: 'groups', all: 'allGroups', none: 'noGroup', examples: ['Services', 'Products', 'Accessories'], icon: '🏷️' },
 };
 
-/** What each type calls a group of categories, with examples a business of that type would recognise. */
-const GROUPING: Record<BusinessTypeKey, { one: string; many: string; examples: readonly string[]; icon: string }> = {
-  restaurant:     { one: 'Menu', many: 'Menus', examples: ['Food', 'Soft drinks', 'Alcohol', 'Tea'], icon: '🍔' },
-  cafe:           { one: 'Menu', many: 'Menus', examples: ['Food', 'Soft drinks', 'Alcohol', 'Tea'], icon: '🍔' },
-  retail:         { one: 'Department', many: 'Departments', examples: ['Groceries', 'Beverages', 'Household', 'Personal care'], icon: '🛒' },
-  minimart:       { one: 'Department', many: 'Departments', examples: ['Groceries', 'Beverages', 'Household', 'Personal care'], icon: '🛒' },
-  petrol_station: { one: 'Department', many: 'Departments', examples: ['Lubricants', 'Shop', 'Gas', 'Car wash'], icon: '🛒' },
-  parking:        { one: 'Group', many: 'Groups', examples: ['Parking', 'Car wash', 'Permits'], icon: '🅿️' },
-  other:          { one: 'Group', many: 'Groups', examples: ['Services', 'Products', 'Accessories'], icon: '🏷️' },
+const SETUP: Record<BusinessTypeKey, TermKey> = {
+  restaurant: 'setupRestaurant',
+  cafe: 'setupCafe',
+  retail: 'setupRetail',
+  minimart: 'setupMinimart',
+  parking: 'setupParking',
+  petrol_station: 'setupPetrol',
+  other: 'setup',
 };
 
-const SETUP: Record<BusinessTypeKey, string> = {
-  restaurant: 'Restaurant setup',
-  cafe: 'Café setup',
-  retail: 'Retail setup',
-  minimart: 'Minimart setup',
-  parking: 'Parking setup',
-  petrol_station: 'Petrol setup',
-  other: 'Setup',
-};
+const ENGLISH_TERMS = inEnglish(TERMS_WORDS);
 
-/** The words a business of this type reads (unknown yet → a restaurant's, as the dashboard always did). */
-export function businessTerms(raw: string | null | undefined): BusinessTerms {
+/**
+ * The words a business of this type reads (unknown yet → a restaurant's, as the dashboard always did) — in the screen's
+ * language when it passes its words (useWords(TERMS_WORDS)), English otherwise. The examples stay English (they are the
+ * dashboard's placeholders, phase 4).
+ */
+export function businessTerms(raw: string | null | undefined, say: Say<typeof TERMS_WORDS.en> = ENGLISH_TERMS): BusinessTerms {
   const type = businessTypeOf(raw);
   const food = isFoodService(raw);
   const g = GROUPING[type ?? 'restaurant'];
-  const lower = g.many.toLowerCase();
+  const kinds = food ? FOOD_WORDS : SHOP_WORDS;
   return {
     type,
     food,
-    menu: g.one,
-    menus: g.many,
+    menu: say(g.one),
+    menus: say(g.many),
     menuExamples: g.examples,
     menuIcon: g.icon,
-    allMenus: `All ${lower}`,
-    noMenu: `No ${g.one.toLowerCase()}`,
-    catalogueGroup: food ? 'Menu' : 'Catalogue',
-    catalogue: food ? 'Menu' : 'Products',
-    stockGroup: food ? 'Inventory' : 'Stock',
-    setupLabel: type ? SETUP[type] : 'Setup',
-    backToGrid: food ? 'Back to the menu' : 'Back to the items',
-    backOnSale: food ? 'back on the menu' : 'back on sale',
-    importWhat: food ? 'menu' : 'products',
-    ...(food ? FOOD_WORDS : SHOP_WORDS),
+    allMenus: say(g.all),
+    noMenu: say(g.none),
+    catalogueGroup: food ? say('catalogueMenu') : say('catalogue'),
+    catalogue: food ? say('catalogueMenu') : say('products'),
+    stockGroup: food ? say('inventory') : say('stock'),
+    setupLabel: say(type ? SETUP[type] : 'setup'),
+    backToGrid: food ? say('backToMenu') : say('backToItems'),
+    backOnSale: food ? say('backOnMenu') : say('backOnSale'),
+    importWhat: food ? say('importMenu') : say('importProducts'),
+    product: say(kinds.product), products: say(kinds.products),
+    category: say(kinds.category), categories: say(kinds.categories),
+    promotion: say(kinds.promotion), promotions: say(kinds.promotions),
+    combo: say(kinds.combo), combos: say(kinds.combos),
+    inventory: say(kinds.inventory),
   };
 }
 

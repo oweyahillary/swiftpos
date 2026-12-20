@@ -14,6 +14,10 @@ import { reverseActionFor, VOID_WINDOW_MIN, type ReverseRights } from '../lib/vo
 // A595: loaded when a void / refund is opened (the main chunk's budget, lazy-load-a517).
 const VoidModal = lazy(() => import('./VoidModal'));
 import MethodDot from '@zaptill/ui/MethodDot';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { ORDER_WORDS } from '@zaptill/core/words/orders';
+import { SALE_WORDS } from '@zaptill/core/words/sale';
 
 interface Props {
   orderId: string;
@@ -30,6 +34,12 @@ const money = (currency: string, v: number) =>
   `${currency} ${Number(v).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function OrderDetailPanel({ orderId, currency, rights, windowMin = VOID_WINDOW_MIN, onClose, onChanged }: Props) {
+  const w = useWords(ORDER_WORDS);
+  const sw = useWords(SALE_WORDS);
+  const mw = useMethodWords();
+  const typeWord = (t: string) => t === 'dine_in' ? sw('dineIn') : t === 'takeaway' ? sw('takeaway') : t === 'delivery' ? sw('delivery')
+    : t === 'retail' ? sw('retail') : t.replace(/_/g, ' ');
+  const reverseWord = (label: string) => label === 'Void / Refund' ? sw('voidRefund') : label === 'Void' ? sw('void') : sw('refund');
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [canReprint, setCanReprint] = useState(false);
   const [error, setError] = useState('');
@@ -41,10 +51,10 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
     setError('');
     posApi.order.detail(orderId)
       .then((r) => {
-        if (!r.ok || !r.detail) { setError(r.error ?? 'Could not read this order.'); return; }
+        if (!r.ok || !r.detail) { setError(r.error ?? w('cantRead')); return; }
         setDetail(r.detail); setCanReprint(!!r.canReprint);
       })
-      .catch((e) => setError(e?.message ?? 'Could not read this order.'));
+      .catch((e) => setError(e?.message ?? w('cantRead')));
   };
   useEffect(load, [orderId]);
 
@@ -53,7 +63,7 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
     setPrinting(true); setNote('');
     try {
       const r = await posApi.escpos.reprintReceiptForOrder(detail.id);
-      setNote(r.ok ? `Receipt ${detail.order_number} sent to the printer (marked duplicate).` : (r.error ?? 'Could not reprint.'));
+      setNote(r.ok ? w('reprintSent', { number: detail.order_number }) : (r.error ?? w('cantReprint')));
     } finally { setPrinting(false); }
   };
 
@@ -72,75 +82,75 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
               <p className="text-xs text-gray-400 mt-0.5">
                 {new Date(detail.created_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' })}
                 {detail.cashier_name ? ` · ${detail.cashier_name}` : ''}
-                {` · ${detail.order_type.replace(/_/g, ' ')}`}
-                {detail.table_number ? ` · Table ${detail.table_number}` : ''}
+                {` · ${typeWord(detail.order_type)}`}
+                {detail.table_number ? ` · ${w('tableN', { table: detail.table_number })}` : ''}
                 {detail.delivery_person ? ` · ${detail.delivery_person}` : ''}
               </p>
             )}
           </div>
-          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-white text-xl leading-none px-1">×</button>
+          <button onClick={onClose} aria-label={w('close')} className="text-gray-400 hover:text-white text-xl leading-none px-1">×</button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-sm">
           {error && <p className="text-red-300 bg-red-950/50 border border-red-800 rounded-lg px-3 py-2">{error}</p>}
-          {!detail && !error && <p className="text-gray-400">Loading…</p>}
+          {!detail && !error && <p className="text-gray-400">{w('loading')}</p>}
           {detail && (
             <>
               <div className="flex flex-wrap gap-1.5">
                 <span data-testid="order-detail-status" className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  detail.status === 'voided' ? 'bg-red-500/15 text-red-300' : 'bg-gray-700 text-gray-200'}`}>{detail.status}</span>
+                  detail.status === 'voided' ? 'bg-red-500/15 text-red-300' : 'bg-gray-700 text-gray-200'}`}>{detail.status === 'voided' ? w('status_voided') : detail.status === 'completed' ? w('status_completed') : detail.status}</span>
                 {detail.refunded_amount > 0 && (
                   <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-500/15 text-amber-300">
-                    refunded {money(currency, detail.refunded_amount)}
+                    {w('refundedAmount', { amount: money(currency, detail.refunded_amount) })}
                   </span>
                 )}
-                {detail.source === 'cloud' && <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300">from the cloud</span>}
+                {detail.source === 'cloud' && <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300">{w('fromCloud')}</span>}
               </div>
 
               <ul data-testid="order-detail-items" className="divide-y divide-gray-800 border border-gray-800 rounded-xl">
-                {detail.items.length === 0 && <li className="px-3 py-3 text-gray-400">No items recorded on this order.</li>}
+                {detail.items.length === 0 && <li className="px-3 py-3 text-gray-400">{w('noItems')}</li>}
                 {detail.items.map((l, i) => (
                   <li key={i} className="px-3 py-2.5 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-white"><span className="tabular-nums text-gray-300">{l.quantity} ×</span> {l.name}</p>
                       {l.options.length > 0 && <p className="text-xs text-gray-400 mt-0.5">{l.options.join(' · ')}</p>}
-                      {l.notes && <p className="text-xs text-amber-300/90 mt-0.5">Note: {l.notes}</p>}
+                      {l.notes && <p className="text-xs text-amber-300/90 mt-0.5">{w('lineNote', { note: l.notes })}</p>}
                     </div>
-                    <span className="tabular-nums text-gray-200 whitespace-nowrap">{money(currency, l.subtotal)}</span>
+                    <span dir="ltr" className="tabular-nums text-gray-200 whitespace-nowrap">{money(currency, l.subtotal)}</span>
                   </li>
                 ))}
               </ul>
-              {detail.notes && <p className="text-xs text-amber-300/90">Order note: {detail.notes}</p>}
+              {detail.notes && <p className="text-xs text-amber-300/90">{w('orderNote', { note: detail.notes })}</p>}
 
               <dl className="space-y-1 text-gray-300">
-                {detail.offers.map((o, i) => <Row key={i} k={`Offer: ${o.name}`} v={`− ${money(currency, o.amount)}`} />)}
+                {detail.offers.map((o, i) => <Row key={i} k={w('offer', { name: o.name })} v={`− ${money(currency, o.amount)}`} />)}
                 {detail.discount_amount - detail.offers.reduce((t, o) => t + o.amount, 0) > 0.005 &&
-                  <Row k="Discount" v={`− ${money(currency, detail.discount_amount - detail.offers.reduce((t, o) => t + o.amount, 0))}`} />}
-                {detail.vat_amount > 0 && <Row k="VAT (included)" v={money(currency, detail.vat_amount)} />}
-                {detail.ctl_amount > 0 && <Row k="Catering levy (included)" v={money(currency, detail.ctl_amount)} />}
-                <Row k="Bill" v={money(currency, detail.total)} strong />
-                {detail.tip_amount > 0 && <Row k="Tip" v={money(currency, detail.tip_amount)} />}
-                {detail.delivery_fee > 0 && <Row k={detail.delivery_free ? 'Delivery (free — the shop pays)' : 'Delivery'} v={money(currency, detail.delivery_fee)} />}
-                {paid !== detail.total && <Row k="Paid" v={money(currency, paid)} strong />}
+                  <Row k={w('discount')} v={`− ${money(currency, detail.discount_amount - detail.offers.reduce((t, o) => t + o.amount, 0))}`} />}
+                {detail.vat_amount > 0 && <Row k={w('vatIncl')} v={money(currency, detail.vat_amount)} />}
+                {detail.ctl_amount > 0 && <Row k={w('ctlIncl')} v={money(currency, detail.ctl_amount)} />}
+                <Row k={w('bill')} v={money(currency, detail.total)} strong />
+                {detail.tip_amount > 0 && <Row k={w('tip')} v={money(currency, detail.tip_amount)} />}
+                {detail.delivery_fee > 0 && <Row k={detail.delivery_free ? w('deliveryFree') : w('delivery')} v={money(currency, detail.delivery_fee)} />}
+                {paid !== detail.total && <Row k={w('paid')} v={money(currency, paid)} strong />}
               </dl>
 
               {detail.payments.length > 0 && (
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Payments</p>
+                  <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">{w('payments')}</p>
                   <ul data-testid="order-detail-payments" className="space-y-1">
                     {detail.payments.map((p, i) => (
                       <li key={i} className="flex items-center justify-between text-gray-300">
-                        <span className="capitalize"><MethodDot method={p.method} />{p.method.replace(/_/g, ' ')}
+                        <span className="capitalize"><MethodDot method={p.method} />{mw.name(p.method, p.method.replace(/_/g, ' '))}
                           {p.reference ? <span className="text-xs text-gray-500"> · {p.reference}</span> : null}
-                          {p.amount < 0 ? <span className="text-xs text-amber-300"> · refund</span> : null}</span>
-                        <span className="tabular-nums">{money(currency, p.amount)}</span>
+                          {p.amount < 0 ? <span className="text-xs text-amber-300">{w('refundMark')}</span> : null}</span>
+                        <span dir="ltr" className="tabular-nums">{money(currency, p.amount)}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
-              {detail.void_reason && <p className="text-xs text-red-300">Voided{detail.voided_by_name ? ` by ${detail.voided_by_name}` : ''}: {detail.void_reason}</p>}
-              {detail.refund_reason && <p className="text-xs text-amber-300">Refund reason: {detail.refund_reason}</p>}
+              {detail.void_reason && <p className="text-xs text-red-300">{detail.voided_by_name ? w('voidedByReason', { name: detail.voided_by_name, reason: detail.void_reason }) : w('voidedReason', { reason: detail.void_reason })}</p>}
+              {detail.refund_reason && <p className="text-xs text-amber-300">{w('refundReason', { reason: detail.refund_reason })}</p>}
             </>
           )}
         </div>
@@ -152,13 +162,13 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
               {canReprint && detail.status === 'completed' && (
                 <button data-testid="order-detail-reprint" onClick={reprint} disabled={printing}
                   className="px-3 py-2 rounded-lg border border-gray-600 text-gray-200 hover:border-gray-400 hover:text-white text-sm disabled:opacity-50">
-                  {printing ? 'Printing…' : 'Reprint receipt'}
+                  {printing ? w('printing') : w('reprintReceipt')}
                 </button>
               )}
               {reverse && (
                 <button data-testid="order-detail-reverse" onClick={() => setReversing(true)}
                   className="px-3 py-2 rounded-lg border border-red-500/40 text-red-300 hover:border-red-400 hover:text-red-200 text-sm">
-                  {reverse.label}
+                  {reverseWord(reverse.label)}
                 </button>
               )}
             </div>
@@ -185,7 +195,7 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
 function Row({ k, v, strong = false }: { k: string; v: string; strong?: boolean }) {
   return (
     <div className={`flex justify-between ${strong ? 'text-white font-semibold' : ''}`}>
-      <dt>{k}</dt><dd className="tabular-nums">{v}</dd>
+      <dt>{k}</dt><dd dir="ltr" className="tabular-nums">{v}</dd>
     </div>
   );
 }

@@ -61,7 +61,7 @@ await ok('(c) the owner\'s web POS session is not asked for a PIN to void or ref
   assert.match(h, /const ownerSelf = held\.has\('\*'\);/);
   assert.match(h, /if \(!ownerSelf && !refundPin\.trim\(\)\)/);
   assert.match(h, /\.\.\.\(ownerSelf \? \{\} : \{ override_pin: refundPin\.trim\(\) \}\)/);
-  assert.match(h, /\{!ownerSelf && \(\s*<input type="password"[^>]*placeholder="Manager or owner PIN"/);
+  assert.match(h, /\{!ownerSelf && \(\s*<input type="password"[^>]*placeholder=\{w\('managerOrOwnerPin'\)\}/);
   assert.equal(P.expandMap({ '*': true }).has('*'), true, "the owner's map holds '*'");
   assert.equal(P.expandMap({ 'sales.void': true, 'sales.refund': true, [P.MAP_MARKER]: true }).has('*'), false, 'a manager does not');
   const o = read('apps/server/src/routes/orders.ts');
@@ -70,7 +70,7 @@ await ok('(c) the owner\'s web POS session is not asked for a PIN to void or ref
 });
 await ok('(c) everyone else still enters a manager\'s PIN, sent as override_pin', () => {
   const h = read('apps/dashboard/src/pages/pos/POSOrderHistoryTab.tsx');
-  assert.match(h, /text: `A manager PIN is required to \$\{revMode\}\.`/);
+  assert.match(h, /text: revMode === 'void' \? w\('h_pinToVoid'\) : w\('h_pinToRefund'\)/);   // multilingual 2b
   assert.match(h, /override_pin: refundPin\.trim\(\)/);
 });
 

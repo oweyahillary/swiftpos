@@ -12,11 +12,13 @@
  */
 import type { CartItem } from './cart';
 import type { Business, ComboComponent } from '../types';
+import type { PrintoutLanguages } from '@zaptill/core/printoutLanguages';
 
 export type ReceiptOrderType = 'takeaway' | 'dine_in' | 'delivery' | 'counter';
-export interface ReceiptUnitAttribute { group: string; option: string; count: number; priceDelta: number }
-export interface ReceiptOrderUnit { name: string; quantity: number; portions: number; priceDelta: number; chosen: boolean; stationIds: []; attributes: ReceiptUnitAttribute[] }
-export interface ReceiptOrderLine { name: string; quantity: number; unitPrice: number; lineTotal: number; units: ReceiptOrderUnit[]; stationIds: []; note?: string; measureUnit?: string }
+// The …Second fields: multilingual phase 3 — the menu's names in the business's second language (shared/printing types).
+export interface ReceiptUnitAttribute { group: string; option: string; optionSecond?: string; count: number; priceDelta: number }
+export interface ReceiptOrderUnit { name: string; nameSecond?: string; quantity: number; portions: number; priceDelta: number; chosen: boolean; stationIds: []; attributes: ReceiptUnitAttribute[] }
+export interface ReceiptOrderLine { name: string; nameSecond?: string; quantity: number; unitPrice: number; lineTotal: number; units: ReceiptOrderUnit[]; stationIds: []; note?: string; measureUnit?: string }
 export interface ReceiptPaymentLeg { label: string; amount: number }
 export interface ReceiptOrder {
   billNumber: string;
@@ -43,6 +45,8 @@ export interface ReceiptOrder {
   buyerPin?: string;
 }
 export interface ReceiptBusinessConfig {
+  /** Multilingual: each printout's language(s) (shared/printing PrintContext.languages); absent = English. */
+  languages?: PrintoutLanguages;
   name: string;
   branchName?: string;    // A255: printed under the business name
   header?: string;        // A255: owner receipt_header (address/tagline), one line per line
@@ -67,6 +71,12 @@ export interface ReceiptBusinessConfig {
 }
 
 const toCents = (n: number) => Math.round((Number(n) || 0) * 100);
+
+/** Multilingual phase 3: a second-language name as the order carries it — `{ [field]: name }`, or nothing when none. */
+function second<K extends string>(field: K, raw: string | null | undefined): Partial<Record<K, string>> {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  return (s ? { [field]: s } : {}) as Partial<Record<K, string>>;
+}
 
 const ORDER_TYPES: Record<string, ReceiptOrderType> = {
   takeaway: 'takeaway', dine_in: 'dine_in', delivery: 'delivery', counter: 'counter', retail: 'counter',
@@ -116,18 +126,19 @@ export function buildReceiptOrder(a: {
       const name = c.product?.name ?? 'Item';
       const combo = a.comboItems?.[c.product?.id ?? ''] ?? [];
       const units: ReceiptOrderUnit[] = combo.map(k => ({
-        name: k.name, quantity: k.quantity, portions: 1, priceDelta: 0, chosen: false,
+        name: k.name, ...second('nameSecond', k.name_second), quantity: k.quantity, portions: 1, priceDelta: 0, chosen: false,
         stationIds: [] as [], attributes: [],
       }));
       const attrs: ReceiptUnitAttribute[] = (c.selectedVariants ?? []).filter(v => v.optionName)
-        .map(v => ({ group: v.groupName ?? '', option: v.optionName, count: 1, priceDelta: 0 }));
+        .map(v => ({ group: v.groupName ?? '', option: v.optionName, ...second('optionSecond', v.optionNameSecond), count: 1, priceDelta: 0 }));
       if (attrs.length && units.length) { units[0].attributes = attrs; units[0].chosen = true; }
-      else if (attrs.length) units.push({ name, quantity: 1, portions: 1, priceDelta: 0, chosen: true, stationIds: [] as [], attributes: attrs });
+      else if (attrs.length) units.push({ name, ...second('nameSecond', c.product?.name_second), quantity: 1, portions: 1, priceDelta: 0, chosen: true, stationIds: [] as [], attributes: attrs });
       for (const m of c.selectedModifiers ?? []) {
-        units.push({ name: m.optionName, quantity: 1, portions: 1, priceDelta: 0, chosen: false, stationIds: [] as [], attributes: [] });
+        units.push({ name: m.optionName, ...second('nameSecond', m.optionNameSecond), quantity: 1, portions: 1, priceDelta: 0, chosen: false, stationIds: [] as [], attributes: [] });
       }
       return {
         name,
+        ...second('nameSecond', c.product?.name_second),   // multilingual phase 3
         quantity:  c.quantity,
         ...(c.measureUnit ? { measureUnit: c.measureUnit } : {}),   // A577: "0.452 kg @ 650/kg"
         unitPrice: toCents(c.unitPrice),
@@ -196,9 +207,15 @@ export function buildReceiptBusinessConfig(
            /** A313: already resolved by the caller (toggle ON + decodable raster) — the builder never decides. */
            logoRaster?: import('./escposRenderer').MonoRaster | null;
            /** A530: the client's POS switches (pos/init, or GET /api/flags) — the receipt_* ones pick receipt parts. */
-           posFeatures?: Partial<Record<string, unknown>> | null } = {},
+           posFeatures?: Partial<Record<string, unknown>> | null;
+           /** Multilingual: each printout's language(s) — the caller passes webPrintLanguages() (lib/posLanguageCache.ts).
+            *  Passed in, not imported: this file stays import-free so the Node tests load it as it is. */
+           languages?: PrintoutLanguages } = {},
 ): ReceiptBusinessConfig {
   return {
+    // Multilingual: each printout in the owner's chosen language(s); undefined = English, byte for byte as before. The
+    // bundle passes it to the renderer as PrintContext.languages.
+    languages:       extra.languages,
     receiptClassic:  receiptClassic(extra.posFeatures),   // A530
     // A551 (owner, 2026-10-21: "kitchen receipt use the same font as the despatcher"): posFeatures.kitchenFontBFrom,
     // written out for the same reason as receiptClassic — only a real `true` puts the kitchen ticket in Font B.

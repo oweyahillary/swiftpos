@@ -108,9 +108,9 @@ ok('minimart: the tile presses, its badge bumps, a new line is tinted, the stepp
 ok('the spinner is a CSS class in the current text colour', /\.spin-dot \{[^}]*border: 2px solid currentColor;[^}]*animation: spin-dot/.test(css));
 const SPIN = /\{(\w+) && <span className="spin-dot" aria-hidden \/>\}/;
 ok('Payment: confirm and M-Pesa show a spinner while placing; the credit account loads with one',
-  /\{placing && <span className="spin-dot" aria-hidden \/>\}\s*\{placing\s*\? 'Processing…'/.test(P('PaymentModal.tsx'))
-  && /\{placing && <span className="spin-dot" aria-hidden \/>\}\s*\{placing \? 'Creating order…'/.test(P('PaymentModal.tsx'))
-  && /<span className="spin-dot" aria-hidden \/>Loading credit account…/.test(P('PaymentModal.tsx')));
+  /\{placing && <span className="spin-dot" aria-hidden \/>\}\s*\{placing\s*\? w\('processing'\)/.test(P('PaymentModal.tsx'))   // multilingual 2b: the words
+  && /\{placing && <span className="spin-dot" aria-hidden \/>\}\s*\{placing \? w\('creatingOrder'\)/.test(P('PaymentModal.tsx'))
+  && /<span className="spin-dot" aria-hidden \/>\{w\('loadingCredit'\)\}/.test(P('PaymentModal.tsx')));
 ok('Shift: every primary action shows a spinner while it waits', (P('ShiftModal.tsx').match(/\{loading && <span className="spin-dot" aria-hidden \/>\}/g) || []).length === 5);
 for (const [f, txt] of [['ConfirmModal.tsx', 'Working…'], ['CountedCloseModal.tsx', 'Closing…'], ['ShiftConfirmations.tsx', 'Confirming…'], ['DownloadExcelButton.tsx', 'Preparing…']]) {
   const t = C(f);

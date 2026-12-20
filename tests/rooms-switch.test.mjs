@@ -72,7 +72,7 @@ ok('the web: listed on Settings › Business › POS options for every business 
 console.log('\nW. the web POS\n');
 ok('the Room button and the Post to Room modal only with the switch', () => {
   const cs = read('apps/dashboard/src/pages/pos/CashierScreen.tsx');
-  assert.match(cs, /\{posFeatures\.rooms && \(\s+<button[^>]*\n\s+onClick=\{\(\) => \{ setRoomNumber\(''\);[^\n]*setShowRoomCharge\(true\); \}\}>\s+🏨 Room/);
+  assert.match(cs, /\{posFeatures\.rooms && \(\s+<button[^>]*\n\s+onClick=\{\(\) => \{ setRoomNumber\(''\);[^\n]*setShowRoomCharge\(true\); \}\}>\s+🏨 \{ww\('room'\)\}/);
   assert.match(cs, /\{showRoomCharge && isRestaurant && foodAreas\(businessMode\)\.roomCharge && posFeatures\.rooms && \(/);
 });
 ok('the payment screen: Room charge only with the switch', () => {

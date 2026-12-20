@@ -43,6 +43,7 @@ import { branchCreditEnabled, branchLimitsAt, owedByCustomerAt } from '../lib/br
 import { scaleSettingsOrDefault, SCALE_SETTINGS_KEY } from '@zaptill/core/scaleBarcode';   // A577
 import { slidesFromWire, CUSTOMER_SCREEN_KEY } from '@zaptill/core/customerScreen';   // A606
 import { CATEGORY_LAYOUT_KEY, categoryLayoutOf } from '@zaptill/core/categoryLayout';   // 8n
+import { SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY, secondLanguageOf, defaultLanguageOf, printLanguagesStored } from '@zaptill/core/languages';   // multilingual
 import { ONSCREEN_KEYBOARD_KEY, onscreenKeyboardOf } from '@zaptill/core/onscreenKeyboard';   // owner 2026-11-09
 import { loadCreditRule, approversAt } from '../lib/creditApprovers';   // A585
 import { quietMemo, quietNow } from '../lib/quietMemo';   // A593
@@ -58,6 +59,7 @@ async function pagedResult<T>(read: () => Promise<T[]>): Promise<{ data: T[] | n
   try { return { data: await read(), error: null }; } catch (e: any) { return { data: null, error: { message: e?.message ?? 'read failed' } }; }
 }
 
+import { secondNameOf } from '@zaptill/core/itemNames';   // multilingual phase 3
 const router = safeRouter();
 
 router.use(requireAuth);
@@ -461,7 +463,9 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
     // routes to the kitchen on its OWN category, so is_kitchen comes along.
     pagedResult<any>(() => pageAll(() => supabase
       .from('products')
-      .select('id, combo_items!combo_id ( quantity, sort_order, product:product_id ( id, name, is_kitchen, category_id, categories ( is_kitchen ) ) )')
+      // Multilingual phase 3: the part's whole row (`*`), so its name_second comes along — named, it would fail /init on a
+      // database migration 215 has not reached yet.
+      .select('id, combo_items!combo_id ( quantity, sort_order, product:product_id ( *, categories ( is_kitchen ) ) )')
       .eq('business_id', req.businessId)
       .eq('is_combo', true)
       .eq('status', 'active'))),
@@ -478,6 +482,7 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
       .in('key', ['receipt_header', 'receipt_footer', 'kitchen_exclusions', 'continuous_operation', 'business_day_cutoff', 'payment_methods_enabled', 'order_note_picks', 'receipt_pay_label', 'receipt_pay_number', 'receipt_pay_account',
         SCALE_SETTINGS_KEY,   // A577: the business's scale label layout
         CUSTOMER_SCREEN_KEY,   // A606: the customer screen's slideshow (the owner's images)
+        SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY,   // multilingual: second language, default, each printout's
         ...REVERSAL_SETTING_KEYS]),
     // The MAIN branch — used only as the fallback operating branch for a till
     // that has not sent its binding yet, and as the `branchId` the desktop falls
@@ -626,7 +631,7 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
   // combo_id -> ordered component list. Flattened here rather than in the till so
   // the desktop stores exactly what it prints and nothing has to understand
   // Supabase's nested join shape offline.
-  const comboItems: Record<string, Array<{ product_id: string; name: string; quantity: number; is_kitchen: boolean; category_id: string | null }>> = {};
+  const comboItems: Record<string, Array<{ product_id: string; name: string; name_second: string | null; quantity: number; is_kitchen: boolean; category_id: string | null }>> = {};
   for (const c of (comboRows ?? []) as any[]) {
     const items = (c.combo_items ?? [])
       .slice()
@@ -634,6 +639,7 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
       .map((ci: any) => ({
         product_id: ci.product?.id ?? '',
         name:       ci.product?.name ?? '',
+        name_second: secondNameOf(ci.product ?? {}),   // multilingual phase 3: the part's second-language name, or null
         quantity:   Number(ci.quantity ?? 1),
         // Product override wins; NULL falls back to the category. Written out
         // long-hand rather than with ?? because the override is a tri-state and
@@ -726,6 +732,16 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
     // sends no key, so the POS keeps what it had. Older POSs ignore it.
     ...(!req.businessId ? {} : await standingFor(req.businessId).then((s) => (s ? { cloudBackup: cloudBackupWire(s) } : {})).catch(() => ({}))),
     receiptFooter: receiptText.receipt_footer ?? '',
+    // Multilingual (docs/SCOPE-MULTILINGUAL.md): the second language ('' = none), the business's default screen language
+    // ('en' | 'second') and each printout's mode ({ receipt, kitchen, dispatch }) — all AS STORED. Each POS applies them
+    // against the admin portal's switch (posFeatures.multilingual) and the second language (languages.ts secondLanguageIn,
+    // printLanguagesFor). Not pre-applied here on purpose: the switch, the language and the print modes reach a till by
+    // different change topics (feature_flags: money; second_language / default_language: setup; receipt_languages: look),
+    // so a value pre-applied while one of them was off would stick after it came back on. Always sent, so a POS can tell
+    // "turned off" from "not said"; older POSs ignore them. The business's alone — no branch override.
+    secondLanguage: secondLanguageOf(receiptText[SECOND_LANGUAGE_KEY]) ?? '',
+    defaultLanguage: defaultLanguageOf(receiptText[DEFAULT_LANGUAGE_KEY]),
+    printLanguages: printLanguagesStored(receiptText[PRINT_LANGUAGES_KEY]),
     // A450: how a customer pays the business by M-Pesa, printed under the payments ("Buy Goods: 123456", "Paybill: …").
     // '' = not set (the receipt prints no such line). The branch's own value wins, as for the header and footer.
     // A492: a Paybill's account is printed with its number ("4098201, Account 1234") — so a till on an older build prints

@@ -33,6 +33,7 @@ import { cleanShowDays } from '@zaptill/core/productDays';
 import { supportWire } from '@zaptill/core/support';   // 0.6.35 (A384)
 import { parseStockCountFreeze, type StockCountFreeze } from '@zaptill/core/stockCountFreeze';   // A394
 import { cleanCloudBackup, type CloudBackup } from './cloudBackupWire';   // A601
+import { printLanguagesStored, type PrintLanguages } from '@zaptill/core/languages';   // multilingual
 
 /** A450: the receipt's "Buy Goods: 123456" line. A number is what makes it print; the label defaults to Buy Goods. */
 export interface ReceiptPay { label: string; number: string }
@@ -101,6 +102,12 @@ export interface ReferenceBundle {
     posCategoryLayout?: string | null;
     /** Owner 2026-11-09: the branch's on-screen keyboard ('on' | 'off'); null = the node has not been told. */
     posOnscreenKeyboard?: string | null;
+    /** Multilingual: the business's second language ('' = none); null = the node has not been told. */
+    secondLanguage?: string | null;
+    /** Multilingual: the business's default screen language ('en' | 'second'); null = the node has not been told. */
+    defaultLanguage?: string | null;
+    /** Multilingual: each printout's language ({ receipt, kitchen, dispatch }, as stored); null = the node has not been told. */
+    printLanguages?: PrintLanguages | null;
     /** 0.6.27: the per-client POS switches; null = the node has not been told. */
     posFeatures?: Record<string, boolean> | null;
     /** 0.6.30: the owner's void window and offline void/refund rules; null = the node has not been told. */
@@ -177,6 +184,9 @@ export interface ReferenceRows {
     platformPrices?: unknown;         // A619
     posCategoryLayout?: string | null; // 8n
     posOnscreenKeyboard?: string | null; // owner 2026-11-09
+    secondLanguage?: string | null;      // multilingual
+    defaultLanguage?: string | null;     // multilingual
+    printLanguages?: PrintLanguages | null; // multilingual
     posFeatures?: Record<string, boolean> | null; // 0.6.27
     reversalRules?: ReversalRules | null;         // 0.6.30
     businessName?: string | null;                 // A450
@@ -313,6 +323,9 @@ export function mapReferenceBundle(rows: ReferenceRows): ReferenceBundle {
       platformPrices: rows.config.platformPrices ?? null,   // A619: relayed so a peer charges the same platform prices offline
       posCategoryLayout: rows.config.posCategoryLayout ?? null,   // 8n: relayed so a peer shows the categories as the branch chose
       posOnscreenKeyboard: rows.config.posOnscreenKeyboard ?? null,   // owner 2026-11-09: relayed so a peer's on-screen keyboard follows the branch
+      secondLanguage: rows.config.secondLanguage ?? null,     // multilingual: relayed so a peer offers the same language toggle
+      defaultLanguage: rows.config.defaultLanguage ?? null,   // multilingual: relayed so a peer starts in the business's language
+      printLanguages: rows.config.printLanguages ?? null,     // multilingual: relayed so a peer prints each printout in its language(s)
       posFeatures: rows.config.posFeatures ?? null,       // 0.6.27: relayed so a peer follows the same switches
       reversalRules: rows.config.reversalRules ?? null,   // 0.6.30: relayed so a peer applies the owner's rules offline
       // A450: the business's name and currency, and the receipt's Buy Goods / Paybill line — relayed so a peer prints them.
@@ -388,22 +401,24 @@ export function buildReferenceBundle(db: RefDb, cfg: any): ReferenceBundle {
     catch { kitchenExclusions = null; }
   }
 
+  // name_second (multilingual phase 3, local schema 80): each menu entry's name in the business's second language — a peer
+  // keeps the server's (syncEngine secondName), so the LAN's POS read the same menu in both languages.
   const rows: ReferenceRows = {
-    products: all(`SELECT id, category_id, name, description, base_price, branch_price, image_url,
+    products: all(`SELECT id, category_id, name, name_second, description, base_price, branch_price, image_url,
                           has_variants, has_modifiers, track_stock, status, barcode, plu, is_fuel, is_kitchen, show_days,
                           sold_by, unit_label, platform_prices
                    FROM products`),
-    categories: all(`SELECT id, name, color, icon, sort_order, status, is_kitchen, menu_id FROM categories`),
+    categories: all(`SELECT id, name, name_second, color, icon, sort_order, status, is_kitchen, menu_id FROM categories`),
     menus: all(`SELECT id, name, sort_order, active, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name`),   // A537; A578 hours
-    comboItems: all(`SELECT combo_id, product_id, name, quantity, sort_order, is_kitchen FROM combo_items ORDER BY combo_id, sort_order`),
+    comboItems: all(`SELECT combo_id, product_id, name, name_second, quantity, sort_order, is_kitchen FROM combo_items ORDER BY combo_id, sort_order`),
     paymentMethods: all(`SELECT code, name, sort_order FROM payment_methods ORDER BY sort_order`),
     offers: all(`SELECT id, data FROM offers`),   // A445
     printStations: all(`SELECT id, name, kind, sort_order, active FROM print_stations`),
     categoryStations: all(`SELECT category_id, station_id FROM category_stations`),
-    variantGroups: all(`SELECT id, product_id, name, required, sort_order FROM variant_groups`),
-    variantOptions: all(`SELECT id, variant_group_id, name, price_adjustment, sort_order FROM variant_options`),
-    modifierGroups: all(`SELECT id, product_id, name, min_select, max_select, sort_order FROM modifier_groups`),
-    modifierOptions: all(`SELECT id, modifier_group_id, name, price, sort_order FROM modifier_options`),
+    variantGroups: all(`SELECT id, product_id, name, name_second, required, sort_order FROM variant_groups`),
+    variantOptions: all(`SELECT id, variant_group_id, name, name_second, price_adjustment, sort_order FROM variant_options`),
+    modifierGroups: all(`SELECT id, product_id, name, name_second, min_select, max_select, sort_order FROM modifier_groups`),
+    modifierOptions: all(`SELECT id, modifier_group_id, name, name_second, price, sort_order FROM modifier_options`),
     stockLevels: all(`SELECT product_id, branch_id, quantity, low_stock_threshold FROM stock_levels`),
     users: all(`SELECT id, name, role_name, status FROM users`),
     tables: all(`SELECT id, name, capacity, sort_order, slot_type, pos_x, pos_y, zone, shape FROM tables`),
@@ -498,6 +513,26 @@ export function buildReferenceBundle(db: RefDb, cfg: any): ReferenceBundle {
           return typeof raw === 'string' && raw ? raw : null;
         } catch { return null; }
       })(),
+      // Multilingual: null until the node itself has heard from the cloud. '' is a real answer (no second language) and
+      // is relayed as such, so a peer drops its toggle when the owner turns the language off.
+      secondLanguage: (() => {
+        try {
+          const raw = all(`SELECT value FROM maintenance_state WHERE key = 'second_language'`)[0]?.value;
+          return typeof raw === 'string' ? raw : null;
+        } catch { return null; }
+      })(),
+      defaultLanguage: (() => {
+        try {
+          const raw = all(`SELECT value FROM maintenance_state WHERE key = 'default_language'`)[0]?.value;
+          return typeof raw === 'string' && raw ? raw : null;
+        } catch { return null; }
+      })(),
+      printLanguages: (() => {
+        try {
+          const raw = all(`SELECT value FROM maintenance_state WHERE key = 'print_languages'`)[0]?.value;
+          return typeof raw === 'string' && raw ? printLanguagesStored(raw) : null;
+        } catch { return null; }
+      })(),
       // 0.6.27: null until the node itself has heard from the cloud (a peer then keeps its own value).
       posFeatures: typeof cfg?.pos_features === 'string' ? parsePosFeatures(cfg.pos_features) : null,
       // 0.6.30: likewise null until the node has heard the owner's rules from the cloud.
@@ -580,6 +615,12 @@ export interface AcquiredReference {
     posCategoryLayout?: string;
     /** Owner 2026-11-09: the branch's on-screen keyboard ('on' | 'off'). undefined = not said → keep. */
     posOnscreenKeyboard?: string;
+    /** Multilingual: the business's second language ('' = none). undefined = not said (older cloud / older node) → keep. */
+    secondLanguage?: string;
+    /** Multilingual: the business's default screen language. undefined = not said → keep. */
+    defaultLanguage?: string;
+    /** Multilingual: each printout's language, as stored. undefined = not said → keep. */
+    printLanguages?: PrintLanguages;
     /** 0.6.27: the per-client POS switches. undefined = not said (older cloud / older node) → keep. */
     posFeatures?: Record<string, boolean>;
     /** A601: the desktop-only cut-off (cloudBackup.ts). undefined = not said (older cloud / older node) → keep. */
@@ -654,6 +695,9 @@ export function unpackNodeBundle(bundle: any): AcquiredReference {
       platformPrices: pi.platformPrices && typeof pi.platformPrices === 'object' ? pi.platformPrices : undefined,   // A619
       posCategoryLayout: typeof pi.posCategoryLayout === 'string' ? pi.posCategoryLayout : undefined,   // 8n: a node that has not heard says nothing
       posOnscreenKeyboard: typeof pi.posOnscreenKeyboard === 'string' ? pi.posOnscreenKeyboard : undefined,   // owner 2026-11-09: a node that has not heard says nothing
+      secondLanguage: typeof pi.secondLanguage === 'string' ? pi.secondLanguage : undefined,     // multilingual: '' = none; a node that has not heard says nothing
+      defaultLanguage: typeof pi.defaultLanguage === 'string' ? pi.defaultLanguage : undefined,   // multilingual
+      printLanguages: pi.printLanguages && typeof pi.printLanguages === 'object' ? printLanguagesStored(pi.printLanguages) : undefined,   // multilingual
       posFeatures: pi.posFeatures && typeof pi.posFeatures === 'object' ? parsePosFeatures(pi.posFeatures) : undefined,   // 0.6.27
       reversalRules: pi.reversalRules && typeof pi.reversalRules === 'object' ? rulesFromWire(pi.reversalRules) : undefined,   // 0.6.30
       ...identityFromWire(pi),   // A450 + A381

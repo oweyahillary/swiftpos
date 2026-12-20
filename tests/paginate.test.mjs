@@ -180,7 +180,7 @@ await ok('Pager: First / Prev / numbered window / Next / Last; the current page 
 await ok('Pager: a phone keeps Prev / Next and "51–100 of 1,234"; the numbers and First / Last only from sm', () => {
   assert(/pages: 'hidden sm:flex items-center gap-1'/.test(look) && /look\.pages !== undefined \? <span className=\{look\.pages\}>\{numbered\}<\/span> : numbered/.test(pager), 'numbers hidden below sm');
   assert(/edge: `hidden sm:inline-block \$\{BTN\} \$\{IDLE\}`/.test(look) && /data-testid="pager-first" className=\{look\.edge\}/.test(pager) && /data-testid="pager-last" className=\{look\.edge\}/.test(pager), 'first / last from sm');
-  assert(/rangeShort: \{ className: 'sm:hidden text-gray-400 tabular-nums', text: rangeShort \}/.test(look) && /data-testid="pager-range-short" className=\{look\.rangeShort\.className\}>\{look\.rangeShort\.text\(paged\)\}/.test(pager), 'short range on a phone');
+  assert(/rangeShort: \{ className: 'sm:hidden text-gray-400 tabular-nums' \}/.test(look) && /data-testid="pager-range-short" className=\{look\.rangeShort\.className\}>\{w\('short', range\)\}/.test(pager), 'short range on a phone');
   assert(/nav: 'flex flex-wrap items-center justify-between/.test(look), 'wraps');
 });
 await ok('Pager: the size is remembered in try/catch (a private window does not break the page)', () => {

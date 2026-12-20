@@ -157,7 +157,7 @@ ok('a held tab with sent items is not deleted', /if \(ledgerOpen \|\| anySent\(A
 const pos = src('renderer/pages/POSPage.tsx');
 // A461: also when the order has lost its number — it used to reset quietly then (no void, no manager).
 ok('Clear with sent items asks for a kitchen void — even with no order number (Hold keeps it instead)',
-  /const sent = cart\.filter\(\(i\) => sentQtyOf\(i\) > 0\);\s*if \(!sent\.length\) \{ resetOrder\(\); return; \}[\s\S]{0,300}if \(!orderNumber\) await ensureOrderNumberAsync\(\);\s*setKitchenVoid\(\{ title: 'Clear the order'/.test(pos)
+  /const sent = cart\.filter\(\(i\) => sentQtyOf\(i\) > 0\);\s*if \(!sent\.length\) \{ resetOrder\(\); return; \}[\s\S]{0,300}if \(!orderNumber\) await ensureOrderNumberAsync\(\);\s*setKitchenVoid\(\{ title: w\('clearTheOrder'\)/.test(pos)
   && !/if \(!sent\.length \|\| !orderNumber\) \{ resetOrder\(\); return; \}/.test(pos));
 ok('removing or reducing a sent line asks for a kitchen void',
   /const back = voidQtyFor\(item, newQty\);\s*if \(back > 0\) \{\s*setKitchenVoid\(/.test(pos) && /const sent = sentQtyOf\(item\);\s*if \(sent > 0\) \{\s*setKitchenVoid\(/.test(pos));

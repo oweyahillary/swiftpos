@@ -90,13 +90,14 @@ ok(`every dialog (payment, variants / modifiers, shift, drawer, confirm, voids, 
   unanimated.length === 0);
 
 // ── waiting is shown: a busy ring beside the existing busy text (the text itself unchanged) ───────────────────────────
+// Multilingual 2b: the POS screens say their busy text from a word list (w('processing') = 'Processing…', …).
 const BUSY = [
-  ['components/PaymentModal.tsx', "{placing && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{placing ? 'Processing…' : `Charge ${fmt(amountDue)}`}"],
-  ['pages/ShiftPanel.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? 'Opening…' : 'Open shift'}"],
-  ['pages/ShiftPanel.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? 'Closing…' : blind ? 'Close shift' : 'Close shift & print Z-report'}"],
-  ['components/OpenDrawerModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? 'Opening…' : 'Start selling'}"],
-  ['components/VoidModal.tsx', "{loading && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{loading\n              ? (isRefund ? 'Refunding…' : 'Voiding…')"],
-  ['components/KitchenVoidModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? 'Voiding…' : `Void ${money(total)}`}"],
+  ['components/PaymentModal.tsx', "{placing && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{placing ? w('processing') : w('charge', { amount: fmt(amountDue) })}"],
+  ['pages/ShiftPanel.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('opening') : w('openShift')}"],
+  ['pages/ShiftPanel.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('closing') : blind ? w('closeShift') : w('closeAndPrint')}"],
+  ['components/OpenDrawerModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('opening') : w('startSelling')}"],
+  ['components/VoidModal.tsx', "{loading && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{loading\n              ? (isRefund ? w('refunding') : w('voiding'))"],
+  ['components/KitchenVoidModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('voiding') : w('voidAmount', { amount: money(total) })}"],
   ['components/ConfirmShiftModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? 'Confirming…' : 'Confirm shift'}"],
 ];
 const noRing = BUSY.filter(([rel, s]) => !read(`src/renderer/${rel}`).includes(s)).map(([rel]) => rel);
@@ -119,7 +120,7 @@ ok('speed: tiles are memoised with one stable tap handler (the current handleTap
   && pos.includes('const checkBranchesFor = useCallback((product: any) => setBranchCheck(String(product?.name ?? \'\')), []);')
   && !/onClick=\{\(\) => handleTap\(product\)\}/.test(pos));
 ok('speed: tile pictures load lazily and decode off the main thread',
-  /<img src=\{product\.image_url\} alt=\{product\.name\} loading="lazy" decoding="async"/.test(tile));
+  /<img src=\{product\.image_url\} alt=\{nameOf\(product\)\} loading="lazy" decoding="async"/.test(tile));   // multilingual 3: the name in the POS's language
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

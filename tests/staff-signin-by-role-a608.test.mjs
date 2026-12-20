@@ -467,7 +467,8 @@ try {
     const ctx = read('apps/dashboard/src/context/POSAuthContext.tsx');
     assert.match(ctx, /if \(session\?\.fromDashboard && session\.branchId\) headers\['X-Branch-Id'\] = session\.branchId;/);
     const login = read('apps/dashboard/src/pages/pos/POSLoginScreen.tsx');
-    assert.match(login, /then use Open POS/);
+    assert.match(login, /w\('dashboardNote'\)/);   // multilingual 2b: the words sit in the sign-in word list
+    assert.match(read('packages/core/src/words/signin.ts'), /dashboardNote: 'Managers sign in to the web dashboard[^']*then use Open POS/);
     assert.match(login, /if \(session\.fromDashboard\) \{ navigate\('\/pos\/cashier'/);
     assert.match(W.webPosPinRefusal(true).error, /then use Open POS/);
   });

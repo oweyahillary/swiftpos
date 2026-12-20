@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
+import type { Say } from '@zaptill/core/words/define';
 import type { DiningTable } from '../lib/posApi';
 import type { HeldOrder } from '../lib/heldOrders';
 
@@ -33,12 +36,12 @@ const zoneColor = (zone: string | null) => ZONE_COLORS[(zone ?? '').toLowerCase(
 // Live dwell since a tab was opened. Counts in seconds for the first minute
 // (so a freshly seated table visibly ticks), then minutes, then hours.
 // Re-rendered every second by the tick in the component below.
-function dwell(iso: string) {
+function dwell(iso: string, w: Say<typeof DIALOG_WORDS.en>) {
   const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `${s}s`;
+  if (s < 60) return w('seconds', { count: s });
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h${m % 60}m`;
+  if (m < 60) return w('minutes', { count: m });
+  return w('hoursMinutes', { h: Math.floor(m / 60), m: m % 60 });
 }
 
 interface Props {
@@ -54,6 +57,7 @@ interface Props {
 }
 
 export default function TablesView({ tables, heldOrders, currency, onTableTap, onTakeaway, turnoverAlertMinutes }: Props) {
+  const w = useWords(DIALOG_WORDS);
   const overMins = turnoverAlertMinutes ?? 45;
 
   // A tab is matched to a table by name — the same string that goes on the
@@ -90,16 +94,16 @@ export default function TablesView({ tables, heldOrders, currency, onTableTap, o
       {/* Header */}
       <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <h2 className="text-white font-semibold">Tables</h2>
+          <h2 className="text-white font-semibold">{w('tables')}</h2>
           <span className="text-xs text-gray-300">
-            {tables.length - occupiedCount} free · <span className="text-amber-400">{occupiedCount} occupied</span>
-            {overCount > 0 && <> · <span className="text-red-400">{overCount} over</span></>}
+            {w('freeN', { count: tables.length - occupiedCount })} · <span className="text-amber-400">{w('occupiedN', { count: occupiedCount })}</span>
+            {overCount > 0 && <> · <span className="text-red-400">{w('overN', { count: overCount })}</span></>}
           </span>
         </div>
         <div className="flex items-center gap-2">
           {hasLayout && (
             <div className="flex rounded-lg overflow-hidden border border-gray-700">
-              {([['floor', 'Floor'], ['grid', 'Grid']] as const).map(([v, label]) => (
+              {([['floor', w('floor')], ['grid', w('grid')]] as const).map(([v, label]) => (
                 <button key={v} onClick={() => setView(v)}
                   className={`px-3 py-1 text-xs ${view === v ? 'bg-action-500/10 text-action-400' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
                   {label}
@@ -111,7 +115,7 @@ export default function TablesView({ tables, heldOrders, currency, onTableTap, o
             onClick={onTakeaway}
             className="bg-gray-800 border border-gray-700 hover:border-gray-600 text-gray-300 text-xs font-medium rounded-lg px-3 py-1.5 transition-colors"
           >
-            🥡 Takeaway
+            {w('takeaway')}
           </button>
         </div>
       </div>
@@ -119,8 +123,7 @@ export default function TablesView({ tables, heldOrders, currency, onTableTap, o
       {tables.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-center px-8">
           <p className="text-gray-400 text-sm">
-            No tables synced yet. Configure them in the dashboard under
-            Setup → Restaurant Setup, then hit Sync in the top bar.
+            {w('noTablesSynced')}
           </p>
         </div>
       ) : view === 'floor' ? (
@@ -158,7 +161,7 @@ export default function TablesView({ tables, heldOrders, currency, onTableTap, o
                     {table.name}
                   </span>
                   <span className="text-[9px] pointer-events-none mt-0.5" style={{ color: accent, opacity: occ ? 1 : 0.7 }}>
-                    {occ ? `${over ? '⏰' : ''}${items} · ${dwell(tab!.heldAt)}` : `👥${table.capacity}`}
+                    {occ ? `${over ? '⏰' : ''}${items} · ${dwell(tab!.heldAt, w)}` : `👥${table.capacity}`}
                   </span>
                 </button>
               );
@@ -189,12 +192,12 @@ export default function TablesView({ tables, heldOrders, currency, onTableTap, o
                   <p className="text-gray-300 text-xs mt-0.5">👥 {table.capacity}</p>
                   {occ ? (
                     <p className={`${over ? 'text-red-400' : 'text-amber-400'} text-[10px] mt-1.5 font-medium`}>
-                      {items} item{items === 1 ? '' : 's'} · {currency} {total.toLocaleString()}
+                      {w('itemsN', { count: items })} · {currency} {total.toLocaleString()}
                       <br />
-                      <span className="opacity-70">{over ? '⏰ ' : ''}{dwell(tab!.heldAt)} · tap to view</span>
+                      <span className="opacity-70">{over ? '⏰ ' : ''}{dwell(tab!.heldAt, w)} · {w('tapToView')}</span>
                     </p>
                   ) : (
-                    <p className="text-gray-400 text-[10px] mt-1.5">tap to open</p>
+                    <p className="text-gray-400 text-[10px] mt-1.5">{w('tapToOpen')}</p>
                   )}
                 </button>
               );

@@ -103,11 +103,11 @@ if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.PAY_COLOURS_TS) {
     assert.ok(webPay.includes(sel('method === m', 'm')), 'web: selected style (built-in)');
     assert.ok(webPay.includes(sel('method === cm.code', 'cm.code')), 'web: selected style (custom)');
     // (The tip and quick-tender chips on the web keep the theme's action wash — they are amounts, not methods.)
-    assert.match(tillPay, /<span aria-hidden className="mr-1">✓<\/span>/);
-    assert.equal((webPay.match(/<span aria-hidden className="mr-1">✓<\/span>/g) || []).length, 2);
+    assert.match(tillPay, /<span aria-hidden className="me-1">✓<\/span>/);   // me-: right to left in Arabic
+    assert.equal((webPay.match(/<span aria-hidden className="me-1">✓<\/span>/g) || []).length, 2);
   });
   ok('the method dot beside the name: till POS orders, manager Orders / breakdowns / shift, shift panel; web order history and reports', () => {
-    assert.match(read('apps/desktop/src/renderer/pages/POSPage.tsx'), /<MethodDot method=\{method\} \/>\{method\.replace/);
+    assert.match(read('apps/desktop/src/renderer/pages/POSPage.tsx'), /<MethodDot method=\{method\} \/>\{mw\.name\(method, method\.replace/);
     const mp = read('apps/desktop/src/renderer/pages/ManagerPage.tsx');
     // A457: the three Overviews share one PaymentMix (ring + bars) — one dot beside the name, the bar and the ring coloured.
     assert.equal((mp.match(/<MethodDot method=\{method\} \/>/g) || []).length, 2);

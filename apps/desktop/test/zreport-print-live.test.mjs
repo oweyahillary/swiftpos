@@ -27,7 +27,7 @@ ok("a manager's close prints the Z-report (after it is saved; a failure says so)
 // A454 (owner, 2026-10-12): the cashier's close now prints THEIR copy — their count, no reconciliation — then signs out.
 ok("a cashier's close is blind: their own copy prints (no figures of the system's), the button does not promise a Z-report",
   /if \(\(r as any\)\?\.blind && onSignOut\) \{\s*const declared = [^\n]*\n\s*const p = await printShiftReport\(r, \{ cashierCopy: \{ declared \} \}\)/.test(close)
-  && sp.includes("{busy ? 'Closing…' : blind ? 'Close shift' : 'Close shift & print Z-report'}"));
+  && sp.includes("{busy ? w('closing') : blind ? w('closeShift') : w('closeAndPrint')}"));   // multilingual 2b
 
 const mp = read('src/renderer/pages/ManagerPage.tsx');
 ok('every running shift at the branch — this till\'s from its records, another\'s from the cloud',

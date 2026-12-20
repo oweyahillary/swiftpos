@@ -15,6 +15,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { posApi } from '../lib/posApi';
+import { useWords } from '@zaptill/ui/i18n';
+import { MPESA_WORDS } from '@zaptill/core/words/mpesa';
 import { RECEIVED_POLL_MS, claimRefusalText, newSaleRef, paidAtLabel, paymentsForBill, type ReceivedPayment } from '@zaptill/core/mpesaPayments';
 
 interface Props {
@@ -30,6 +32,7 @@ interface Props {
 }
 
 export default function MpesaReceivedPanel({ toPay, currency, reference, placing, onCode }: Props) {
+  const w = useWords(MPESA_WORDS);
   const [offered, setOffered] = useState(false);
   const [payments, setPayments] = useState<ReceivedPayment[]>([]);
   const [taken, setTaken] = useState<ReceivedPayment | null>(null);
@@ -92,21 +95,21 @@ export default function MpesaReceivedPanel({ toPay, currency, reference, placing
     return (
       <div className="flex items-center justify-between rounded-lg bg-gray-800/70 p-2 text-sm" data-testid="c2b-taken">
         <span className="text-white">✓ {money(taken.amount)}{taken.first_name ? ` — ${taken.first_name}` : ''} — <span className="font-mono">{taken.trans_id}</span></span>
-        <button onClick={takeOff} className="text-xs text-action-400">Take off</button>
+        <button onClick={takeOff} className="text-xs text-action-400">{w('takeOff')}</button>
       </div>
     );
   }
   return (
     <div className="space-y-1.5 rounded-lg bg-gray-800/70 p-2" data-testid="c2b-panel">
-      <p className="text-xs font-semibold text-gray-200">Payments received</p>
-      {payments.length === 0 && <p className="text-xs text-gray-400">No payment of {money(toPay)} yet — it shows here as it arrives.</p>}
+      <p className="text-xs font-semibold text-gray-200">{w('paymentsReceived')}</p>
+      {payments.length === 0 && <p className="text-xs text-gray-400">{w('noPaymentYet', { amount: money(toPay) })}</p>}
       {payments.map((p) => (
         <button key={p.trans_id} onClick={() => void tap(p)} disabled={busy !== null} data-testid="c2b-payment"
-          className="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm border border-action-500 bg-gray-800 disabled:opacity-40">
+          className="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-start text-sm border border-action-500 bg-gray-800 disabled:opacity-40">
           <span className="text-white font-semibold">{money(p.amount)}</span>
           <span className="flex-1 truncate text-gray-300">{p.first_name ?? ''}</span>
           <span className="text-gray-400 text-xs">{paidAtLabel(p.paid_at)}</span>
-          <span className="font-mono text-xs text-gray-300">{busy === p.trans_id ? 'Taking…' : p.trans_id}</span>
+          <span className="font-mono text-xs text-gray-300">{busy === p.trans_id ? w('taking') : p.trans_id}</span>
         </button>
       ))}
       {error && <p className="text-xs text-red-400" data-testid="c2b-error">{error}</p>}

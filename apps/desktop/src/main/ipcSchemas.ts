@@ -339,6 +339,7 @@ export const IPC_SCHEMAS: Record<string, ChannelSpec> = {
   'manage:setMpesa':                 { kind: { t: 'string', optional: true }, number: { t: 'string', optional: true },
                                        account: { t: 'string', optional: true }, clear: { t: 'boolean', optional: true } },   // A492
   'pos:categoryLayout':             NO_PAYLOAD,                                            // 8n
+  'pos:languages':                  NO_PAYLOAD,                                            // multilingual
   'manage:setCategoryLayout':       { kind: 'enum', values: CATEGORY_LAYOUTS },              // 8n: 'panel' | 'top'
   'pos:onscreenKeyboard':           NO_PAYLOAD,                                            // owner 2026-11-09
   'manage:setOnscreenKeyboard':     { kind: 'enum', values: ONSCREEN_KEYBOARD_VALUES },      // owner 2026-11-09: 'on' | 'off'

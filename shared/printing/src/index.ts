@@ -20,6 +20,9 @@ export { toPreview } from './preview';
 export { splitTax, netOf, formatCents } from './money';
 export { columnsFor, nameWithVariant, variantLabel } from './layout';
 export * from './raster';
+export * from './words';   // multilingual: what a printout says, by key
+export * from './scriptRaster';   // multilingual: Arabic lines drawn as images
+export { paperDots, sealValue } from './voice';
 
 import type { StationConfig } from './types';
 

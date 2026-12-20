@@ -16,9 +16,12 @@ import { useEffect, useRef, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import CustomerTypesIt from './CustomerTypesIt';
 import {
-  CONSENT_LINE, SAVE_LABEL, consentPlan, kraPinError, phoneError, normaliseKenyanPhone, normaliseKraPin, maskTypedPhone,
+  consentPlan, kraPinError, phoneError, normaliseKenyanPhone, normaliseKraPin, maskTypedPhone,
   newAskId, cleanName, type CustomerAnswer, type SaleDetails,
 } from '@zaptill/core/customerDetails';
+import { CUSTOMER_WORDS } from '@zaptill/core/words/customer';
+import { sayEither } from '@zaptill/core/words/define';
+import { useWords } from '@zaptill/ui/i18n';
 
 export interface SaleBuyer {
   /** What the POS's button shows ("Mary", "PIN A123…", "Customer"). */
@@ -35,6 +38,7 @@ export default function SaleCustomer({ canSave, total, currency, value, onDone, 
   canSave: boolean; total: number; currency: string; value: SaleBuyer | null;
   onDone: (b: SaleBuyer | null) => void; onClose: () => void;
 }) {
+  const w = useWords(CUSTOMER_WORDS);
   const [info, setInfo] = useState({ etimsEnabled: false, seesContacts: true });
   const [askable, setAskable] = useState<{ allowed: boolean; why: string | null }>({ allowed: false, why: null });
   const [name, setName] = useState(value?.sale.customer_name ?? '');
@@ -56,8 +60,8 @@ export default function SaleCustomer({ canSave, total, currency, value, onDone, 
     const off = posApi.customerDisplay.onAnswered((a) => {
       if (!a || a.id !== waitRef.current) return;
       waitRef.current = null; setWaiting(null);
-      if (a.answer) fill(a.answer, 'The customer typed these — check them, then use them for this sale.');
-      else setNote(a.cancelled ? 'The customer screen closed — type the details here.' : 'The customer skipped it.');
+      if (a.answer) fill(a.answer, w('typedThese'));
+      else setNote(a.cancelled ? w('screenClosed') : w('skipped'));
     });
     return () => { off(); if (waitRef.current) void posApi.customerDisplay.cancelAsk(waitRef.current).catch(() => {}); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,7 +75,7 @@ export default function SaleCustomer({ canSave, total, currency, value, onDone, 
     setNote(''); setError('');
     const id = newAskId();
     const r = await posApi.customerDisplay.ask({ id, purpose: 'details', needPin: info.etimsEnabled, amount: total, currency }).catch(() => null);
-    if (!r || !r.ok) { setError(r && !r.ok ? r.why : 'The customer screen could not ask.'); return; }
+    if (!r || !r.ok) { setError(r && !r.ok ? sayEither(CUSTOMER_WORDS, w, r.why) : w('couldNotAsk')); return; }
     waitRef.current = id; setWaiting(id);
   };
   const stopWaiting = () => { if (waitRef.current) void posApi.customerDisplay.cancelAsk(waitRef.current).catch(() => {}); waitRef.current = null; setWaiting(null); };
@@ -85,16 +89,16 @@ export default function SaleCustomer({ canSave, total, currency, value, onDone, 
       const plan = consentPlan({ name, phone: normaliseKenyanPhone(phone), kraPin: info.etimsEnabled ? normaliseKraPin(pin) : null, save }, info.etimsEnabled);
       const sale: SaleBuyer['sale'] = { ...plan.sale };
       if (plan.saveCustomer) {
-        if (!canSave) { setError('Saving a customer needs the customers right — untick "Save" to use the details for this sale only.'); return; }
+        if (!canSave) { setError(w('needsRight')); return; }
         try {
           const r = await posApi.order.createCustomer(plan.saveCustomer) as { customer?: { id?: unknown } };
           if (typeof r?.customer?.id === 'string') sale.customer_id = r.customer.id;
         } catch (e: any) {
-          setError(`${e?.message ?? 'The customer could not be saved'} — untick "Save" to use the details for this sale only.`);
+          setError(w('untickSave', { why: e?.message ?? w('notSaved') }));
           return;
         }
       }
-      const label = plan.sale.customer_name || (plan.sale.buyer_kra_pin ? `PIN ${plan.sale.buyer_kra_pin}` : plan.stkPhone ? 'Customer' : '');
+      const label = plan.sale.customer_name || (plan.sale.buyer_kra_pin ? w('labelPin', { pin: plan.sale.buyer_kra_pin }) : plan.stkPhone ? w('labelCustomer') : '');
       onDone(label ? { label, sale, stkPhone: plan.stkPhone, masked } : null);
     } finally { setBusy(false); }
   };
@@ -102,43 +106,43 @@ export default function SaleCustomer({ canSave, total, currency, value, onDone, 
   const field = 'w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500';
   if (typesIt) {
     return <CustomerTypesIt purpose="details" needPin={info.etimsEnabled} amount={total} currency={currency}
-      onDone={(a) => { setTypesIt(false); fill(a, 'The customer typed these — check them, then use them for this sale.'); }}
+      onDone={(a) => { setTypesIt(false); fill(a, w('typedThese')); }}
       onBack={() => setTypesIt(false)} />;
   }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" data-testid="sale-customer">
       <div className="w-full max-w-sm space-y-3 rounded-xl border border-gray-700 bg-gray-900 p-5">
-        <p className="text-base font-semibold text-white">Customer for this sale</p>
+        <p className="text-base font-semibold text-white">{w('forThisSale')}</p>
         {waiting ? (
           <div className="space-y-3 rounded-lg bg-gray-800 p-3 text-sm text-gray-200" data-testid="sale-customer-waiting">
-            <p>The customer is typing their details on the customer screen…</p>
-            <button onClick={stopWaiting} className="text-xs text-action-400 hover:text-action-300">Cancel — I will type them</button>
+            <p>{w('typing')}</p>
+            <button onClick={stopWaiting} className="text-xs text-action-400 hover:text-action-300">{w('cancelTyping')}</button>
           </div>
         ) : (
           <>
-            <input className={field} value={name} onChange={(e) => setName(cleanName(e.target.value) + (/\s$/.test(e.target.value) ? ' ' : ''))} placeholder="Name" autoFocus />
+            <input className={field} value={name} onChange={(e) => setName(cleanName(e.target.value) + (/\s$/.test(e.target.value) ? ' ' : ''))} placeholder={w('name')} autoFocus />
             {masked ? (
               <div className="flex items-center justify-between rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white" data-testid="sale-customer-masked">
-                <span>{maskTypedPhone(phone)}</span>
-                <button onClick={() => { setPhone(''); setMasked(false); }} className="text-xs text-action-400">Change</button>
+                <span dir="ltr">{maskTypedPhone(phone)}</span>
+                <button onClick={() => { setPhone(''); setMasked(false); }} className="text-xs text-action-400">{w('changeIt')}</button>
               </div>
             ) : (
               <input className={field} value={phone}
-                onChange={(e) => setPhone(e.target.value)} placeholder="Phone (07XX XXX XXX)" inputMode="tel" data-testid="sale-customer-phone" />
+                onChange={(e) => setPhone(e.target.value)} placeholder={w('phonePh')} inputMode="tel" dir="ltr" data-testid="sale-customer-phone" />
             )}
-            {pErr && <p className="text-xs text-amber-400">{pErr}</p>}
+            {pErr && <p className="text-xs text-amber-400">{w(pErr)}</p>}
             {info.etimsEnabled && (
-              <input className={field} value={pin} onChange={(e) => setPin(e.target.value.toUpperCase())} placeholder="KRA PIN (for a tax invoice, e.g. A123456789Z)" maxLength={13} data-testid="sale-customer-pin" />
+              <input className={field} value={pin} onChange={(e) => setPin(e.target.value.toUpperCase())} placeholder={w('kraPinPh')} maxLength={13} dir="ltr" data-testid="sale-customer-pin" />
             )}
-            {kErr && <p className="text-xs text-amber-400">{kErr}</p>}
+            {kErr && <p className="text-xs text-amber-400">{w(kErr)}</p>}
             <label className="flex items-center gap-2 text-sm text-gray-200">
-              <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} data-testid="sale-customer-save" /> {SAVE_LABEL}
+              <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} data-testid="sale-customer-save" /> {w('saveMine')}
             </label>
-            <p className="text-xs text-gray-400">Tell the customer: "{CONSENT_LINE}"</p>
+            <p className="text-xs text-gray-400">{w('tellCustomer', { consent: w('consent') })}</p>
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => setTypesIt(true)} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200 hover:text-white" data-testid="sale-customer-types">Customer types it</button>
+              <button onClick={() => setTypesIt(true)} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200 hover:text-white" data-testid="sale-customer-types">{w('typesIt')}</button>
               {askable.allowed && (
-                <button onClick={askScreen} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200 hover:text-white" data-testid="sale-customer-ask">Ask the customer</button>
+                <button onClick={askScreen} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200 hover:text-white" data-testid="sale-customer-ask">{w('askCustomer')}</button>
               )}
             </div>
           </>
@@ -146,10 +150,10 @@ export default function SaleCustomer({ canSave, total, currency, value, onDone, 
         {note && <p className="text-xs text-sky-300">{note}</p>}
         {error && <p className="text-xs text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
-          {value && <button onClick={() => onDone(null)} className="mr-auto rounded-lg px-3 py-2 text-sm text-gray-300 hover:text-white">Remove</button>}
-          <button onClick={() => { stopWaiting(); onClose(); }} className="rounded-lg px-3 py-2 text-sm text-gray-300 hover:text-white">Cancel</button>
+          {value && <button onClick={() => onDone(null)} className="me-auto rounded-lg px-3 py-2 text-sm text-gray-300 hover:text-white">{w('remove')}</button>}
+          <button onClick={() => { stopWaiting(); onClose(); }} className="rounded-lg px-3 py-2 text-sm text-gray-300 hover:text-white">{w('cancel')}</button>
           <button onClick={use} disabled={busy || !!waiting || !!pErr || !!kErr}
-            className="rounded-lg bg-action-500 px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40" data-testid="sale-customer-use">{busy ? 'Saving…' : 'Use for this sale'}</button>
+            className="rounded-lg bg-action-500 px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40" data-testid="sale-customer-use">{busy ? w('saving') : w('useForSale')}</button>
         </div>
       </div>
     </div>

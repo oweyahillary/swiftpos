@@ -104,7 +104,8 @@ ok('daily sales report: Covers and APC are printed for food-service only', () =>
 for (const f of ['apps/dashboard/src/pages/pos/NoteModal.tsx', 'apps/desktop/src/renderer/components/NoteModal.tsx']) {
   ok(`note modal (${f.includes('desktop') ? 'desktop' : 'web'}): names the order ticket for a shop`, () => {
     const s = read(f);
-    has(s, /food \? 'kitchen ticket' : 'order ticket'/, 'ticket word threads food');
+    has(s, /food \? w\('printsKitchen'\) : w\('printsOrder'\)/, 'ticket word threads food');   // multilingual 2b: the dialogs word list
+    has(read('packages/core/src/words/dialogs.ts'), /printsOrder: 'Prints on the order ticket and the receipt/, 'a shop\'s words name the order ticket');
     lacks(s, /Prints on the kitchen ticket and the receipt\. A note/, 'the bare "kitchen ticket" help line is gone');
   });
 }

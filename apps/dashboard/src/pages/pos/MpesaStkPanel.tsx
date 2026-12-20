@@ -28,6 +28,8 @@ import CustomerAskForm from '@zaptill/ui/CustomerAskForm';
 import { cleanAnswer, newAskId, maskTypedPhone, secondScreenAsk, type StkStage } from '@zaptill/core/customerDetails';
 import { customerScreenPublisher, customerScreenTouch } from '../../lib/customerScreenChannel';
 import { usePOSAuth } from '../../context/POSAuthContext';
+import { useWords } from '@zaptill/ui/i18n';
+import { MPESA_WORDS } from '@zaptill/core/words/mpesa';
 
 type Mode = 'input' | 'waiting' | 'success' | 'failed' | 'manual';
 
@@ -53,6 +55,7 @@ const POLL_INTERVAL_MS = 3000;
 const MAX_WAIT_SECS    = 60;
 
 export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onCancel, phone: given, masked: givenMasked = false }: Props) {
+  const w = useWords(MPESA_WORDS);
   const [mode, setMode]         = useState<Mode>('input');
   const [phone, setPhone]       = useState(localForm(given));
   const [masked, setMasked]     = useState(!!localForm(given) && givenMasked);   // A607
@@ -104,7 +107,7 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
   const askOnScreen = secondScreenAsk({ touch: customerScreenTouch(), licensed: true, open: !!customerScreenPublisher()?.showing() }).allowed;
 
   async function initiatePush() {
-    if (!phone.trim()) { setError('Enter the customer phone number'); return; }
+    if (!phone.trim()) { setError(w('enterPhone')); return; }
     setError('');
     setMode('waiting');
     setSecondsLeft(MAX_WAIT_SECS);
@@ -127,7 +130,7 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
       // Countdown
       countRef.current = setInterval(() => {
         setSecondsLeft(s => {
-          if (s <= 1) { cleanup(); setMode('failed'); setError('Timed out — customer did not respond'); return 0; }
+          if (s <= 1) { cleanup(); setMode('failed'); setError(w('timedOut')); return 0; }
           return s - 1;
         });
       }, 1000);
@@ -146,14 +149,14 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
           } else if (status.status === 'failed' || status.status === 'cancelled') {
             cleanup();
             setMode('failed');
-            setError(status.error ?? 'Payment failed or cancelled');
+            setError(status.error ?? w('failedOrCancelled'));
           }
         } catch { /* poll errors are transient — keep polling */ }
       }, POLL_INTERVAL_MS);
 
     } catch (err: any) {
       setMode('failed');
-      setError(err.message ?? 'Failed to initiate M-Pesa payment');
+      setError(err.message ?? w('couldNotStart'));
     }
   }
 
@@ -174,24 +177,23 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
       <div style={s.root}>
         <div style={s.manualHeader}>
           <div style={s.icon}>📱</div>
-          <div style={s.methodTitle}>M-Pesa — manual reference</div>
+          <div style={s.methodTitle}>{w('manualTitle')}</div>
           {mpesaConfigured && (
-            <button style={s.linkBtn} onClick={() => setMode('input')}>← Use STK push instead</button>
+            <button style={s.linkBtn} onClick={() => setMode('input')}>{w('useStk')}</button>
           )}
         </div>
         <p style={s.hint}>
-          Ask the customer to send <strong>{fmt(total)}</strong> to your till/paybill,
-          then enter the M-Pesa confirmation code below.
+          {w('askToSend', { amount: fmt(total) })}
         </p>
         {!mpesaConfigured && (
           // A618: say where the prompt is set up (the owner's Settings › Business › Integrations › M-Pesa — per branch)
-          <p style={s.hint}>M-Pesa prompts are not set up for this branch. The owner adds them in Settings › Business › Integrations › M-Pesa.</p>
+          <p style={s.hint}>{w('notSetUp')}</p>
         )}
         <div style={s.field}>
-          <label style={s.fieldLabel}>M-Pesa code</label>
+          <label style={s.fieldLabel}>{w('codeLabel')}</label>
           <input
             style={s.input}
-            placeholder="e.g. QJK7XT3L5P"
+            placeholder={w('codePh')}
             value={manualRef}
             onChange={e => setManualRef(e.target.value.toUpperCase())}
             maxLength={12}
@@ -199,13 +201,13 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
           />
         </div>
         <div style={s.actions}>
-          <button style={s.btnCancel} onClick={onCancel}>Cancel</button>
+          <button style={s.btnCancel} onClick={onCancel}>{w('cancel')}</button>
           <button
             style={{ ...s.btnConfirm, opacity: manualRef.length >= 8 ? 1 : 0.4 }}
             disabled={manualRef.length < 8}
             onClick={() => onSuccess(manualRef, false)}
           >
-            Confirm payment
+            {w('confirmPayment')}
           </button>
         </div>
       </div>
@@ -215,7 +217,7 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
   // ── A607: "Customer types it" — this screen turned to the customer, the M-Pesa number only ───────────────
   if (mode === 'input' && typesIt) {
     const ask = { id: 'ask-mpesa-local', purpose: 'mpesa' as const, needPin: false, amount: total, currency };
-    return <CustomerAskForm ask={ask} skipLabel="Back to the cashier" style={{ zIndex: 9999 }}
+    return <CustomerAskForm ask={ask} skip="back" style={{ zIndex: 9999 }}
       onSubmit={(v) => {
         const c = cleanAnswer(v, ask);
         if ('errors' in c) return c.errors;
@@ -231,23 +233,23 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
       <div style={s.root}>
         <div style={s.header}>
           <div style={s.icon}>📲</div>
-          <div style={s.methodTitle}>M-Pesa STK push</div>
-          <div style={s.amountBig}>{fmt(total)}</div>
+          <div style={s.methodTitle}>{w('stkTitle')}</div>
+          <div style={s.amountBig} dir="ltr">{fmt(total)}</div>
         </div>
 
         <div style={s.field}>
-          <label style={s.fieldLabel}>Customer phone number</label>
+          <label style={s.fieldLabel}>{w('customerPhone')}</label>
           {masked ? (
             <div style={s.phoneWrap} data-testid="web-stk-masked">
               <span style={{ ...s.phoneInput, display: 'flex', alignItems: 'center' }}>{maskTypedPhone(`254${phone.slice(1)}`)}</span>
-              <button style={s.manualLink} onClick={() => { setPhone(''); setMasked(false); }}>Change</button>
+              <button style={s.manualLink} onClick={() => { setPhone(''); setMasked(false); }}>{w('change')}</button>
             </div>
           ) : (
-          <div style={s.phoneWrap}>
+          <div style={s.phoneWrap} dir="ltr">
             <span style={s.phonePrefix}>+254</span>
             <input
               style={s.phoneInput}
-              placeholder="7XX XXX XXX"
+              placeholder={w('phoneShortPh')}
               value={phone.replace(/^(\+?254|0)/, '')}
               onChange={e => setPhone('0' + e.target.value.replace(/\D/g, '').slice(0, 9))}
               maxLength={9}
@@ -256,30 +258,30 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
             />
           </div>
           )}
-          <div style={s.fieldHint}>Customer will receive a payment prompt on their phone</div>
+          <div style={s.fieldHint}>{w('willReceive')}</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <button style={s.manualLink} onClick={() => setTypesIt(true)} data-testid="web-stk-types">Customer types it</button>
+            <button style={s.manualLink} onClick={() => setTypesIt(true)} data-testid="web-stk-types">{w('customerTypesIt')}</button>
             {askOnScreen && !asking && (
               <button style={s.manualLink} data-testid="web-stk-ask" onClick={() => {
                 const a = customerScreenPublisher()?.ask({ id: newAskId(), purpose: 'mpesa', needPin: false, amount: total, currency });
                 if (a) setAsking(a.id);
-              }}>Ask the customer</button>
+              }}>{w('askCustomer')}</button>
             )}
-            {asking && <span style={s.fieldHint}>The customer is typing their number on the customer screen…</span>}
+            {asking && <span style={s.fieldHint}>{w('customerTyping')}</span>}
           </div>
         </div>
 
         {error && <div style={s.errorBox}>{error}</div>}
 
         <div style={s.actions}>
-          <button style={s.btnCancel} onClick={onCancel}>Cancel</button>
+          <button style={s.btnCancel} onClick={onCancel}>{w('cancel')}</button>
           <button style={s.btnConfirm} onClick={initiatePush}>
-            Send payment request
+            {w('sendRequest')}
           </button>
         </div>
 
         <button style={s.manualLink} onClick={() => setMode('manual')}>
-          Enter M-Pesa code manually instead
+          {w('enterManuallyInstead')}
         </button>
       </div>
     );
@@ -293,9 +295,9 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
           <div style={s.pulseRing}>
             <div style={s.pulseInner}>📱</div>
           </div>
-          <div style={s.waitingTitle}>Waiting for payment</div>
-          <div style={s.waitingAmount}>{fmt(total)}</div>
-          <div style={s.waitingPhone}>Prompt sent to {masked ? maskTypedPhone(`254${phone.slice(1)}`) : phone}</div>
+          <div style={s.waitingTitle}>{w('waitingPayment')}</div>
+          <div style={s.waitingAmount} dir="ltr">{fmt(total)}</div>
+          <div style={s.waitingPhone}>{w('promptSentTo', { phone: masked ? maskTypedPhone(`254${phone.slice(1)}`) : phone })}</div>
 
           {/* Countdown bar */}
           <div style={s.countdownBar}>
@@ -305,16 +307,16 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
               background: secondsLeft < 15 ? '#ef4444' : '#22c55e',
             }} />
           </div>
-          <div style={s.countdownLabel}>{secondsLeft}s remaining</div>
+          <div style={s.countdownLabel}>{w('secondsLeft', { count: secondsLeft })}</div>
         </div>
 
         <div style={s.actions}>
           <button style={s.btnCancel} onClick={() => { cleanup(); setMode('input'); }}>
-            Cancel
+            {w('cancel')}
           </button>
           <button style={{ ...s.btnCancel, color: '#f59e0b', borderColor: 'rgba(245,158,11,0.3)' }}
             onClick={() => { cleanup(); setMode('manual'); }}>
-            Enter code manually
+            {w('enterCodeManually')}
           </button>
         </div>
       </div>
@@ -327,9 +329,9 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
       <div style={s.root}>
         <div style={s.successCenter}>
           <div style={s.successIcon}>✓</div>
-          <div style={s.successTitle}>Payment received</div>
-          <div style={s.successAmount}>{fmt(total)}</div>
-          <div style={s.successSub}>M-Pesa payment confirmed</div>
+          <div style={s.successTitle}>{w('paymentReceived')}</div>
+          <div style={s.successAmount} dir="ltr">{fmt(total)}</div>
+          <div style={s.successSub}>{w('mpesaConfirmed')}</div>
         </div>
       </div>
     );
@@ -340,17 +342,17 @@ export default function MpesaStkPanel({ total, currency, orderId, onSuccess, onC
     <div style={s.root}>
       <div style={s.failedCenter}>
         <div style={s.failedIcon}>✕</div>
-        <div style={s.failedTitle}>Payment failed</div>
+        <div style={s.failedTitle}>{w('paymentFailed')}</div>
         <div style={s.failedReason}>{error}</div>
       </div>
       <div style={s.actions}>
-        <button style={s.btnCancel} onClick={onCancel}>Cancel</button>
+        <button style={s.btnCancel} onClick={onCancel}>{w('cancel')}</button>
         <button style={s.btnConfirm} onClick={() => { setMode('input'); setError(''); }}>
-          Try again
+          {w('tryAgain')}
         </button>
         <button style={{ ...s.btnCancel, color: '#f59e0b', borderColor: 'rgba(245,158,11,0.3)' }}
           onClick={() => setMode('manual')}>
-          Manual code
+          {w('manualCode')}
         </button>
       </div>
     </div>

@@ -82,11 +82,19 @@ await ok('the owner\'s options are labels ("On" / "Off"), not switches', () => {
 
 await ok('every row listed in the owner\'s block is an owner option (no live admin toggle hides there)', () => {
   const listed = F.POS_FEATURES.map((f) => f.key).filter((k) => !F.RECEIPT_OPTION_KEYS.includes(k) && !F.KITCHEN_OPTION_KEYS.includes(k)
-    && !O.PER_ROLE_SWITCHES[k]);
+    && !F.LANGUAGE_OPTION_KEYS.includes(k) && !O.PER_ROLE_SWITCHES[k]);
   assert.deepEqual([...listed, O.OWNER_LOYALTY.key].sort(), [...O.OWNER_POS_OPTIONS].sort());
   for (const k of listed) assert.equal(O.adminSwitches(k), false, k);
   assert.match(ownerBlock, /if \(\(RECEIPT_OPTION_KEYS as readonly string\[\]\)\.includes\(pf\.key\)\) return null;/);
   assert.match(ownerBlock, /if \(\(KITCHEN_OPTION_KEYS as readonly string\[\]\)\.includes\(pf\.key\)\) return null;/);
+  assert.match(ownerBlock, /if \(\(LANGUAGE_OPTION_KEYS as readonly string\[\]\)\.includes\(pf\.key\)\) return null;/);
+});
+
+await ok('Languages is ZapTill\'s switch: its own section with a live toggle, never in the owner\'s block (owner, 2026-12-20)', () => {
+  assert.deepEqual([...F.LANGUAGE_OPTION_KEYS], ['multilingual']);
+  assert.equal(O.adminSwitches('multilingual'), true, 'the admin portal may switch it');
+  assert.ok(!O.OWNER_POS_OPTIONS.includes('multilingual'), 'not an owner option');
+  assert.match(features, /\{LANGUAGE_OPTION_KEYS\.map\(key => \{[\s\S]*?data-testid=\{`language-feature-\$\{key\}`\}[\s\S]*?\{toggle\(on, \(\) => toggleFeature\(key, !on\)/);
 });
 
 await ok('the three superseded rows are gone; one line says the cashier rights are set per role', () => {

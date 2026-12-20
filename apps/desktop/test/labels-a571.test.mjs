@@ -39,6 +39,7 @@
 // a car park, a petrol station (its shop items; pump fuel gets no label) and "other" — but a restaurant or café never
 // sees the tab (it does not label goods). The print IPC itself is not type-gated (the backend still sets up and prints
 // if asked); the hiding is a UI decision, so the per-type setup/print assertions below hold for every type.
+import { loadCore } from '../../../tests/lib-core.mjs';   // core .ts with its word lists (multilingual 2b)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -259,7 +260,7 @@ ok('ManagerPage shows the tab (menu.edit or inventory.view)', read('src/renderer
 
 // ── A574: every business type ────────────────────────────────────────────────
 console.log('\nA574 — the Labels tab at every business type\n');
-const T = await import(pathToFileURL(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'businessTerms.ts')).href);
+const T = await loadCore('businessTerms.ts');
 const W = await import(pathToFileURL(path.join(here, '..', 'src', 'renderer', 'lib', 'labelsWords.ts')).href);
 db.prepare(`INSERT INTO device_config (id, deploy_mode, server_url, business_type, configured, created_at, updated_at)
   VALUES (1, 'cloud', 'http://x', 'retail', 1, '2026-10-23', '2026-10-23')

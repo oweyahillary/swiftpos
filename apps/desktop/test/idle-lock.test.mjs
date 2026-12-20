@@ -162,7 +162,7 @@ ok('only the LOCKED staff member can dismiss it',
    + 'cashier\'s shift under their identity, with every order still attributed '
    + 'to the person who walked away.');
 ok('a failed check offline says so rather than blaming the PIN',
-   /Cannot check that PIN/.test(curtain));
+   /w\('cantCheckPin'\)/.test(curtain));   // multilingual 2b: 'Cannot check that PIN right now.' (words/dialogs.ts)
 
 // ── 5. Wiring ──────────────────────────────────────────────────────────────
 console.log('\n5. wired end to end');

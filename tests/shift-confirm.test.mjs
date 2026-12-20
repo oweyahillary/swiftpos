@@ -244,7 +244,8 @@ try {
     const m = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/pos/ShiftModal.tsx'), 'utf8');
     assert.match(m, /const toDeclare = blind \? blindMethods : methodsToDeclare\(taken\);/);   // 0.6.27: blind close
     assert.match(m, /posApi\.get<\{ by_method\?: \{ method: string; amount: number \}\[\];[^>]*\}>\(`\/api\/shifts\/\$\{shiftId\}`\)/);
-    assert.match(m, /Cash Counted \(\{currency\}\) — include the opening float/);
+    assert.match(m, /w\('cashCountedLabel', \{ currency \}\)/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'packages/core/src/words/shift.ts'), 'utf8'), /cashCountedLabel: 'Cash counted \(\{currency\}\) — include the opening float',/);
     assert.match(m, /const signedInManager = maySignedInConfirm\(session\);/);
     assert.match(m, /\{!signedInManager && \(/);
     assert.match(fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/main.tsx'), 'utf8'), /stopWheelOnNumberInputs\(document\);/);

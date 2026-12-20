@@ -28,23 +28,35 @@ export interface CategoryRouting {
   kitchenCategories: Set<string>;
 }
 
-/** A cart line in the minimal shape routing needs (desktop and web both map to this). */
+/**
+ * A cart line in the minimal shape routing needs (desktop and web both map to this). The `…second` fields (multilingual
+ * phase 3) are the menu's names in the business's second language, when the owner typed them: toUnits carries them onto
+ * the units (OrderUnit.nameSecond, UnitAttribute.optionSecond) so a printout in that language can say them. Absent = English.
+ */
 export interface RoutableLine {
   product: {
     id: string;
     name: string;
+    name_second?: string | null;
     category_id?: string | null;
     description?: string | null;
   };
-  selectedVariants?: Array<{ groupName?: string; optionName?: string }>;
+  selectedVariants?: Array<{ groupName?: string; optionName?: string; optionNameSecond?: string | null }>;
   // The web sends { name }, the till's VariantModal { optionName } — A555: both are read, or a till's extras never printed.
-  selectedModifiers?: Array<{ name?: string; optionName?: string; price?: number }>;
+  selectedModifiers?: Array<{ name?: string; optionName?: string; optionNameSecond?: string | null; price?: number }>;
   comboComponents?: Array<{
     name: string;
+    name_second?: string | null;
     quantity: number;
     is_kitchen?: boolean;
     category_id?: string | null;
   }>;
+}
+
+/** A second-language name as a unit carries it: trimmed, or nothing — so an English-only menu builds the same units. */
+function secondField<K extends 'nameSecond' | 'optionSecond'>(field: K, raw: string | null | undefined): Partial<Record<K, string>> {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  return (s ? { [field]: s } : {}) as Partial<Record<K, string>>;
 }
 
 export function idsByKind(stations: StationConfig[]): StationIds {
@@ -173,6 +185,7 @@ export function toUnits(
     units.push({
       productId:  c.name,
       name:       c.name,
+      ...secondField('nameSecond', c.name_second),
       quantity:   c.quantity,
       portions:   1,
       priceDelta: 0,
@@ -205,6 +218,7 @@ export function toUnits(
     .map(v => ({
       group:      v.groupName ?? '',
       option:     v.optionName as string,
+      ...secondField('optionSecond', v.optionNameSecond),
       count:      1,
       priceDelta: 0,
     }));
@@ -219,6 +233,7 @@ export function toUnits(
       units.push({
         productId:  lineProductId,
         name:       lineName,
+        ...secondField('nameSecond', line.product.name_second),
         quantity:   1,
         portions:   1,
         priceDelta: 0,
@@ -240,6 +255,7 @@ export function toUnits(
     units.push({
       productId:  modName,
       name:       modName,
+      ...secondField('nameSecond', m.optionNameSecond),
       quantity:   1,
       portions:   1,
       priceDelta: toCents(m.price ?? 0),

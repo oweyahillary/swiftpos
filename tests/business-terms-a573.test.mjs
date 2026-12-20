@@ -22,6 +22,7 @@
 //   - permissionWords returning the catalogue's words for a shop        → R "a shop reads product words" fails
 //   - "hotel room" put back on the web POS                              → X "no user-visible hotel" fails
 import assert from 'node:assert/strict';
+import { loadCore } from './lib-core.mjs';   // multilingual: core files that import their word lists
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -77,8 +78,8 @@ const bundle = async (entry, out) => {
 const TYPES = ['restaurant', 'cafe', 'retail', 'minimart', 'parking', 'petrol_station', 'other'];
 
 try {
-  const T = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/businessTerms.ts')).href);
-  const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+  const T = await loadCore('businessTerms.ts');
+  const P = await loadCore('permissions.ts');
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const { MemoryRouter, Routes, Route } = require('react-router-dom');
@@ -293,7 +294,7 @@ try {
   });
   await ok('the web POS passes the business\'s words; Post to room says no "hotel"', () => {
     const cs = read('apps/dashboard/src/pages/pos/CashierScreen.tsx');
-    assert.match(cs, /const words\s+= businessTerms\(businessMode\);/);
+    assert.match(cs, /const words\s+= businessTerms\(businessMode, tw\);/);   // multilingual 2b: the words in the POS's language
     assert.match(cs, /menusLabel=\{words\.menus\} allMenusLabel=\{words\.allMenus\}/);
     assert.match(cs, /← \{words\.backToGrid\}<\/button>/);
     assert.match(cs, /\{showRoomCharge && isRestaurant && foodAreas\(businessMode\)\.roomCharge && posFeatures\.rooms && \(/);

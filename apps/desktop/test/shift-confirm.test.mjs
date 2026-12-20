@@ -265,7 +265,8 @@ ok('End Shift asks for every other method and sends them with the close',
   && /posApi\.shift\.close\(counted, closeNotes\.trim\(\) \|\| undefined, declaredRead\.map\)/.test(src('renderer/pages/ShiftPanel.tsx')));
 ok('0.6.23 — End Shift asks only for methods with money on them, and says to include the float',
   /const toDeclare = blind \? \(\(report as any\)\?\.declareMethods \?\? \[\]\) as string\[\] : methodsToDeclare\(report\?\.byMethod \?\? \[\]\);/.test(src('renderer/pages/ShiftPanel.tsx'))
-  && /Counted cash in drawer \(\{currency\}\) — include the opening float/.test(src('renderer/pages/ShiftPanel.tsx')));
+  && /w\('countedCash', \{ currency \}\)/.test(src('renderer/pages/ShiftPanel.tsx'))   // multilingual 2b
+    && /countedCash: 'Counted cash in drawer \(\{currency\}\) — include the opening float',/.test(fs.readFileSync(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'words', 'shift.ts'), 'utf8')));
 ok('0.6.23 — a signed-in manager is not asked for a PIN (the till checks the signed-in staff in main)',
   /\{!signedInManager && \(\s*<div data-testid="confirm-pin">/.test(src('renderer/components/ConfirmShiftModal.tsx'))
   && /const confirmer = signedIn && !String\(pin \?\? ''\)\.trim\(\) \? signedIn : await identifyConfirmer\(String\(pin\)\);/.test(ipcHandlersSource())
@@ -276,7 +277,7 @@ ok('0.6.23 — the mouse wheel never changes a number field; no spinner arrows',
 ok('A366 — End Shift: another cashier sees who owns the shift, not the count form (the owner or a manager closes it)',
   /posApi\.shift\.closeRights\(\)\.then\(setCloseRights\)/.test(src('renderer/pages/ShiftPanel.tsx'))
   && /\{!closeRights\.allowed && \(\s*<div className="[^"]*" data-testid="close-not-yours">/.test(src('renderer/pages/ShiftPanel.tsx'))
-  && /\{closeRights\.allowed && \(\s*<div className="border border-gray-800 rounded-xl p-4 space-y-3">\s*<p className="text-sm text-gray-300 font-medium">Close shift<\/p>/.test(src('renderer/pages/ShiftPanel.tsx')));
+  && /\{closeRights\.allowed && \(\s*<div className="border border-gray-800 rounded-xl p-4 space-y-3">\s*<p className="text-sm text-gray-300 font-medium">\{w\('closeShift'\)\}<\/p>/.test(src('renderer/pages/ShiftPanel.tsx')));
 ok('the closed shift offers "Manager: confirm now"', /data-testid="confirm-now"/.test(src('renderer/pages/ShiftPanel.tsx')));
 // 0.6.27: blind unless the client has 'confirm_shows_cashier_figures' — then the CASHIER's figure (never the expected one)
 // shows beside each box, only when the till's main says so (confirmView).

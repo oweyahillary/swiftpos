@@ -29,6 +29,9 @@ import { CLOUD_TRIAL_KEY, readTrial, trialPhase } from '../lib/cloudTrial';   //
 import { cleanScaleSettings, SCALE_SETTINGS_KEY } from '@zaptill/core/scaleBarcode';   // A577
 import { CUSTOMER_SCREEN_KEY, cleanCustomerScreen, slidesFromWire, customerScreenWriteError } from '@zaptill/core/customerScreen';   // A606
 import { getWebAccess } from '../lib/webAccess';   // A606: the slideshow is part of the online licence
+import { SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY, MULTILINGUAL_FEATURE,
+  secondLanguageSettingValue, defaultLanguageSettingValue, printLanguagesSettingValue } from '@zaptill/core/languages';   // multilingual
+import { businessPosFeatures } from '../lib/posFeatureFlags';   // multilingual: the admin portal's switch
 
 const router = safeRouter();
 
@@ -74,6 +77,7 @@ export const BUSINESS_SETTING_KEYS: ReadonlySet<string> = new Set([
   'parking_overstay_hours', 'parking_grace_minutes', 'parking_print_ticket', 'parking_receipt_plate',
   'continuous_operation', BUSINESS_DAY_CUTOFF_KEY, 'kitchen_exclusions', 'order_note_picks',   // A627: cashier-history switches removed (rights now)
   SCALE_SETTINGS_KEY,   // A577: how the business's weighing scales print their labels
+  SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY,   // multilingual: second language, default screen language, each printout's
 ]);
 /** Families of settings.business keys whose suffix is the tenant's own (a vehicle type, a delivery platform). */
 const BUSINESS_SETTING_PREFIXES = ['parking_rate_', 'aggregator_commission_'];
@@ -188,6 +192,9 @@ const READABLE_SETTING_KEYS = new Set([
   'order_note_picks',
   // A577: the scale label layout (shared/scaleBarcode.ts) — the settings screen shows and tests it.
   SCALE_SETTINGS_KEY,
+  // Multilingual (docs/SCOPE-MULTILINGUAL.md): the second language (a code, '' = none), the default screen language
+  // ('en' | 'second') and each printout's language (JSON { receipt, kitchen, dispatch }).
+  SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY,
   // 0.6.30 (A336 stage 3): the owner's void window and offline void/refund rules (lib/reversalRules.ts).
   'void_window_minutes', 'offline_refund_methods', 'offline_reverse_web_sales', 'delivery_free_allowed',
   // A505: saved (a REVERSAL_SETTING_KEYS key) but never read back — the Voids, refunds & delivery screen showed the
@@ -815,6 +822,39 @@ router.post('/settings', requireAuth, (req, res, next) => {
       ? await supabase.from('business_settings').update({ value: clean, updated_at: new Date().toISOString() }).eq('id', existingRule.id)
       : await supabase.from('business_settings').insert({ business_id: req.businessId, key, value: clean });
     if (ruleErr) { sendError(res, ruleErr); return; }
+    res.json({ key, value: clean });
+    return;
+  }
+
+  // ── Multilingual: only while ZapTill has switched the feature on; only a language ZapTill has ('' = none), one of
+  // the two default modes, and each printout one of the three print modes ──
+  // Who may is decided above — settings.business (BUSINESS_SETTING_KEYS). A garbled value would reach every till and
+  // read as English anyway (languages.ts readers), but it is refused here so the owner sees the mistake at once.
+  if (key === SECOND_LANGUAGE_KEY || key === DEFAULT_LANGUAGE_KEY || key === PRINT_LANGUAGES_KEY) {
+    // Owner, 2026-12-20: "leave it as a feature on the admin panel i can switch it on or off" — the client cannot set
+    // languages up until the admin portal's switch is on (posFeatures.ts 'multilingual').
+    if ((await businessPosFeatures(req.businessId))[MULTILINGUAL_FEATURE as 'multilingual'] !== true) {
+      res.status(403).json({ error: 'Languages are not switched on for this business — ask ZapTill support.', code: 'ADMIN_ONLY_FEATURE' });
+      return;
+    }
+    const clean = key === SECOND_LANGUAGE_KEY ? secondLanguageSettingValue(value)
+      : key === DEFAULT_LANGUAGE_KEY ? defaultLanguageSettingValue(value)
+      : printLanguagesSettingValue(value);
+    if (clean === null) {
+      res.status(400).json({
+        error: key === SECOND_LANGUAGE_KEY ? 'Choose a language from the list.'
+          : key === DEFAULT_LANGUAGE_KEY ? 'Screens start in English or the second language.'
+          : 'Each printout prints in English, the second language, or both.',
+        code: 'INVALID_VALUE',
+      });
+      return;
+    }
+    const { data: existingLang } = await supabase
+      .from('business_settings').select('id').eq('business_id', req.businessId).eq('key', key).maybeSingle();
+    const { error: langErr } = existingLang
+      ? await supabase.from('business_settings').update({ value: clean, updated_at: new Date().toISOString() }).eq('id', existingLang.id)
+      : await supabase.from('business_settings').insert({ business_id: req.businessId, key, value: clean });
+    if (langErr) { sendError(res, langErr); return; }
     res.json({ key, value: clean });
     return;
   }

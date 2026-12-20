@@ -39,6 +39,9 @@ import {
   type CategoryLike, type MenuLike, type MenuTab, type PanelPrefs, type ProductLike,
 } from '@zaptill/core/menuFilter';
 import { DEFAULT_CATEGORY_LAYOUT, type CategoryLayout } from '@zaptill/core/categoryLayout';
+import { CATEGORY_WORDS } from '@zaptill/core/words/categories';
+import type { Say } from '@zaptill/core/words/define';
+import { useItemName, useWords } from './i18n';
 import { painted, type Paint } from './paint';
 
 function readPrefs(): PanelPrefs {
@@ -131,9 +134,10 @@ export interface PanelToggleProps { panel: CategoryPanelState }
 
 /** The ☰ button at the left of the search. */
 export function PanelToggle({ panel, look }: PanelToggleProps & { look: CategoryPanelLook }) {
+  const w = useWords(CATEGORY_WORDS);
   if (panel.layout === 'top') return null;   // 8n: the categories are across the top — nothing to open
   return (
-    <button type="button" data-testid="category-panel-toggle" aria-label={panel.open ? 'Close the categories' : 'Open the categories'}
+    <button type="button" data-testid="category-panel-toggle" aria-label={panel.open ? w('closePanel') : w('openPanel')}
       aria-expanded={panel.open} onClick={() => panel.setOpen(!panel.open)} {...painted(look.toggle(panel.open))}>☰</button>
   );
 }
@@ -147,9 +151,10 @@ export interface CategoryChipProps {
 
 /** "Burgers ✕" by the search — the chosen category (or menu), one tap back to everything. */
 export function CategoryChip({ label, onClear, panel, look }: CategoryChipProps & { look: CategoryPanelLook }) {
+  const w = useWords(CATEGORY_WORDS);
   if (!label || panel?.layout === 'top') return null;
   return (
-    <button type="button" data-testid="category-chip" onClick={onClear} aria-label={`Show every category (now ${label})`} {...painted(look.chip)}>
+    <button type="button" data-testid="category-chip" onClick={onClear} aria-label={w('showEvery', { label })} {...painted(look.chip)}>
       <span {...painted(look.chipText)}>{label}</span><span aria-hidden {...painted(look.chipClear)}>✕</span>
     </button>
   );
@@ -180,7 +185,11 @@ function useSideScroll(items: unknown, chosen: string) {
   const measure = useCallback(() => {
     const el = rowRef.current;
     if (!el) return;
-    const next = menuBarEdges(el.scrollLeft, el.scrollWidth, el.clientWidth);
+    // Right to left (Arabic) the row starts at its right end and scrollLeft runs from 0 down to −(scrollWidth − clientWidth):
+    // measured from the left as in English, the arrows stay on the side that hides more.
+    const rtl = getComputedStyle(el).direction === 'rtl';
+    const fromLeft = rtl ? el.scrollWidth - el.clientWidth + el.scrollLeft : el.scrollLeft;
+    const next = menuBarEdges(fromLeft, el.scrollWidth, el.clientWidth);
     setEdges((cur) => (cur.left === next.left && cur.right === next.right ? cur : next));
   }, []);
   useEffect(() => {
@@ -204,6 +213,7 @@ function useSideScroll(items: unknown, chosen: string) {
  * hides more); the chosen tab is kept in view. Nothing when the business has no menus.
  */
 export function MenuBar({ tabs, active, onPick, label = 'Menus', hints, trailing, greyed, look }: MenuBarProps & { look: CategoryPanelLook }) {
+  const w = useWords(CATEGORY_WORDS);
   const shown = resolveMenu(active, tabs);
   const { rowRef, edges, measure, nudge } = useSideScroll(tabs, shown);
   if (tabs.length === 0 && !trailing) return null;
@@ -218,14 +228,14 @@ export function MenuBar({ tabs, active, onPick, label = 'Menus', hints, trailing
             return (
               <button key={t.id} type="button" role="tab" aria-selected={on} data-testid={later ? 'menu-bar-tab-later' : 'menu-bar-tab'} onClick={() => onPick(t.id)}
                 data-later={later ? 'true' : undefined} {...painted(look.barTab(on, later))}>
-                {t.icon && <span aria-hidden {...painted(look.barTabIcon)}>{t.icon}</span>}{menuBarLabel(t)}
+                {t.icon && <span aria-hidden {...painted(look.barTabIcon)}>{t.icon}</span>}{menuBarLabel(t, { all: w('all') })}
                 {hints?.[t.id] && <span data-testid="menu-bar-hint" {...painted(look.barHint(on, later))}>{hints[t.id]}</span>}
               </button>
             );
           })}
         </div>
-        {edges.left && <button type="button" data-testid="menu-bar-left" aria-label={`More ${word} to the left`} onClick={() => nudge(-1)} {...painted(look.barArrow('left'))}>‹</button>}
-        {edges.right && <button type="button" data-testid="menu-bar-right" aria-label={`More ${word} to the right`} onClick={() => nudge(1)} {...painted(look.barArrow('right'))}>›</button>}
+        {edges.left && <button type="button" data-testid="menu-bar-left" aria-label={w('moreLeft', { what: word })} onClick={() => nudge(-1)} {...painted(look.barArrow('left'))}>‹</button>}
+        {edges.right && <button type="button" data-testid="menu-bar-right" aria-label={w('moreRight', { what: word })} onClick={() => nudge(1)} {...painted(look.barArrow('right'))}>›</button>}
       </div>
       {trailing && <div {...painted(look.barTrailing)}>{trailing}</div>}
     </div>
@@ -241,11 +251,12 @@ export interface LaterButtonProps { on: boolean; onToggle: () => void; label?: s
  * Not the manager's "Show all" (menu.edit, "sell"), which lets them be sold.
  */
 export function LaterButton({ on, onToggle, label = 'Menus', look }: LaterButtonProps & { look: CategoryPanelLook }) {
+  const w = useWords(CATEGORY_WORDS);
   return (
     <button type="button" data-testid="menu-later" aria-pressed={on} onClick={onToggle}
-      title={on ? `Hide the closed ${label.toLowerCase()}` : `See the ${label.toLowerCase()} that open later (view only)`}
+      title={on ? w('hideClosed', { what: label.toLowerCase() }) : w('seeLater', { what: label.toLowerCase() })}
       {...painted(look.later(on))}>
-      <span aria-hidden {...painted(look.laterIcon)}>🕒</span>{on ? 'Later ✕' : 'Later'}
+      <span aria-hidden {...painted(look.laterIcon)}>🕒</span>{on ? w('laterOn') : w('later')}
     </button>
   );
 }
@@ -254,8 +265,8 @@ export function LaterButton({ on, onToggle, label = 'Menus', look }: LaterButton
 export interface PanelCategory extends CategoryLike { name: string; color?: string | null; icon?: string | null }
 
 /** The "All" row / pill: "All" for every menu, else "All Food" (the menu chosen) — the panel and the bar say the same. */
-function allLabel(tabs: readonly MenuTab[], shownMenu: string): string {
-  return shownMenu !== ALL_MENUS ? `All ${tabs.find((t) => t.id === shownMenu)?.name ?? ''}` : 'All';
+function allLabel(tabs: readonly MenuTab[], shownMenu: string, w: Say<typeof CATEGORY_WORDS.en>): string {
+  return shownMenu !== ALL_MENUS ? w('allOf', { menu: tabs.find((t) => t.id === shownMenu)?.name ?? '' }) : w('all');
 }
 
 export interface CategoryBarProps {
@@ -277,6 +288,8 @@ export interface CategoryBarProps {
  * screen's, unchanged.
  */
 export function CategoryBar({ panel, categories, menus, activeMenu, activeCategory, onCategory, label = 'Categories', look }: CategoryBarProps & { look: CategoryPanelLook }) {
+  const w = useWords(CATEGORY_WORDS);
+  const nameOf = useItemName();   // multilingual phase 3: the category's second-language name
   const tabs = useMemo(() => menuTabs(menus, categories), [menus, categories]);
   const shownMenu = resolveMenu(activeMenu, tabs);
   const list = useMemo(() => categoryGroups(categories, menus, shownMenu).flatMap((g) => g.categories), [categories, menus, shownMenu]);
@@ -293,11 +306,11 @@ export function CategoryBar({ panel, categories, menus, activeMenu, activeCatego
     <div data-testid="category-bar" {...painted(look.catBar)}>
       <div {...painted(look.barScroller)}>
         <div ref={rowRef} role="tablist" aria-label={label} onScroll={measure} {...painted(look.catRow)}>
-          {pill(ALL_CATEGORIES, allLabel(tabs, shownMenu), null)}
-          {list.map((c) => pill(c.id, c.name, c.color, c.icon))}
+          {pill(ALL_CATEGORIES, allLabel(tabs, shownMenu, w), null)}
+          {list.map((c) => pill(c.id, nameOf(c), c.color, c.icon))}
         </div>
-        {edges.left && <button type="button" data-testid="category-bar-left" aria-label={`More ${word} to the left`} onClick={() => nudge(-1)} {...painted(look.barArrow('left'))}>‹</button>}
-        {edges.right && <button type="button" data-testid="category-bar-right" aria-label={`More ${word} to the right`} onClick={() => nudge(1)} {...painted(look.barArrow('right'))}>›</button>}
+        {edges.left && <button type="button" data-testid="category-bar-left" aria-label={w('moreLeft', { what: word })} onClick={() => nudge(-1)} {...painted(look.barArrow('left'))}>‹</button>}
+        {edges.right && <button type="button" data-testid="category-bar-right" aria-label={w('moreRight', { what: word })} onClick={() => nudge(1)} {...painted(look.barArrow('right'))}>›</button>}
       </div>
     </div>
   );
@@ -323,6 +336,8 @@ export interface CategoryPanelProps {
 
 export default function CategoryPanel({ panel, categories, menus, products, activeMenu, activeCategory, onMenu, onCategory, overlay, menuBar = false,
   menusLabel = 'Menus', allMenusLabel = 'All menus', look }: CategoryPanelProps & { look: CategoryPanelLook }) {
+  const w = useWords(CATEGORY_WORDS);
+  const nameOf = useItemName();
   const tabs = useMemo(() => menuTabs(menus, categories), [menus, categories]);
   const groups = useMemo(() => categoryGroups(categories, menus, activeMenu), [categories, menus, activeMenu]);
   const counts = useMemo(() => productCounts(products.filter((p) => p.status === 'active')), [products]);
@@ -332,16 +347,16 @@ export default function CategoryPanel({ panel, categories, menus, products, acti
   const shownMenu = tabs.some((t) => t.id === activeMenu) ? activeMenu : ALL_MENUS;
 
   const body = (
-    <aside data-testid="category-panel" aria-label="Categories" {...painted(look.panel(overlay))}>
+    <aside data-testid="category-panel" aria-label={w('categories')} {...painted(look.panel(overlay))}>
       <div {...painted(look.header)}>
-        <span {...painted(look.title)}>Categories</span>
+        <span {...painted(look.title)}>{w('categories')}</span>
         {panel.pinnable && (
           <button type="button" data-testid="category-panel-pin" aria-pressed={panel.prefs.pinned}
             onClick={() => panel.setPinned(!panel.prefs.pinned)}
-            title={panel.prefs.pinned ? 'Pinned — stays open' : 'Pin — keep it open'}
+            title={panel.prefs.pinned ? w('pinned') : w('pin')}
             {...painted(look.pin(panel.prefs.pinned))}>📌</button>
         )}
-        <button type="button" data-testid="category-panel-close" aria-label="Close the categories" onClick={() => panel.setOpen(false)}
+        <button type="button" data-testid="category-panel-close" aria-label={w('closePanel')} onClick={() => panel.setOpen(false)}
           {...painted(look.close)}>✕</button>
       </div>
 
@@ -357,7 +372,7 @@ export default function CategoryPanel({ panel, categories, menus, products, acti
 
       <div {...painted(look.list)}>
         <button type="button" data-testid="category-all" onClick={() => pick(ALL_CATEGORIES)} {...painted(look.row(activeCategory === ALL_CATEGORIES))}>
-          <span {...painted(look.rowLabel)}>{allLabel(tabs, shownMenu)}</span>
+          <span {...painted(look.rowLabel)}>{allLabel(tabs, shownMenu, w)}</span>
         </button>
         {groups.map((g) => (
           <div key={g.menu?.id ?? 'plain'}>
@@ -366,7 +381,7 @@ export default function CategoryPanel({ panel, categories, menus, products, acti
               <button key={c.id} type="button" data-testid="category-row" onClick={() => pick(c.id)} {...painted(look.row(activeCategory === c.id))}>
                 <span aria-hidden {...painted(look.dot(c.color))} />
                 {c.icon && <span aria-hidden>{c.icon}</span>}
-                <span {...painted(look.name)}>{c.name}</span>
+                <span {...painted(look.name)}>{nameOf(c)}</span>
                 {(counts.get(c.id) ?? 0) > 0 && <span {...painted(look.count(activeCategory === c.id))}>{counts.get(c.id)}</span>}
               </button>
             ))}

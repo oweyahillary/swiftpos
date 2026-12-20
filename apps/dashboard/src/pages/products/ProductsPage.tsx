@@ -25,9 +25,11 @@ import { analyticsWords } from '@zaptill/core/analyticsTerms';   // A575: the ma
 import GenerateBarcodes from './GenerateBarcodes';      // A571
 import PlatformPriceFields, { platformDraftOf, savePlatformPrices, usePlatformsTaken, type PlatformPriceDraft } from './PlatformPriceFields';   // A619
 import { useNavigate } from 'react-router-dom';
+import SecondNameField, { secondNamePayload, useSecondLanguageName } from './SecondNameField';   // multilingual phase 3
 
 const EMPTY_FORM = {
   name: '',
+  name_second: '',   // multilingual phase 3: the name in the second language ('' = English)
   description: '',
   base_price: '',
   cost_price: '',
@@ -50,6 +52,7 @@ export default function ProductsPage() {
   const { term, lower } = useTerm();
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const more = useRowMore();   // A464: a phone shows select, Product, Price and the actions
+  const { second } = useSecondLanguageName();   // multilingual phase 3: the second language in force (null = none)
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -195,6 +198,7 @@ export default function ProductsPage() {
     setHiddenDraft(new Set(hiddenMap[p.id] ?? []));   // A625: the branches it is currently off the menu at
     setForm({
       name: p.name,
+      name_second: p.name_second ?? '',
       description: p.description ?? '',
       base_price: String(p.base_price),
       cost_price: (p as any).cost_price != null ? String((p as any).cost_price) : '',
@@ -268,6 +272,7 @@ export default function ProductsPage() {
 
     const payload = {
       name: form.name.trim(),
+      ...secondNamePayload(second, form.name_second),   // multilingual phase 3: sent only while a second language is in force
       description: form.description.trim() || null,
       base_price: parseFloat(form.base_price) || 0,
       cost_price: form.cost_price !== '' ? (parseFloat(form.cost_price) || 0) : null,
@@ -701,6 +706,9 @@ export default function ProductsPage() {
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors"
               />
             </div>
+
+            <SecondNameField value={form.name_second} onChange={(v) => setForm(f => ({ ...f, name_second: v }))}
+              englishName={form.name} testId="product-name-second" />
 
             <div>
               <label className="block text-sm text-gray-400 mb-1.5">Description <span className="text-gray-600">(optional)</span></label>

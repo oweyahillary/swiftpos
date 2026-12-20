@@ -62,6 +62,8 @@ import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, 
 import { exactFirst } from '@zaptill/core/paginate';   // A472
 import { parseScaleBarcode, findScaleProduct, scaleLine, weighedLine, isSoldByWeight, weightUnitOf, formatWeight, scaleSettingsOrDefault, type ScaleSettings, type WeighedLine } from '@zaptill/core/scaleBarcode';   // A577
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573
+import { useItemName, useWords } from '@zaptill/ui/i18n';   // multilingual
+import { SHOP_WORDS } from '@zaptill/core/words/shop';
 
 /** A573: this screen is the minimart's (CashierScreen opens it for a minimart only) — Departments, not Menus. */
 const WORDS = businessTerms('minimart');
@@ -165,6 +167,8 @@ export default function MinimartPOS({
   onResumeParked,
   posApi,
 }: Props) {
+  const w = useWords(SHOP_WORDS);
+  const nameOf = useItemName();   // multilingual phase 3: menu names in the second language
 
   // ── UI state ───────────────────────────────────────────────────────────────
   const [showCatalogue, setShowCatalogue]     = useState(false);
@@ -274,7 +278,7 @@ export default function MinimartPOS({
   const processScan = useCallback(async (barcode: string) => {
     setScanValue(barcode);
     setScanStatus('scanning');
-    setScanMessage('Looking up…');
+    setScanMessage(w('lookingUp'));
 
     try {
       // 1. A577: a weighing scale's label — the item by its scale code, the line from the label's price or weight
@@ -284,7 +288,7 @@ export default function MinimartPOS({
         const notNow = product && outOfHours ? outOfHours(product) : null;
         if (!product) {
           setScanStatus('error');
-          setScanMessage(`No item has the scale code ${reading.itemCode}`);
+          setScanMessage(w('noScaleCode', { code: reading.itemCode }));
           setNotFoundModal({ barcode });
           setNotFoundSearch('');
           setNotFoundResults([]);
@@ -295,7 +299,7 @@ export default function MinimartPOS({
           const line = scaleLine(Number(product.base_price), reading);
           onAddWeighed?.(product, line);
           setScanStatus('found');
-          setScanMessage(`${product.name} — ${formatWeight(line.quantity, weightUnitOf(product as any))} · ${fmt(line.lineTotal, currency)}`);
+          setScanMessage(`${nameOf(product)} — ${formatWeight(line.quantity, weightUnitOf(product as any))} · ${fmt(line.lineTotal, currency)}`);
           setTimeout(() => { setScanStatus('idle'); setScanMessage(''); setScanValue(''); }, 2000);
         }
         return;
@@ -327,14 +331,14 @@ export default function MinimartPOS({
         }, 2000);
       } else {
         setScanStatus('error');
-        setScanMessage(`Barcode ${barcode} not found`);
+        setScanMessage(w('barcodeNotFound', { barcode }));
         setNotFoundModal({ barcode });
         setNotFoundSearch('');
         setNotFoundResults([]);
       }
     } catch (err) {
       setScanStatus('error');
-      setScanMessage('Lookup failed — check connection');
+      setScanMessage(w('lookupFailed'));
     }
   }, [products, posApi, onAddToCart, outOfHours, scaleSettings, onAddWeighed, currency]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -360,7 +364,7 @@ export default function MinimartPOS({
     onAddWeighed?.(weightModal.product, weighedLine(Number(weightModal.product.base_price), kg));
     setWeightModal(null);
     setScanStatus('found');
-    setScanMessage(`${weightModal.product.name} ${kg.toFixed(3)} kg added`);
+    setScanMessage(w('weighedAdded', { name: nameOf(weightModal.product), kg: kg.toFixed(3) }));
     setTimeout(() => { setScanStatus('idle'); setScanMessage(''); setScanValue(''); }, 2000);
   }
 
@@ -400,7 +404,7 @@ export default function MinimartPOS({
       setQuickAddModal(null);
       setNotFoundModal(null);
       setScanStatus('found');
-      setScanMessage(`${tempProduct.name} added`);
+      setScanMessage(w('added', { name: tempProduct.name }));
       setTimeout(() => { setScanStatus('idle'); setScanMessage(''); setScanValue(''); }, 2000);
     } finally {
       setQuickAddSaving(false);
@@ -479,7 +483,7 @@ export default function MinimartPOS({
                 style={s.scanInput}
                 value={scanValue}
                 onChange={e => setScanValue(e.target.value)}
-                placeholder="Scan barcode or enter PLU…"
+                placeholder={w('scanPh')}
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -490,7 +494,7 @@ export default function MinimartPOS({
                   onClick={() => { setScanValue(''); setScanStatus('idle'); setScanMessage(''); }}
                 >✕</button>
               )}
-              <button type="submit" style={s.scanSubmitBtn}>Look up</button>
+              <button type="submit" style={s.scanSubmitBtn}>{w('lookUp')}</button>
             </div>
           </form>
 
@@ -501,9 +505,9 @@ export default function MinimartPOS({
           }}>
             {scanMessage || (
               <span style={{ color: '#334155' }}>
-                <kbd style={s.kbd}>F1</kbd> Focus scan &nbsp;·&nbsp;
-                <kbd style={s.kbd}>F2</kbd> Catalogue &nbsp;·&nbsp;
-                <kbd style={s.kbd}>F4</kbd> Charge
+                <kbd style={s.kbd}>F1</kbd> {w('focusScan')} &nbsp;·&nbsp;
+                <kbd style={s.kbd}>F2</kbd> {w('catalogue')} &nbsp;·&nbsp;
+                <kbd style={s.kbd}>F4</kbd> {w('charge')}
               </span>
             )}
           </div>
@@ -520,19 +524,19 @@ export default function MinimartPOS({
           {onParkOrder && cart.length > 0 && (
             <button style={s.parkBtn} onClick={onParkOrder}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              Hold order
+              {w('holdOrder')}
             </button>
           )}
           <button style={s.catalogueToggle} onClick={() => setShowCatalogue(v => !v)}>
             {showCatalogue ? (
               <>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                Hide catalogue
+                {w('hideCatalogue')}
               </>
             ) : (
               <>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-                Show catalogue
+                {w('showCatalogue')}
               </>
             )}
           </button>
@@ -550,7 +554,7 @@ export default function MinimartPOS({
               <PanelToggle panel={catPanel} />
               <input
                 style={{ ...s.catSearchInput, flex: 1, minWidth: 0 }}
-                placeholder="Filter by name, barcode or PLU…"
+                placeholder={w('filterPh')}
                 value={catalogueSearch}
                 onChange={e => setCatalogueSearch(e.target.value)}
               />
@@ -571,7 +575,7 @@ export default function MinimartPOS({
             {/* Product grid */}
             <div ref={grid.rootRef} style={s.productGrid}>
               {filteredProducts.length === 0 ? (
-                <div style={s.emptyGrid}>No products match</div>
+                <div style={s.emptyGrid}>{w('noMatch')}</div>
               ) : gridList.slice(0, grid.count).map(product => {
                 const inCart = cart.find(i => i.product.id === product.id);
                 const later = !!outOfHours?.(product);   // A580: shown only because Later is on — greyed, never sold
@@ -587,12 +591,12 @@ export default function MinimartPOS({
                     {inCart && <span key={inCart.quantity} data-testid="cart-badge" className="animate-bump" style={s.cartBadge}>{inCart.quantity}</span>}
                     <div style={s.productThumb}>
                       {product.image_url ? (
-                        <img src={product.image_url} alt={product.name} style={s.productImg} />
+                        <img src={product.image_url} alt={nameOf(product)} style={s.productImg} />
                       ) : (
                         <span style={s.productEmoji}>📦</span>
                       )}
                     </div>
-                    <div style={s.productName}>{product.name}</div>
+                    <div style={s.productName}>{nameOf(product)}</div>
                     <div style={s.productPrice}>{fmt(product.base_price, currency)}</div>
                   </button>
                 );
@@ -609,13 +613,13 @@ export default function MinimartPOS({
           {/* Cart header */}
           <div style={s.cartHeader}>
             <div>
-              <div style={s.cartTitle}>Current order</div>
+              <div style={s.cartTitle}>{w('currentOrder')}</div>
               {cart.length > 0 && (
-                <div style={s.cartSubTitle}>{itemCount} item{itemCount !== 1 ? 's' : ''}</div>
+                <div style={s.cartSubTitle}>{w('items', { count: itemCount })}</div>
               )}
             </div>
             {cart.length > 0 && (
-              <button style={s.clearBtn} onClick={onClearCart}>Clear all</button>
+              <button style={s.clearBtn} onClick={onClearCart}>{w('clearAll')}</button>
             )}
           </div>
 
@@ -631,7 +635,7 @@ export default function MinimartPOS({
                     <path d="M16 10a4 4 0 01-8 0"/>
                   </svg>
                 </div>
-                <div style={s.emptyCartText}>Scan a barcode or tap a product to begin</div>
+                <div style={s.emptyCartText}>{w('emptyCart')}</div>
               </div>
             ) : (
               cart.map((item, idx) => {
@@ -639,10 +643,10 @@ export default function MinimartPOS({
                 return (
                   <div key={weighed ? `${item.product.id}:${idx}` : item.product.id} className="animate-line-in" style={s.cartRow}>
                     <div style={s.cartRowInfo}>
-                      <div style={s.cartItemName}>{item.product.name}</div>
+                      <div style={s.cartItemName}>{nameOf(item.product)}</div>
                       <div style={s.cartItemMeta}>
                         {fmt(item.unitPrice, currency)}
-                        {weighed ? ' / kg' : ' each'}
+                        {weighed ? w('perKg') : w('each')}
                       </div>
                     </div>
 
@@ -656,14 +660,14 @@ export default function MinimartPOS({
                             className="press"
                             style={s.qtyBtn}
                             onClick={() => onUpdateQty(item.product.id, -1)}
-                            aria-label="Decrease"
+                            aria-label={w('decrease')}
                           >−</button>
                           <span style={s.qtyNum}>{item.quantity}</span>
                           <button
                             className="press"
                             style={s.qtyBtn}
                             onClick={() => onUpdateQty(item.product.id, 1)}
-                            aria-label="Increase"
+                            aria-label={w('increase')}
                           >+</button>
                         </div>
                       )}
@@ -673,7 +677,7 @@ export default function MinimartPOS({
                         <button
                           style={s.removeBtn}
                           onClick={() => onRemoveItem(item.product.id)}
-                          aria-label={`Remove ${item.product.name}`}
+                          aria-label={w('remove', { name: nameOf(item.product) })}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -693,15 +697,15 @@ export default function MinimartPOS({
             <div style={s.cartFooter}>
               <div style={s.totalsBlock}>
                 <div style={s.totalRow}>
-                  <span style={s.totalLabel}>Subtotal</span>
+                  <span style={s.totalLabel}>{w('subtotal')}</span>
                   <span style={s.totalValue}>{fmt(subtotal - vat, currency)}</span>
                 </div>
                 <div style={s.totalRow}>
-                  <span style={s.totalLabel}>VAT ({vatRate}%)</span>
+                  <span style={s.totalLabel}>{w('vatRate', { rate: vatRate })}</span>
                   <span style={s.totalValue}>{fmt(vat, currency)}</span>
                 </div>
                 <div style={{ ...s.totalRow, ...s.totalRowGrand }}>
-                  <span style={s.grandLabel}>Total</span>
+                  <span style={s.grandLabel}>{w('total')}</span>
                   <span style={s.grandValue}>{fmt(subtotal, currency)}</span>
                 </div>
               </div>
@@ -712,7 +716,7 @@ export default function MinimartPOS({
                   <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
                   <line x1="1" y1="10" x2="23" y2="10"/>
                 </svg>
-                Charge &nbsp;{fmt(subtotal, currency)}
+                {w('charge')} &nbsp;<span dir="ltr">{fmt(subtotal, currency)}</span>
               </button>
             </div>
           )}
@@ -721,15 +725,15 @@ export default function MinimartPOS({
 
       {/* ════════ WEIGHT CONFIRMATION MODAL ════════ */}
       {weightModal && (
-        <div className="animate-fade-in" style={s.overlay} role="dialog" aria-modal aria-label="Confirm weight">
+        <div className="animate-fade-in" style={s.overlay} role="dialog" aria-modal aria-label={w('confirmWeight')}>
           <div className="animate-pop-in" style={s.modal}>
             <div style={s.modalIcon}>⚖️</div>
-            <h2 style={s.modalTitle}>Confirm weight</h2>
-            <p style={s.modalSub}>{weightModal.product.name}</p>
-            <p style={s.modalSub}>Read the scale and type the weight in kg (0.452 = 452 g)</p>
+            <h2 style={s.modalTitle}>{w('confirmWeight')}</h2>
+            <p style={s.modalSub}>{nameOf(weightModal.product)}</p>
+            <p style={s.modalSub}>{w('readScale')}</p>
 
             <div style={s.modalFieldWrap}>
-              <label style={s.modalFieldLabel}>Weight (kg)</label>
+              <label style={s.modalFieldLabel}>{w('weightKg')}</label>
               <input
                 style={s.modalInput}
                 type="number"
@@ -745,13 +749,13 @@ export default function MinimartPOS({
             </div>
 
             <div style={s.modalFieldWrap}>
-              <span style={s.modalFieldLabel}>Price per kg</span>
+              <span style={s.modalFieldLabel}>{w('pricePerKg')}</span>
               <span style={s.modalMeta}>{fmt(weightModal.product.base_price, currency)}</span>
             </div>
 
             {weightInput && !isNaN(parseFloat(weightInput)) && (
               <div style={s.modalTotal}>
-                Line total: {fmt(weighedLine(Number(weightModal.product.base_price), parseFloat(weightInput)).lineTotal, currency)}
+                {w('lineTotal', { amount: fmt(weighedLine(Number(weightModal.product.base_price), parseFloat(weightInput)).lineTotal, currency) })}
               </div>
             )}
 
@@ -759,9 +763,9 @@ export default function MinimartPOS({
               <button style={s.modalCancel} onClick={() => {
                 setWeightModal(null);
                 setScanStatus('idle'); setScanMessage(''); setScanValue('');
-              }}>Cancel</button>
+              }}>{w('cancel')}</button>
               <button style={s.modalConfirm} onClick={confirmWeight}>
-                Add to order
+                {w('addToOrder')}
               </button>
             </div>
           </div>
@@ -770,20 +774,20 @@ export default function MinimartPOS({
 
       {/* ════════ NOT-FOUND MODAL ════════ */}
       {notFoundModal && !quickAddModal && (
-        <div className="animate-fade-in" style={s.overlay} role="dialog" aria-modal aria-label="Product not found">
+        <div className="animate-fade-in" style={s.overlay} role="dialog" aria-modal aria-label={w('notFound')}>
           <div className="animate-pop-in" style={{ ...s.modal, maxWidth: 480 }}>
             <div style={s.modalIcon}>🔍</div>
-            <h2 style={s.modalTitle}>Product not found</h2>
+            <h2 style={s.modalTitle}>{w('notFound')}</h2>
             <p style={s.modalSub}>
-              Barcode <code style={s.code}>{notFoundModal.barcode}</code> is not in the system.
+              {w('notInSystem', { barcode: notFoundModal.barcode })}
             </p>
 
             {/* Option 1: search by name */}
             <div style={s.notFoundSection}>
-              <div style={s.notFoundSectionTitle}>Search by name</div>
+              <div style={s.notFoundSectionTitle}>{w('searchByName')}</div>
               <input
                 style={s.modalInput}
-                placeholder="Type product name…"
+                placeholder={w('typeNamePh')}
                 value={notFoundSearch}
                 onChange={e => setNotFoundSearch(e.target.value)}
                 autoFocus
@@ -802,7 +806,7 @@ export default function MinimartPOS({
                         setTimeout(() => { setScanStatus('idle'); setScanMessage(''); setScanValue(''); }, 2000);
                       }}
                     >
-                      <span style={s.notFoundResultName}>{p.name}</span>
+                      <span style={s.notFoundResultName}>{nameOf(p)}</span>
                       <span style={s.notFoundResultPrice}>{fmt(p.base_price, currency)}</span>
                     </button>
                   ))}
@@ -821,7 +825,7 @@ export default function MinimartPOS({
                   setQuickAddPrice('');
                 }}
               >
-                + Quick-add product
+                {w('quickAddBtn')}
               </button>
               <button
                 style={s.modalCancel}
@@ -830,7 +834,7 @@ export default function MinimartPOS({
                   setScanStatus('idle'); setScanMessage(''); setScanValue('');
                 }}
               >
-                Skip
+                {w('skip')}
               </button>
             </div>
           </div>
@@ -839,19 +843,19 @@ export default function MinimartPOS({
 
       {/* ════════ QUICK-ADD MODAL ════════ */}
       {quickAddModal && (
-        <div className="animate-fade-in" style={s.overlay} role="dialog" aria-modal aria-label="Quick-add product">
+        <div className="animate-fade-in" style={s.overlay} role="dialog" aria-modal aria-label={w('quickAdd')}>
           <div className="animate-pop-in" style={s.modal}>
             <div style={s.modalIcon}>➕</div>
-            <h2 style={s.modalTitle}>Quick-add product</h2>
+            <h2 style={s.modalTitle}>{w('quickAdd')}</h2>
             <p style={s.modalSub}>
-              Barcode <code style={s.code}>{quickAddModal.barcode}</code> will be linked after save.
+              {w('linkedAfterSave', { barcode: quickAddModal.barcode })}
             </p>
 
             <div style={s.modalFieldWrap}>
-              <label style={s.modalFieldLabel}>Product name *</label>
+              <label style={s.modalFieldLabel}>{w('productName')}</label>
               <input
                 style={s.modalInput}
-                placeholder="e.g. Azam Mango Juice 500ml"
+                placeholder={w('productNamePh')}
                 value={quickAddName}
                 onChange={e => setQuickAddName(e.target.value)}
                 autoFocus
@@ -859,7 +863,7 @@ export default function MinimartPOS({
             </div>
 
             <div style={s.modalFieldWrap}>
-              <label style={s.modalFieldLabel}>Selling price ({currency}) *</label>
+              <label style={s.modalFieldLabel}>{w('sellingPrice', { currency })}</label>
               <input
                 style={s.modalInput}
                 type="number"
@@ -878,7 +882,7 @@ export default function MinimartPOS({
               <button
                 style={s.modalCancel}
                 onClick={() => { setQuickAddModal(null); }}
-              >Back</button>
+              >{w('back')}</button>
               <button
                 style={{
                   ...s.modalConfirm,
@@ -889,7 +893,7 @@ export default function MinimartPOS({
                 onClick={saveQuickAdd}
               >
                 {quickAddSaving && <span className="spin-dot" aria-hidden />}
-                {quickAddSaving ? 'Saving…' : 'Add to order'}
+                {quickAddSaving ? w('saving') : w('addToOrder')}
               </button>
             </div>
           </div>

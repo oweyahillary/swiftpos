@@ -20,6 +20,13 @@ type Clean = (v: unknown) => { ok: true; value: unknown } | { ok: false; error: 
 const ok = (value: unknown) => ({ ok: true as const, value });
 const no = (error: string) => ({ ok: false as const, error });
 
+/** Multilingual phase 3: a menu entry's name in the business's second language (migration 215) — itemNames.cleanNameSecond's
+ *  rule (spaces folded, at most 120), empty = none. The cloud stores a typed one only while its 'multilingual' switch is on. */
+const nameSecond: Clean = (v) => {
+  if (v === null || v === undefined) return ok(null);
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  return s.length > 120 ? no('is at most 120 characters') : ok(s || null);
+};
 const text = (max: number, required = false): Clean => (v) => {
   if (v === null || v === undefined) return required ? no('is required') : ok(null);
   const s = String(v).trim().slice(0, max);
@@ -69,14 +76,14 @@ export const ENTITY_SPECS: Record<ChangeEntity, EntitySpec> = {
     table: 'categories', permissions: ['menu.edit'],
     // A537: menu_id — the menu it is under (Food, Soft drinks …), set from Manager › Menu on the till; the cloud checks the
     // menu is this business's (lib/changeApply.ts namesAreOurs).
-    fields: { name: text(80, true), color: text(20), icon: text(40), sort_order: int, status: oneOf(['active', 'inactive']), is_kitchen: bool,
+    fields: { name: text(80, true), name_second: nameSecond, color: text(20), icon: text(40), sort_order: int, status: oneOf(['active', 'inactive']), is_kitchen: bool,
       menu_id: uuidOrNull },
     required: ['name'], sameBy: ['name'], defaults: { status: 'active', sort_order: 0, is_kitchen: false },
   },
   product: {
     table: 'products', permissions: ['menu.edit'],
     fields: {
-      name: text(120, true), description: text(500), base_price: money, category_id: uuidOrNull,
+      name: text(120, true), name_second: nameSecond, description: text(500), base_price: money, category_id: uuidOrNull,
       status: oneOf(['active', 'inactive']), show_days: days, barcode: text(64), plu_code: text(16), is_kitchen: triBool,
       track_stock: bool, cost_price: money,
     },

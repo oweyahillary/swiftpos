@@ -7,6 +7,7 @@ import { requireAuth } from '../middleware/auth';
 import { requirePermission } from '../middleware/rbac';
 import { supabase } from '../lib/supabase';
 import { menuIdForCategory } from '../lib/menus';   // A537
+import { nameSecondPatchOr } from '../lib/menuSecondNames';   // multilingual phase 3
 
 const router = safeRouter();
 
@@ -33,8 +34,11 @@ router.post('/', requirePermission('menu.edit'), validateLoose(CreateCategorySch
   const { name, color, icon, sort_order, super_category, is_kitchen } = req.body;
 
   if (!name) { res.status(400).json({ error: 'name is required' }); return; }
+  // Multilingual phase 3: the tab's name in the second language (lib/menuSecondNames.ts).
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);
+  if (!second) return;
   // A537: the menu it is under (Food, Soft drinks …) — this business's own, or none.
-  const extra: Record<string, unknown> = {};
+  const extra: Record<string, unknown> = { ...second };
   if (req.body.menu_id !== undefined) {
     const m = await menuIdForCategory(req.businessId!, req.body.menu_id);
     if (!m.ok) { res.status(400).json({ error: m.error }); return; }
@@ -58,7 +62,10 @@ router.patch('/:id', requirePermission('menu.edit'), async (req, res) => {
 
   // Only send what the caller actually supplied. The previous update wrote every
   // column unconditionally, so a caller changing one field blanked the rest.
-  const patch: Record<string, unknown> = {};
+  // Multilingual phase 3: sent = set or cleared; not sent = unchanged.
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);
+  if (!second) return;
+  const patch: Record<string, unknown> = { ...second };
   if (name !== undefined)           patch.name = name;
   if (color !== undefined)          patch.color = color;
   if (icon !== undefined)           patch.icon = icon;

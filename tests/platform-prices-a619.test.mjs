@@ -17,6 +17,7 @@
  * payment.ts) keeping the other legs → "a platform pays the whole bill" fails.
  */
 import assert from 'node:assert';
+import { loadCore } from './lib-core.mjs';   // multilingual: core files that import their word lists
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -33,8 +34,8 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g,
 let pass = 0, fail = 0;
 const ok = (n, f) => { try { f(); pass++; console.log(`PASS  ${n}`); } catch (e) { fail++; console.log(`FAIL  ${n}\n      ${e.message}`); } };
 
-const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/platformPrices.ts')).href);
-const C = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/paymentCatalogue.ts')).href);
+const P = await loadCore('platformPrices.ts');
+const C = await loadCore('paymentCatalogue.ts');
 const PAY = await import(pathToFileURL(path.join(ROOT, 'apps/desktop/src/renderer/lib/payment.ts')).href);
 
 const pct = (value, rounding = 'exact') => ({ rounding, rules: { glovo: { kind: 'percent', value } } });
@@ -197,10 +198,10 @@ ok('ONE file: packages/core/src/platformPrices.ts, no copy left (every app impor
 });
 ok('both payment screens price with it and ask before charging a platform', () => {
   const web = read('apps/dashboard/src/pages/pos/PaymentModal.tsx');
-  assert.match(web, /platformPrices'/); assert.match(web, /needsPlatformConfirm\(/); assert.match(web, /Charge to \$\{/);
+  assert.match(web, /platformPrices'/); assert.match(web, /needsPlatformConfirm\(/); assert.match(web, /w\('chargeTo', \{ platform: platformName \}\)/);   // multilingual: 'Charge to {platform}' (core/words/payment)
   // the desktop loads the file when the payment screen opens (its first load stays small — lazy-load-a517)
   const desk = read('apps/desktop/src/renderer/components/PaymentModal.tsx'), page = read('apps/desktop/src/renderer/pages/POSPage.tsx');
-  assert.match(desk, /platformOfLegs\(legs, isPlatform\)/); assert.match(desk, /Charge to \{platformName\}/);
+  assert.match(desk, /platformOfLegs\(legs, isPlatform\)/); assert.match(desk, /w\('chargeTo', \{ platform: platformName \}\)/);
   assert.match(page, /import\('@zaptill\/core\/platformPrices'\)/);
   assert.doesNotMatch(page, /^import \{[^}]*\} from '@zaptill\/core\/platformPrices'/m);
   assert.doesNotMatch(desk, /^import \{[^}]*\} from '@zaptill\/core\/platformPrices'/m);

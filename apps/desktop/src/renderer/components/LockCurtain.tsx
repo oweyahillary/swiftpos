@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 
 /**
  * LockCurtain — what the till shows when nobody is there.
@@ -47,6 +49,7 @@ export default function LockCurtain({
   /** A446: sign this person out to the PIN screen (the cart was theirs; another cashier signs in fresh). */
   onSignOut?: () => void;
 }) {
+  const w = useWords(DIALOG_WORDS);
   const [pin, setPin]         = useState('');
   const [error, setError]     = useState<string | null>(null);
   const [busy, setBusy]       = useState(false);
@@ -90,14 +93,14 @@ export default function LockCurtain({
         onUnlock();
         return;
       }
-      setError(`That is not ${staffName}'s PIN. Try again.`);
+      setError(w('notTheirPin', { name: staffName }));
       setPin('');
     } catch (e: any) {
       // A446 (owner's screenshot, 2026-10-11): every failure used to read "Cannot check that PIN right now. Use Lock till
       // and sign in again" — a wrong PIN included — on a screen with no Lock till button, so the app had to be closed.
       // Now the real reason (posApi words it: a wrong PIN, no connection and no saved sign-in, …), and a way out below.
       const msg = String(e?.message ?? '');
-      setError(/not recognised|invalid pin/i.test(msg) ? `That is not ${staffName}'s PIN. Try again.` : (msg || 'Cannot check that PIN right now.'));
+      setError(/not recognised|invalid pin/i.test(msg) ? w('notTheirPin', { name: staffName }) : (msg || w('cantCheckPin')));
       setPin('');
     } finally {
       setBusy(false);
@@ -157,9 +160,9 @@ export default function LockCurtain({
 
         {/* Naming who is still signed in matters: it tells the next person whether they can PIN in here or need to sign
             out, without making them guess and fail twice. */}
-        <h1 className="text-lg font-semibold text-white mt-5">POS locked</h1>
-        <p className="text-base text-gray-200 mt-1">Enter {staffName}&apos;s PIN to continue</p>
-        <p className="text-sm text-gray-400 mt-1 mb-5">Nothing was lost — the screen is exactly as you left it.</p>
+        <h1 className="text-lg font-semibold text-white mt-5">{w('posLocked')}</h1>
+        <p className="text-base text-gray-200 mt-1">{w('enterPinOf', { name: staffName })}</p>
+        <p className="text-sm text-gray-400 mt-1 mb-5">{w('nothingLost')}</p>
 
         <input
           id="lock-pin-input"
@@ -200,12 +203,12 @@ export default function LockCurtain({
             className="press h-14 rounded-xl bg-brand-600 text-on-brand text-lg font-semibold
                        hover:bg-brand-500 active:bg-brand-700 disabled:opacity-40
                        disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
-            {busy ? <><span className="btn-spinner" aria-hidden />Checking…</> : 'OK'}
+            {busy ? <><span className="btn-spinner" aria-hidden />{w('checking')}</> : w('ok')}
           </button>
           <button onClick={() => press('0')} disabled={busy} className={key}>
             0
           </button>
-          <button data-testid="lock-backspace" onClick={backspace} disabled={busy || pin.length === 0} aria-label="Delete the last digit"
+          <button data-testid="lock-backspace" onClick={backspace} disabled={busy || pin.length === 0} aria-label={w('deleteDigit')}
             className="press h-14 rounded-xl bg-gray-900 text-gray-300 text-xl
                        hover:bg-gray-800 active:bg-gray-700 disabled:opacity-40">
             ⌫
@@ -217,9 +220,9 @@ export default function LockCurtain({
           <div className="mt-6 pt-5 border-t border-gray-800">
             <button data-testid="lock-sign-out" onClick={onSignOut} disabled={busy}
               className="text-sm text-gray-300 hover:text-white underline underline-offset-4 disabled:opacity-40">
-              Sign out — another person signs in
+              {w('signOutOther')}
             </button>
-            <p className="mt-1 text-xs text-gray-400">The shift stays open; an order not yet paid is cleared.</p>
+            <p className="mt-1 text-xs text-gray-400">{w('shiftStaysOpen')}</p>
           </div>
         )}
       </div>

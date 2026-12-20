@@ -16,7 +16,7 @@ export default function CustomerTypesIt({ purpose, needPin, amount, currency, on
 }) {
   const ask = useMemo(() => ({ id: newAskId(), purpose, needPin: purpose === 'details' && needPin, amount, currency }), [purpose, needPin, amount, currency]);
   return (
-    <CustomerAskForm ask={ask} skipLabel="Back to the cashier" style={{ zIndex: 9999 }}
+    <CustomerAskForm ask={ask} skip="back" style={{ zIndex: 9999 }}
       onSubmit={(v) => {
         const c = cleanAnswer(v, ask);
         if ('errors' in c) return c.errors;

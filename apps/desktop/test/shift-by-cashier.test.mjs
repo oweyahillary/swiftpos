@@ -128,14 +128,15 @@ ok('a sale that recorded no one: "Not recorded"', Z.shiftByCashier([{ cashier_id
 console.log('\nThe screens and the paper\n');
 const panel = read('src/renderer/pages/ShiftPanel.tsx');
 ok('the shift panel: "Opened by" with more than one seller, then SALES BY CASHIER with each person\'s methods',
-  panel.includes("<Line l={people.length > 1 ? 'Opened by' : 'Cashier'} v={shift.cashier_name} />") && panel.includes('data-testid="zreport-by-cashier"'));
+  panel.includes("<Line l={people.length > 1 ? w('openedBy') : w('cashier')} v={shift.cashier_name} />") && panel.includes('data-testid="zreport-by-cashier"'));
 ok('a blind close says "Your sales this shift" — the cashier\'s own, not the whole shift',
-  panel.includes('Your sales this shift: <span'));
+  panel.includes("{w('yourSales', { amount: money(report.cashierSales.total) })}") 
+  && fs.readFileSync(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'words', 'shift.ts'), 'utf8').includes("yourSales: 'Your sales this shift: {amount}',"));
 ok('the Z-report sheet (closed shift, manager, remote) has SALES BY CASHIER', read('src/renderer/components/ZReportView.tsx').includes('SALES BY CASHIER'));
 ok('the printed Z-report carries it to the printer', read('src/renderer/lib/printShiftReport.ts').includes('byCashier: (report.byCashier ?? []).map(c => ({')
   && fs.readFileSync(path.join(here, '..', '..', '..', 'shared', 'printing', 'src', 'shiftReport.ts'), 'utf8').includes("d.line('SALES BY CASHIER', { bold: true });"));
 const web = fs.readFileSync(path.join(here, '..', '..', 'dashboard', 'src', 'pages', 'pos', 'ShiftModal.tsx'), 'utf8');
-ok('the web POS blind close says "Your sales this shift" — the cashier\'s own', web.includes('Your sales this shift: <strong>'));
+ok('the web POS blind close says "Your sales this shift" — the cashier\'s own', web.includes("<strong>{w('yourSales', { amount: fmt(cashierSales.total, currency) })}</strong>"));
 
 try { fs.rmSync(userData, { recursive: true, force: true }); } catch { /* the database is still open on Windows */ }
 console.log(`\n${pass} passed, ${fail} failed`);

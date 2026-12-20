@@ -37,6 +37,9 @@ import { signedInCan } from '../tillAccess';   // A490
 import { getActiveSession } from '../techService';   // A490: a technician sets printers up before anyone signs in
 import { sampleOrder, sampleBusiness, SAMPLE_KITCHEN, SAMPLE_DISPATCH,
   kitchenPreset, dispatchPreset, receiptPreset } from '@swiftpos/printing';
+import { hasScriptBlocks, scriptRequests, withScriptRasters, type Document as PrintDocument } from '@swiftpos/printing';   // multilingual
+import { drawScriptLinesInWindow } from './scriptRasterWindow';   // multilingual: Arabic lines drawn as images
+import { tillPrintLanguages } from './printLanguages';   // multilingual: the owner's choice per printout
 
 const ASSIGNMENTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS station_printers (
@@ -162,8 +165,11 @@ function assignmentFor(stationId: string): Assignment | null {
 export function queueTickets(
   contexts: Omit<PrintContext, 'station'>[],
   stations: StationConfig[],
-): { queued: string[]; skipped: string[]; failed: string[] } {
+): { queued: string[]; drawing: string[]; skipped: string[]; failed: string[] } {
   const queued: string[] = [];
+  // Multilingual: tickets with lines to DRAW (Arabic) — queued a moment later, once drawn (or, if drawing fails, in
+  // English). Counted as printing: a drawn ticket always reaches the spool, in one language or the other.
+  const drawing: string[] = [];
   const skipped: string[] = [];
   // A349: a ticket that cannot be RENDERED (bad data) is named here and the loop goes on — it never takes the other
   // stations' tickets down with it, and the cashier is told (order:create → the sale screen), not just the log.
@@ -189,30 +195,66 @@ export function queueTickets(
         continue;
       }
 
-      let bytes: ReturnType<typeof toEscPos>;
-      try {
-        const doc = renderTicket({ ...base, station: resolved });
-        bytes = toEscPos(doc, {
-          cut: resolved.cutPaper,
-          openDrawer: resolved.openCashDrawer,
-          feedBeforeCut: resolved.feedBeforeCut,
-        });
-      } catch (err) {
-        console.error(`[escpos] ${station.name} ticket for ${base.order.billNumber} could not be rendered:`, err);
-        failed.push(station.name);
-        continue;
-      }
-      queued.push(spool!.enqueue({
+      const escOpts = { cut: resolved.cutPaper, openDrawer: resolved.openCashDrawer, feedBeforeCut: resolved.feedBeforeCut };
+      const enqueue = (bytes: ReturnType<typeof toEscPos>) => spool!.enqueue({
         stationId: station.id,
         stationName: station.name,
         target: assignment.target,
         bytes,
         orderId: base.order.billNumber,
         kind: station.kind,
-      }));
+      });
+      let doc: PrintDocument;
+      try {
+        doc = renderTicket({ ...base, station: resolved });
+      } catch (err) {
+        console.error(`[escpos] ${station.name} ticket for ${base.order.billNumber} could not be rendered:`, err);
+        failed.push(station.name);
+        continue;
+      }
+      if (hasScriptBlocks(doc)) {
+        drawing.push(station.name);
+        const english = () => renderTicket({ ...base, station: resolved, languages: undefined });
+        void drawThenQueue(doc, english, escOpts, enqueue, `${station.name} ticket for ${base.order.billNumber}`);
+        continue;
+      }
+      try {
+        queued.push(enqueue(toEscPos(doc, escOpts)));
+      } catch (err) {
+        console.error(`[escpos] ${station.name} ticket for ${base.order.billNumber} could not be rendered:`, err);
+        failed.push(station.name);
+      }
     }
   }
-  return { queued, skipped, failed };
+  return { queued, drawing, skipped, failed };
+}
+
+/**
+ * Multilingual: draw a printout's Arabic lines (scriptRasterWindow), then queue it. If drawing fails for any reason
+ * (no window, a hang, a malformed image), the same ticket is queued in ENGLISH — the kitchen still gets its order, and
+ * the log says why. Never throws.
+ */
+export async function drawThenQueue(
+  doc: PrintDocument,
+  english: () => PrintDocument,
+  escOpts: Parameters<typeof toEscPos>[1],
+  enqueue: (bytes: ReturnType<typeof toEscPos>) => unknown,
+  what: string,
+): Promise<'drawn' | 'english' | 'failed'> {
+  try {
+    const drawn = withScriptRasters(doc, await drawScriptLinesInWindow(scriptRequests(doc)));
+    enqueue(toEscPos(drawn, escOpts));
+    return 'drawn';
+  } catch (err) {
+    console.error(`[escpos] ${what}: its second-language lines could not be drawn — printing it in English:`, err);
+    try {
+      enqueue(toEscPos(english(), escOpts));
+      return 'english';
+    } catch (err2) {
+      console.error(`[escpos] ${what} could not be printed:`, err2);
+      return 'failed';
+    }
+  }
 }
 
 function registerIpc(): void {
@@ -303,8 +345,9 @@ function registerIpc(): void {
           : st.id,
       };
 
+      // Multilingual: the preview reads in the printout's own language(s), as the paper will.
       return toPreview(
-        renderTicket({ order: sampleOrder, business: sampleBusinessForThisTill(), station: previewStation }),
+        renderTicket({ order: sampleOrder, business: sampleBusinessForThisTill(), station: previewStation, languages: tillPrintLanguages() }),
         { showMargins: true });
     } catch (err) {
       console.error('[escpos] preview failed:', err);
@@ -432,8 +475,16 @@ function registerIpc(): void {
           : st.id,
       };
 
-      const doc = renderTicket({ order: sampleOrder, business: sampleBusinessForThisTill(), station });
-      const bytes = toEscPos(doc, { cut: station.cutPaper, feedBeforeCut: station.feedBeforeCut });
+      // Multilingual: the test print is in the printout's own language(s) — how the owner checks Arabic on their printer
+      // before a client does (owner, 2026-12-20). Lines that cannot be drawn are printed in English, as a sale's would be.
+      const escOpts = { cut: station.cutPaper, feedBeforeCut: station.feedBeforeCut };
+      const base = { order: sampleOrder, business: sampleBusinessForThisTill(), station };
+      let doc = renderTicket({ ...base, languages: tillPrintLanguages() });
+      if (hasScriptBlocks(doc)) {
+        try { doc = withScriptRasters(doc, await drawScriptLinesInWindow(scriptRequests(doc))); }
+        catch (err) { console.error('[escpos] test print: the second-language lines could not be drawn — printing English:', err); doc = renderTicket(base); }
+      }
+      const bytes = toEscPos(doc, escOpts);
       await sendToPrinter(parseTarget(target), bytes);
       return { ok: true, ms: Date.now() - started, bytes: bytes.length };
     } catch (err) {

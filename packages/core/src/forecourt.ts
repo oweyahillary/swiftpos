@@ -123,8 +123,9 @@ export function pumpState(pump: ForecourtPump, selectedId: string | null, onSale
   return 'idle';
 }
 
-export const PUMP_STATE_LABEL: Record<PumpState, string> = {
-  idle: 'Idle', in_use: 'In use', selected: 'Selected', off: 'Off', no_price: 'No price',
+/** What a pump's state reads as: a fuel word list key (words/fuel.ts), shown in the screen's language. */
+export const PUMP_STATE_WORD: Record<PumpState, 'stateIdle' | 'stateInUse' | 'stateSelected' | 'stateOff' | 'stateNoPrice'> = {
+  idle: 'stateIdle', in_use: 'stateInUse', selected: 'stateSelected', off: 'stateOff', no_price: 'stateNoPrice',
 };
 
 /** The point at `pct` (0–100) on a semicircle of radius r around (cx, cy), left to right over the top. */

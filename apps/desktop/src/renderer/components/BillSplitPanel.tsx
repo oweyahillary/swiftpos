@@ -6,6 +6,8 @@
  */
 import BillSplit, { type BillLine, type BillShare, type SplitWay } from '@zaptill/ui/BillSplit';
 import { BILL_SPLIT_LOOK } from './paymentLooks';
+import { PAY_WORDS } from '@zaptill/core/words/payment';
+import { useWords } from '@zaptill/ui/i18n';
 
 export default function BillSplitPanel({ total, lines, format, onUse, onCancel }: {
   total: number;
@@ -15,15 +17,16 @@ export default function BillSplitPanel({ total, lines, format, onUse, onCancel }
   onUse: (shares: BillShare[], way: SplitWay) => void;
   onCancel: () => void;
 }) {
+  const w = useWords(PAY_WORDS);
   return (
     <BillSplit total={total} lines={lines} format={format} look={BILL_SPLIT_LOOK}>
       {(shares, ready, way) => (
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-lg py-2 text-sm">Cancel</button>
+          <button type="button" onClick={onCancel} className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-lg py-2 text-sm">{w('cancel')}</button>
           <button type="button" disabled={!ready} data-testid="split-use"
             onClick={() => onUse(shares.filter((s) => s.amount > 0), way)}
             className="flex-[2] bg-action-500 hover:bg-action-400 disabled:opacity-40 disabled:cursor-not-allowed text-gray-950 font-semibold rounded-lg py-2 text-sm">
-            {ready ? `Use these ${shares.filter((s) => s.amount > 0).length} parts` : 'Put items on at least 2 guests'}
+            {ready ? w('useParts', { count: shares.filter((s) => s.amount > 0).length }) : w('needTwoGuests')}
           </button>
         </div>
       )}

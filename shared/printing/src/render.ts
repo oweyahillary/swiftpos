@@ -18,28 +18,18 @@
  * Product names, prices, station routing and attributes all arrive on the
  * order, snapshotted at sale. A reprint of a six-month-old order reproduces the
  * paper that came out then, not what today's menu would produce.
+ * The one exception is a name's SECOND-LANGUAGE form (multilingual phase 3: `nameSecond`, `optionSecond`): the caller
+ * reads it from the menu as it prints, because the order keeps English names only. A printout in English never reads it.
  */
 
-import type { PrintContext, OrderLine, OrderUnit, OrderType, Cents } from './types';
+import type { PrintContext, Order, OrderLine, OrderUnit, Cents } from './types';
 import { DocBuilder, type Document } from './document';
 import { splitTax, netOf, formatCents } from './money';
 import { columnsFor, center, rule, pair, pairOrStack, hangingWrap, indentedWrap, itemRow, subRow, wrap, wrapAuthored, itemColumns, sanitize,
   nameWithVariant } from './layout';
 import { fitMonoRaster, RECEIPT_LOGO_MAX_WIDTH, RECEIPT_LOGO_PRINT_MAX_HEIGHT } from './raster';
-
-const TYPE_CAPS: Record<OrderType, string> = {
-  takeaway: 'TAKEAWAY',
-  dine_in: 'DINE IN',
-  delivery: 'DELIVERY',
-  counter: 'COUNTER',
-};
-
-const TYPE_TITLE: Record<OrderType, string> = {
-  takeaway: 'Takeaway',
-  dine_in: 'Dine In',
-  delivery: 'Delivery',
-  counter: 'Counter',
-};
+import { ENGLISH_PRINT, PRINT_WORDS_EN, type PrintLanguage, type PrintWordKey, type PrintWordVars } from './words';
+import { Voice, languagesFor } from './voice';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -210,6 +200,43 @@ function receiptHeading(line: OrderLine): { name: string; hidden: Set<OrderUnit>
   return { name: options.length ? nameWithVariant(line.name, options) : line.name, hidden, moved };
 }
 
+// ── Multilingual phase 3: menu names in the printout's language ─────────────────────────────────────────────────────
+
+/**
+ * A line with each menu name in `lang`: the second-language name the owner typed where there is one, English where
+ * not. English is the line itself (byte for byte the paper before phase 3).
+ */
+function lineIn(line: OrderLine, lang: PrintLanguage): OrderLine {
+  if (lang.code === ENGLISH_PRINT.code) return line;
+  return {
+    ...line,
+    name: line.nameSecond || line.name,
+    units: line.units.map((u) => ({
+      ...u,
+      name: u.nameSecond || u.name,
+      attributes: u.attributes.map((a) => ({ ...a, option: a.optionSecond || a.option })),
+    })),
+  };
+}
+
+/** The order with every menu name in `lang` (lineIn). */
+function orderIn(order: Order, lang: PrintLanguage): Order {
+  return lang.code === ENGLISH_PRINT.code ? order : { ...order, lines: order.lines.map((l) => lineIn(l, lang)) };
+}
+
+/**
+ * "both": a menu name in each second language, under its English row — only where the owner typed one, so a menu not
+ * yet translated prints exactly as an English one. A name only: its quantity and amount are on the row above.
+ */
+function glossNames(v: Voice, english: string, inLang: (g: PrintLanguage) => string, indent: number): void {
+  for (const g of v.glosses) {
+    const text = inLang(g);
+    if (!text || text === english) continue;
+    if (g.latin) for (const row of indentedWrap(v.cols, text, indent)) v.glossText(row);
+    else v.draw(g, [{ text, ...v.at(indent, 'start') }], {}, null);
+  }
+}
+
 /**
  * Does this line print on this production ticket? A line with units earns its place through them; a FLAT line has no
  * units, so it routes on its own account — which is the only way a bottled soda stays off the kitchen ticket and still
@@ -241,41 +268,52 @@ function linesByCourse(lines: OrderLine[]): OrderLine[] {
 }
 
 function renderProduction(ctx: PrintContext): Document {
-  const { order, station } = ctx;
+  const { station } = ctx;
   // A543 made the KITCHEN ticket Font B (64 / 42 columns, at KITCHEN_FONT_B_LINE_SPACING_DOTS). A551 (owner, 2026-10-21,
   // on paper: "kitchen receipt use the same font as the despatcher"): Font A again, the dispatch ticket's font, size and
   // columns — Font B only for a client with 'kitchen_font_b' (admin portal). Dispatch (packing) is Font A either way.
   const fontB = station.kind === 'kitchen' && ctx.business.kitchenFontB === true;
   const cols = columnsFor(station.paperWidthMm, fontB ? 'B' : 'A');
   const d = new DocBuilder(cols);
+  // Multilingual: the ticket's language(s) — English unless the owner chose otherwise for this printout (voice.ts).
+  const v = new Voice(d, cols, station.paperWidthMm, languagesFor(ctx.languages, station.kind));
+  const order = orderIn(ctx.order, v.primary);   // phase 3: the menu's names in the ticket's language
   if (fontB) d.fontB().lineSpacing(KITCHEN_FONT_B_LINE_SPACING_DOTS);
   d.cutFeed(PRODUCTION_CUT_FEED);   // A551: 1 line before the cut, not the station's 3
 
   if (ctx.voided) {
-    d.line('VOID', { align: 'center', size: 'large', bold: true });
+    v.banner('void', { size: 'large', bold: true });
     d.line(rule(cols));
   }
   if (ctx.moved) {
-    d.line('MOVED', { align: 'center', size: 'large', bold: true });
+    v.banner('moved', { size: 'large', bold: true });
     d.line(rule(cols));
   }
 
+  // The station's name is the business's own (Kitchen, Grill, Bar) — printed as it is set up.
   d.line(`* * ${station.name.toUpperCase()} * *`, { align: 'center', size: 'tall', bold: true });
   d.blank();
 
-  d.lines(pairOrStack(cols, `Order  ${order.billNumber}`, TYPE_CAPS[order.orderType]));
-  d.lines(pairOrStack(cols, shortStamp(order.soldAt), `Cashier  ${order.cashierName}`));
+  const orderText = (l = v.primary) => l.say('ticket.order', { number: order.billNumber });
+  const typeText = (l = v.primary) => l.say(`typeCaps.${order.orderType}` as PrintWordKey);
+  v.twoUp(orderText(), typeText(), () => pairOrStack(cols, orderText(), typeText()),
+    () => pairOrStack(cols, orderText(ENGLISH_PRINT), typeText(ENGLISH_PRINT)));
+  for (const g of v.glosses) glossTwoUp(v, g, v.glossSay(g, 'ticket.order', { number: order.billNumber }), typeText(g));
+  const cashierText = (l = v.primary) => l.say('ticket.cashier', { name: order.cashierName });
+  v.twoUp(shortStamp(order.soldAt), cashierText(), () => pairOrStack(cols, shortStamp(order.soldAt), cashierText()),
+    () => pairOrStack(cols, shortStamp(order.soldAt), cashierText(ENGLISH_PRINT)));
+  for (const g of v.glosses) glossTwoUp(v, g, '', v.glossSay(g, 'ticket.cashier', { name: order.cashierName }));
   if (order.orderType === 'dine_in' && order.tableNumber) {
-    d.line(`Table  ${order.tableNumber}`, ctx.moved ? { bold: true } : undefined);
+    v.text('ticket.table', { table: order.tableNumber }, ctx.moved ? { bold: true } : undefined);
   }
-  if (ctx.moved) d.line(`From table  ${ctx.moved.from}`);
+  if (ctx.moved) v.text('ticket.fromTable', { table: ctx.moved.from });
   if (order.orderType === 'delivery' && order.deliveryPerson) {
-    d.line(`Rider  ${order.deliveryPerson}`);
+    v.text('ticket.rider', { name: order.deliveryPerson });
   }
   // A367: the order's note, bold, before any dish — the cook reads it first.
-  for (const ln of noteRows(order.note)) d.lines(indentedWrap(cols, `NOTE: ${ln}`, 0), { bold: true });
+  for (const ln of noteRows(order.note)) v.text('ticket.note', { note: ln }, { bold: true }, (s) => indentedWrap(cols, s, 0));
   if (ctx.reprint) {
-    d.line(`REPRINT  ${fullStamp(ctx.reprint.at)}  (#${ctx.reprint.count})`);
+    v.text('ticket.reprint', { at: fullStamp(ctx.reprint.at), count: ctx.reprint.count });
   }
   d.line(rule(cols));
 
@@ -296,7 +334,8 @@ function renderProduction(ctx: PrintContext): Document {
     printedLines++;
     // Owner, 2026-11-04: a course's heading above its first dish on this ticket — only for a line with a course.
     if (line.course && line.course !== courseShown) {
-      d.line(`-- ${sanitize(line.course).toUpperCase()} --`, { bold: true });
+      const heading = `-- ${sanitize(line.course).toUpperCase()} --`;
+      if (v.drawn) v.drawStart(heading, { bold: true }, heading); else d.line(heading, { bold: true });
       courseShown = line.course;
     }
     const { name, folded } = lineHeading(line);   // A551: "Chicken Burger - Spicy" on one row
@@ -310,16 +349,25 @@ function renderProduction(ctx: PrintContext): Document {
     // A577: a weighed line reads "0.750 kg   GOAT MEAT" — the cook weighs nothing, the ticket says how much.
     const qtyPrefix = `${isMeasured(line) ? measureText(line) : line.quantity}   `;
     const headingWidth = cols;
-    d.lines(
-      hangingWrap(`${qtyPrefix}${name.toUpperCase()}`, headingWidth, qtyPrefix.length),
-      { size: station.emphasizeParent ? 'tall' : 'normal', bold: true },
-    );
+    const headingOpts = { size: station.emphasizeParent ? 'tall' as const : 'normal' as const, bold: true };
+    const heading = `${qtyPrefix}${name.toUpperCase()}`;
+    if (v.drawn) v.drawStart(heading, headingOpts, hangingWrap(heading, headingWidth, qtyPrefix.length)[0] ?? '');
+    else d.lines(hangingWrap(heading, headingWidth, qtyPrefix.length), headingOpts);
+    // "both": the dish's second-language name under it, where it has one. twin = this unit in that language.
+    const twin = (g: PrintLanguage, u: OrderUnit) => lineIn(line, g).units[line.units.indexOf(u)] ?? u;
+    glossNames(v, name.toUpperCase(), (g) => lineHeading(lineIn(line, g)).name.toUpperCase(), qtyPrefix.length);
+
+    // A rows-of-text helper: printer text as laid out, or drawn from the start edge `indent` columns in.
+    const rows = (text: string, indent: number, opts?: { bold: boolean }) => {
+      if (v.drawn) v.drawStart(text, opts ?? {}, indentedWrap(cols, text, indent)[0] ?? '', indent);
+      else d.lines(indentedWrap(cols, text, indent), opts);
+    };
 
     // A flat product with attributes but no units carries them directly.
     if (line.units.length === 0) {
       unitRows++;
       // A367: its note too — this `continue` used to skip the note block below, so a plain dish lost its note.
-      for (const ln of noteRows(line.note)) d.lines(indentedWrap(cols, `** ${ln}`, 6), { bold: true });
+      for (const ln of noteRows(line.note)) rows(`** ${ln}`, 6, { bold: true });
       continue;
     }
 
@@ -333,7 +381,8 @@ function renderProduction(ctx: PrintContext): Document {
       if (u.modifier) {
         // A559: an extra, under its dish: "+ Extra Cheese" — the "+" so it is not read as a piece of a combo.
         const times = u.quantity > 1 ? ` x${u.quantity}` : '';
-        d.lines(indentedWrap(cols, `+ ${u.name}${times}`, 6));
+        rows(`+ ${u.name}${times}`, 6);
+        glossNames(v, `+ ${u.name}`, (g) => `+ ${twin(g, u).name}`, 6);
         continue;
       }
       const attrs = describeAttributes(u);
@@ -343,27 +392,33 @@ function renderProduction(ctx: PrintContext): Document {
           ? ` (${attrs})`
           : '';
       // A547: indentedWrap keeps the 6 spaces on the first row of a component that wraps (subRow dropped them).
-      d.lines(indentedWrap(cols, `${u.name}${qty}${inline}`, 6));
+      rows(`${u.name}${qty}${inline}`, 6);
+      const inlineIn = (t: OrderUnit) => (inline ? ` (${describeAttributes(t)})` : '');
+      glossNames(v, `${u.name}${inline}`, (g) => `${twin(g, u).name}${inlineIn(twin(g, u))}`, 6);
       if (attrs && !inline) {
-        d.lines(indentedWrap(cols, attrs, 8));
+        rows(attrs, 8);
+        glossNames(v, attrs, (g) => describeAttributes(twin(g, u)), 8);
       }
     }
 
     // A367: one row per line the cashier typed ("3 normal" / "2 spicy"), bold so it is not read as a component.
-    for (const ln of noteRows(line.note)) d.lines(indentedWrap(cols, `** ${ln}`, 6), { bold: true });
+    for (const ln of noteRows(line.note)) rows(`** ${ln}`, 6, { bold: true });
   }
 
   d.line(rule(cols));
 
   if (station.showFooterCount) {
-    const label =
-      station.kind === 'kitchen'
-        ? `${unitRows} items to cook`
-        : `${printedLines} bags`;
-    d.line(center(cols, label));
+    if (station.kind === 'kitchen') v.centred('ticket.itemsToCook', { count: unitRows });
+    else v.centred('ticket.bags', { count: printedLines });
   }
 
   return d.build();
+}
+
+/** "both": the second language's half of a two-sided line, under it — each side under its English, drawn or as text. */
+function glossTwoUp(v: Voice, g: PrintLanguage, start: string, end: string): void {
+  if (g.latin) { v.glossText(start && end ? pair(v.cols, start, end) : start ? start : pair(v.cols, '', end)); return; }
+  v.draw(g, [{ text: start, ...v.at(0, 'start') }, { text: end, ...v.at(v.cols, 'end') }], {}, null);
 }
 
 /** ─── Customer receipt ──────────────────────────────────────────────────────
@@ -372,10 +427,14 @@ function renderProduction(ctx: PrintContext): Document {
  * that the division loses. See money.ts for why that line has to exist.
  */
 function renderReceipt(ctx: PrintContext): Document {
-  const { order, business, station } = ctx;
+  const { business, station } = ctx;
   const cols = columnsFor(station.paperWidthMm);
   const c = itemColumns(cols);
   const d = new DocBuilder(cols);
+  // Multilingual: the receipt's language(s) — English unless the owner chose otherwise for the receipt (voice.ts).
+  const v = new Voice(d, cols, station.paperWidthMm, languagesFor(ctx.languages, 'receipt'));
+  const order = orderIn(ctx.order, v.primary);   // phase 3: the menu's names in the receipt's language
+  const typeTitle = (l = v.primary) => l.say(`type.${order.orderType}` as PrintWordKey);
 
   // A530 (owner, 2026-10-19: "I feel the receipt is too long wasting paper") made the receipt compact; A538 (owner,
   // 2026-10-21, on paper: "it feels congested everywhere — qty, subtotal, ctl, vat, roundoff — top arrangement totally
@@ -393,21 +452,21 @@ function renderReceipt(ctx: PrintContext): Document {
   // the order's info lines (Bill No., Delivery Boy, Table, Cashier, Date, RePrint, Voided, Kots) are a thin gap apart —
   // INFO_GAP_DOTS, about 1.25 mm, not a blank line. The first of them has none above it (the rule is there).
   let infoLines = 0;
-  const info = (text: string) => {
+  const info = (key: PrintWordKey, vars: PrintWordVars) => {
     if (full && infoLines++ > 0) d.gap(INFO_GAP_DOTS);
-    d.line(text);
+    v.text(key, vars);
   };
 
   if (ctx.voided) {
-    d.line('VOID', { align: 'center', size: 'large', bold: true });
+    v.banner('void', { size: 'large', bold: true });
     d.line(rule(cols));
   }
   if (ctx.reprint) {
-    d.line('Duplicate Print', { align: 'center', size: 'tall', bold: true });
+    v.banner('duplicate', { size: 'tall', bold: true });
     d.line(rule(cols));
   }
   if (ctx.proforma) {
-    d.line('BILL - NOT A RECEIPT', { align: 'center', size: 'tall', bold: true });
+    v.banner('proforma', { size: 'tall', bold: true });
     d.line(rule(cols));
   }
 
@@ -429,51 +488,73 @@ function renderReceipt(ctx: PrintContext): Document {
       d.line(center(cols, ln));
     }
   }
-  if (business.kraPin) d.line(center(cols, `PIN: ${business.kraPin}`));
-  if (business.telephone) d.line(center(cols, `Tel: ${business.telephone}`));
+  if (business.kraPin) v.centred('receipt.pin', { pin: business.kraPin });
+  if (business.telephone) v.centred('receipt.tel', { tel: business.telephone });
   d.line(rule(cols));
 
   if (full) {
-    d.line(`Type: ${TYPE_TITLE[order.orderType]}`);
+    v.text('receipt.type', (l) => ({ type: typeTitle(l) }));
     d.line(rule(cols));
-    if (!ctx.proforma) info(`Bill No.: ${order.billNumber}`);   // a proforma bill carries no fiscal number
+    if (!ctx.proforma) info('receipt.billNo', { number: order.billNumber });   // a proforma bill carries no fiscal number
   } else if (ctx.proforma) {
-    d.line(`Type: ${TYPE_TITLE[order.orderType]}`);
+    v.text('receipt.type', (l) => ({ type: typeTitle(l) }));
   } else {
     // A530: the order type and the bill number share a line — "Type: " dropped where both do not fit with it (58 mm:
     // "Takeaway      Bill No.: T1--5718"), stacked only when even that does not fit (a very long bill number).
-    const bill = `Bill No.: ${order.billNumber}`;
-    const labelled = `Type: ${TYPE_TITLE[order.orderType]}`;
-    const type = labelled.length + 1 + sanitize(bill).length <= cols ? labelled : TYPE_TITLE[order.orderType];
-    d.lines(pairOrStack(cols, type, bill));
+    const both = (l: PrintLanguage) => {
+      const bill = l.say('receipt.billNo', { number: order.billNumber });
+      const labelled = l.say('receipt.type', { type: typeTitle(l) });
+      const type = labelled.length + 1 + sanitize(bill).length <= cols ? labelled : typeTitle(l);
+      return { type, bill };
+    };
+    const p = both(v.primary), e = both(ENGLISH_PRINT);
+    v.twoUp(p.type, p.bill, () => pairOrStack(cols, p.type, p.bill), () => pairOrStack(cols, e.type, e.bill));
+    for (const g of v.glosses) glossTwoUp(v, g, typeTitle(g), v.glossSay(g, 'receipt.billNo', { number: order.billNumber }));
   }
-  if (order.orderType === 'delivery') info(`Delivery Boy: ${order.deliveryPerson ?? ''}`);
-  if (order.orderType === 'dine_in' && order.tableNumber) info(`Table: ${order.tableNumber}`);
+  if (order.orderType === 'delivery') info('receipt.deliveryBoy', { name: order.deliveryPerson ?? '' });
+  if (order.orderType === 'dine_in' && order.tableNumber) info('receipt.table', { table: order.tableNumber });
   if (full) {
-    info(`Cashier: ${order.cashierName}`);
-    info(`Date: ${fullStamp(order.soldAt)}`);
+    info('receipt.cashier', { name: order.cashierName });
+    info('receipt.date', { at: fullStamp(order.soldAt) });
   } else {
     // A530: the cashier and the time share a line — the full stamp where it fits (80 mm), "05/08/26 19:42" where it
     // does not (58 mm), stacked under the name only when even that does not fit beside a long name.
-    const who = `Cashier: ${order.cashierName}`;
-    const stamp = sanitize(who).length + 1 + 19 <= cols ? fullStamp(order.soldAt) : compactStamp(order.soldAt);
-    d.lines(pairOrStack(cols, who, stamp));
+    const who = v.say('receipt.cashier', { name: order.cashierName });
+    const stampFor = (w: string) => (sanitize(w).length + 1 + 19 <= cols ? fullStamp(order.soldAt) : compactStamp(order.soldAt));
+    const stamp = stampFor(who);
+    const enWho = v.english('receipt.cashier', { name: order.cashierName });
+    v.twoUp(who, stamp, () => pairOrStack(cols, who, stamp), () => pairOrStack(cols, enWho, stampFor(enWho)));
+    for (const g of v.glosses) glossTwoUp(v, g, v.glossSay(g, 'receipt.cashier', { name: order.cashierName }), '');
   }
-  if (ctx.reprint) info(`RePrint T.: ${fullStamp(ctx.reprint.at)}`);
+  if (ctx.reprint) info('receipt.reprintAt', { at: fullStamp(ctx.reprint.at) });
   if (ctx.voided) {
-    const voided = `Voided: ${fullStamp(ctx.voided.at)} by ${ctx.voided.by}`;
+    const vars = { at: fullStamp(ctx.voided.at), by: ctx.voided.by };
     // A530: wrapped on the compact layout — on 58 mm it ran past the paper and the printer broke it where it liked.
-    if (full) info(voided); else d.lines(wrap(voided, cols));
+    if (full) info('receipt.voided', vars); else v.text('receipt.voided', vars, undefined, (s) => wrap(s, cols));
   }
   // A530: how many kitchen tickets the order made is the kitchen's business, not the customer's.
   // A580: and a shop has no kitchen — no "Kots: 0" on its receipt (business.kitchenTickets false).
-  if (full && business.kitchenTickets !== false) info(`Kots: ${order.kotCount}`);
+  if (full && business.kitchenTickets !== false) info('receipt.kots', { count: order.kotCount });
   // A607: the buyer's KRA PIN on this invoice (the customer gave it at the counter, or it is their saved one).
-  if (order.buyerPin) info(`Buyer PIN: ${order.buyerPin}`);
-  for (const ln of noteRows(order.note)) d.lines(subRow(cols, `Note: ${ln}`, undefined, 0));   // A367
+  if (order.buyerPin) info('receipt.buyerPin', { pin: order.buyerPin });
+  for (const ln of noteRows(order.note)) v.text('receipt.note', { note: ln }, undefined, (s) => subRow(cols, s, undefined, 0));   // A367
   minorRule();
 
-  d.line('Item'.padEnd(c.name) + 'Qty'.padStart(c.qty) + 'Amt'.padStart(c.amt));
+  // The column heads. A word longer than its column (Kiswahili "Idadi" in a 4-wide Qty) is cut, so the columns stay put.
+  const fit = (s: string, w: number) => (s.length > w ? s.slice(0, Math.max(1, w)) : s);
+  const heads = (l: PrintLanguage) => ({ item: l.say('receipt.item'), qty: l.say('receipt.qty'), amt: l.say('receipt.amt') });
+  const h = heads(v.primary);
+  const headRow = (x: { item: string; qty: string; amt: string }) =>
+    fit(x.item, c.name - 1).padEnd(c.name) + fit(x.qty, c.qty - 1).padStart(c.qty) + fit(x.amt, c.amt - 1).padStart(c.amt);
+  if (!v.drawn) d.line(headRow(h));
+  else v.draw(v.primary, [{ text: h.item, ...v.at(0, 'start') }, { text: h.qty, ...v.at(c.name + c.qty, 'end') },
+    { text: h.amt, ...v.at(cols, 'end') }], {}, headRow(heads(ENGLISH_PRINT)));
+  for (const g of v.glosses) {
+    const x = heads(g);
+    if (g.latin) v.glossText(headRow(x));
+    else v.draw(g, [{ text: x.item, ...v.at(0, 'start') }, { text: x.qty, ...v.at(c.name + c.qty, 'end') },
+      { text: x.amt, ...v.at(cols, 'end') }], {}, null);
+  }
   d.line(rule(cols));
 
   const tax = splitTax(
@@ -491,6 +572,25 @@ function renderReceipt(ctx: PrintContext): Document {
 
   let lastHadSubLines = false;
 
+  // Drawn (Arabic) receipt rows: the name from the start edge, qty and amount at the far side — mirrored like the heads.
+  const drawnItem = (name: string, qty: string, amt: string, english: string) => {
+    if (sanitize(name).length > c.name - 1) {
+      // A long name has the row to itself (it wraps there); its quantity and amount on the row under it.
+      v.drawStart(name, {}, english);
+      v.draw(v.primary, [{ text: qty, ...v.at(c.name + c.qty, 'end') }, { text: amt, ...v.at(cols, 'end') }], {}, null);
+    } else {
+      v.draw(v.primary, [{ text: name, ...v.at(0, 'start') }, { text: qty, ...v.at(c.name + c.qty, 'end') },
+        { text: amt, ...v.at(cols, 'end') }], {}, english);
+    }
+  };
+  /** A receipt sub-row (an option, a weight, a note) — printer text, or drawn `indent` columns in. */
+  const sub = (text: string, amt?: string, indent = 2) => {
+    if (!v.drawn) { d.lines(subRow(cols, text, amt, indent)); return; }
+    const english = subRow(cols, text, amt, indent)[0] ?? '';
+    if (amt) v.draw(v.primary, [{ text, ...v.at(indent, 'start') }, { text: amt, ...v.at(cols, 'end') }], {}, english);
+    else v.drawStart(text, {}, english, indent);
+  };
+
   order.lines.forEach((line, i) => {
     // A577: a weighed line is one item (0.452 kg of beef is not 0.452 items); its weight prints under it.
     const measured = isMeasured(line);
@@ -507,39 +607,53 @@ function renderReceipt(ctx: PrintContext): Document {
     const baseNet = tax.lineNets[i] - netOf(deltas * line.quantity, business.vatRate, business.ctlRate);
 
     const { name, hidden, moved } = receiptHeading(line);   // A551/A556: "Chicken Burger - Spicy" on the item's own row
-    d.lines(itemRow(cols, name, measured ? '1' : String(line.quantity), formatCents(baseNet)));
+    const qty = measured ? '1' : String(line.quantity);
+    if (!v.drawn) d.lines(itemRow(cols, name, qty, formatCents(baseNet)));
+    else drawnItem(name, qty, formatCents(baseNet), itemRow(cols, name, qty, formatCents(baseNet))[0] ?? '');
+    glossNames(v, name, (g) => receiptHeading(lineIn(line, g)).name, 0);   // "both": its second-language name under it
 
-    const units = visibleUnits(line, ctx).filter(u => !hidden.has(u)).map(u => (moved.has(u) ? { ...u, attributes: [] } : u));
+    // A unit as it prints: a moved unit's choice is on the heading (A556). twin = that unit in a gloss language.
+    const shown = (u: OrderUnit, from: OrderUnit = u) => (moved.has(from) ? { ...u, attributes: [] } : u);
+    const visible = visibleUnits(line, ctx).filter(u => !hidden.has(u));
+    const twin = (g: PrintLanguage, u: OrderUnit) => shown(lineIn(line, g).units[line.units.indexOf(u)] ?? u, u);
     const before = d.length;
-    if (measured) d.lines(subRow(cols, measureRow(line), undefined, 2));   // A577: "0.452 kg @ 650/kg"
+    if (measured) sub(measureRow(line), undefined, 2);   // A577: "0.452 kg @ 650/kg"
 
     // Chosen units that cost nothing and carry no choice detail are collapsed
     // onto one wrapped line — four sauces should not be four rows of paper.
-    const plain: string[] = [];
-    for (const u of units) {
+    const plain: OrderUnit[] = [];
+    const withChoice = (u: OrderUnit) => `${u.name}  ${describeAttributes(u)}`;
+    for (const raw of visible) {
+      const u = shown(raw);
       const attrs = describeAttributes(u);
       const delta = u.priceDelta * u.quantity;
-      if (!attrs && delta === 0) { plain.push(u.name); continue; }
+      if (!attrs && delta === 0) { plain.push(raw); continue; }
 
       if (attrs) {
-        d.lines(subRow(cols, `${u.name}  ${attrs}`, undefined, 2));
+        sub(withChoice(u), undefined, 2);
+        glossNames(v, withChoice(u), (g) => withChoice(twin(g, raw)), 2);
       }
       if (delta !== 0 && station.showOptionPrices) {
         const net = netOf(delta * line.quantity, business.vatRate, business.ctlRate);
-        d.lines(subRow(cols, u.name, formatCents(net), 2));
+        sub(u.name, formatCents(net), 2);
       } else if (delta !== 0) {
-        d.lines(subRow(cols, u.name, undefined, 2));
+        sub(u.name, undefined, 2);
       }
+      if (delta !== 0) glossNames(v, u.name, (g) => twin(g, raw).name, 2);
     }
-    if (plain.length) d.lines(subRow(cols, plain.join(', '), undefined, 2));
+    if (plain.length) {
+      const names = plain.map(u => u.name).join(', ');
+      sub(names, undefined, 2);
+      glossNames(v, names, (g) => plain.map(u => twin(g, u).name).join(', '), 2);
+    }
 
-    for (const ln of noteRows(line.note)) d.lines(subRow(cols, `** ${ln}`, undefined, 2));   // A367
+    for (const ln of noteRows(line.note)) sub(`** ${ln}`, undefined, 2);   // A367
 
     lastHadSubLines = d.length > before;
   });
 
   d.line(rule(cols));
-  d.line(pair(cols, 'Total Qty:', String(totalQty)));
+  v.pair('receipt.totalQty', undefined, String(totalQty));
   // A349: the discount, net of tax like every figure above it; SubTotal is what is left, and the taxes below are on it.
   // A445: offers by name (net of tax, as the discount), then whatever of the discount was the cashier's own.
   let manualNet = tax.discount;
@@ -548,30 +662,30 @@ function renderReceipt(ctx: PrintContext): Document {
       const net = Math.min(manualNet, netOf(o.amount, business.vatRate, business.ctlRate));
       if (net <= 0) continue;
       manualNet -= net;
-      d.line(pair(cols, `${o.name.slice(0, Math.max(8, cols - 14))}:`, `-${formatCents(net)}`));
+      v.pairLabel(`${o.name.slice(0, Math.max(8, cols - 14))}:`, `-${formatCents(net)}`);   // the offer's own name
     }
   }
-  if (manualNet > 0) d.line(pair(cols, 'Discount:', `-${formatCents(manualNet)}`));
-  d.line(pair(cols, 'SubTotal:', formatCents(tax.subtotal)));
+  if (manualNet > 0) v.pair('receipt.discount', undefined, `-${formatCents(manualNet)}`);
+  v.pair('receipt.subtotal', undefined, formatCents(tax.subtotal));
   minorRule();
   // A349: the levy only where it is levied — a business without CTL no longer prints "CTL (0%) 0.00".
-  if (business.ctlRate > 0 || tax.ctl !== 0) d.line(pair(cols, `CTL (${rate(business.ctlRate)}%)`, formatCents(tax.ctl)));
-  d.line(pair(cols, `VAT (${rate(business.vatRate)}%)`, formatCents(tax.vat)));
+  if (business.ctlRate > 0 || tax.ctl !== 0) v.pair('receipt.ctl', { rate: rate(business.ctlRate) }, formatCents(tax.ctl));
+  v.pair('receipt.vat', { rate: rate(business.vatRate) }, formatCents(tax.vat));
   minorRule();
   // A530: "Round Off: 0.00" says nothing — printed only when the cent is really there. A540 (owner, 2026-10-21: "if round
   // off is 0.00 hide it"): on the standard receipt too.
-  if (tax.roundOff !== 0) d.line(pair(cols, 'Round Off:', formatCents(tax.roundOff)));
+  if (tax.roundOff !== 0) v.pair('receipt.roundOff', undefined, formatCents(tax.roundOff));
   // A530: with no tip and no delivery fee the Total IS what PAY says — the tall PAY line alone carries it. With either,
   // Total (the bill, what the taxes are on), then the extras, then PAY (what the customer hands over).
-  if (full || tip > 0 || deliveryFee > 0) d.line(pair(cols, 'Total:', formatCents(tax.total)), { bold: true });
+  if (full || tip > 0 || deliveryFee > 0) v.pair('receipt.total', undefined, formatCents(tax.total), { bold: true });
   // A349: a tip is not a sale and carries no tax — shown after the total, and the customer pays both.
-  if (tip > 0) d.line(pair(cols, 'Tip:', formatCents(tip)));
+  if (tip > 0) v.pair('receipt.tip', undefined, formatCents(tip));
   // 0.6.27: the delivery fee — like the tip, on top of the bill and outside its taxes.
-  if (deliveryFee > 0) d.line(pair(cols, 'Delivery fee:', formatCents(deliveryFee)));
-  else if (order.deliveryFree && order.orderType === 'delivery') d.line(pair(cols, 'Delivery:', 'FREE'));
+  if (deliveryFee > 0) v.pair('receipt.deliveryFee', undefined, formatCents(deliveryFee));
+  else if (order.deliveryFree && order.orderType === 'delivery') v.pair('receipt.delivery', undefined, v.say('receipt.free'));
   d.line(rule(cols));
 
-  d.line(`PAY: ${business.currencyCode} ${formatCents(tax.total + tip + deliveryFee)}`, { size: 'tall', bold: true });
+  v.text('receipt.pay', { amount: `${business.currencyCode} ${formatCents(tax.total + tip + deliveryFee)}` }, { size: 'tall', bold: true });
   minorRule();
 
   // A498 (owner, 2026-10-15, a printed receipt: "the payment method is printing on the wrong place … check where payment
@@ -585,6 +699,8 @@ function renderReceipt(ctx: PrintContext): Document {
   // heading (and no rule of its own — the one under PAY is there). Double width halves the line (24 on 80 mm, 16 on 58 mm):
   // when the label or the number does not fit in it, both print double height only. The compact opt-in keeps A530's block.
   if (full && business.tillNumber?.trim()) {
+    // "BUY GOODS" / "PAYBILL" are M-Pesa's names — what the customer looks for in their M-Pesa menu (English or
+    // Kiswahili) — so they print as they are in every language, never translated. Printer text, even on an Arabic receipt.
     const label = `${sanitize(business.tillLabel ?? '').trim().toUpperCase() || 'BUY GOODS'}:`;
     const raw = sanitize(business.tillNumber).trim();
     const cut = raw.indexOf(', Account ');
@@ -593,20 +709,30 @@ function renderReceipt(ctx: PrintContext): Document {
     // A557 (owner, on paper: "reduce the font size of paybil abit"): double HEIGHT only (GS ! 0x01) — the glyphs keep the
     // normal width, a step down from A551's double size. ESC/POS has no sizes in between; bold and centred as before.
     for (const t of [label, number]) d.lines(wrap(t, cols), { align: 'center', size: 'tall', bold: true });
-    if (account) d.lines(wrap(`Account: ${account}`, cols), { align: 'center' });
+    if (account) {
+      if (!v.drawn) d.lines(wrap(v.say('receipt.account', { account }), cols), { align: 'center' });
+      else v.draw(v.primary, [{ text: v.say('receipt.account', { account }), x: 0.5, anchor: 'center' }], {},
+        v.english('receipt.account', { account }), 'center');
+    }
     d.line(rule(cols));
   }
   for (const leg of order.payments) {
-    d.line(pair(cols, leg.label.toUpperCase(), formatCents(leg.amount)));
+    // Cash and card are ZapTill's words; any other method (M-PESA, a bank's name) is printed as the business named it.
+    const upper = leg.label.toUpperCase();
+    const key: PrintWordKey | null = upper === PRINT_WORDS_EN['receipt.payCash'] ? 'receipt.payCash'
+      : upper === PRINT_WORDS_EN['receipt.payCard'] ? 'receipt.payCard' : null;
+    if (key) v.pair(key, undefined, formatCents(leg.amount));
+    else v.pairLabel(upper, formatCents(leg.amount));
   }
   if (order.changeGiven > 0) {
-    d.line(pair(cols, 'CHANGE', formatCents(order.changeGiven)));
+    v.pair('receipt.change', undefined, formatCents(order.changeGiven));
   }
   if (!full && business.tillNumber) {
-    const payLine = `${business.tillLabel ?? 'Buy Goods'}: ${business.tillNumber}`;
+    const payLine = `${business.tillLabel ?? 'Buy Goods'}: ${business.tillNumber}`;   // M-Pesa's name: never translated
     // A Paybill's account ("4098201, Account WEST1", A492) goes on its own line when the line is wider than the paper.
     const cut = payLine.indexOf(', Account ');
-    if (payLine.length > cols && cut > 0) { d.line(payLine.slice(0, cut)); d.line(payLine.slice(cut + 2)); }
+    if (v.drawn) v.drawStart(payLine, {}, payLine);
+    else if (payLine.length > cols && cut > 0) { d.line(payLine.slice(0, cut)); d.line(payLine.slice(cut + 2)); }
     else d.line(payLine);
   }
   d.line(rule(cols));
@@ -664,15 +790,22 @@ function renderReceipt(ctx: PrintContext): Document {
   // line, and suppressing on it would leave no thank-you at all. The TAX line
   // and the credit below are never suppressed — they are not the owner's to
   // replace.
-  const closing = business.closingMessage ?? 'Thank you for your business!';
-  if (!ownerAlreadySays(closing, business.thankYouMessage, business.deliveryMessage)) {
-    d.lines(wrap(closing, cols).map(l => center(cols, l)));
+  // Multilingual: ZapTill's own thank-you is said in the receipt's language; a closing line the caller set is the
+  // business's and prints as it is.
+  if (business.closingMessage !== undefined) {
+    const closing = business.closingMessage;
+    if (!ownerAlreadySays(closing, business.thankYouMessage, business.deliveryMessage)) {
+      d.lines(wrap(closing, cols).map(l => center(cols, l)));
+    }
+  } else if (!ownerAlreadySays(v.english('receipt.thankYou'), business.thankYouMessage, business.deliveryMessage)
+    && !ownerAlreadySays(v.say('receipt.thankYou'), business.thankYouMessage, business.deliveryMessage)) {
+    v.text('receipt.thankYou', undefined, undefined, (s) => wrap(s, cols).map(l => center(cols, l)));
   }
 
   // Only when tax actually applies. A zero-rated business printing "TAX RECEIPT
   // UPON REQUEST" is claiming something untrue on a document a customer keeps.
   if (business.vatRate > 0) {
-    d.line(center(cols, 'TAX RECEIPT UPON REQUEST'));
+    v.centred('receipt.taxOnRequest');
   }
 
   if (business.footerCredit) d.line(center(cols, business.footerCredit));

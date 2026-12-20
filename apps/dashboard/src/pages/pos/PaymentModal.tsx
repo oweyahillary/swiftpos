@@ -23,12 +23,16 @@ import TipPicker from '@zaptill/ui/TipPicker';
 import DiscountBox, { type DiscountMode } from '@zaptill/ui/DiscountBox';
 import { pointsEarned } from '@zaptill/core/tender';
 import { QUICK_CASH_LOOK, TIP_LOOK, DISCOUNT_LOOK } from './paymentLooks';
+import { PAY_WORDS } from '@zaptill/core/words/payment';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
 import { printReceipt } from '../../lib/printReceipt';
 import { printBytesToServer, getQZStatus } from '../../lib/localPrintServer';
 import { shopPosHost, serverPrintOrder } from '../../lib/shopPos';   // Till stage 1: the Android Shop POS
 import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes this screen
 import { renderEscPos } from '../../lib/escposRenderer';
 import { buildReceiptOrder, buildReceiptBusinessConfig } from '../../lib/buildReceiptOrder';
+import { webPrintLanguages } from '../../lib/posLanguageCache';   // multilingual: the receipt in its chosen language(s)
 import { usePOSAuth } from '../../context/POSAuthContext';
 import { usePrinterSettings } from '../../hooks/usePrinterSettings';
 
@@ -141,6 +145,8 @@ export default function PaymentModal({
   buyer = null,
   platformCart,
 }: Props) {
+  const w = useWords(PAY_WORDS);
+  const mw = useMethodWords();
   // 0.6.33: what the order records as the delivery fee — the rider's; on a free delivery the customer pays none of it.
   const free = deliveryFree && riderFee > 0;
   const recordedFee = free ? riderFee : deliveryFee;
@@ -278,7 +284,7 @@ export default function PaymentModal({
     const code = err?.code;
     if (code === 'CREDIT_APPROVAL_REQUIRED') { setNeedCreditPin(true); setError(''); return true; }
     if (needCreditPin && (code === 'INVALID_APPROVER_PIN' || code === 'SELF_APPROVAL' || code === 'PIN_LOCKED' || code === 'NO_OVERRIDE_CONFIGURED')) {
-      setCreditPin(''); setError(err.message ?? 'That PIN cannot approve this sale.'); return true;
+      setCreditPin(''); setError(err.message ?? w('pinCannotApprove')); return true;
     }
     return false;
   };
@@ -464,7 +470,7 @@ export default function PaymentModal({
     if (!cashValid || !creditValid) return;
     if (chargingRef.current) return;   // synchronous double-tap guard
     if (!existingOrderId && !branchId) {
-      setError('No branch is set for this session. Please lock the POS and sign in again.');
+      setError(w('noBranch'));
       return;
     }
     chargingRef.current = true;
@@ -492,7 +498,7 @@ export default function PaymentModal({
         orderId ?? existingOrderId,
       ));
     } catch (err: any) {
-      if (!onCreditRefusal(err)) setError(err.message ?? 'Failed to process payment');   // A511
+      if (!onCreditRefusal(err)) setError(err.message ?? w('failedPayment'));   // A511
       setPlacing(false);
       chargingRef.current = false;   // allow retry after a failed charge
     }
@@ -508,7 +514,7 @@ export default function PaymentModal({
       );
       setMpesaPending({ orderId, orderNumber });
     } catch (err: any) {
-      setError(err.message ?? 'Failed to create order');
+      setError(err.message ?? w('failedOrder'));
     } finally {
       setPlacing(false);
     }
@@ -529,7 +535,7 @@ export default function PaymentModal({
     // Order was created but payment not confirmed.
     // Cashier can void it from Order History if needed.
     setMpesaPending(null);
-    setError('M-Pesa payment cancelled. The open order can be voided from Order History.');
+    setError(w('mpesaCancelled'));
   }
 
   // ── A621: a payment received, tapped by the cashier ──────────────────────
@@ -571,7 +577,7 @@ export default function PaymentModal({
         orderId ?? existingOrderId,
       ));
     } catch (err: any) {
-      if (!onCreditRefusal(err)) setError(err.message ?? 'Failed to process split payment');   // A511
+      if (!onCreditRefusal(err)) setError(err.message ?? w('failedSplit'));   // A511
       setPlacing(false);
       chargingRef.current = false;   // allow retry after a failed charge
     }
@@ -588,11 +594,11 @@ export default function PaymentModal({
         `/api/orders/${completedOrder.orderId}/whatsapp-receipt`,
         phone ? { phone } : {},
       );
-      setWaMsg(r.status === 'sent' ? 'Receipt sent ✓'
-        : r.status === 'skipped' ? 'WhatsApp not enabled'
-        : `Failed: ${r.error ?? r.status}`);
+      setWaMsg(r.status === 'sent' ? w('receiptSent')
+        : r.status === 'skipped' ? w('waOff')
+        : w('failedWhy', { why: r.error ?? r.status }));
     } catch (e: any) {
-      setWaMsg(e?.message ?? 'Failed to send');
+      setWaMsg(e?.message ?? w('failedSend'));
     } finally { setWaSending(false); }
   };
 
@@ -631,7 +637,8 @@ export default function PaymentModal({
         buyerPin: buyer?.sale.buyer_kra_pin,   // A607
       });
       const biz = buildReceiptBusinessConfig(resolvedBusiness, printerSettings.footerMessage, 0,
-        { branchName, header: receiptHeader, footerText: receiptFooter, logoRaster: receiptLogo, pay: receiptPay, posFeatures });   // A530
+        { languages: webPrintLanguages(),   // multilingual
+          branchName, header: receiptHeader, footerText: receiptFooter, logoRaster: receiptLogo, pay: receiptPay, posFeatures });   // A530
       const bytes = renderEscPos(order, biz, printerSettings.paperWidth);
       const copies = printerSettings.copies ?? 1;
       for (let i = 0; i < copies; i++) {
@@ -668,7 +675,7 @@ export default function PaymentModal({
         <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-sm overflow-hidden animate-pop-in">
           <div className="px-6 pt-6 pb-4 border-b border-gray-800 flex items-center justify-between">
             <div>
-              <p className="text-green-400 font-semibold">Payment successful</p>
+              <p className="text-green-400 font-semibold">{w('success')}</p>
               <p className="text-gray-500 text-xs mt-0.5">{completedOrder.orderNumber}</p>
             </div>
             <span className="text-2xl">✓</span>
@@ -678,20 +685,20 @@ export default function PaymentModal({
             <div className="px-6 pt-4 space-y-1">
               {pointsRedeemed > 0 && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">Points redeemed</span>
-                  <span className="text-green-400">− {pointsRedeemed.toLocaleString()} pts</span>
+                  <span className="text-gray-400">{w('pointsRedeemed')}</span>
+                  <span className="text-green-400">− {w('pts', { n: pointsRedeemed.toLocaleString() })}</span>
                 </div>
               )}
               {completedOrder.pointsEarned > 0 && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">Points earned</span>
-                  <span className="text-yellow-400">+ {completedOrder.pointsEarned.toLocaleString()} pts</span>
+                  <span className="text-gray-400">{w('pointsEarned')}</span>
+                  <span className="text-yellow-400">+ {w('pts', { n: completedOrder.pointsEarned.toLocaleString() })}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm pb-2 border-b border-gray-800">
-                <span className="text-gray-400">New balance (est.)</span>
+                <span className="text-gray-400">{w('newBalance')}</span>
                 <span className="text-white font-semibold">
-                  {((loyaltyState.customer.loyalty_points - pointsRedeemed) + completedOrder.pointsEarned).toLocaleString()} pts
+                  {w('pts', { n: ((loyaltyState.customer.loyalty_points - pointsRedeemed) + completedOrder.pointsEarned).toLocaleString() })}
                 </span>
               </div>
             </div>
@@ -737,7 +744,7 @@ export default function PaymentModal({
                 type="tel"
                 value={receiptPhone}
                 onChange={e => setReceiptPhone(e.target.value)}
-                placeholder="Customer phone for receipt (optional)"
+                placeholder={w('receiptPhone')} dir="ltr"
                 className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-gray-600"
               />
               {receiptPhone && (
@@ -745,10 +752,10 @@ export default function PaymentModal({
                   onClick={() => {
                     // Future: call /api/orders/:id/send-receipt with phone
                     // For now — show inline info message (no blocking alert)
-                    setWaMsg('WhatsApp receipt: set WHATSAPP_PROVIDER in server .env to enable.');
+                    setWaMsg(w('waSetup'));
                   }}
                   className="flex-shrink-0 text-xs bg-[rgb(var(--act-strong,37_99_235))] hover:bg-[rgb(var(--act-strong,59_130_246))] text-[rgb(var(--act-on,255_255_255))] px-3 py-1 rounded-lg font-medium transition-colors">
-                  Send
+                  {w('send')}
                 </button>
               )}
             </div>
@@ -757,15 +764,15 @@ export default function PaymentModal({
           <div className="px-6 pb-6 flex gap-3">
             <button onClick={handlePrint}
               className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-2.5 text-sm font-medium transition-colors">
-              🖨 Print
+              {w('print')}
             </button>
             <button onClick={handleSendWhatsApp} disabled={waSending}
               className="flex-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-medium transition-colors">
-              {waSending ? 'Sending…' : '💬 WhatsApp'}
+              {waSending ? w('sending') : w('whatsapp')}
             </button>
             <button onClick={() => onSuccess(completedOrder.orderNumber)}
               className="flex-1 bg-action-500 hover:bg-action-400 text-gray-950 font-bold rounded-xl py-2.5 text-sm transition-colors">
-              New order
+              {w('newOrder')}
             </button>
           </div>
         </div>
@@ -779,7 +786,7 @@ export default function PaymentModal({
       <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 px-4">
         <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-sm p-6 space-y-4 animate-pop-in">
           <div className="flex items-center justify-between">
-            <h2 className="text-white font-semibold text-lg">M-Pesa payment</h2>
+            <h2 className="text-white font-semibold text-lg">{w('mpesaPayment')}</h2>
             <span className="text-gray-500 text-sm">{mpesaPending.orderNumber}</span>
           </div>
           <MpesaStkPanel
@@ -802,7 +809,7 @@ export default function PaymentModal({
       <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-sm flex flex-col max-h-full overflow-hidden animate-pop-in">
         {/* Fixed header */}
         <div className="px-6 pt-6 pb-4 border-b border-gray-800 flex items-center justify-between flex-shrink-0">
-          <h2 className="text-white font-semibold text-lg">Payment</h2>
+          <h2 className="text-white font-semibold text-lg">{w('title')}</h2>
           <button onClick={closeModal} className="text-gray-500 hover:text-white transition-colors text-xl">✕</button>
         </div>
 
@@ -811,29 +818,31 @@ export default function PaymentModal({
 
           {/* Total due */}
           <div className="text-center py-2">
-            <p className="text-gray-400 text-sm">Total due</p>
+            <p className="text-gray-400 text-sm">{w('totalDue')}</p>
             <p className="text-white text-3xl font-bold mt-1">{currency} {fmt(grandTotal)}</p>
             {/* A619: the platform's prices, said plainly — never a "+15%" line */}
             {quote && (
               <p className="text-sky-300 text-xs mt-1" data-testid="platform-prices">
-                {platformName} prices: {changesText(quote.changes)}{quote.changes.length ? ` — total ${currency} ${fmt(quote.platformSubtotal)}` : ''}
+                {quote.changes.length
+                  ? w('pricesTotal', { platform: platformName, changes: changesText(quote.changes, w), amount: `${currency} ${fmt(quote.platformSubtotal)}` })
+                  : w('prices', { platform: platformName, changes: changesText(quote.changes, w) })}
               </p>
             )}
             {platform && existingOrderId && (
-              <p className="text-gray-400 text-xs mt-1">This bill was opened already — it is charged at the prices it was opened at.</p>
+              <p className="text-gray-400 text-xs mt-1">{w('openedAlready')}</p>
             )}
             {offerOff > 0 && offers.map((o) => (
-              <p key={o.offer_id} data-testid="payment-offer" className="text-amber-300 text-xs mt-1">Includes offer {o.name}: {currency} {fmt(o.amount)}</p>
+              <p key={o.offer_id} data-testid="payment-offer" className="text-amber-300 text-xs mt-1">{w('includesOffer', { name: o.name, amount: `${currency} ${fmt(o.amount)}` })}</p>
             ))}
-            {loyaltyDiscount > 0 && <p className="text-green-400 text-xs mt-1">⭐ Includes {currency} {fmt(loyaltyDiscount)} loyalty discount</p>}
-            {promoDiscount  > 0 && <p className="text-yellow-400 text-xs mt-0.5">🏷️ Includes {currency} {fmt(promoDiscount)} promo discount</p>}
-            {manualDiscount > 0 && <p className="text-amber-400 text-xs mt-0.5" data-testid="manual-discount">Includes {currency} {fmt(manualDiscount)} discount</p>}
+            {loyaltyDiscount > 0 && <p className="text-green-400 text-xs mt-1">{w('includesLoyalty', { amount: `${currency} ${fmt(loyaltyDiscount)}` })}</p>}
+            {promoDiscount  > 0 && <p className="text-yellow-400 text-xs mt-0.5">{w('includesPromo', { amount: `${currency} ${fmt(promoDiscount)}` })}</p>}
+            {manualDiscount > 0 && <p className="text-amber-400 text-xs mt-0.5" data-testid="manual-discount">{w('includesDiscount', { amount: `${currency} ${fmt(manualDiscount)}` })}</p>}
             {discountWasCapped && manualOff === 0 && (
               <p className="text-orange-400 text-xs mt-0.5">
-                ⚠️ Discount capped at {maxDiscountPct}% — {currency} {fmt(rawDiscount - cappedDiscount)} above the limit was not applied.
+                {w('cappedOver', { pct: maxDiscountPct, amount: `${currency} ${fmt(rawDiscount - cappedDiscount)}` })}
               </p>
             )}
-            {loyaltyState && estimatedPoints > 0 && <p className="text-yellow-500 text-xs mt-0.5">Customer earns ~{estimatedPoints} pts</p>}
+            {loyaltyState && estimatedPoints > 0 && <p className="text-yellow-500 text-xs mt-0.5">{w('earns', { n: estimatedPoints })}</p>}
           </div>
 
           {/* A194: optional customer name — for a call-ahead / named collection ticket.
@@ -845,7 +854,7 @@ export default function PaymentModal({
                 type="text"
                 value={customerName}
                 onChange={e => setCustomerName(e.target.value)}
-                placeholder="Customer name (optional)"
+                placeholder={w('customerName')}
                 maxLength={60}
                 className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-gray-600"
               />
@@ -856,11 +865,11 @@ export default function PaymentModal({
           {mayTypeDiscount && (
             <div className="space-y-2">
               <button type="button" onClick={() => setShowDiscount((v) => !v)} className="text-sm text-gray-300 hover:text-white">
-                {showDiscount ? '▾' : '▸'} Discount
+                {showDiscount ? '▾' : '▸'} {w('discount')}
               </button>
               {showDiscount && (
                 <DiscountBox value={manualInput} mode={manualMode} onValue={setManualInput} onMode={setManualMode} currency={currency}
-                  capped={discountWasCapped && manualOff > 0 ? `Capped at ${maxDiscountPct}% — ${currency} ${fmt(manualDiscount)} applied. Ask a manager for more.` : null}
+                  capped={discountWasCapped && manualOff > 0 ? w('capped', { pct: maxDiscountPct, amount: `${currency} ${fmt(manualDiscount)}` }) : null}
                   look={DISCOUNT_LOOK} />
               )}
             </div>
@@ -868,21 +877,21 @@ export default function PaymentModal({
 
           {/* Split toggles — A619: not while a delivery platform is chosen (it pays the whole bill) */}
           <div className={splitRow}>
-            <p className="text-gray-400 text-sm">Split payment (by method)</p>
+            <p className="text-gray-400 text-sm">{w('splitByMethod')}</p>
             <button
               onClick={() => { setSplitMode(s => !s); setBillSplitMode(false); }}
               className={`relative w-10 h-5 rounded-full transition-colors ${splitMode ? 'bg-action-500' : 'bg-gray-700'}`}
             >
-              <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${splitMode ? 'translate-x-5' : ''}`} />
+              <span className={`absolute top-0.5 start-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${splitMode ? 'translate-x-5 rtl:-translate-x-5' : ''}`} />
             </button>
           </div>
           <div className={splitRow}>
-            <p className="text-gray-400 text-sm">Split the bill (per person)</p>
+            <p className="text-gray-400 text-sm">{w('splitPerPerson')}</p>
             <button data-testid="split-bill"
               onClick={() => { setBillSplitMode(s => !s); setSplitMode(false); }}
               className={`relative w-10 h-5 rounded-full transition-colors ${billSplitMode ? 'bg-action-500' : 'bg-gray-700'}`}
             >
-              <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${billSplitMode ? 'translate-x-5' : ''}`} />
+              <span className={`absolute top-0.5 start-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${billSplitMode ? 'translate-x-5 rtl:-translate-x-5' : ''}`} />
             </button>
           </div>
 
@@ -923,8 +932,8 @@ export default function PaymentModal({
                     }`}
                     // A344: each method in its own colour. A430: the SELECTED one solid in it, white text, a halo and a ✓.
                     style={method === m ? { backgroundColor: methodSolid(m), borderColor: methodSolid(m), color: '#ffffff', boxShadow: `0 0 0 3px ${methodTint(m, 0.45)}` } : { backgroundColor: methodTint(m), borderColor: methodColour(m).dot }}>
-                    {method === m ? <span aria-hidden className="mr-1">✓</span> : <MethodDot method={m} />}{m === 'cash' ? '💵' : m === 'mpesa' ? '📱' : m === 'card' ? '💳' : '🧾'}<br />
-                    <span className="capitalize">{m === 'mpesa' ? 'M-Pesa' : m === 'credit' ? 'On Account' : m}</span>
+                    {method === m ? <span aria-hidden className="me-1">✓</span> : <MethodDot method={m} />}{m === 'cash' ? '💵' : m === 'mpesa' ? '📱' : m === 'card' ? '💳' : '🧾'}<br />
+                    <span className="capitalize">{m === 'mpesa' ? 'M-Pesa' : mw.name(m, m)}</span>
                   </button>
                 ))}
                 {/* A429: the branch's other methods, then the business's own (A96) — settle immediately like a card. */}
@@ -936,8 +945,8 @@ export default function PaymentModal({
                         : 'font-medium bg-gray-800 border-gray-700 text-gray-300 hover:border-gray-600'
                     }`}
                     style={method === cm.code ? { backgroundColor: methodSolid(cm.code), borderColor: methodSolid(cm.code), color: '#ffffff', boxShadow: `0 0 0 3px ${methodTint(cm.code, 0.45)}` } : { backgroundColor: methodTint(cm.code), borderColor: methodColour(cm.code).dot }}>
-                    {method === cm.code ? <span aria-hidden className="mr-1">✓</span> : <MethodDot method={cm.code} />}{cm.icon}<br />
-                    <span>{cm.name}</span>
+                    {method === cm.code ? <span aria-hidden className="me-1">✓</span> : <MethodDot method={cm.code} />}{cm.icon}<br />
+                    <span>{mw.name(cm.code, cm.name)}</span>
                   </button>
                 ))}
               </div>
@@ -952,12 +961,14 @@ export default function PaymentModal({
                 <div className="space-y-3">
                   {(tipAmount > 0 || deliveryFee > 0) && (
                     <div className="bg-gray-800 rounded-lg px-4 py-2 flex justify-between text-sm" data-testid="collect-total">
-                      <span className="text-gray-400">Total to collect (incl. {[tipAmount > 0 ? 'tip' : '', deliveryFee > 0 ? `delivery fee ${fmt(deliveryFee)}${rider ? ` — ${rider}` : ''}` : ''].filter(Boolean).join(' and ')})</span>
+                      <span className="text-gray-400">{deliveryFee > 0
+                        ? w(tipAmount > 0 ? 'collectBoth' : 'collectFee', { fee: `${fmt(deliveryFee)}${rider ? ` — ${rider}` : ''}` })
+                        : w('collectTip')}</span>
                       <span className="text-white font-semibold">{currency} {fmt(grandTotal)}</span>
                     </div>
                   )}
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1.5">Amount tendered ({currency})</label>
+                    <label className="block text-sm text-gray-400 mb-1.5">{w('amountTendered', { currency })}</label>
                     {/* Exact, the next notes up, the next round 100 / 1,000 (@zaptill/ui QuickCash, as the desktop POS) */}
                     <QuickCash due={grandTotal} given={tenderedNum} onPick={(v) => setTendered(String(v))}
                       format={(n) => n.toLocaleString('en-KE')} look={QUICK_CASH_LOOK} />
@@ -970,7 +981,7 @@ export default function PaymentModal({
                   </div>
                   {tenderedNum >= grandTotal && (
                     <div className="bg-gray-800 rounded-lg px-4 py-3 flex justify-between">
-                      <span className="text-gray-400 text-sm">Change</span>
+                      <span className="text-gray-400 text-sm">{w('change')}</span>
                       <span className="text-white font-semibold">{currency} {fmt(change)}</span>
                     </div>
                   )}
@@ -981,11 +992,8 @@ export default function PaymentModal({
               {method === 'mpesa' && (
                 <div className="bg-gray-800 rounded-xl p-4 text-center space-y-3">
                   <div className="text-3xl">📱</div>
-                  <p className="text-white font-semibold">M-Pesa — {currency} {fmt(grandTotal)}</p>
-                  <p className="text-gray-400 text-sm">
-                    Click below to send an STK push to the customer's phone,
-                    or enter a reference code manually after they pay.
-                  </p>
+                  <p className="text-white font-semibold">{w('mpesaFor', { amount: `${currency} ${fmt(grandTotal)}` })}</p>
+                  <p className="text-gray-400 text-sm">{w('mpesaHow')}</p>
                 </div>
               )}
               {method === 'mpesa' && (
@@ -997,17 +1005,17 @@ export default function PaymentModal({
               {method === 'card' && (
                 <div className="bg-gray-800 rounded-xl p-4 text-center space-y-2">
                   <div className="text-3xl">💳</div>
-                  <p className="text-white font-semibold">Card — {currency} {fmt(grandTotal)}</p>
-                  <p className="text-gray-400 text-sm">Process the card on your terminal, then confirm below.</p>
+                  <p className="text-white font-semibold">{w('cardFor', { amount: `${currency} ${fmt(grandTotal)}` })}</p>
+                  <p className="text-gray-400 text-sm">{w('cardHow')}</p>
                 </div>
               )}
 
               {/* 2026-11-04: the reference of a card or another non-cash payment (optional), as the desktop POS */}
               {takesReference && (
                 <div>
-                  <label className="block text-sm text-gray-400 mb-1.5">Reference <span className="text-gray-500">(optional)</span></label>
+                  <label className="block text-sm text-gray-400 mb-1.5">{w('reference')} <span className="text-gray-500">{w('optional')}</span></label>
                   <input type="text" value={reference} onChange={(e) => setReference(e.target.value)} data-testid="payment-reference"
-                    placeholder={branchButtons.find((b) => b.code === method)?.reference ?? 'Txn ID'}
+                    placeholder={mw.reference(method, branchButtons.find((b) => b.code === method)?.reference ?? PAY_WORDS.en.ref_card)}
                     className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-action-500" />
                 </div>
               )}
@@ -1018,37 +1026,37 @@ export default function PaymentModal({
                   {!customerId ? (
                     <div className="text-center space-y-1">
                       <div className="text-3xl">🧾</div>
-                      <p className="text-yellow-400 text-sm font-medium">Attach a customer to sell on account</p>
-                      <p className="text-gray-500 text-xs">Use the Customer / Loyalty panel to select who is buying on credit.</p>
+                      <p className="text-yellow-400 text-sm font-medium">{w('attachCustomer')}</p>
+                      <p className="text-gray-500 text-xs">{w('attachHow')}</p>
                     </div>
                   ) : creditLoading ? (
-                    <p className="text-gray-400 text-sm text-center"><span className="spin-dot" aria-hidden />Loading credit account…</p>
+                    <p className="text-gray-400 text-sm text-center"><span className="spin-dot" aria-hidden />{w('loadingCredit')}</p>
                   ) : !creditInfo ? (
-                    <p className="text-red-400 text-sm text-center">Could not load this customer's credit account.</p>
+                    <p className="text-red-400 text-sm text-center">{w('creditFailed')}</p>
                   ) : (
                     <>
                       <div className="flex justify-between text-sm">
-                        <span className="text-gray-400">Credit limit</span>
+                        <span className="text-gray-400">{w('creditLimit')}</span>
                         <span className="text-white">{currency} {fmt(creditInfo.credit_limit)}</span>
                       </div>
                       <div className="flex justify-between text-sm">
-                        <span className="text-gray-400">Current balance owed</span>
+                        <span className="text-gray-400">{w('balanceOwed')}</span>
                         <span className="text-white">{currency} {fmt(creditInfo.credit_balance)}</span>
                       </div>
                       <div className="flex justify-between text-sm border-t border-gray-700 pt-2">
-                        <span className="text-gray-400">Available credit</span>
+                        <span className="text-gray-400">{w('availableCredit')}</span>
                         <span className={creditInfo.available_credit >= grandTotal ? 'text-green-400 font-semibold' : 'text-red-400 font-semibold'}>
                           {currency} {fmt(creditInfo.available_credit)}
                         </span>
                       </div>
                       {creditInfo.available_credit < total && (
                         <p className="text-red-400 text-xs text-center pt-1">
-                          This sale ({currency} {fmt(grandTotal)}) exceeds available credit.
+                          {w('exceedsCredit', { amount: `${currency} ${fmt(grandTotal)}` })}
                         </p>
                       )}
                       {creditInfo.credit_limit === 0 && (
                         <p className="text-yellow-400 text-xs text-center pt-1">
-                          This customer has no credit limit set. Set one in Credit Accounts first.
+                          {w('noLimitSet')}
                         </p>
                       )}
                     </>
@@ -1061,9 +1069,9 @@ export default function PaymentModal({
           {/* A511: a manager approves a sale on account. */}
           {needCreditPin && (
             <div className="bg-gray-800 rounded-xl p-4 space-y-2" data-testid="credit-approval">
-              <p className="text-sm text-gray-200">A manager approves this sale on account — enter their PIN, then charge again.</p>
+              <p className="text-sm text-gray-200">{w('managerApproves')}</p>
               <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={creditPin}
-                onChange={(e) => setCreditPin(e.target.value.replace(/\D/g, ''))} placeholder="Manager PIN"
+                onChange={(e) => setCreditPin(e.target.value.replace(/\D/g, ''))} placeholder={w('managerPin')}
                 className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white tracking-widest text-center" />
             </div>
           )}
@@ -1085,26 +1093,26 @@ export default function PaymentModal({
                 className="w-full bg-action-500 hover:bg-action-400 disabled:opacity-40 disabled:cursor-not-allowed text-gray-950 font-bold rounded-xl py-3 transition-colors"
               >
                 {placing && <span className="spin-dot" aria-hidden />}
-                {placing ? 'Creating order…' : '📱 Initiate M-Pesa payment'}
+                {placing ? w('creatingOrder') : w('startMpesa')}
               </button>
             ) : confirmingPlatform ? (
               // A619: "a confirmation of payment method when a cashier clicks charge glovo, uber but cash there is no need"
               <div className="space-y-3" data-testid="platform-confirm">
                 <div>
-                  <p className="text-white font-semibold">Charge to {platformName}?</p>
+                  <p className="text-white font-semibold">{w('chargeToQ', { platform: platformName })}</p>
                   <p className="text-sky-300 text-sm mt-0.5">
-                    {quote ? `${platformName} prices: ${changesText(quote.changes)}` : `${platformName} — normal prices`} · {currency} {fmt(grandTotal)}
+                    {quote ? w('prices', { platform: platformName, changes: changesText(quote.changes, w) }) : w('platformNormal', { platform: platformName })} · {currency} {fmt(grandTotal)}
                   </p>
                 </div>
                 <input type="text" value={platformRef} onChange={(e) => setPlatformRef(e.target.value)} autoFocus={shopPosHost() === null}
-                  placeholder={branchButtons.find((b) => b.code === platform)?.reference ?? 'Order #'}
+                  placeholder={mw.reference(platform, branchButtons.find((b) => b.code === platform)?.reference ?? w('orderRef'))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm font-mono focus:outline-none focus:border-action-500" />
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setConfirmingPlatform(false)} disabled={placing}
-                    className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-3 text-sm font-medium">Back</button>
+                    className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-3 text-sm font-medium">{w('back')}</button>
                   <button type="button" data-testid="payment-confirm" onClick={handleCharge} disabled={placing}
                     className="flex-[2] bg-action-500 hover:bg-action-400 disabled:opacity-40 text-gray-950 font-bold rounded-xl py-3 transition-colors">
-                    {placing && <span className="spin-dot" aria-hidden />}{placing ? 'Processing…' : `Charge to ${platformName}`}
+                    {placing && <span className="spin-dot" aria-hidden />}{placing ? w('processing') : w('chargeTo', { platform: platformName })}
                   </button>
                 </div>
               </div>
@@ -1117,12 +1125,12 @@ export default function PaymentModal({
               >
                 {placing && <span className="spin-dot" aria-hidden />}
                 {placing
-                  ? 'Processing…'
+                  ? w('processing')
                   : method === 'credit'
-                    ? `Charge to account — ${currency} ${fmt(grandTotal)}`
+                    ? w('chargeAccount', { amount: `${currency} ${fmt(grandTotal)}` })
                     : platform
-                      ? `Charge ${platformName} — ${currency} ${fmt(grandTotal)}`   // A619: asks first (above)
-                      : `Confirm ${method === 'card' ? 'card' : 'cash'} payment — ${currency} ${fmt(grandTotal)}`}
+                      ? w('chargePlatform', { platform: platformName, amount: `${currency} ${fmt(grandTotal)}` })   // A619: asks first (above)
+                      : w(method === 'card' ? 'confirmCard' : 'confirmCash', { amount: `${currency} ${fmt(grandTotal)}` })}
               </button>
             )}
           </div>

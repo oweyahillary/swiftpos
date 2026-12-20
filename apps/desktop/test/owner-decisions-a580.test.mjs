@@ -18,6 +18,7 @@
 //   - POSPage's LaterButton gated on canShowAllMenus                    → 1 "for any staff member" fails
 //   - laterPeek allowing the All tab                                    → 2 "never on All" fails (every type)
 //   - kitchenBusiness returning true for every type                     → 3 "a shop's receipt" fails
+import { loadCore } from '../../../tests/lib-core.mjs';   // core .ts with its word lists (multilingual 2b)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,9 +48,9 @@ Module._resolveFilename = function (req, parent, ...rest) { if (req === 'electro
 let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { if (c) { console.log(`  ok   ${n}`); pass++; } else { console.log(`  FAIL ${n}  ${d}`); fail++; } };
 
-const H = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'menuHours.ts')).href);
-const M = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'menuFilter.ts')).href);
-const T = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'businessTerms.ts')).href);
+const H = await loadCore('menuHours.ts');
+const M = await loadCore('menuFilter.ts');
+const T = await loadCore('businessTerms.ts');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const bundleDir = fs.mkdtempSync(path.join(desktop, 'node_modules', '.a580-'));
@@ -97,7 +98,8 @@ try {
     /trailing=\{hours\.anyAsleep \? \(<>/.test(pos) && /\{!\(showAllMenus && canShowAllMenus\) && \(\s*<LaterButton on=\{laterMenus\} onToggle=\{\(\) => setLaterMenus\(\(v\) => !v\)\} label=\{words\.menus\} \/>/.test(pos)
     && /\{canShowAllMenus && \(\s*\/\/[^\n]*\n\s*<button type="button" data-testid="menu-show-all"/.test(pos));
   ok('POSPage: Show all is the amber 🔑 "· sell" switch — clearly not Later',
-    pos.includes("`Show all ${words.menus.toLowerCase()} · sell`") && /title=\{`Manager: bring back every/.test(pos));
+    pos.includes("w('showAllSell', { menus: words.menus.toLowerCase() })") && /title=\{w\('showAllTitle'/.test(pos)   // multilingual 2b
+    && /showAllSell: 'Show all \{menus\} · sell',/.test(fs.readFileSync(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'words', 'sale.ts'), 'utf8')));
   ok('POSPage: the grid shows a closed menu\'s items only through laterPeek; the tile greyed "Later"; a tap refused first (handleTap)',
     /const matchHours\s+= !hiddenByHours\(p, hours\) \|\| laterPeek\(p, hours, \{ menu: activeMenu, category: activeCategory, search \}\);/.test(pos)
     && pos.includes('later={hours.later.size > 0 && itemAsleep(product, hours) !== null}')

@@ -11,7 +11,6 @@
  *   <Pager paged={paged} onPage={setPage} onSize={n => { setSize(n); setPage(1); }} />
  */
 import SharedPager, { type PagerLook, type PagerProps } from '@zaptill/ui/Pager';
-import { rangeShort } from '@zaptill/core/paginate';
 
 export { usePageSize } from '@zaptill/ui/Pager';
 
@@ -22,7 +21,7 @@ const LOOK: PagerLook = {
   nav: 'flex flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 py-3 border-t border-gray-800 text-sm',
   sizeRow: 'flex flex-wrap items-center gap-2 sm:gap-3',
   range: 'hidden sm:inline text-gray-400 tabular-nums',
-  rangeShort: { className: 'sm:hidden text-gray-400 tabular-nums', text: rangeShort },
+  rangeShort: { className: 'sm:hidden text-gray-400 tabular-nums' },
   label: 'flex items-center gap-1.5 text-gray-400',
   perPage: 'sr-only sm:not-sr-only',
   select: 'bg-gray-900 border border-gray-800 rounded-lg px-2 py-1 text-white text-sm focus:outline-none focus:border-swift',

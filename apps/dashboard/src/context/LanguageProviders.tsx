@@ -1,0 +1,72 @@
+/**
+ * Multilingual (docs/SCOPE-MULTILINGUAL.md) — the web's two language providers. Siblings, never nested (each sets
+ * <html lang dir>):
+ *
+ *   DashboardLanguages — the owner dashboard (and the owner phone app, which mounts it). The second language in force is
+ *     read from the business's settings and the admin portal's switches; each SIGNED-IN USER keeps their own choice.
+ *
+ *   PosLanguages — the web POS and the Android Shop POS (which runs the web POS's screens). Fed by /api/pos/init through
+ *     rememberPosLanguages (usePOSData), cached on the device so the PIN pad shows the last-known language offline; the
+ *     choice is the DEVICE's — owner, 2026-12-20: "a single till can operate in english or vice versa".
+ *
+ * With no second language in force (none chosen, or the admin portal's switch off) both are plain English.
+ */
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { I18nProvider } from '@zaptill/ui/i18n';
+import { defaultLanguageOf, secondLanguageIn, SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY,
+  type DefaultLanguageMode } from '@zaptill/core/languages';
+import { useAuth } from './AuthContext';
+import { useBusiness } from './BusinessContext';
+import { api } from '../lib/api';
+import { readPosLanguages, POS_LANGUAGES_EVENT, type PosLanguageCache } from '../lib/posLanguageCache';
+
+/** Settings › Business › Languages fires this after a save, so the dashboard follows at once. */
+export const LANGUAGES_CHANGED_EVENT = 'zaptill:languages-changed';
+
+export function DashboardLanguages({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const { business } = useBusiness();
+  const [second, setSecond] = useState<string | null>(null);
+  const [businessDefault, setBusinessDefault] = useState<DefaultLanguageMode>('en');
+
+  const load = useCallback(async () => {
+    if (!user || !business) { setSecond(null); setBusinessDefault('en'); return; }
+    try {
+      const [flags, rows] = await Promise.all([
+        api.get<Record<string, boolean>>('/api/flags'),
+        api.get<Array<{ key: string; value: string }>>('/api/business/settings'),
+      ]);
+      const map: Record<string, string> = {};
+      for (const r of rows ?? []) map[r.key] = r.value;
+      setSecond(secondLanguageIn(flags, map[SECOND_LANGUAGE_KEY]));
+      setBusinessDefault(defaultLanguageOf(map[DEFAULT_LANGUAGE_KEY]));
+    } catch {
+      // A role that may not read the settings, or no network: English, as before.
+      setSecond(null);
+      setBusinessDefault('en');
+    }
+  }, [user, business]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const on = () => { void load(); };
+    window.addEventListener(LANGUAGES_CHANGED_EVENT, on);
+    return () => window.removeEventListener(LANGUAGES_CHANGED_EVENT, on);
+  }, [load]);
+
+  return <I18nProvider second={second} businessDefault={businessDefault} person={user?.id ?? null}>{children}</I18nProvider>;
+}
+
+// ── The web POS ──────────────────────────────────────────────────────────────────────────────────────────────────
+// The device cache lives in lib/posLanguageCache.ts (the printouts read it too); re-exported for usePOSData.
+export { rememberPosLanguages } from '../lib/posLanguageCache';
+
+export function PosLanguages({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<PosLanguageCache>(() => readPosLanguages());
+  useEffect(() => {
+    const on = (e: Event) => setState((e as CustomEvent<PosLanguageCache>).detail ?? readPosLanguages());
+    window.addEventListener(POS_LANGUAGES_EVENT, on);
+    return () => window.removeEventListener(POS_LANGUAGES_EVENT, on);
+  }, []);
+  return <I18nProvider second={state.second} businessDefault={state.defaultLanguage} person={null}>{children}</I18nProvider>;
+}

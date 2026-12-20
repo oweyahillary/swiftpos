@@ -14,6 +14,7 @@ import { money } from '../../lib/format';
 import Pager, { usePageSize } from '../../components/Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
 import { useBusiness } from '../../context/BusinessContext';
+import SecondNameField, { secondNamePayload, useSecondLanguageName } from './SecondNameField';   // multilingual phase 3
 
 interface ComboProduct {
   id: string; name: string; price: number; image_url: string | null;
@@ -29,6 +30,7 @@ interface ComboItem {
 interface Combo {
   id: string;
   name: string;
+  name_second?: string | null;   // multilingual phase 3
   description: string | null;
   price: number;
   combo_price: number;
@@ -42,18 +44,20 @@ interface Product   { id: string; name: string; price: number; category_id: stri
 
 interface ComboForm {
   name: string;
+  name_second: string;   // multilingual phase 3: '' = the English name
   description: string;
   combo_price: string;
   category_id: string;
   items: { product_id: string; quantity: number }[];
 }
 
-const BLANK: ComboForm = { name: '', description: '', combo_price: '', category_id: '', items: [] };
+const BLANK: ComboForm = { name: '', name_second: '', description: '', combo_price: '', category_id: '', items: [] };
 
 export default function CombosPage() {
   const currency = useBusiness().business?.currency ?? 'KES';
   const { term, lower } = useTerm();
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
+  const { second } = useSecondLanguageName();   // multilingual phase 3
   const [combos,     setCombos]     = useState<Combo[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products,   setProducts]   = useState<Product[]>([]);
@@ -92,6 +96,7 @@ export default function CombosPage() {
     setEditing(c);
     setForm({
       name:        c.name,
+      name_second: c.name_second ?? '',
       description: c.description ?? '',
       combo_price: String(c.combo_price),
       category_id: '',
@@ -108,13 +113,13 @@ export default function CombosPage() {
     try {
       if (editing) {
         await api.patch(`/api/combos/${editing.id}`, {
-          name: form.name.trim(), description: form.description || null,
+          name: form.name.trim(), ...secondNamePayload(second, form.name_second), description: form.description || null,
           combo_price: Number(form.combo_price),
         });
         await api.put(`/api/combos/${editing.id}/items`, { items: form.items });
       } else {
         await api.post('/api/combos', {
-          name: form.name.trim(), description: form.description || null,
+          name: form.name.trim(), ...secondNamePayload(second, form.name_second), description: form.description || null,
           combo_price: Number(form.combo_price), category_id: form.category_id || null,
           items: form.items,
         });
@@ -281,6 +286,8 @@ export default function CombosPage() {
                       placeholder="e.g. Chicken Meal Deal, Family Combo"
                       className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift" />
                   </div>
+                  <SecondNameField value={form.name_second} onChange={(v) => setForm(f => ({ ...f, name_second: v }))}
+                    englishName={form.name} testId="combo-name-second" />
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Description</label>
                     <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}

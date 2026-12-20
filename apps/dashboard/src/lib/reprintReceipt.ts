@@ -9,31 +9,35 @@
 import { monoRasterFromString } from './escposRenderer';
 import { renderReceiptEscPos } from './escposRenderer';
 import { buildReceiptBusinessConfig } from './buildReceiptOrder';
+import { webPrintLanguages } from './posLanguageCache';   // multilingual: the reprint in the receipt's chosen language(s)
 import { resolveBranchBranding, branchBrandingFromWire } from '@zaptill/core/branchBranding';   // A547
 import { getQZStatus, printBytesToServer } from './localPrintServer';
 import { api } from './api';
 import type { BranchPrinter } from './printKOT';
 
 const cents = (n: unknown) => Math.round((Number(n) || 0) * 100);
+/** Multilingual phase 3: a second-language name the cloud added to the order (GET /api/orders/:id), or nothing. */
+const second = (field: 'nameSecond' | 'optionSecond', raw: unknown) =>
+  (typeof raw === 'string' && raw.trim() ? { [field]: raw.trim() } : {});
 
 /** Map the stored order (GET /api/orders/:id) into the ReceiptOrder shape. */
 function toReceiptOrder(o: any) {
   const lines = (o.order_items ?? []).map((it: any) => {
     const attrs = (it.order_item_variants ?? []).map((v: any) => ({
-      group: v.group_name ?? '', option: v.option_name ?? v.name ?? '',
+      group: v.group_name ?? '', option: v.option_name ?? v.name ?? '', ...second('optionSecond', v.option_name_second),
       count: 1, priceDelta: cents(v.price_adjustment ?? 0),
     }));
     const units: any[] = [];
     if (attrs.length) units.push({
-      productId: it.product_name, name: it.product_name, quantity: 1, portions: 1,
+      productId: it.product_name, name: it.product_name, ...second('nameSecond', it.product_name_second), quantity: 1, portions: 1,
       priceDelta: 0, chosen: true, attributes: attrs, stationIds: [],
     });
     for (const m of it.order_item_modifiers ?? []) units.push({
-      productId: m.name, name: m.name, quantity: 1, portions: 1,
+      productId: m.name, name: m.name, ...second('nameSecond', m.option_name_second), quantity: 1, portions: 1,
       priceDelta: cents(m.price ?? 0), chosen: true, attributes: [], stationIds: [],
     });
     return {
-      name: it.product_name, quantity: Number(it.quantity) || 1,
+      name: it.product_name, ...second('nameSecond', it.product_name_second), quantity: Number(it.quantity) || 1,
       unitPrice: cents(it.unit_price), lineTotal: cents(it.subtotal),
       stationIds: [], units,
       note: it.notes || undefined,   // A367: a duplicate carries the notes the original did
@@ -93,6 +97,7 @@ export async function reprintOrderReceipt(orderId: string): Promise<{ ok: boolea
   const map: Record<string, string> = {};
   for (const s of settings ?? []) map[s.key] = s.value;
   const biz = buildReceiptBusinessConfig(business, undefined, 0, {
+    languages:  webPrintLanguages(),   // multilingual
     branchName: order.branch_name ?? undefined,
     header:     map['receipt_header'] || undefined,
     // A547: the branch's effective footer, as the till prints it — the branch's override → the business's (the shared

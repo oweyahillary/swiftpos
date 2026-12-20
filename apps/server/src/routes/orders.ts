@@ -58,6 +58,8 @@ import { platformUnitPrice, platformModifierPrice, platformRecord, salePlatform,
 import { loadPlatformPricing, ownPlatformPrices } from '../lib/platformPricing';   // A619
 import { markOrderPayments } from '../lib/c2bOrders';   // A621
 
+import { addOrderSecondNames } from '../lib/menuSecondNames';   // multilingual phase 3
+import { MULTILINGUAL_FEATURE } from '@zaptill/core/languages';
 const router = safeRouter();
 router.use(requireAuth);
 
@@ -1638,6 +1640,9 @@ router.get('/:id', async (req, res, next) => {
       shown = view[0];
     }
   }
+
+  // Multilingual phase 3: the menu's second-language names on its items, for a reprint in the second language.
+  if (features[MULTILINGUAL_FEATURE as 'multilingual'] === true) await addOrderSecondNames(shown.order_items);
 
   // A444: who sold it — the order panel on the till and the web names them.
   if (shown.cashier_id) {

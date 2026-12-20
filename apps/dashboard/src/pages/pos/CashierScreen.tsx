@@ -39,6 +39,13 @@ import KitchenVoidModal, { type KitchenVoidLine } from './KitchenVoidModal';
 import { maySendBeforePay, voidReasonLabel } from '@zaptill/core/kitchenLines';
 import { maySignedInConfirm } from '@zaptill/core/shiftConfirm';
 import { mayRecordMoneyMovement } from '@zaptill/core/posFeatures';   // A453
+import { LanguageToggle, useItemName, useWords } from '@zaptill/ui/i18n';   // multilingual
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { SALE_WORDS } from '@zaptill/core/words/sale';
+import { WEB_SALE_WORDS } from '@zaptill/core/words/saleWeb';   // the web POS's own words (multilingual)   // multilingual (phase 2b): the sale screen's words — the desktop's too
+import type { Say } from '@zaptill/core/words/define';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { PAY_WORDS } from '@zaptill/core/words/payment';
 import { onGrid } from '@zaptill/core/productDays';
 import { exactFirst } from '@zaptill/core/paginate';   // A472
 import { useGridWindow } from '../../hooks/useGridWindow';   // A472
@@ -154,12 +161,12 @@ function fmt(amount: number, currency: string) {
   })}`;
 }
 
-function timeAgo(ts: number) {
+function timeAgo(ts: number, w: Say<typeof SALE_WORDS.en>, ww: Say<typeof WEB_SALE_WORDS.en>) {
   if (!ts || isNaN(ts)) return '—';
   const mins = Math.floor((Date.now() - ts) / 60000);
-  if (isNaN(mins) || mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  if (isNaN(mins) || mins < 1) return ww('justNow');
+  if (mins < 60) return w('minutesAgo', { count: mins });
+  return ww('hoursMinutes', { h: Math.floor(mins / 60), m: mins % 60 });
 }
 
 function deriveMode(raw: string): BusinessMode {
@@ -171,6 +178,12 @@ function deriveMode(raw: string): BusinessMode {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function CashierScreen() {
+  const w = useWords(SALE_WORDS);   // multilingual (phase 2b)
+  const ww = useWords(WEB_SALE_WORDS);
+  const tw = useWords(TERMS_WORDS);
+  const payW = useWords(PAY_WORDS);
+  const mw = useMethodWords();
+  const nameOf = useItemName();   // multilingual phase 3: menu names in the second language
   const navigate = useNavigate();
   const { session, clearCashierSession, posApi, hasPermission } = usePOSAuth();
 
@@ -260,7 +273,7 @@ export default function CashierScreen() {
   const isMinimart     = businessMode === 'minimart';
   const isRetailLike   = businessMode === 'retail' || isMinimart;
   // A573: the business's words (Menus / Departments / Groups …) — lib/businessTerms.ts, the till reads the same file.
-  const words          = businessTerms(businessMode);
+  const words          = businessTerms(businessMode, tw);
   // Modes that start on a "slot picker" screen instead of the product grid:
   const hasSlotPicker  = isRestaurant || isParking || isPetrol;
 
@@ -362,7 +375,7 @@ export default function CashierScreen() {
     const reading = parseScaleBarcode(code, scaleSettings);
     if (!reading) return false;
     const product = findScaleProduct(products as any[], reading.itemCode) as Product | undefined;
-    if (!product) { showFreezeToast(`No item has the scale code ${reading.itemCode}. Set it on the item (Products › Sold by weight).`, 'warning'); return true; }
+    if (!product) { showFreezeToast(w('noScaleCode', { code: reading.itemCode }), 'warning'); return true; }
     if (!isFrozen(product)) addWeighedToCart(product, scaleLine(Number(product.base_price), reading));
     return true;
   };
@@ -631,8 +644,10 @@ export default function CashierScreen() {
         if (!live || !st || st.status === 'open') return;
         if (st.closed_by && st.closed_by === session?.staffId) return;   // closed here, by this cashier (Close shift)
         setCurrentShift(null);
-        setClosedElsewhere(`This shift was ${st.close_method === 'forced' || st.status === 'force_closed' ? 'force-closed' : 'closed'}`
-          + `${st.closed_by_name ? ` by ${st.closed_by_name}` : ' elsewhere'}. Open a new shift to keep selling.`);
+        const forced = st.close_method === 'forced' || st.status === 'force_closed';
+        setClosedElsewhere(st.closed_by_name
+          ? ww(forced ? 'shiftForceClosedBy' : 'shiftClosedBy', { name: st.closed_by_name })
+          : ww(forced ? 'shiftForceClosedElsewhere' : 'shiftClosedElsewhere'));
         setShiftModal('open');
       } catch { /* checked again in 20 s */ }
     };
@@ -676,7 +691,7 @@ export default function CashierScreen() {
     const label = oo.tableName;
     const h = setTimeout(() => {
       void tabsHost.updateTab(activeKey, cartRef.current, label).then((res) => {
-        if (tabEditLost(res)) { showFreezeToast('This table was taken over on another POS.', 'warning'); goBackToSlotPicker(); }
+        if (tabEditLost(res)) { showFreezeToast(ww('tableTakenOver'), 'warning'); goBackToSlotPicker(); }
       }).catch(() => { /* best-effort: a failed lease renew retries on the next edit / the 60s heartbeat */ });
     }, 1500);
     return () => clearTimeout(h);
@@ -741,7 +756,7 @@ export default function CashierScreen() {
     const branchId = session?.branchId;
     if (!tabsHost || !node || !branchId || takingOver) return;
     const pin = takeOverPin.trim();
-    if (!pin) { setTakeOverErr('Enter a manager’s PIN to take over this table.'); return; }
+    if (!pin) { setTakeOverErr(ww('takeOverNeedsPin')); return; }
     setTakingOver(true); setTakeOverErr(null);
     const res = await tabsHost.forceClaim(node.id, session?.staffName ?? 'Cashier', pin, branchId);
     const table = tables.find((t: Table) => t.id === node.id);
@@ -815,7 +830,7 @@ export default function CashierScreen() {
       const action = tabClaimAction(await tabsHost.claimTab(table.id, session?.staffName ?? 'Cashier'), table.name);
       if (action.kind === 'held') {
         const nt = nodeTabFor(table.id);
-        if (nt) setHeldTab(nt); else showFreezeToast(`${table.name} is in use on another POS.`, 'warning');
+        if (nt) setHeldTab(nt); else showFreezeToast(ww('tableInUse', { table: table.name }), 'warning');
         return;
       }
       if (action.kind === 'open' && Array.isArray(action.cart) && action.cart.length) {
@@ -1077,7 +1092,7 @@ export default function CashierScreen() {
     const names: Record<string, string> = {};
     for (const i of cart) {
       now[i.product.id] = (now[i.product.id] ?? 0) + (Number(i.quantity) || 0);
-      names[i.product.id] = i.product.name;
+      names[i.product.id] = nameOf(i.product);
     }
     const before = cartKeyRef.current === activeKey ? cartQtyRef.current : null;   // another table's order is not "adding"
     cartQtyRef.current = now;
@@ -1107,7 +1122,7 @@ export default function CashierScreen() {
     if (keep !== activeCategory) setActiveCategory(keep);
   }, [menuCats, activeCategory]);
   const chosenMenuName = menuTabs(menusNow, categoriesNow).find((t) => t.id === activeMenu && t.id !== ALL_MENUS)?.name ?? null;
-  const chosenCategoryName = activeCategory === 'all' ? null : (categories.find((c) => c.id === activeCategory)?.name ?? null);
+  const chosenCategoryName = activeCategory === 'all' ? null : ((c) => (c ? nameOf(c) : null))(categories.find((c) => c.id === activeCategory));
   // A566 (owner, 2026-10-22: "if a client has larger categories eg drinks, fast foods etc they should appear the way
   // categories used to appear so that cashiers can easily pick the menu"): with menus they are big tabs across the top
   // of the grid (MenuBar) and the chip names only the chosen category; a tap on a menu shows its items (its category and
@@ -1118,7 +1133,7 @@ export default function CashierScreen() {
   // A580: amber with a key and "sell" — clearly not the grey, dashed "Later" (anyone's, view only) beside it.
   const showAllButton = canShowAllMenus && hours.anyAsleep ? (
     <button type="button" data-testid="menu-show-all" aria-pressed={showAllMenus} onClick={() => setShowAllMenus((v) => !v)}
-      title={`Manager: bring back every ${words.menu.toLowerCase()} and sell from them now`}
+      title={w('showAllTitle', { menu: words.menu.toLowerCase() })}
       style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, cursor: 'pointer', whiteSpace: 'nowrap', fontSize: 13, fontWeight: 600,
                border: '1px solid rgba(245,158,11,0.55)', background: showAllMenus ? 'rgba(245,158,11,0.18)' : 'var(--pos-surface, #1e293b)', color: '#f59e0b' }}>
       <span aria-hidden style={{ marginRight: 4 }}>🔑</span>{showAllMenus ? `Showing all ${words.menus.toLowerCase()} ✕` : `Show all ${words.menus.toLowerCase()} · sell`}
@@ -1201,11 +1216,11 @@ export default function CashierScreen() {
         kinds: ['receipt'],            // A253: Print Bill is a customer proforma, not the kitchen fire
       });
       if (res.printed > 0) console.log(`[bill] printed to ${res.printed} station(s)`);
-      else if (res.configured === 0) alert('No full-order printers configured. Add them in Settings → Printers.');
-      else alert('Print server not connected — the bill did not print. Check the bridge.');
+      else if (res.configured === 0) alert(ww('noFullPrinters'));
+      else alert(ww('printServerDown'));
     } catch (e: any) {
       console.error('[bill] print failed:', e?.message);
-      alert('Could not print the bill. Check Settings → Printers.');
+      alert(ww('billPrintFailed'));
     }
   }
 
@@ -1290,7 +1305,7 @@ export default function CashierScreen() {
     const it = cart[index];
     if (delta > 0 && it && isFrozen(it.product)) return;   // A563 (and A394): not one more than the branch is known to have
     if (activeSentId && it?.order_item_id && delta < 0) {
-      setKitchenVoid({ title: `Take back 1 × ${it.product.name}`,
+      setKitchenVoid({ title: w('takeBack', { qty: 1, name: nameOf(it.product) }),
         lines: [{ order_item_id: it.order_item_id, name: it.product.name, qty: 1, amount: lineAmount(it, 1) }],
         apply: (gone) => (gone ? closeVoidedTab() : updateQty(index, -1)) });
       return;
@@ -1300,7 +1315,7 @@ export default function CashierScreen() {
   function removeLine(index: number) {
     const it = cart[index];
     if (activeSentId && it?.order_item_id) {
-      setKitchenVoid({ title: `Remove ${it.product.name}`,
+      setKitchenVoid({ title: w('removeName', { name: nameOf(it.product) }),
         lines: [{ order_item_id: it.order_item_id, name: it.product.name, qty: it.quantity, amount: lineAmount(it, it.quantity) }],
         apply: (gone) => (gone ? closeVoidedTab() : removeItem(index)) });
       return;
@@ -1313,7 +1328,7 @@ export default function CashierScreen() {
     const order = openOrders[key];
     const lines = (key === activeKey ? cart : order?.cart ?? []).filter(it => it.order_item_id);
     if (key !== activeKey || !lines.length) {
-      window.alert('This order was sent to the kitchen. Open it and charge it, or remove its items (a kitchen void).');
+      window.alert(ww('sentCantClear'));
       return false;
     }
     setKitchenVoid({ title: 'Cancel the order',
@@ -1377,7 +1392,7 @@ export default function CashierScreen() {
       await posApi.post(`/api/orders/${sentId}/move-table`, { table_number: target.name });
     } catch (err: any) {
       console.error('[transfer]', err?.message);
-      alert(`The order is on Table ${target.name} here, but the cloud could not be told — its receipt may still say Table ${order.tableName}. Try the transfer again.`);
+      alert(ww('transferCloudFailed', { to: target.name, from: order.tableName ?? '' }));
     }
     const withKitchen = cart.filter(it => it.order_item_id);
     if (branchPrinters.length > 0 && withKitchen.length > 0) {
@@ -1502,8 +1517,8 @@ export default function CashierScreen() {
   const grid = useGridWindow(gridList.length, `${activeMenu}|${activeCategory}|${search}|${isPetrol}`);
 
   const currentOrderLabel = activeKey
-    ? (openOrders[activeKey]?.tableName ?? 'Order')
-    : 'New Order';
+    ? (openOrders[activeKey]?.tableName ?? w('order'))
+    : w('newOrder');
 
   const parkedOrders = Object.entries(openOrders).filter(([, o]) => o.tableId === null && !o.pumpId);
   const minimartParkedOrders = parkedOrders.map(([key, order]) => ({
@@ -1539,13 +1554,13 @@ export default function CashierScreen() {
   if (posDataError) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-slate-900 p-6 text-center text-slate-200">
-        <div className="text-lg font-semibold">Couldn’t load the POS</div>
+        <div className="text-lg font-semibold">{ww('cantLoad')}</div>
         <div className="max-w-md text-sm text-slate-400">{posDataError}</div>
         <button
           onClick={() => reloadPOSData()}
           className="rounded-lg bg-[rgb(var(--act-strong,37_99_235))] px-4 py-2 text-sm font-medium text-[rgb(var(--act-on,255_255_255))] hover:bg-[rgb(var(--act-strong,59_130_246))]"
         >
-          Retry
+          {w('retry')}
         </button>
       </div>
     );
@@ -1608,11 +1623,11 @@ export default function CashierScreen() {
           {fromDashboard && (
             <button
               onClick={() => navigate('/dashboard')}
-              title="Back to the dashboard (the POS stays open)"
+              title={ww('backDashboardTitle')}
               data-testid="pos-back-dashboard"
               style={{ ...s.lockBtn, background: 'transparent', color: '#64748b', border: '1px solid #334155', marginLeft: 8 }}
             >
-              ← Dashboard
+              {ww('backDashboard')}
             </button>
           )}
         </div>
@@ -1624,26 +1639,26 @@ export default function CashierScreen() {
               key={key}
               style={{ ...s.parkedBadge, ...(key === activeKey ? s.parkedBadgeActive : {}) }}
               onClick={() => resumeParked(key)}
-              title="Resume held order"
+              title={ww('resumeHeld')}
             >
               {order.tableName}
               <span style={s.parkedCount}>{order.cart.length}</span>
             </button>
           ))}
           {isRetailLike && (
-            <button style={s.parkBtn} onClick={parkOrder} title="Hold current order and start a new one">
-              ⏸ Hold
+            <button style={s.parkBtn} onClick={parkOrder} title={w('holdTitle')}>
+              {ww('hold')}
             </button>
           )}
           {/* Mode badge */}
           <span style={s.modeBadge}>
-            {businessMode === 'restaurant' && '🍽 Restaurant'}
-            {businessMode === 'cafe' && '☕ Café'}
-            {businessMode === 'retail' && '🛍 Retail'}
-            {businessMode === 'minimart' && '🏪 Minimart'}
-            {businessMode === 'parking' && '🅿️ Parking'}
-            {businessMode === 'petrol_station' && '⛽ Petrol'}
-            {businessMode === 'other' && '🏢 POS'}
+            {businessMode === 'restaurant' && ww('modeRestaurant')}
+            {businessMode === 'cafe' && ww('modeCafe')}
+            {businessMode === 'retail' && ww('modeRetail')}
+            {businessMode === 'minimart' && ww('modeMinimart')}
+            {businessMode === 'parking' && ww('modeParking')}
+            {businessMode === 'petrol_station' && ww('modePetrol')}
+            {businessMode === 'other' && ww('modePos')}
           </span>
         </div>
 
@@ -1659,21 +1674,21 @@ export default function CashierScreen() {
             <button
               style={{ ...s.lockBtn, background: 'transparent', color: '#64748b', border: '1px solid #334155', marginRight: 4 }}
               onClick={() => setShowPrinterSettings(true)}
-              title="Printer settings"
+              title={w('printerSettings')}
             >🖨</button>
           )}
           {/* A606: the customer screen (a second window for the customer's monitor) now lives in the ☰ menu. */}
           {/* A607: the customer for this sale — name, phone, KRA PIN (eTIMS); typed by the cashier or the customer */}
           <button
             style={{ ...s.lockBtn, background: 'transparent', color: '#64748b', border: '1px solid #334155', marginRight: 4 }}
-            onClick={() => setShowBuyer(true)} title="The customer's details for this sale" data-testid="web-sale-customer-btn"
-          >{buyer ? `👤 ${buyer.label}` : '👤 Customer'}</button>
+            onClick={() => setShowBuyer(true)} title={ww('customerForSale')} data-testid="web-sale-customer-btn"
+          >{buyer ? `👤 ${buyer.label}` : `👤 ${ww('customer')}`}</button>
           {/* Menu drawer — shown only if cashier has extra permissions */}
           <button
             style={{ ...s.lockBtn, background: 'transparent', color: '#64748b', border: '1px solid #334155', marginRight: 4 }}
             onClick={() => setShowDrawer(true)}
-            title="Menu"
-          >☰ Menu</button>
+            title={ww('menu')}
+          >☰ {ww('menu')}</button>
           {/* Z-Report is no longer an any-time button — it prints when the shift is CLOSED (owner, 2026-11-09). */}
           {currentShift && (
             <>
@@ -1681,8 +1696,8 @@ export default function CashierScreen() {
               {!attendanceDevice && <button
                 style={{ ...s.lockBtn, background: 'transparent', color: 'rgb(var(--act-text, 16 185 129))', border: '1px solid rgb(var(--act-fill, 16 185 129))', marginRight: 4 }}
                 onClick={() => setShiftModal('clockin')}
-                title="Clock In / Out"
-              >⏱ Clock</button>}
+                title={ww('clockTitle')}
+              >⏱ {ww('clock')}</button>}
               {/* Cash in/out and expenses are RIGHTS, OFF by default for cashiers (owner, 2026-11-09): hidden unless the
                   person holds the right (a manager does; a cashier granted shifts.cash_movements / shifts.cash_out /
                   expenses.record sees them). Keys are manager-level in the catalogue, so a plain cashier never sees them. */}
@@ -1690,25 +1705,27 @@ export default function CashierScreen() {
                 <button
                   style={{ ...s.lockBtn, background: 'transparent', color: '#64748b', border: '1px solid #334155', marginRight: 4 }}
                   onClick={() => setShiftModal('float')}
-                  title="Cash In/Out"
-                >💵 Float</button>
+                  title={ww('cashInOutTitle')}
+                >💵 {ww('float')}</button>
               )}
               {hasPermission('expenses.record') && (
                 <button
                   style={{ ...s.lockBtn, background: 'transparent', color: '#64748b', border: '1px solid #334155', marginRight: 4 }}
                   onClick={() => setShiftModal('expense')}
-                  title="Record an expense"
-                >🧾 Expense</button>
+                  title={ww('expenseTitle')}
+                >🧾 {ww('expense')}</button>
               )}
               <button
                 style={{ ...s.lockBtn, background: 'transparent', color: '#ef4444', border: '1px solid #ef4444', marginRight: 4 }}
                 onClick={() => setShiftModal('close')}
-                title="End Shift"
-              >🔒 End Shift</button>
+                title={ww('endShift')}
+              >🔒 {ww('endShift')}</button>
             </>
           )}
+          {/* Multilingual: English ⇄ the business's second language for THIS device (nothing without one). */}
+          <LanguageToggle testId="webpos-language-toggle" style={{ ...s.lockBtn, marginRight: 4 }} />
           {/* Help moved into the ☰ menu (owner, 2026-11-09). Sign out (was "Lock") takes the person back to the PIN pad. */}
-          <button style={s.lockBtn} data-testid="webpos-signout" onClick={() => setShowLockConfirm(true)}>🔒 Sign out</button>
+          <button style={s.lockBtn} data-testid="webpos-signout" onClick={() => setShowLockConfirm(true)}>🔒 {w('signOut')}</button>
         </div>
         )}
       </header>
@@ -1719,18 +1736,18 @@ export default function CashierScreen() {
       {isPhone && !isMinimart && !activeKey && cart.length === 0 && !cartSheet && (
         <nav style={s.bottomNav} data-testid="phone-bottom-nav">
           <button style={s.bottomNavBtn} onClick={() => setShowBuyer(true)} data-testid="bn-customer">
-            <span style={s.bottomNavIcon}>👤</span>Customer
+            <span style={s.bottomNavIcon}>👤</span>{ww('customer')}
           </button>
           {currentShift && (
             <button style={s.bottomNavBtn} onClick={() => setShiftModal('close')} data-testid="bn-close-shift">
-              <span style={s.bottomNavIcon}>🧮</span>Close shift
+              <span style={s.bottomNavIcon}>🧮</span>{ww('closeShift')}
             </button>
           )}
           <button style={s.bottomNavBtn} onClick={() => setShowLockConfirm(true)} data-testid="bn-lock">
-            <span style={s.bottomNavIcon}>🔒</span>Lock
+            <span style={s.bottomNavIcon}>🔒</span>{ww('lock')}
           </button>
           <button style={s.bottomNavBtn} onClick={() => setShowMore(true)} data-testid="bn-more">
-            <span style={s.bottomNavIcon}>⋯</span>More
+            <span style={s.bottomNavIcon}>⋯</span>{ww('more')}
           </button>
         </nav>
       )}
@@ -1738,27 +1755,27 @@ export default function CashierScreen() {
         <div style={s.moreBackdrop} onClick={() => setShowMore(false)} data-testid="more-sheet">
           <div style={s.moreSheet} onClick={(e) => e.stopPropagation()}>
             <button style={s.moreItem} onClick={togglePosTheme}>
-              <span style={s.moreIcon}>{posTheme === 'light' ? '🌙' : '☀️'}</span>{posTheme === 'light' ? 'Dark mode' : 'Light mode'}
+              <span style={s.moreIcon}>{posTheme === 'light' ? '🌙' : '☀️'}</span>{posTheme === 'light' ? ww('darkMode') : ww('lightMode')}
             </button>
             <button style={s.moreItem} onClick={() => { setShowMore(false); window.open('/help', '_blank', 'noopener'); }}>
-              <span style={s.moreIcon}>❔</span>Help
+              <span style={s.moreIcon}>❔</span>{ww('helpPlain')}
             </button>
             {currentShift && (hasPermission('shifts.cash_movements') || hasPermission('shifts.cash_out')) && (
               <button style={s.moreItem} onClick={() => { setShowMore(false); setShiftModal('float'); }}>
-                <span style={s.moreIcon}>💵</span>Cash in / out
+                <span style={s.moreIcon}>💵</span>{ww('cashInOut')}
               </button>
             )}
             {currentShift && hasPermission('expenses.record') && (
               <button style={s.moreItem} onClick={() => { setShowMore(false); setShiftModal('expense'); }}>
-                <span style={s.moreIcon}>🧾</span>Expense
+                <span style={s.moreIcon}>🧾</span>{ww('expense')}
               </button>
             )}
             {canSetPrinters && (
               <button style={s.moreItem} onClick={() => { setShowMore(false); setShowPrinterSettings(true); }}>
-                <span style={s.moreIcon}>🖨</span>Printer settings
+                <span style={s.moreIcon}>🖨</span>{w('printerSettings')}
               </button>
             )}
-            <button style={{ ...s.moreItem, justifyContent: 'center', color: 'var(--pos-text3)' }} onClick={() => setShowMore(false)}>Close</button>
+            <button style={{ ...s.moreItem, justifyContent: 'center', color: 'var(--pos-text3)' }} onClick={() => setShowMore(false)}>{w('close')}</button>
           </div>
         </div>
       )}
@@ -1805,7 +1822,7 @@ export default function CashierScreen() {
               {customerContent?.brand?.logo && <img src={customerContent.brand.logo} alt="" aria-hidden style={s.tablesBgLogo} />}
               {/* Header with Floor/Grid toggle */}
               <div style={{ ...s.slotViewHeader, marginBottom: 12, position: 'relative', zIndex: 1 }}>
-                <span style={s.slotViewTitle}>Select a Table</span>
+                <span style={s.slotViewTitle}>{ww('selectTable')}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <button onClick={startTakeaway} style={{
                     padding: '8px 18px', borderRadius: 8, fontSize: 15, fontWeight: 700,
@@ -1814,11 +1831,11 @@ export default function CashierScreen() {
                     // white text on an empty background. Use the branded action fill, which always resolves (emerald fallback).
                     background: 'rgb(var(--act-fill, 16 185 129))', color: '#fff',
                   }}>
-                    🥡 Takeaway
+                    {ww('takeawayBtn')}
                   </button>
                   <span style={s.slotLegend}>
-                    <span style={{ ...s.legendDot, background: '#22c55e' }} /> Free
-                    <span style={{ ...s.legendDot, background: '#f59e0b' }} /> Occupied
+                    <span style={{ ...s.legendDot, background: '#22c55e' }} /> {ww('freeSlot')}
+                    <span style={{ ...s.legendDot, background: '#f59e0b' }} /> {ww('occupied')}
                   </span>
                   <div style={{ display: 'flex', background: 'var(--pos-surface)', borderRadius: 8, padding: 2, gap: 2, border: '1px solid var(--pos-border)', visibility: hasLayout ? 'visible' : 'hidden' }}>
                     {[{ id: true, label: '⊞ Floor' }, { id: false, label: '▦ Grid' }].map(v => (
@@ -1836,7 +1853,7 @@ export default function CashierScreen() {
                 </div>
               </div>
               {tables.length === 0 ? (
-                <div style={s.emptySlots}>No tables configured. Add tables in Setup → Restaurant Setup.</div>
+                <div style={s.emptySlots}>{ww('noTables')}</div>
               ) : floorMode && hasLayout ? (
                 /* Floor plan view — only when tables carry a saved layout */
                 <div style={{ overflowX: 'auto', overflowY: 'auto', flex: 1 }}>
@@ -1865,7 +1882,7 @@ export default function CashierScreen() {
                           </span>
                           {order && order.cart.length > 0 ? (
                             <span style={{ color: '#f59e0b', fontSize: 14, fontWeight: 600, marginTop: 5, pointerEvents: 'none' }}>
-                              {order.cart.reduce((s, i) => s + i.quantity, 0)} · {timeAgo(order.openedAt)}
+                              {order.cart.reduce((s, i) => s + i.quantity, 0)} · {timeAgo(order.openedAt, w, ww)}
                             </span>
                           ) : (
                             <span style={{ color: occ ? '#f59e0b' : c.text, fontSize: 15, opacity: 0.7, marginTop: 5, pointerEvents: 'none' }}>
@@ -1898,11 +1915,11 @@ export default function CashierScreen() {
                         <div style={big(s.slotSub, 16)}>👥 {table.capacity}</div>
                         {order && order.cart.length > 0 ? (
                           <div style={s.slotOrderInfo}>
-                            <span style={big(s.slotItemCount, 15)}>{order.cart.reduce((sum, i) => sum + i.quantity, 0)} items</span>
-                            <span style={big(s.slotTime, 13)}>{timeAgo(order.openedAt)}</span>
+                            <span style={big(s.slotItemCount, 15)}>{w('itemsN', { count: order.cart.reduce((sum, i) => sum + i.quantity, 0) })}</span>
+                            <span style={big(s.slotTime, 13)}>{timeAgo(order.openedAt, w, ww)}</span>
                           </div>
                         ) : (
-                          <div style={big(s.slotFreeLabel, 14)}>{status === 'occupied' ? 'Tap to view' : 'Tap to open'}</div>
+                          <div style={big(s.slotFreeLabel, 14)}>{status === 'occupied' ? ww('tapToView') : ww('tapToOpen')}</div>
                         )}
                       </button>
                     );
@@ -1915,14 +1932,14 @@ export default function CashierScreen() {
           {isParking && view === 'bays' && (
             <div style={s.slotView}>
               <div style={s.slotViewHeader}>
-                <span style={s.slotViewTitle}>Parking Bays</span>
+                <span style={s.slotViewTitle}>{ww('parkingBays')}</span>
                 <span style={s.slotLegend}>
-                  <span style={{ ...s.legendDot, background: '#22c55e' }} /> Free
-                  <span style={{ ...s.legendDot, background: '#f59e0b' }} /> Occupied
+                  <span style={{ ...s.legendDot, background: '#22c55e' }} /> {ww('freeSlot')}
+                  <span style={{ ...s.legendDot, background: '#f59e0b' }} /> {ww('occupied')}
                 </span>
               </div>
               {tables.length === 0 ? (
-                <div style={s.emptySlots}>No bays configured. Add parking bays in Settings → Tables.</div>
+                <div style={s.emptySlots}>{ww('noBays')}</div>
               ) : (
                 <div style={s.slotGrid}>
                   {tables.map((bay) => {
@@ -1936,14 +1953,14 @@ export default function CashierScreen() {
                       >
                         <span aria-hidden style={{ ...s.slotDot, background: status === 'occupied' ? '#f59e0b' : '#22c55e' }} />
                         <div style={s.slotName}>{bay.name}</div>
-                        <div style={s.slotSub}>🅿️ Bay</div>
+                        <div style={s.slotSub}>{ww('bay')}</div>
                         {session ? (
                           <div style={s.slotOrderInfo}>
-                            <span style={s.slotItemCount}>{session.vehicle_plate || 'No plate'}</span>
-                            <span style={s.slotTime}>{timeAgo(new Date(session.started_at).getTime())}</span>
+                            <span style={s.slotItemCount}>{session.vehicle_plate || ww('noPlate')}</span>
+                            <span style={s.slotTime}>{timeAgo(new Date(session.started_at).getTime(), w, ww)}</span>
                           </div>
                         ) : (
-                          <div style={s.slotFreeLabel}>Tap to open</div>
+                          <div style={s.slotFreeLabel}>{ww('tapToOpen')}</div>
                         )}
                       </button>
                     );
@@ -1963,7 +1980,7 @@ export default function CashierScreen() {
             return (
               <div style={s.slotView}>
                 <div style={s.slotViewHeader}>
-                  <span style={s.slotViewTitle}>Fuel Pumps</span>
+                  <span style={s.slotViewTitle}>{ww('fuelPumps')}</span>
                 </div>
                 {/* The gauges: a grade whose tank the cloud holds (no tank linked → no gauge, nothing made up) */}
                 {tanks.grades.size > 0 && (
@@ -1974,7 +1991,7 @@ export default function CashierScreen() {
                   </div>
                 )}
                 {pumps.length === 0 ? (
-                  <div style={s.emptySlots}>No pumps configured. Add pumps in Settings → Pumps.</div>
+                  <div style={s.emptySlots}>{ww('noPumps')}</div>
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
                     {pumps.map((pump) => {
@@ -1986,8 +2003,8 @@ export default function CashierScreen() {
                           state={pumpCardState(pump)} onTap={() => onPumpTap(pump)}
                           extra={order && (
                             <div style={s.slotOrderInfo}>
-                              <span style={big(s.slotItemCount, 15)}>{order.cart.reduce((sum, i) => sum + i.quantity, 0)} items</span>
-                              <span style={big(s.slotTime, 13)}>{timeAgo(order.openedAt)}</span>
+                              <span style={big(s.slotItemCount, 15)}>{w('itemsN', { count: order.cart.reduce((sum, i) => sum + i.quantity, 0) })}</span>
+                              <span style={big(s.slotTime, 13)}>{timeAgo(order.openedAt, w, ww)}</span>
                             </div>
                           )} />
                       );
@@ -2005,9 +2022,9 @@ export default function CashierScreen() {
               {hasSlotPicker && (
                 <div style={s.productTopBar}>
                   <button style={s.backToTablesBtn} onClick={goBackToSlotPicker}>
-                    {isRestaurant && '← Tables'}
-                    {isParking && '← Bays'}
-                    {isPetrol && '← Pumps'}
+                    {isRestaurant && w('backTables')}
+                    {isParking && ww('backBays')}
+                    {isPetrol && ww('backPumps')}
                   </button>
                   {activeKey && openOrders[activeKey] && (
                     <span style={s.activeTablePill}>
@@ -2036,7 +2053,7 @@ export default function CashierScreen() {
               {/* Barcode search hint for minimart */}
               {isMinimart && (
                 <div style={s.barcodeHint}>
-                  🔍 Scan barcode or search below
+                  {ww('scanOrSearch')}
                 </div>
               )}
 
@@ -2045,7 +2062,7 @@ export default function CashierScreen() {
                 <PanelToggle panel={catPanel} />
                 <input
                   style={{ ...s.searchInput, flex: 1, minWidth: 0 }}
-                  placeholder={isMinimart ? 'Search or scan barcode…' : 'Search products…'}
+                  placeholder={isMinimart ? ww('searchOrScan') : w('searchProducts')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -2068,7 +2085,7 @@ export default function CashierScreen() {
               {/* Product grid */}
               <div ref={grid.rootRef} style={s.productGrid}>
                 {filtered.length === 0 ? (
-                  <div style={s.emptyProducts}>No products found</div>
+                  <div style={s.emptyProducts}>{ww('noProducts')}</div>
                 ) : (
                   gridList.slice(0, grid.count).map((product) => {
                     const inCart = cart.some((i) => i.product.id === product.id);
@@ -2100,7 +2117,7 @@ export default function CashierScreen() {
                           {product.image_url ? (
                             <img
                               src={product.image_url}
-                              alt={product.name}
+                              alt={nameOf(product)}
                               style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }}
                             />
                           ) : (
@@ -2109,7 +2126,7 @@ export default function CashierScreen() {
                             </span>
                           )}
                         </div>
-                        <div style={big(s.productName, 15)}>{product.name}</div>
+                        <div style={big(s.productName, 15)}>{nameOf(product)}</div>
                         <div style={big(s.productPrice, 14)}>
                           {currency} {Number(product.base_price).toLocaleString()}
                           {(product as any).is_fuel && (
@@ -2117,7 +2134,7 @@ export default function CashierScreen() {
                           )}
                         </div>
                         {String((product as any).description ?? '').trim() && (
-                          <span role="button" tabIndex={0} aria-label={`About ${product.name}`} data-testid="product-info"
+                          <span role="button" tabIndex={0} aria-label={w('about', { name: nameOf(product) })} data-testid="product-info"
                             style={s.infoBadge}
                             onClick={(e) => { e.stopPropagation(); setInfoProduct(product); }}
                             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setInfoProduct(product); } }}>
@@ -2154,7 +2171,7 @@ export default function CashierScreen() {
             <div>
               <div style={s.cartTitle}>{currentOrderLabel}</div>
               {isRestaurant && activeKey && openOrders[activeKey]?.covers > 1 && (
-                <div style={s.cartCovers}>👥 {openOrders[activeKey].covers} covers</div>
+                <div style={s.cartCovers}>👥 {ww('covers', { count: openOrders[activeKey].covers })}</div>
               )}
               {isParking && activeKey && openOrders[activeKey]?.vehiclePlate && (
                 <div style={s.cartCovers}>🚗 {openOrders[activeKey].vehiclePlate}</div>
@@ -2164,7 +2181,7 @@ export default function CashierScreen() {
               )}
             </div>
             {cart.length > 0 && (
-              <button style={s.clearBtn} onClick={clearActiveOrder}>Clear</button>
+              <button style={s.clearBtn} onClick={clearActiveOrder}>{w('clear')}</button>
             )}
           </div>
 
@@ -2176,7 +2193,7 @@ export default function CashierScreen() {
                 return (
                   <button key={val} onClick={() => setActiveOrderType(val)}
                     style={{ flex: 1, padding: '8px 0', fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer', background: active ? 'rgb(var(--act-fill, 34 197 94) / 0.12)' : '#1e293b', color: active ? 'rgb(var(--act-text, 34 197 94))' : '#cbd5e1' }}>
-                    {val === 'dine_in' ? 'Dine in' : val === 'takeaway' ? 'Takeaway' : 'Delivery'}
+                    {val === 'dine_in' ? w('dineIn') : val === 'takeaway' ? w('takeaway') : w('delivery')}
                   </button>
                 );
               })}
@@ -2186,22 +2203,22 @@ export default function CashierScreen() {
           {isRestaurant && activeKey && getOrderType() === 'delivery' && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '0 14px 10px' }}>
               <input value={activeRider} onChange={e => setActiveDelivery({ rider: e.target.value })} data-testid="rider-name"
-                placeholder={posFeatures.delivery_fee ? 'Rider name (required)' : 'Rider name'} maxLength={60}
+                placeholder={posFeatures.delivery_fee ? w('riderRequired') : w('riderName')} maxLength={60}
                 style={{ flex: 1, background: '#0f172a', border: '1px solid #334155', borderRadius: 8, padding: '7px 10px', color: '#f1f5f9', fontSize: 12 }} />
               {posFeatures.delivery_fee && (
                 <input type="number" min={0} inputMode="decimal" value={activeFeeText} data-testid="delivery-fee"
                   onChange={e => setActiveDelivery({ deliveryFee: e.target.value })} onWheel={e => (e.target as HTMLInputElement).blur()}
-                  placeholder="Delivery fee"
+                  placeholder={w('deliveryFee')}
                   style={{ width: 110, background: '#0f172a', border: '1px solid #334155', borderRadius: 8, padding: '7px 10px', color: '#f1f5f9', fontSize: 12 }} />
               )}
               {/* 0.6.33: free delivery — the shop pays the rider the fee; the customer pays none of it. */}
               {posFeatures.delivery_fee && (freeDeliveryAllowed || activeAutoFree) && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#cbd5e1', fontSize: 12, whiteSpace: 'nowrap' }}
-                  title="The shop pays the rider; the customer pays no delivery fee">
+                  title={w('freeDeliveryTitle')}>
                   <input type="checkbox" data-testid="delivery-free" disabled={activeAutoFree}
                     checked={activeAutoFree || (activeKey ? openOrders[activeKey]?.deliveryFree === true : false)}
                     onChange={e => setActiveDelivery({ deliveryFree: e.target.checked })} />
-                  {activeAutoFree && freeDeliveryOver ? `Free delivery (over ${freeDeliveryOver.toLocaleString()})` : 'Free delivery'}
+                  {activeAutoFree && freeDeliveryOver ? w('freeDeliveryOver', { amount: freeDeliveryOver.toLocaleString() }) : w('freeDelivery')}
                 </label>
               )}
             </div>
@@ -2217,9 +2234,9 @@ export default function CashierScreen() {
                 {isPetrol && '⛽'}
               </span>
               <p style={{ margin: '10px 0 0', color: '#64748b', fontSize: 13, textAlign: 'center' }}>
-                {isRestaurant && 'Select a table to start an order'}
-                {isParking && 'Select a bay to start a parking session'}
-                {isPetrol && 'Select a pump to start fuelling'}
+                {isRestaurant && ww('selectTableStart')}
+                {isParking && ww('selectBayStart')}
+                {isPetrol && ww('selectPumpStart')}
               </p>
             </div>
           )}
@@ -2228,15 +2245,15 @@ export default function CashierScreen() {
           {isParking && activeKey && parkingBill && (
             <div style={s.parkingBillBox}>
               <div style={s.parkingBillRow}>
-                <span style={{ color: '#94a3b8', fontSize: 12 }}>Duration</span>
+                <span style={{ color: '#94a3b8', fontSize: 12 }}>{ww('duration')}</span>
                 <span style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 600 }}>
-                  {parkingBill.hours} hr{parkingBill.hours !== 1 ? 's' : ''}
+                  {ww('hrs', { count: parkingBill.hours })}
                 </span>
               </div>
               <div style={s.parkingBillRow}>
-                <span style={{ color: '#94a3b8', fontSize: 12 }}>Rate</span>
+                <span style={{ color: '#94a3b8', fontSize: 12 }}>{ww('rate')}</span>
                 <span style={{ color: '#f1f5f9', fontSize: 12 }}>
-                  {fmt(openOrders[activeKey]?.ratePerHour ?? 0, currency)}/hr
+                  {ww('perHour', { amount: fmt(openOrders[activeKey]?.ratePerHour ?? 0, currency) })}
                 </span>
               </div>
             </div>
@@ -2245,13 +2262,13 @@ export default function CashierScreen() {
           {/* Cart items */}
           <div style={s.cartItems}>
             {cart.length === 0 && (activeKey || !hasSlotPicker) && !isParking ? (
-              <div style={s.emptyCart}>Add products to get started</div>
+              <div style={s.emptyCart}>{w('emptyCart')}</div>
             ) : isParking && activeKey && parkingBill ? (
               /* Parking shows a single "fee" line instead of a cart */
               <div style={s.cartItem}>
                 <div style={s.cartItemInfo}>
-                  <div style={s.cartItemName}>Parking Fee</div>
-                  <div style={s.cartItemPrice}>{fmt(openOrders[activeKey]?.ratePerHour ?? 0, currency)} × {parkingBill.hours} hr</div>
+                  <div style={s.cartItemName}>{ww('parkingFee')}</div>
+                  <div style={s.cartItemPrice}>{fmt(openOrders[activeKey]?.ratePerHour ?? 0, currency)} × {ww('hrs', { count: parkingBill.hours })}</div>
                 </div>
                 <div style={s.cartItemTotal}>{fmt(parkingBill.amount, currency)}</div>
               </div>
@@ -2260,7 +2277,7 @@ export default function CashierScreen() {
                 <div key={index} className="animate-line-in" data-testid="cart-line">
                 <div style={s.cartItem}>
                   <div style={s.cartItemInfo}>
-                    <div style={big(s.cartItemName, 16)}>{item.product.name}</div>
+                    <div style={big(s.cartItemName, 16)}>{nameOf(item.product)}</div>
                     {/* Sizes and add-ons as chips, as the desktop POS (@zaptill/ui LineChips, owner decision 2026-11-04) */}
                     <LineChips variants={item.selectedVariants} addOns={item.selectedModifiers} look={LINE_CHIPS_LOOK} />
                     <div style={big(s.cartItemPrice, 13)}>{fmt(item.unitPrice, currency)} {item.isFuel ? '/L' : item.measureUnit ? '/kg' : 'each'}</div>
@@ -2292,7 +2309,7 @@ export default function CashierScreen() {
                     <button onClick={() => setNoteFor(index)} data-testid="line-note-btn"
                             style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, cursor: 'pointer', background: 'transparent',
                                      border: '1px solid #334155', color: '#94a3b8', flexShrink: 0 }}>
-                      {item.notes ? '✎ Note' : '+ Note'}
+                      {item.notes ? w('editNote') : w('addNote')}
                     </button>
                   </div>
                 )}
@@ -2303,7 +2320,7 @@ export default function CashierScreen() {
                       onChange={e => setItemCourse(index, e.target.value)}
                       style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 6, color: '#cbd5e1', fontSize: 11, padding: '2px 6px' }}
                     >
-                      <option value="">No course</option>
+                      <option value="">{w('noCourse')}</option>
                       {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                     {item.course && (
@@ -2317,7 +2334,7 @@ export default function CashierScreen() {
                             : { background: 'rgba(34,197,94,0.12)', borderColor: 'rgba(34,197,94,0.4)', color: '#22c55e' }),
                         }}
                       >
-                        {item.fire_status === 'held' ? '⏸ Held' : '✓ Fires now'}
+                        {item.fire_status === 'held' ? ww('heldMark') : ww('firesNowMark')}
                       </button>
                     )}
                   </div>
@@ -2336,20 +2353,20 @@ export default function CashierScreen() {
                         style={{ width: '100%', textAlign: 'left', fontSize: 12, borderRadius: 8, padding: '6px 10px', marginBottom: 6,
                                  cursor: 'pointer', background: 'transparent', border: '1px dashed #334155',
                                  color: orderNote ? '#fcd34d' : '#94a3b8', whiteSpace: 'pre-line' }}>
-                  {orderNote ? `Order note: ${orderNote}` : '+ Note for the order'}
+                  {orderNote ? w('orderNote', { note: orderNote }) : w('addOrderNote')}
                 </button>
               )}
               <div style={s.totalRow}>
-                <span style={s.totalLabel}>Subtotal (incl. VAT)</span>
+                <span style={s.totalLabel}>{w('subtotalVat')}</span>
                 <span style={s.totalValue}>{fmt(subtotal, currency)}</span>
               </div>
               <div style={s.totalRow}>
-                <span style={{ ...s.totalLabel, color: '#475569' }}>incl. VAT ({vatRate}%)</span>
+                <span style={{ ...s.totalLabel, color: '#475569' }}>{payW('inclVat', { rate: vatRate })}</span>
                 <span style={{ ...s.totalValue, color: '#475569' }}>{fmt(vatAmount, currency)}</span>
               </div>
               {ctlRate > 0 && (
                 <div style={s.totalRow}>
-                  <span style={{ ...s.totalLabel, color: '#475569' }}>incl. CTL ({ctlRate}%)</span>
+                  <span style={{ ...s.totalLabel, color: '#475569' }}>{payW('inclCtl', { rate: ctlRate })}</span>
                   <span style={{ ...s.totalValue, color: '#475569' }}>{fmt(ctlAmount, currency)}</span>
                 </div>
               )}
@@ -2361,7 +2378,7 @@ export default function CashierScreen() {
                       background: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.2)',
                       borderRadius: 8, padding: '4px 10px',
                     }}>
-                      <span style={{ color: '#fbbf24', fontSize: 11, fontWeight: 600 }}>Offer: {p.name}</span>
+                      <span style={{ color: '#fbbf24', fontSize: 11, fontWeight: 600 }}>{w('offer', { name: p.name })}</span>
                       <span style={{ color: '#fbbf24', fontSize: 11, fontWeight: 700 }}>-{fmt(p.amount, currency)}</span>
                     </div>
                   ))}
@@ -2369,12 +2386,12 @@ export default function CashierScreen() {
               )}
               {totalDiscount > 0 && (
                 <div style={s.totalRow}>
-                  <span style={{ ...s.totalLabel, color: '#22c55e' }}>Discount</span>
+                  <span style={{ ...s.totalLabel, color: '#22c55e' }}>{payW('discount')}</span>
                   <span style={{ ...s.totalValue, color: '#22c55e' }}>- {fmt(totalDiscount, currency)}</span>
                 </div>
               )}
               <div style={{ ...s.totalRow, borderTop: '1px solid #334155', paddingTop: 10, marginTop: 4 }}>
-                <span style={{ ...s.totalLabel, color: '#f1f5f9', fontWeight: 700, fontSize: 17 }}>Total</span>
+                <span style={{ ...s.totalLabel, color: '#f1f5f9', fontWeight: 700, fontSize: 17 }}>{w('total')}</span>
                 <span style={{ ...s.totalValue, color: '#f1f5f9', fontWeight: 700, fontSize: 17 }}>{fmt(orderTotal, currency)}</span>
               </div>
 
@@ -2393,7 +2410,7 @@ export default function CashierScreen() {
                         <button key={c}
                           onClick={() => fireCourse(c)}
                           style={{ flex: '1 1 auto', padding: '8px 10px', background: 'rgba(234,179,8,0.12)', border: '1px solid rgba(234,179,8,0.4)', borderRadius: 8, color: '#fbbf24', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                          🔥 Fire {c}
+                          {w('fire', { course: c })}
                         </button>
                       ))}
                     </div>
@@ -2409,16 +2426,16 @@ export default function CashierScreen() {
                       onClick={sendToKitchen}
                     >
                       {sendingToKitchen
-                        ? 'Sending…'
+                        ? ww('sending')
                         : activeKey && sentOrderIds[activeKey]
-                          ? '✓ Sent to kitchen'
-                          : '🍳 Send to Kitchen'}
+                          ? ww('sentToKitchen')
+                          : w('sendKitchen')}
                     </button>}
                     <button
                       style={{ flex: 1, padding: '10px 0', background: 'transparent', border: '1px solid #334155', borderRadius: 8, color: '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
                       onClick={parkOrder}
                     >
-                      ⏸ Hold
+                      {ww('hold')}
                     </button>
                   </div>
                 )}
@@ -2434,11 +2451,11 @@ export default function CashierScreen() {
                     openPayment(false);
                   }}
                 >
-                  Charge {fmt(orderTotal, currency)}
+                  {w('charge', { amount: fmt(orderTotal, currency) })}
                 </button>
                 {!currentShift && (
                   <p style={{ margin: '6px 0 0', fontSize: 11, color: '#94a3b8', textAlign: 'center' }}>
-                    Open a shift to start selling.
+                    {ww('openShiftToSell')}
                   </p>
                 )}
                 {/* Web-only premium extras — below Charge. Owner, 2026-11-04: Room only for a business with rooms. */}
@@ -2446,20 +2463,20 @@ export default function CashierScreen() {
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button style={{ flex: 1, padding: '8px 0', background: 'transparent', border: '1px solid #334155', borderRadius: 8, color: '#94a3b8', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                       onClick={() => { printGuestCheck(); }}>
-                      🧾 Print Bill
+                      🧾 {w('printBill')}
                     </button>
                     <button style={{ flex: 1, padding: '8px 0', background: 'transparent', border: '1px solid #334155', borderRadius: 8, color: '#94a3b8', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                       onClick={() => { setTransferTarget(null); setShowTransfer(true); }}>
-                      ↔ Transfer
+                      ↔ {w('transfer')}
                     </button>
                     <button style={{ flex: 1, padding: '8px 0', background: 'transparent', border: '1px solid #a78bfa', borderRadius: 8, color: '#a78bfa', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                       onClick={() => openPayment(true)}>
-                      👥 Split Bill
+                      👥 {w('splitBill')}
                     </button>
                     {posFeatures.rooms && (
                       <button style={{ flex: 1, padding: '8px 0', background: 'transparent', border: '1px solid #f59e0b', borderRadius: 8, color: '#f59e0b', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                         onClick={() => { setRoomNumber(''); setRoomGuestName(''); setRoomChargeError(''); setShowRoomCharge(true); }}>
-                        🏨 Room
+                        🏨 {ww('room')}
                       </button>
                     )}
                   </div>
@@ -2475,8 +2492,8 @@ export default function CashierScreen() {
       {showCoversModal && pendingTable && (
         <div style={s.overlay} className="animate-fade-in">
           <div style={s.modal} className="animate-pop-in">
-            <h3 style={s.modalTitle}>Opening {pendingTable.name}</h3>
-            <p style={s.modalSubtitle}>How many guests?</p>
+            <h3 style={s.modalTitle}>{ww('openingTable', { table: pendingTable.name })}</h3>
+            <p style={s.modalSubtitle}>{ww('howManyGuests')}</p>
             <div style={s.coversRow}>
               <button style={s.coversBtn} onClick={() => setCovers((c) => Math.max(1, c - 1))}>−</button>
               <span style={s.coversNum}>{covers}</span>
@@ -2485,10 +2502,10 @@ export default function CashierScreen() {
                 onClick={() => setCovers((c) => Math.min(pendingTable.capacity, c + 1))}
               >+</button>
             </div>
-            <p style={s.coversCapacity}>Max capacity: {pendingTable.capacity}</p>
+            <p style={s.coversCapacity}>{ww('maxCapacity', { count: pendingTable.capacity })}</p>
             <div style={s.modalActions}>
-              <button style={s.modalCancel} onClick={() => { setShowCoversModal(false); setPendingTable(null); }}>Cancel</button>
-              <button style={s.modalConfirm} onClick={confirmCovers}>Open Table</button>
+              <button style={s.modalCancel} onClick={() => { setShowCoversModal(false); setPendingTable(null); }}>{payW('cancel')}</button>
+              <button style={s.modalConfirm} onClick={confirmCovers}>{ww('openTable')}</button>
             </div>
           </div>
         </div>
@@ -2501,9 +2518,9 @@ export default function CashierScreen() {
         const orderTotal = order?.cart.reduce((s, i) => s + i.lineTotal, 0) ?? 0;
         const openMins = (order?.openedAt && !isNaN(order.openedAt))
           ? Math.floor((Date.now() - order.openedAt) / 60000) : 0;
-        const openTime = openMins < 1 ? 'Just now'
-          : openMins < 60 ? `${openMins}m`
-          : `${Math.floor(openMins / 60)}h ${openMins % 60}m`;
+        const openTime = openMins < 1 ? ww('justNow')
+          : openMins < 60 ? ww('minutesShort', { count: openMins })
+          : ww('hoursMinutes', { h: Math.floor(openMins / 60), m: openMins % 60 });
 
         return (
           <div style={s.overlay} className="animate-fade-in">
@@ -2521,9 +2538,9 @@ export default function CashierScreen() {
                   <div>
                     <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--pos-text)' }}>{tableToClear.name}</div>
                     <div style={{ fontSize: 12, color: 'var(--pos-text3)', marginTop: 3 }}>
-                      Open for <span style={{ color: 'var(--pos-text2)', fontWeight: 600 }}>{openTime}</span>
+                      <span style={{ color: 'var(--pos-text2)', fontWeight: 600 }}>{ww('openFor', { time: openTime })}</span>
                       {order?.covers && order.covers > 1 && (
-                        <span style={{ marginLeft: 10 }}>👥 {order.covers} covers</span>
+                        <span style={{ marginInlineStart: 10 }}>👥 {ww('covers', { count: order.covers })}</span>
                       )}
                     </div>
                   </div>
@@ -2538,7 +2555,7 @@ export default function CashierScreen() {
               <div style={{ padding: '14px 20px', maxHeight: 220, overflowY: 'auto', background: 'var(--pos-modal)' }}>
                 {!order || order.cart.length === 0 ? (
                   <div style={{ color: 'var(--pos-text4)', fontSize: 13, textAlign: 'center', padding: '16px 0' }}>
-                    No items on this table
+                    {ww('noItemsTable')}
                   </div>
                 ) : (
                   <>
@@ -2561,7 +2578,7 @@ export default function CashierScreen() {
                       display: 'flex', justifyContent: 'space-between',
                       padding: '10px 0 4px', fontWeight: 700, fontSize: 14,
                     }}>
-                      <span style={{ color: 'var(--pos-text)' }}>Total</span>
+                      <span style={{ color: 'var(--pos-text)' }}>{w('total')}</span>
                       <span style={{ color: '#22c55e' }}>
                         {currency} {orderTotal.toLocaleString('en-KE', { minimumFractionDigits: 2 })}
                       </span>
@@ -2588,7 +2605,7 @@ export default function CashierScreen() {
                     if (order) void resumeTable(tableToClear, order);   // 3b: re-claims a shared tab first (else resumes local)
                   }}
                 >
-                  Resume order
+                  {ww('resumeOrder')}
                 </button>
                 <button
                   style={{
@@ -2598,7 +2615,7 @@ export default function CashierScreen() {
                   }}
                   onClick={() => clearTable(tableToClear)}
                 >
-                  Clear table
+                  {ww('clearTable')}
                 </button>
               </div>
             </div>
@@ -2617,14 +2634,14 @@ export default function CashierScreen() {
           <div style={s.overlay} className="animate-fade-in">
             <div className="animate-pop-in" style={{ ...s.modal, maxWidth: 400, padding: 0, overflow: 'hidden' }}>
               <div style={{ padding: '18px 20px 16px', borderBottom: '1px solid var(--pos-border)', background: 'var(--pos-modal)' }}>
-                <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--pos-text)' }}>{heldTab.label || 'Table'}</div>
+                <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--pos-text)' }}>{heldTab.label || ww('table')}</div>
                 <div style={{ fontSize: 12, color: 'var(--pos-text3)', marginTop: 3 }}>
-                  Held by <span style={{ color: 'var(--pos-text2)', fontWeight: 600 }}>{holder}</span> on another POS
+                  {ww('heldBy', { name: holder })}
                 </div>
               </div>
               <div style={{ padding: '14px 20px', maxHeight: 220, overflowY: 'auto', background: 'var(--pos-modal)' }}>
                 {items.length === 0 ? (
-                  <div style={{ color: 'var(--pos-text4)', fontSize: 13, textAlign: 'center', padding: '16px 0' }}>No items yet</div>
+                  <div style={{ color: 'var(--pos-text4)', fontSize: 13, textAlign: 'center', padding: '16px 0' }}>{ww('noItemsYet')}</div>
                 ) : (
                   <>
                     {items.map((item, i) => (
@@ -2634,14 +2651,14 @@ export default function CashierScreen() {
                       </div>
                     ))}
                     <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0 4px', fontWeight: 700, fontSize: 14 }}>
-                      <span style={{ color: 'var(--pos-text)' }}>Total</span>
+                      <span style={{ color: 'var(--pos-text)' }}>{w('total')}</span>
                       <span style={{ color: '#22c55e' }}>{currency} {total.toLocaleString('en-KE', { minimumFractionDigits: 2 })}</span>
                     </div>
                   </>
                 )}
               </div>
               <div style={{ padding: '12px 20px 10px', borderTop: '1px solid var(--pos-border)', background: 'var(--pos-surface)', fontSize: 12, color: 'var(--pos-text3)' }}>
-                This table is open on another POS. It frees itself if left idle, or {holder} can finish it — or a manager can take it over now.
+                {ww('heldTabNote', { name: holder })}
               </div>
               {/* Till stage 3b (owner 2026-11-15): manager take-over. The NODE checks this PIN and tables.manage before it
                   overrides the live holder — the till only relays it. A wrong PIN / no permission comes back under the field. */}
@@ -2650,7 +2667,7 @@ export default function CashierScreen() {
                   type="password" inputMode="numeric" autoComplete="off" value={takeOverPin}
                   onChange={(e) => { setTakeOverPin(e.target.value.replace(/\D/g, '')); if (takeOverErr) setTakeOverErr(null); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') void takeOverHeld(); }}
-                  placeholder="Manager PIN to take over"
+                  placeholder={ww('takeOverPin')}
                   disabled={takingOver}
                   style={{ width: '100%', boxSizing: 'border-box', padding: '11px 12px', background: 'var(--pos-panel)', border: `1px solid ${takeOverErr ? '#ef4444' : 'var(--pos-border)'}`, borderRadius: 10, color: 'var(--pos-text)', fontSize: 15, letterSpacing: 2, textAlign: 'center' }}
                 />
@@ -2660,12 +2677,12 @@ export default function CashierScreen() {
                 <button
                   style={{ flex: 1, padding: '11px', background: 'var(--pos-panel)', border: '1px solid var(--pos-border)', borderRadius: 10, color: 'var(--pos-text)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
                   onClick={closeHeld}
-                >Close</button>
+                >{w('close')}</button>
                 <button
                   style={{ flex: 1.4, padding: '11px', background: takingOver ? 'var(--pos-panel)' : '#f59e0b', border: 'none', borderRadius: 10, color: takingOver ? 'var(--pos-text3)' : '#1a1205', fontSize: 13, fontWeight: 700, cursor: takingOver ? 'default' : 'pointer', opacity: takingOver ? 0.7 : 1 }}
                   onClick={() => void takeOverHeld()}
                   disabled={takingOver}
-                >{takingOver ? 'Taking over…' : 'Take over'}</button>
+                >{takingOver ? ww('takingOver') : ww('takeOver')}</button>
               </div>
             </div>
           </div>
@@ -2676,21 +2693,21 @@ export default function CashierScreen() {
       {showParkingModal && pendingBay && (
         <div style={s.overlay} className="animate-fade-in">
           <div style={s.modal} className="animate-pop-in">
-            <h3 style={s.modalTitle}>Open {pendingBay.name}</h3>
-            <p style={s.modalSubtitle}>Enter vehicle details</p>
+            <h3 style={s.modalTitle}>{ww('openBay', { bay: pendingBay.name })}</h3>
+            <p style={s.modalSubtitle}>{ww('vehicleDetails')}</p>
 
             <div style={{ textAlign: 'left', marginBottom: 16 }}>
-              <label style={s.inputLabel}>Vehicle plate</label>
+              <label style={s.inputLabel}>{ww('vehiclePlate')}</label>
               <input
                 style={s.modalInput}
-                placeholder="e.g. KCA 123A"
+                placeholder={ww('plateEg')}
                 value={vehiclePlate}
                 onChange={e => setVehiclePlate(e.target.value.toUpperCase())}
               />
             </div>
 
             <div style={{ textAlign: 'left', marginBottom: 16 }}>
-              <label style={s.inputLabel}>Vehicle type</label>
+              <label style={s.inputLabel}>{ww('vehicleType')}</label>
               <div style={{ display: 'flex', gap: 8 }}>
                 {['car', 'truck', 'motorbike', 'other'].map(t => (
                   <button
@@ -2702,14 +2719,14 @@ export default function CashierScreen() {
                     onClick={() => setVehicleType(t)}
                   >
                     {t === 'car' && '🚗'} {t === 'truck' && '🚛'} {t === 'motorbike' && '🏍'} {t === 'other' && '🚐'}
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
+                    {ww(`vehicle_${t}` as 'vehicle_car')}
                   </button>
                 ))}
               </div>
             </div>
 
             <div style={{ textAlign: 'left', marginBottom: 20 }}>
-              <label style={s.inputLabel}>Rate per hour ({currency})</label>
+              <label style={s.inputLabel}>{ww('ratePerHour', { currency })}</label>
               <input
                 style={s.modalInput}
                 type="number"
@@ -2720,8 +2737,8 @@ export default function CashierScreen() {
             </div>
 
             <div style={s.modalActions}>
-              <button style={s.modalCancel} onClick={() => { setShowParkingModal(false); setPendingBay(null); }}>Cancel</button>
-              <button style={s.modalConfirm} onClick={confirmParking}>Open Bay</button>
+              <button style={s.modalCancel} onClick={() => { setShowParkingModal(false); setPendingBay(null); }}>{payW('cancel')}</button>
+              <button style={s.modalConfirm} onClick={confirmParking}>{ww('openBayBtn')}</button>
             </div>
           </div>
         </div>
@@ -2732,10 +2749,10 @@ export default function CashierScreen() {
         <div style={s.overlay} className="animate-fade-in">
           <div style={s.modal} className="animate-pop-in">
             <h3 style={s.modalTitle}>{pendingPump.name}</h3>
-            <p style={s.modalSubtitle}>This pump has no priced fuel grade. Activate it and pick the grade above the products, or set its grade in Settings → Pumps.</p>
+            <p style={s.modalSubtitle}>{ww('pumpNoGrade')}</p>
             <div style={s.modalActions}>
-              <button style={s.modalCancel} onClick={() => { setShowPumpModal(false); setPendingPump(null); }}>Cancel</button>
-              <button style={s.modalConfirm} onClick={confirmPump}>Activate Pump</button>
+              <button style={s.modalCancel} onClick={() => { setShowPumpModal(false); setPendingPump(null); }}>{payW('cancel')}</button>
+              <button style={s.modalConfirm} onClick={confirmPump}>{ww('activatePump')}</button>
             </div>
           </div>
         </div>
@@ -2759,8 +2776,8 @@ export default function CashierScreen() {
           <div className="animate-pop-in" style={{ ...s.modal, maxWidth: 420, width: '92vw' }}>
             <div style={s.variantModalHeader}>
               <div>
-                <h3 style={s.modalTitle}>{variantProduct.name}</h3>
-                <p style={s.variantBasePrice}>Base: {fmt(variantProduct.base_price, currency)}</p>
+                <h3 style={s.modalTitle}>{nameOf(variantProduct)}</h3>
+                <p style={s.variantBasePrice}>{ww('basePrice', { amount: fmt(variantProduct.base_price, currency) })}</p>
               </div>
               <button style={s.variantCloseBtn} onClick={closeVariantModal}>✕</button>
             </div>
@@ -2769,8 +2786,8 @@ export default function CashierScreen() {
               {variantGroups.map((group) => (
                 <div key={group.id} style={s.variantGroup}>
                   <div style={s.variantGroupLabel}>
-                    {group.name}
-                    {group.required && <span style={s.requiredBadge}>Required</span>}
+                    {nameOf(group)}
+                    {group.required && <span style={s.requiredBadge}>{w('required')}</span>}
                   </div>
                   <div style={s.variantOptions}>
                     {[...group.variant_options]
@@ -2785,7 +2802,7 @@ export default function CashierScreen() {
                             style={{ ...s.variantOption, ...(isSelected ? s.variantOptionSelected : {}) }}
                             onClick={() => toggleVariantOption(group, opt)}
                           >
-                            <span style={s.variantOptionName}>{opt.name}</span>
+                            <span style={s.variantOptionName}>{nameOf(opt)}</span>
                             {opt.price_adjustment !== 0 && (
                               <span style={s.variantOptionPrice}>
                                 {opt.price_adjustment > 0 ? '+' : ''}
@@ -2801,7 +2818,7 @@ export default function CashierScreen() {
             </div>
 
             <div style={s.variantTotal}>
-              <span style={s.variantTotalLabel}>Item total</span>
+              <span style={s.variantTotalLabel}>{w('itemTotal')}</span>
               <span style={s.variantTotalValue}>
                 {fmt(
                   Number(variantProduct.base_price) +
@@ -2812,13 +2829,13 @@ export default function CashierScreen() {
             </div>
 
             <div style={s.modalActions}>
-              <button style={s.modalCancel} onClick={closeVariantModal}>Cancel</button>
+              <button style={s.modalCancel} onClick={closeVariantModal}>{payW('cancel')}</button>
               <button
                 style={{ ...s.modalConfirm, opacity: requiredMet ? 1 : 0.4, cursor: requiredMet ? 'pointer' : 'not-allowed' }}
                 onClick={confirmVariants}
                 disabled={!requiredMet}
               >
-                Add to Order
+                {w('addToOrder')}
               </button>
             </div>
           </div>
@@ -2850,18 +2867,18 @@ export default function CashierScreen() {
                 <div style={{ fontWeight: 700, fontSize: 16 }}>{infoProduct.name}</div>
                 <div style={{ fontSize: 13, marginTop: 2, opacity: 0.85 }}>{currency} {Number(infoProduct.base_price).toLocaleString()}</div>
               </div>
-              <button onClick={() => setInfoProduct(null)} aria-label="Close"
+              <button onClick={() => setInfoProduct(null)} aria-label={w('close')}
                 style={{ background: 'none', border: 'none', color: 'inherit', fontSize: 18, cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ padding: '16px 20px', maxHeight: '50vh', overflowY: 'auto', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-line' }}>
               {infoProduct.description}
-              {infoProduct.has_variants && <p style={{ fontSize: 12, opacity: 0.7, marginTop: 12 }}>Has choices — they are asked for when it is added.</p>}
+              {infoProduct.has_variants && <p style={{ fontSize: 12, opacity: 0.7, marginTop: 12 }}>{w('hasChoices')}</p>}
             </div>
             <div style={{ display: 'flex', gap: 12, padding: '0 20px 20px' }}>
               <button onClick={() => setInfoProduct(null)}
-                style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: '1px solid var(--pos-border)', background: 'transparent', color: 'inherit', cursor: 'pointer' }}>Close</button>
+                style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: '1px solid var(--pos-border)', background: 'transparent', color: 'inherit', cursor: 'pointer' }}>{w('close')}</button>
               <button onClick={() => { const p = infoProduct; setInfoProduct(null); addToCart(p); }}
-                style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: 'none', background: 'var(--action-500, #0d9488)', color: '#0b1220', fontWeight: 700, cursor: 'pointer' }}>Add to order</button>
+                style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: 'none', background: 'var(--action-500, #0d9488)', color: '#0b1220', fontWeight: 700, cursor: 'pointer' }}>{w('addToOrder')}</button>
             </div>
           </div>
         </div>
@@ -2877,7 +2894,7 @@ export default function CashierScreen() {
         <NoteModal
           kind={noteFor === 'order' ? 'order' : 'item'}
           food={words.food}
-          title={noteFor === 'order' ? 'The whole order' : `${cart[noteFor].product.name} ×${cart[noteFor].quantity}`}
+          title={noteFor === 'order' ? w('wholeOrder') : `${nameOf(cart[noteFor].product)} ×${cart[noteFor].quantity}`}
           initial={noteFor === 'order' ? orderNote : cart[noteFor].notes}
           picks={notePicks}
           onSave={(note) => {
@@ -3018,11 +3035,11 @@ export default function CashierScreen() {
       {showTransfer && isRestaurant && (
         <div style={s.overlay} className="animate-fade-in">
           <div className="animate-pop-in" style={{ ...s.modal, maxWidth: 420, textAlign: 'left' }}>
-            <p style={{ ...s.modalTitle, textAlign: 'left', marginBottom: 4 }}>Transfer Table</p>
+            <p style={{ ...s.modalTitle, textAlign: 'start', marginBottom: 4 }}>{ww('transferTable')}</p>
             <p style={{ ...s.modalSubtitle, textAlign: 'left', marginBottom: 16 }}>
               {(activeKey && openOrders[activeKey]?.tableName)
-                ? <>Move <strong style={{ color: '#fff' }}>{openOrders[activeKey]!.tableName}</strong>'s order to another table</>
-                : <>Move this order to another table</>}
+                ? ww('moveNamed', { table: openOrders[activeKey]!.tableName ?? '' })
+                : ww('moveThis')}
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: 8, marginBottom: 20, maxHeight: 260, overflowY: 'auto' }}>
               {tables
@@ -3045,18 +3062,18 @@ export default function CashierScreen() {
                 ))}
             </div>
             {tables.filter(t => `table-${t.id}` !== activeKey && !openOrders[`table-${t.id}`]?.cart?.length).length === 0 && (
-              <p style={{ color: '#64748b', fontSize: 13, marginBottom: 16, textAlign: 'center' }}>All other tables are occupied.</p>
+              <p style={{ color: '#64748b', fontSize: 13, marginBottom: 16, textAlign: 'center' }}>{ww('allOccupied')}</p>
             )}
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => { setShowTransfer(false); setTransferTarget(null); }}
                 style={{ flex: 1, padding: '11px 0', background: 'var(--pos-surface)', border: '1px solid var(--pos-border)', borderRadius: 10, color: 'var(--pos-text3)', fontSize: 13, cursor: 'pointer' }}>
-                Cancel
+                {payW('cancel')}
               </button>
               <button
                 disabled={!transferTarget}
                 onClick={() => { void transferTable(); }}
                 style={{ flex: 1, padding: '11px 0', background: transferTarget ? 'rgb(var(--act-strong, 59 130 246))' : '#334155', border: 'none', borderRadius: 10, color: 'rgb(var(--act-on, 255 255 255))', fontSize: 13, fontWeight: 700, cursor: transferTarget ? 'pointer' : 'default', opacity: transferTarget ? 1 : 0.5 }}>
-                Transfer →
+                {ww('transferArrow')}
               </button>
             </div>
           </div>
@@ -3069,18 +3086,18 @@ export default function CashierScreen() {
       {showRoomCharge && isRestaurant && foodAreas(businessMode).roomCharge && posFeatures.rooms && (
         <div style={s.overlay} className="animate-fade-in">
           <div className="animate-pop-in" style={{ ...s.modal, maxWidth: 380, textAlign: 'left' }}>
-            <p style={{ ...s.modalTitle, textAlign: 'left', marginBottom: 4 }}>🏨 Post to Room</p>
+            <p style={{ ...s.modalTitle, textAlign: 'start', marginBottom: 4 }}>{ww('postToRoomTitle')}</p>
             <p style={{ ...s.modalSubtitle, textAlign: 'left', marginBottom: 20 }}>
-              Charge {fmt(orderTotal, currency)} to a guest's room — the guest settles at checkout.
+              {ww('roomChargeNote', { amount: fmt(orderTotal, currency) })}
             </p>
             <div style={{ marginBottom: 14 }}>
-              <label style={{ ...s.inputLabel }}>Room number *</label>
+              <label style={{ ...s.inputLabel }}>{ww('roomNumber')}</label>
               <input value={roomNumber} onChange={e => setRoomNumber(e.target.value.toUpperCase())}
                 placeholder="e.g. 101, 204B"
                 style={{ ...s.modalInput, marginBottom: 12, letterSpacing: '0.08em', fontWeight: 700, fontSize: 15, textAlign: 'center' }} />
-              <label style={{ ...s.inputLabel }}>Guest name (optional)</label>
+              <label style={{ ...s.inputLabel }}>{ww('guestName')}</label>
               <input value={roomGuestName} onChange={e => setRoomGuestName(e.target.value)}
-                placeholder="Guest's name"
+                placeholder={ww('guestNamePh')}
                 style={{ ...s.modalInput }} />
             </div>
             {roomChargeError && (
@@ -3088,16 +3105,16 @@ export default function CashierScreen() {
             )}
             <div style={{ background: 'var(--pos-surface)', borderRadius: 10, padding: '10px 14px', marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#64748b', marginBottom: 4 }}>
-                <span>Items</span><span>{cart.length} item{cart.length !== 1 ? 's' : ''}</span>
+                <span>{ww('itemsLabel')}</span><span>{w('itemsN', { count: cart.length })}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>
-                <span>Total</span><span>{fmt(orderTotal, currency)}</span>
+                <span>{w('total')}</span><span>{fmt(orderTotal, currency)}</span>
               </div>
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setShowRoomCharge(false)}
                 style={{ flex: 1, padding: '11px 0', background: 'var(--pos-surface)', border: '1px solid var(--pos-border)', borderRadius: 10, color: 'var(--pos-text3)', fontSize: 13, cursor: 'pointer' }}>
-                Cancel
+                {payW('cancel')}
               </button>
               <button
                 disabled={!roomNumber.trim() || roomCharging || !currentShift}
@@ -3169,14 +3186,14 @@ Signature: _______________`;
                     }
                     if (hasSlotPicker) goBackToSlotPicker();
                   } catch (e: any) {
-                    setRoomChargeError(e.message ?? 'Failed to post room charge');
+                    setRoomChargeError(e.message ?? ww('roomFailed'));
                   } finally {
                     setRoomCharging(false);
                     roomChargeRef.current = false;
                   }
                 }}
                 style={{ flex: 2, padding: '11px 0', background: roomNumber.trim() ? '#f59e0b' : '#334155', border: 'none', borderRadius: 10, color: roomNumber.trim() ? '#000' : '#64748b', fontSize: 13, fontWeight: 700, cursor: roomNumber.trim() ? 'pointer' : 'default' }}>
-                {roomCharging ? 'Posting…' : `Post to Room ${roomNumber || '?'}`}
+                {roomCharging ? ww('posting') : ww('postToRoomN', { room: roomNumber || '?' })}
               </button>
             </div>
           </div>
@@ -3206,10 +3223,10 @@ Signature: _______________`;
                      padding: '9px 14px', border: 'none', cursor: 'pointer', textAlign: 'left',
                      background: 'var(--pos-accent, #14b8a6)', color: '#0b1220' }}>
             <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-              🛒 {activeOrderLabel ? `${activeOrderLabel} · ` : ''}{cartCount} item{cartCount === 1 ? '' : 's'} ›
+              🛒 {activeOrderLabel ? `${activeOrderLabel} · ` : ''}{w('itemsN', { count: cartCount })} ›
             </span>
             <span data-testid="pos-cart-last" style={{ fontSize: 11, fontWeight: 600, opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-              {cartFlash ?? 'Tap to see the order'}
+              {cartFlash ?? ww('tapToSee')}
             </span>
           </button>
           {cart.length > 0 && (
@@ -3223,7 +3240,7 @@ Signature: _______________`;
               }}
               style={{ flexShrink: 0, padding: '0 16px', border: 'none', borderLeft: '1px solid rgba(11,18,32,0.25)', cursor: 'pointer',
                        fontWeight: 800, fontSize: 14, background: 'var(--pos-accent, #14b8a6)', color: '#0b1220', opacity: currentShift ? 1 : 0.6 }}>
-              Charge {fmt(orderTotal, currency)}
+              {w('charge', { amount: fmt(orderTotal, currency) })}
             </button>
           )}
         </div>
@@ -3232,7 +3249,7 @@ Signature: _______________`;
         <div data-testid="shift-closed-elsewhere" role="alert"
           className="animate-slide-down fixed top-4 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-3 max-w-[92vw] px-4 py-3 rounded-lg shadow-lg text-sm border bg-red-950 border-red-700 text-red-100">
           <span>{closedElsewhere}</span>
-          <button onClick={() => setClosedElsewhere(null)} className="shrink-0 px-2 py-1 rounded font-medium bg-red-700 hover:bg-red-600 text-white">OK</button>
+          <button onClick={() => setClosedElsewhere(null)} className="shrink-0 px-2 py-1 rounded font-medium bg-red-700 hover:bg-red-600 text-white">{w('ok')}</button>
         </div>
       )}
       {shiftModal && (
@@ -3277,18 +3294,18 @@ Signature: _______________`;
       {showLockConfirm && (
         <div style={s.overlay} className="animate-fade-in">
           <div style={s.modal} className="animate-pop-in">
-            <h3 style={s.modalTitle}>Lock Screen?</h3>
+            <h3 style={s.modalTitle}>{ww('lockQ')}</h3>
             <p style={s.modalSubtitle}>
               {Object.keys(openOrders).length > 0
-                ? `You have ${Object.keys(openOrders).length} open order(s). They will be lost if you lock.`
-                : 'You will be returned to the PIN screen.'}
+                ? ww('openOrdersLost', { count: Object.keys(openOrders).length })
+                : ww('backToPin')}
             </p>
             <div style={s.modalActions}>
-              <button style={s.modalCancel} onClick={() => setShowLockConfirm(false)}>Cancel</button>
+              <button style={s.modalCancel} onClick={() => setShowLockConfirm(false)}>{payW('cancel')}</button>
               <button
                 style={{ ...s.modalConfirm, background: '#ef4444' }}
                 onClick={() => { clearCashierSession(); navigate(exitTo); }}   /* A608 */
-              >Lock</button>
+              >{ww('lock')}</button>
             </div>
           </div>
         </div>

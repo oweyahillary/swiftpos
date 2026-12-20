@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld('swiftpos', {
     paymentMethods: ()                => ipcRenderer.invoke('pos:paymentMethods'),
     paymentMethodsEnabled: ()         => ipcRenderer.invoke('pos:paymentMethodsEnabled'),   // A429
     categoryLayout: ()                => ipcRenderer.invoke('pos:categoryLayout'),   // 8n: side panel or top bar
+    languages: ()                     => ipcRenderer.invoke('pos:languages'),   // multilingual: second language, default, printouts
     onscreenKeyboard: ()              => ipcRenderer.invoke('pos:onscreenKeyboard'),   // owner 2026-11-09: on-screen keyboard on/off
     offers: ()                        => ipcRenderer.invoke('pos:offers'),   // A445
     // A278: main pushes 'catalogue:changed' after a background pull applied a web edit, so the

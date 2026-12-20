@@ -42,8 +42,19 @@ const words = [
   ['howto-close-day', '"Cash you counted"', 'src/renderer/pages/DayCloseTab.tsx', 'Cash you counted'],
   ['howto-confirm-shift', '"Shift report — today"', 'src/renderer/pages/ManagerPage.tsx', 'Shift report — today'],
 ];
+// Multilingual 2b: a POS screen says its labels from a word list (packages/core/src/words/*.ts) — the label is on the
+// screen when the screen has it, or calls the list's key whose English has it ("w('startSelling')" → 'Start selling').
+const WORD_LISTS = fs.readdirSync(path.join(DESKTOP, '..', '..', 'packages/core/src/words')).filter((f) => f.endsWith('.ts'))
+  .map((f) => fs.readFileSync(path.join(DESKTOP, '..', '..', 'packages/core/src/words', f), 'utf8')).join('\n');
+const saysIt = (file, onScreen) => {
+  const screen = read(file);
+  if (screen.includes(onScreen)) return true;
+  const text = onScreen.replace(/^'|'$/g, '');
+  return [...WORD_LISTS.matchAll(/^  (\w+): '((?:[^'\\]|\\.)*)',$/gm)]
+    .some(([, key, en]) => en.replace(/\\'/g, "'").startsWith(text) && screen.includes(`w('${key}'`));
+};
 for (const [id, said, file, onScreen] of words) {
-  ok(`${id}: ${said} is on the screen`, step(id).includes(said) && read(file).includes(onScreen));
+  ok(`${id}: ${said} is on the screen`, step(id).includes(said) && saysIt(file, onScreen));
 }
 
 ok('both Help screens show the guides above "What to do when"',

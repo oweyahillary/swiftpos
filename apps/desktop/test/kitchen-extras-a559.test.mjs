@@ -49,7 +49,7 @@ db.prepare(`INSERT INTO category_stations (category_id, station_id) VALUES ('c-f
 
 // The spool stood in for: the tickets printSale queues, kept. A printer bound to each station on this till.
 const queued = [];
-PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), skipped: [], failed: [] }; };
+PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), drawing: [], skipped: [], failed: [] }; };
 PW.assignments = () => [{ stationId: 'st-k', target: 'tcp://10.0.0.5:9100', paperWidthMm: 80 }, { stationId: 'st-d', target: 'tcp://10.0.0.6:9100', paperWidthMm: 80 }];
 const { queueThermal } = createIpcShared(() => {});
 

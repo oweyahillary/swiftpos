@@ -19,6 +19,18 @@ import { supabase }    from '../lib/supabase';
 import { requireAuth } from '../middleware/auth';
 import { requirePermission, can } from '../middleware/rbac';
 import { idsOfBusiness } from '../lib/branchGuard';   // A494
+import { nameSecondPatchOr } from '../lib/menuSecondNames';   // multilingual phase 3
+import { stripCostsUnlessAllowed } from '../lib/costAccess';   // A490: a combo read is the product's whole row (COMBO_READ)
+
+/**
+ * A combo as the menu screens read it: the product's whole row (`*` — so its name_second, migration 215, comes along on a
+ * database that has it, and nothing fails on one that does not yet) and its parts, each with its own second name.
+ */
+const COMBO_READ = `*,
+      combo_items!combo_id (
+        id, quantity, sort_order,
+        product:product_id ( * )
+      )`;
 
 /** A494: every product a combo contains (and its category) must be this business's. null when they are. */
 async function foreignComboIds(businessId: string, items: unknown, categoryId?: unknown): Promise<string | null> {
@@ -32,19 +44,15 @@ async function foreignComboIds(businessId: string, items: unknown, categoryId?: 
 
 const router = safeRouter();
 router.use(requireAuth);
+// A490: the whole rows carry cost_price — not sent to someone who may not see costs (as the products router).
+router.use(stripCostsUnlessAllowed());
 
 // ── List all combos ───────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
   const { data, error } = await supabase
     .from('products')
-    .select(`
-      id, name, description, base_price, combo_price, status, image_url,
-      combo_items!combo_id (
-        id, quantity, sort_order,
-        product:product_id ( id, name, base_price, image_url )
-      )
-    `)
+    .select(COMBO_READ)
     .eq('business_id', req.businessId)
     .eq('is_combo', true)
     .order('name');
@@ -58,13 +66,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   const { data, error } = await supabase
     .from('products')
-    .select(`
-      id, name, description, base_price, combo_price, status, image_url,
-      combo_items!combo_id (
-        id, quantity, sort_order,
-        product:product_id ( id, name, base_price, image_url )
-      )
-    `)
+    .select(COMBO_READ)
     .eq('id', req.params.id)
     .eq('business_id', req.businessId)
     .eq('is_combo', true)
@@ -85,6 +87,8 @@ router.post('/', requirePermission('menu.edit'), async (req, res) => {
   }
   const foreign = await foreignComboIds(req.businessId, items, category_id);   // A494
   if (foreign) { res.status(400).json({ error: foreign }); return; }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
 
   // Create the product record with is_combo=true
   const { data: product, error: pErr } = await supabase
@@ -92,6 +96,7 @@ router.post('/', requirePermission('menu.edit'), async (req, res) => {
     .insert({
       business_id:  req.businessId,
       name:         name.trim(),
+      ...second,
       description:  description?.trim() || null,
       // Was `price:` — a column products.ts never writes and the till never
       // reads. Either the insert failed outright or base_price defaulted to 0
@@ -125,8 +130,7 @@ router.post('/', requirePermission('menu.edit'), async (req, res) => {
   // Return full combo
   const { data: full } = await supabase
     .from('products')
-    .select(`id, name, description, base_price, combo_price, status,
-      combo_items!combo_id(id, quantity, sort_order, product:product_id(id, name, base_price))`)
+    .select(COMBO_READ)
     .eq('id', product.id)
     .single();
 
@@ -148,7 +152,9 @@ router.patch('/:id', requirePermission('menu.edit'), async (req, res) => {
     const was = Number((cur as any).combo_price ?? (cur as any).base_price);
     if (was !== p && !can(req, 'menu.prices')) { res.status(403).json({ error: 'Forbidden', detail: 'Missing permission: menu.prices' }); return; }
   }
-  const updates: Record<string, unknown> = {};
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual phase 3
+  if (!second) return;
+  const updates: Record<string, unknown> = { ...second };
   if (name        !== undefined) { updates.name = name.trim(); }
   if (description !== undefined) { updates.description = description; }
   // base_price is what the till sells from; combo_price is kept in step.
@@ -161,7 +167,7 @@ router.patch('/:id', requirePermission('menu.edit'), async (req, res) => {
     .eq('id', req.params.id)
     .eq('business_id', req.businessId)
     .eq('is_combo', true)
-    .select('id, name, base_price, combo_price, status')
+    .select('*')
     .single();
 
   if (error || !data) { res.status(404).json({ error: 'Combo not found' }); return; }

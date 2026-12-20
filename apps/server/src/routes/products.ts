@@ -31,6 +31,7 @@ import { applyPriceOp, parsePriceOp } from '../lib/priceOps';
 import { cleanShowDays } from '@zaptill/core/productDays';
 import { ownPricesValue, cleanOwnPrices } from '@zaptill/core/platformPrices';   // A619
 import { cleanMenuName, isDuplicateName, menusMissing } from '../lib/menus';   // A542: the import's `menu` column
+import { nameSecondPatchOr } from '../lib/menuSecondNames';   // multilingual phase 3
 
 const router = safeRouter();
 router.use(requireAuth);
@@ -45,7 +46,7 @@ const costSent = (v: unknown) => v !== undefined && v !== null && v !== '';
 const PRODUCT_WRITE = requireAnyPermission('menu.edit', 'menu.prices', 'menu.costs_edit');
 // A595 (F24): changes to many items at once are their own part of menu.edit (menu.bulk).
 const BULK = requirePermission('menu.bulk');
-const PRODUCT_FIELDS = ['name', 'description', 'base_price', 'category_id', 'image_url', 'track_stock', 'has_variants',
+const PRODUCT_FIELDS = ['name', 'name_second', 'description', 'base_price', 'category_id', 'image_url', 'track_stock', 'has_variants',
   'has_modifiers', 'status', 'barcode', 'plu_code', 'sold_by', 'is_fuel', 'fuel_unit', 'cost_price', 'reorder_level',
   'pieces_per_unit', 'unit_label', 'source', 'tax_type', 'kra_item_class_code', 'is_kitchen', 'show_days'];
 
@@ -279,6 +280,10 @@ router.post('/', requirePermission('menu.edit'),validateLoose(CreateProductSchem
     return;
   }
 
+  // Multilingual phase 3: its name in the second language (typed only while the switch is on; lib/menuSecondNames.ts).
+  const createSecond = await nameSecondPatchOr(res, req.businessId, req.body);
+  if (!createSecond) return;
+
   // Reject negative prices — a negative-priced product acts as an untracked,
   // permission-free discount in the cart (bypasses the Discounts workflow/audit).
   if (base_price != null && Number(base_price) < 0) {
@@ -327,6 +332,7 @@ router.post('/', requirePermission('menu.edit'),validateLoose(CreateProductSchem
     .insert({
       business_id:   req.businessId,
       name:          name.trim(),
+      ...createSecond,
       description:   description?.trim() ?? null,
       base_price:    parseFloat(base_price) ?? 0,
       cost_price:    cost_price ? parseFloat(cost_price) : null,
@@ -390,6 +396,10 @@ router.patch('/:id', PRODUCT_WRITE, validateLoose(UpdateProductSchema), async (r
     is_kitchen, show_days,
   } = req.body;
 
+  // Multilingual phase 3: its name in the second language — sent = set or cleared; not sent = unchanged.
+  const updateSecond = await nameSecondPatchOr(res, req.businessId, req.body);
+  if (!updateSecond) return;
+
   // 0.6.31: the days the product is on the POS grid; null clears it (every day).
   const updateDays = show_days === undefined ? undefined : cleanShowDays(show_days);
   if (show_days !== undefined && updateDays === undefined) {
@@ -418,7 +428,7 @@ router.patch('/:id', PRODUCT_WRITE, validateLoose(UpdateProductSchema), async (r
     }
   }
 
-  const updates: Record<string, unknown> = {};
+  const updates: Record<string, unknown> = { ...updateSecond };
   if (name          !== undefined) updates.name          = name.trim();
   if (description   !== undefined) updates.description   = description?.trim() ?? null;
   if (base_price    !== undefined) updates.base_price    = parseFloat(base_price);

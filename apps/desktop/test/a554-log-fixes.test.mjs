@@ -267,7 +267,7 @@ try {
   ok('…a real handler error is still printed and logged as before', consoleErrors.length === 1 && /Error occurred in handler for 'pos:createOrder'/.test(logText()));
   ok('…and the renderer\'s handling is untouched (posApi still turns "Invalid PIN" into the friendly line; PinPage shows e.message)',
     /\[\/invalid pin\/i,\s+'That PIN was not recognised\. Please try again\.'\]/.test(src('renderer/lib/posApi.ts'))
-    && /setError\(e\?\.message \?\? 'Invalid PIN'\);/.test(src('renderer/pages/PinPage.tsx')));
+    && /setError\(e\?\.message \?\? w\('invalidPin'\)\);/.test(src('renderer/pages/PinPage.tsx')));   // multilingual 2b: the sign-in words
   ok('…the lockout and the till\'s own check are marked too (signIn.ts)',
     /try \{ assertPinAllowed\(\); \} catch \(e\) \{ throw expectedRefusal\(e as Error\); \}/.test(src('main/ipc/signIn.ts'))
     && /throw expectedRefusal\(new Error\(nodeSaidNo \?\? /.test(src('main/ipc/signIn.ts')));

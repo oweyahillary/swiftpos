@@ -34,7 +34,8 @@ ok('A274: the Charge button is disabled when no shift is open', () => {
   const s = r(CS);
   // charge-specific anchors: the chargeBtn opacity + disabled + the sell-blocked note
   assert.match(s, /\{ \.\.\.s\.chargeBtn, opacity: currentShift \? 1 : 0\.5 \}\}\s*\n\s*disabled=\{!currentShift\}/);
-  assert.match(s, /Open a shift to start selling\./);
+  assert.match(s, /ww\('openShiftToSell'\)/);   // multilingual 2b (web-only word list)
+  assert.match(r('packages/core/src/words/saleWeb.ts'), /openShiftToSell: 'Open a shift to start selling\.',/);
 });
 
 ok('A274: Send to Kitchen is gated on an open shift (button + handler)', () => {

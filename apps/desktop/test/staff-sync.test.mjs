@@ -234,7 +234,8 @@ console.log('\nThe branch, the lock screen, the timer\n');
   ok('a till that never recorded its branch takes its signed-in person\'s (start-up repair)', C.tillBranchId() === BR && C.getDeviceConfig().branch_id === BR);
   const curtain = fs.readFileSync(path.join(srcRoot, 'renderer/components/LockCurtain.tsx'), 'utf8');
   ok('the lock screen says the real reason, not "Cannot check that PIN right now. Use Lock till…" for every failure',
-    /That is not \$\{staffName\}'s PIN\. Try again\./.test(curtain) && !/Use Lock till and sign in again/.test(curtain));
+    /w\('notTheirPin', \{ name: staffName \}\)/.test(curtain) && !/Use Lock till and sign in again/.test(curtain)   // multilingual 2b
+    && /notTheirPin: 'That is not \{name\}\\'s PIN\. Try again\.',/.test(fs.readFileSync(path.join(srcRoot, '..', '..', '..', 'packages', 'core', 'src', 'words', 'dialogs.ts'), 'utf8')));
   ok('…and has its way out: Sign out — another person signs in', /data-testid="lock-sign-out" onClick=\{onSignOut\}/.test(curtain)
     && /onSignOut=\{\(\) => \{ void handleEndShift\(\); \}\}/.test(fs.readFileSync(path.join(srcRoot, 'renderer/App.tsx'), 'utf8')));
   const idx = fs.readFileSync(path.join(srcRoot, 'main/index.ts'), 'utf8');

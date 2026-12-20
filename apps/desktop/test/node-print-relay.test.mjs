@@ -59,7 +59,7 @@ db.prepare(`INSERT INTO print_stations (id, name, kind, sort_order, active) VALU
 db.prepare(`INSERT INTO category_stations (category_id, station_id) VALUES ('c-food', 'st-k')`).run();
 
 const queued = [];
-PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), skipped: [], failed: [] }; };
+PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), drawing: [], skipped: [], failed: [] }; };
 let assigned = [{ stationId: 'st-k', target: 'tcp://10.0.0.5:9100', paperWidthMm: 80 }, { stationId: 'st-d', target: 'usb://EPSON', paperWidthMm: 80 },
   { stationId: 'st-r', target: 'tcp://10.0.0.7:9100', paperWidthMm: 80 }];
 PW.assignments = () => assigned;
@@ -128,10 +128,10 @@ console.log('\nW. the answer, in words\n');
     ok(`${name}: 400, nothing queued`, r.status === 400 && queued.length === 0 && !!r.body.problem, JSON.stringify(r));
   }
   assigned = assigned.filter((a) => a.stationId !== 'st-d');   // the dispatch station has no printer on the server
-  PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.filter((s) => s.id !== 'st-d').map((s) => s.id), skipped: ['Dispatch'], failed: [] }; };
+  PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.filter((s) => s.id !== 'st-d').map((s) => s.id), drawing: [], skipped: ['Dispatch'], failed: [] }; };
   const r = relay({ job: 'kitchen', order });
   ok('the station with no printer is named, and the sale is said to be saved', r.status === 200 && r.body.ok === false && /Dispatch/.test(r.body.problem ?? '') && /sale is saved/.test(r.body.problem ?? ''), JSON.stringify(r));
-  PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), skipped: [], failed: [] }; };
+  PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), drawing: [], skipped: [], failed: [] }; };
   assigned = [...assigned, { stationId: 'st-d', target: 'usb://EPSON', paperWidthMm: 80 }];
   B.setEscposEnabled(false);
   const off = relay({ job: 'receipt', order });

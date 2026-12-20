@@ -72,7 +72,7 @@ export function registerCatalogueHandlers(ctx: IpcShared) {
     const db = getLocalDb();
 
     const products = db.prepare(`
-      SELECT p.*, c.name as category_name, c.color as category_color
+      SELECT p.*, c.name as category_name, c.name_second as category_name_second, c.color as category_color
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       WHERE p.status = 'active'
@@ -100,7 +100,8 @@ export function registerCatalogueHandlers(ctx: IpcShared) {
       has_modifiers: p.has_modifiers === 1,
       track_stock: p.track_stock === 1,
       show_days: cleanShowDays(p.show_days) ?? null,   // 0.6.31: the grid shows it only on these days (search: any day)
-      categories: p.category_name ? { name: p.category_name, color: p.category_color } : null,
+      // Multilingual phase 3: the category's second-language name with it (NULL = English; @zaptill/core/itemNames).
+      categories: p.category_name ? { name: p.category_name, name_second: p.category_name_second ?? null, color: p.category_color } : null,
     }));
 
     // A537: the business's menus (Food, Soft drinks …) — on, in order; the panel's tabs (none = the plain list).
@@ -140,17 +141,18 @@ export function registerCatalogueHandlers(ctx: IpcShared) {
         // product and silently fall back to is_kitchen inside every combo — which
         // is most of the menu.
         const rows = db.prepare(
-          `SELECT ci.combo_id, ci.product_id, ci.name, ci.quantity, ci.is_kitchen,
+          `SELECT ci.combo_id, ci.product_id, ci.name, ci.name_second, ci.quantity, ci.is_kitchen,
                   p.category_id
              FROM combo_items ci
              LEFT JOIN products p ON p.id = ci.product_id
             ORDER BY ci.combo_id, ci.sort_order`
         ).all() as any[];
-        const out: Record<string, Array<{ product_id: string; name: string; quantity: number; is_kitchen: boolean; category_id: string | null }>> = {};
+        const out: Record<string, Array<{ product_id: string; name: string; name_second: string | null; quantity: number; is_kitchen: boolean; category_id: string | null }>> = {};
         for (const r of rows) {
           (out[r.combo_id] ??= []).push({
             product_id:  r.product_id,
             name:        r.name,
+            name_second: r.name_second ?? null,   // multilingual phase 3
             quantity:    Number(r.quantity) || 1,
             is_kitchen:  r.is_kitchen === 1,
             category_id: r.category_id ?? null,

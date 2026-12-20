@@ -39,7 +39,9 @@ ok('Business Profile form exposes a ctl_rate field',
 ok('Business Profile save payload sends ctl_rate',
    /ctl_rate:\s*record\.ctl_rate/.test(form));
 ok('receipt already renders the CTL line (downstream present)',
-   /business\.ctlRate\s*>\s*0\s*\|\|\s*tax\.ctl\s*!==\s*0\)\s*d\.line\(pair\(cols,\s*`CTL/.test(rcpt));
+   // Multilingual: the line's words are keyed now ('receipt.ctl' = 'CTL ({rate}%)' in shared/printing words.ts).
+   /business\.ctlRate\s*>\s*0\s*\|\|\s*tax\.ctl\s*!==\s*0\)\s*v\.pair\('receipt\.ctl'/.test(rcpt)
+   && /'receipt\.ctl': 'CTL \(\{rate\}%\)'/.test(fs.readFileSync(path.join(ROOT, 'shared/printing/src/words.ts'), 'utf8')));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

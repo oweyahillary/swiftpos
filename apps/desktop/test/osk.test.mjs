@@ -103,7 +103,8 @@ ok('it docks by oskDock; keys type through the field\'s own setter (React sees t
   assert.match(c, /<button type="button" tabIndex=\{-1\}[^>]*onPointerDown=\{keep\}/);
 });
 ok('on every till, every screen (mounted at the root)', () => {
-  assert.match(read('src/renderer/App.tsx'), /return \(<><AppScreens \/><JoinPrompt \/><OnScreenKeyboard \/><\/>\);/);
+  // Multilingual: the root is the till's languages (TillLanguages) — the keyboard still sits beside every screen inside it.
+  assert.match(read('src/renderer/App.tsx'), /return \(<TillLanguages><AppScreens \/><JoinPrompt \/><OnScreenKeyboard \/><\/TillLanguages>\);/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

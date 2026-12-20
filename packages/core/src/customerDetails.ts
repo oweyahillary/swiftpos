@@ -20,14 +20,19 @@
  *     "The customer screen is a touch screen" (secondScreenAsk); the M-Pesa prompt needs the business's own M-Pesa
  *     integration and a connection (stkOffered).
  *
- * Pure, no imports. One module in packages/core (@zaptill/core/customerDetails), used by the cloud, the desktop POS
+ * Pure: its only imports are types (the customer word list's keys, which every check returns instead of English). One module in packages/core (@zaptill/core/customerDetails), used by the cloud, the desktop POS
  * (main and renderer) and the web dashboard; the form itself is packages/ui's CustomerAskForm.
  */
+import type { WordOf } from './words/define';
+import type { CUSTOMER_WORDS } from './words/customer';
 
-// ── The words on every customer-facing form ─────────────────────────────────────────────────────────────────────────
 
-export const CONSENT_LINE = 'Your details are used for this receipt and, if you agree, to recognise you next time.';
-export const SAVE_LABEL = 'Save my details for next time';
+// ── Words ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+// What these checks say is a key of the customer word list (words/customer.ts, in every language): the screen shows it
+// with useWords(CUSTOMER_WORDS). The consent line and the "Save my details" label are its 'consent' and 'saveMine'.
+
+/** A customer word list key (words/customer.ts). */
+export type CustomerWord = WordOf<typeof CUSTOMER_WORDS>;
 
 // ── KRA PIN ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -39,11 +44,11 @@ export function normaliseKraPin(v: unknown): string {
   return String(v ?? '').replace(/[\s-]+/g, '').toUpperCase().slice(0, 20);
 }
 export function kraPinOk(v: unknown): boolean { return KRA_PIN_RE.test(normaliseKraPin(v)); }
-/** Blank → null (no PIN is fine); otherwise why it is not a PIN, or null. */
-export function kraPinError(v: unknown): string | null {
+/** Blank → null (no PIN is fine); otherwise why it is not a PIN (a customer word), or null. */
+export function kraPinError(v: unknown): CustomerWord | null {
   const p = normaliseKraPin(v);
   if (!p) return null;
-  return KRA_PIN_RE.test(p) ? null : 'A KRA PIN is A or P, 9 digits and a letter — for example A123456789Z.';
+  return KRA_PIN_RE.test(p) ? null : 'kraPinBad';
 }
 
 // ── Phone ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -65,10 +70,10 @@ export function normaliseKenyanPhone(v: unknown): string | null {
   else return null;
   return `254${nine}`;
 }
-export function phoneError(v: unknown, required: boolean): string | null {
+export function phoneError(v: unknown, required: boolean): CustomerWord | null {
   const s = String(v ?? '').trim();
-  if (!s) return required ? 'Enter the M-Pesa phone number.' : null;
-  return normaliseKenyanPhone(s) ? null : 'Enter a Kenyan mobile number — 07XX XXX XXX or 01XX XXX XXX.';
+  if (!s) return required ? 'phoneNeeded' : null;
+  return normaliseKenyanPhone(s) ? null : 'phoneBad';
 }
 /** 254712345678 → "0712 345 678" (how a Kenyan reads it back). */
 export function localPhone(p254: string | null | undefined): string {
@@ -136,10 +141,10 @@ export interface CustomerAnswer {
  * dropped. The answer must be to the request that is open (the same id).
  */
 export function cleanAnswer(raw: unknown, ask: AskRequest | null):
-  { ok: true; value: CustomerAnswer } | { ok: false; errors: Record<string, string> } {
+  { ok: true; value: CustomerAnswer } | { ok: false; errors: Record<string, CustomerWord> } {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  if (!ask || r.id !== ask.id) return { ok: false, errors: { form: 'This form is no longer open.' } };
-  const errors: Record<string, string> = {};
+  if (!ask || r.id !== ask.id) return { ok: false, errors: { form: 'formClosed' } };
+  const errors: Record<string, CustomerWord> = {};
   const phoneRaw = typeof r.phone === 'string' ? r.phone : '';
   const phone = normaliseKenyanPhone(phoneRaw);
   const pErr = phoneError(phoneRaw, ask.purpose === 'mpesa');
@@ -153,8 +158,8 @@ export function cleanAnswer(raw: unknown, ask: AskRequest | null):
   if (kErr) errors.kraPin = kErr;
   const kraPin = !kErr && pinRaw ? normaliseKraPin(pinRaw) : null;
   const save = r.save === true;
-  if (save && (!name || !phone)) errors.save = 'To save your details, enter your name and phone number.';
-  if (!name && !phone && !kraPin && !Object.keys(errors).length) errors.form = 'Enter your details, or press Skip.';
+  if (save && (!name || !phone)) errors.save = 'saveNeeds';
+  if (!name && !phone && !kraPin && !Object.keys(errors).length) errors.form = 'enterOrSkip';
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: { id: ask.id, name, phone, kraPin, save } };
 }
 
@@ -231,12 +236,13 @@ export function sanitiseStk(raw: unknown): StkView {
   return { stage, amount: stage === 'idle' ? 0 : money(r.amount), currency, reason };
 }
 
-export function stkWords(stage: StkStage): { title: string; sub: string } {
-  if (stage === 'sending') return { title: 'Sending the M-Pesa prompt…', sub: 'One moment.' };
-  if (stage === 'waiting') return { title: 'Waiting for M-Pesa… (check your phone)', sub: 'Enter your M-Pesa PIN on your phone to pay.' };
-  if (stage === 'paid') return { title: 'Paid ✓', sub: 'Thank you — your M-Pesa payment is received.' };
-  if (stage === 'failed') return { title: 'Not completed — try again / pay by M-Pesa Till number', sub: 'The M-Pesa prompt was not completed.' };
-  return { title: '', sub: '' };
+/** What the prompt's progress says (customer words), or null while idle. */
+export function stkWords(stage: StkStage): { title: CustomerWord; sub: CustomerWord } | null {
+  if (stage === 'sending') return { title: 'stkSending', sub: 'stkSendingSub' };
+  if (stage === 'waiting') return { title: 'stkWaiting', sub: 'stkWaitingSub' };
+  if (stage === 'paid') return { title: 'stkPaid', sub: 'stkPaidSub' };
+  if (stage === 'failed') return { title: 'stkFailed', sub: 'stkFailedSub' };
+  return null;
 }
 
 /** The cloud's /api/mpesa/status answer → the stage ('completed' → paid; 'failed' / 'cancelled' / 'not_found' → failed). */
@@ -261,10 +267,10 @@ export function stkAmount(v: unknown): number | null {
  * screen is a touch screen" and the customer screen showing. Otherwise the cashier types, or uses "Customer types it" on
  * the main screen (standard).
  */
-export function secondScreenAsk(i: { touch: boolean; licensed: boolean; open: boolean }): { allowed: boolean; why: string | null } {
-  if (!i.licensed) return { allowed: false, why: 'The customer typing on the customer screen is part of the online licence.' };
-  if (!i.touch) return { allowed: false, why: 'Turn on "The customer screen is a touch screen" in the Customer screen setup.' };
-  if (!i.open) return { allowed: false, why: 'The customer screen is not showing.' };
+export function secondScreenAsk(i: { touch: boolean; licensed: boolean; open: boolean }): { allowed: boolean; why: CustomerWord | null } {
+  if (!i.licensed) return { allowed: false, why: 'askLicence' };
+  if (!i.touch) return { allowed: false, why: 'askTouch' };
+  if (!i.open) return { allowed: false, why: 'askNotShowing' };
   return { allowed: true, why: null };
 }
 

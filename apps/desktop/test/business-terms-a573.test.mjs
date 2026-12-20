@@ -16,6 +16,7 @@
 //   - the till's MenuBar ignoring its label                         → "the top tabs say Departments" fails
 //   - POSPage passing no words to the panel                         → "the sale screen passes the business's words" fails
 //   - businessTerms.retail back to Menus                            → "the till and the web read one word per type" fails
+import { loadCore } from '../../../tests/lib-core.mjs';   // core .ts with its word lists (multilingual 2b)
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -36,7 +37,7 @@ const bundle = (entry, out) => {
   return import(pathToFileURL(path.join(bundleDir, out)).href);
 };
 
-const T = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'businessTerms.ts')).href);
+const T = await loadCore('businessTerms.ts');
 const N = await import(pathToFileURL(path.join(desktop, 'src', 'renderer', 'lib', 'managerNav.ts')).href);
 const PM = await import(pathToFileURL(path.join(desktop, 'src', 'renderer', 'lib', 'posMode.ts')).href);
 const React = require('react');
@@ -83,7 +84,7 @@ try {
 
   const pos = src('renderer/pages/POSPage.tsx');
   ok('the sale screen passes the business\'s words (the bar, the panel, the chip)',
-    pos.includes('const words = businessTerms(flags.mode);')
+    pos.includes('const words = businessTerms(flags.mode, tw);')   // multilingual 2b: in the POS's language
     && pos.includes('<MenuBar tabs={menuBar} active={activeMenu} onPick={pickMenu} label={words.menus} hints={hours.hints}')   // A578: + the hours' hints and Show all
     && pos.includes('menusLabel={words.menus} allMenusLabel={words.allMenus}')
     && pos.includes('`${chosenMenuName} ${words.menu.toLowerCase()}`'));

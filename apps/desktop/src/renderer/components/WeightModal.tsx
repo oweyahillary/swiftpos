@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useItemName, useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import { weighedLine, formatWeight, type WeighedLine } from '@zaptill/core/scaleBarcode';
 
 /**
@@ -33,6 +35,8 @@ export function typeKey(text: string, key: string): string {
 }
 
 export default function WeightModal({ product, pricePerKg, currency, onConfirm, onClose }: Props) {
+  const w = useWords(DIALOG_WORDS);
+  const nameOf = useItemName();
   const [text, setText] = useState('');
   const kg = Number(text) || 0;
   const line = weighedLine(pricePerKg, kg);
@@ -55,12 +59,12 @@ export default function WeightModal({ product, pricePerKg, currency, onConfirm, 
       <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-sm p-5 space-y-4 animate-pop-in"
            onClick={(e) => e.stopPropagation()} data-testid="weight-modal">
         <div>
-          <h3 className="text-white font-semibold">Weight</h3>
-          <p className="text-gray-400 text-sm truncate">{product.name} · {currency} {pricePerKg.toLocaleString()}/kg</p>
+          <h3 className="text-white font-semibold">{w('weight')}</h3>
+          <p className="text-gray-400 text-sm truncate">{w('perKg', { name: nameOf(product), price: `${currency} ${pricePerKg.toLocaleString()}` })}</p>
         </div>
         <div className="rounded-xl bg-gray-950 border border-gray-700 px-4 py-3 text-right">
           <span className="text-3xl text-white tabular-nums" data-testid="weight-value">{text || '0'}</span>
-          <span className="text-gray-400 ml-2">kg</span>
+          <span className="text-gray-400 ms-2">{w('kg')}</span>
           {product.unit_label === 'g' && ready && <p className="text-xs text-gray-500">{formatWeight(line.quantity, 'g')}</p>}
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -72,14 +76,14 @@ export default function WeightModal({ product, pricePerKg, currency, onConfirm, 
           ))}
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-gray-400">Amount</span>
+          <span className="text-gray-400">{w('amount')}</span>
           <span className="text-white font-semibold tabular-nums" data-testid="weight-amount">{currency} {line.lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-300 hover:text-white">Cancel</button>
+          <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-300 hover:text-white">{w('cancel')}</button>
           <button type="button" onClick={confirm} disabled={!ready} data-testid="weight-add"
                   className="flex-1 py-2.5 rounded-lg bg-action-600 hover:bg-action-500 disabled:opacity-40 text-white font-semibold">
-            Add {ready ? formatWeight(line.quantity, 'kg') : ''}
+            {w('addWeight', { weight: ready ? formatWeight(line.quantity, 'kg') : '' })}
           </button>
         </div>
       </div>

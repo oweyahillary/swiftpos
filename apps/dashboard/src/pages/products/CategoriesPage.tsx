@@ -6,15 +6,17 @@ import type { Category, Menu } from '../../types';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import Pager, { usePageSize } from '../../components/Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
+import SecondNameField, { secondNamePayload, useSecondLanguageName } from './SecondNameField';   // multilingual phase 3
 
 const COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
 
-const EMPTY = { name: '', color: COLORS[0], menu_id: '' };
+const EMPTY = { name: '', name_second: '', color: COLORS[0], menu_id: '' };
 
 export default function CategoriesPage() {
   const { business } = useBusiness();
   const { term, lower, terms } = useTerm();   // A573: terms.menu — Menu / Department / Group
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
+  const { second } = useSecondLanguageName();   // multilingual phase 3
   const [categories, setCategories] = useState<Category[]>([]);
   // A537: the business's menus (Food, Soft drinks …) — a category is under one of them, or none.
   const [menus, setMenus] = useState<Menu[]>([]);
@@ -49,7 +51,7 @@ export default function CategoriesPage() {
 
   const openEdit = (cat: Category) => {
     setEditing(cat);
-    setForm({ name: cat.name, color: cat.color ?? COLORS[0], menu_id: cat.menu_id ?? '' });
+    setForm({ name: cat.name, name_second: cat.name_second ?? '', color: cat.color ?? COLORS[0], menu_id: cat.menu_id ?? '' });
     setError('');
     setShowModal(true);
   };
@@ -66,12 +68,14 @@ export default function CategoriesPage() {
       if (editing) {
         await api.patch(`/api/categories/${editing.id}`, {
           name: form.name,
+          ...secondNamePayload(second, form.name_second),   // multilingual phase 3
           color: form.color,
           ...(menus.length || editing.menu_id ? { menu_id: form.menu_id || null } : {}),
         });
       } else {
         await api.post('/api/categories', {
           name: form.name,
+          ...secondNamePayload(second, form.name_second),   // multilingual phase 3
           color: form.color,
           sort_order: categories.length,
           ...(form.menu_id ? { menu_id: form.menu_id } : {}),
@@ -202,6 +206,9 @@ export default function CategoriesPage() {
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors"
               />
             </div>
+
+            <SecondNameField value={form.name_second} onChange={(v) => setForm(f => ({ ...f, name_second: v }))}
+              englishName={form.name} testId="category-name-second" />
 
             <div>
               <label className="block text-sm text-gray-400 mb-1.5">Color</label>

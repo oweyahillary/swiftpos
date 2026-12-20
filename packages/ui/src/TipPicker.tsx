@@ -7,6 +7,8 @@
  */
 import { TIP_PERCENTS, tipAt, tipPercentOf } from '@zaptill/core/tender';
 import { painted, type Paint } from './paint';
+import { PAY_PARTS_WORDS } from '@zaptill/core/words/payParts';
+import { useWords } from './i18n';
 
 export interface TipPickerLook {
   box: Paint;
@@ -28,12 +30,13 @@ export default function TipPicker({ base, tip, onTip, currency, format, look }: 
   format: (n: number) => string;
   look: TipPickerLook;
 }) {
+  const w = useWords(PAY_PARTS_WORDS);
   const chosenPct = tipPercentOf(tip, base);
   const typed = tip > 0 && chosenPct === null ? String(tip) : '';
   return (
     <div {...painted(look.box)} data-testid="tip-picker">
       <div {...painted(look.head)}>
-        <span {...painted(look.label)}>Tip</span>
+        <span {...painted(look.label)}>{w('tip')}</span>
         {tip > 0 && <span {...painted(look.amount)}>+ {format(tip)}</span>}
       </div>
       <div {...painted(look.row)}>
@@ -43,10 +46,10 @@ export default function TipPicker({ base, tip, onTip, currency, format, look }: 
             {pct}%
           </button>
         ))}
-        <input type="number" min="0" inputMode="decimal" value={typed} placeholder={currency} aria-label={`Tip (${currency})`}
+        <input type="number" min="0" inputMode="decimal" value={typed} placeholder={currency} aria-label={w('tipIn', { currency })}
           data-testid="tip-custom" onChange={(e) => onTip(Math.max(0, parseFloat(e.target.value) || 0))} {...painted(look.input)} />
         {tip > 0 && (
-          <button type="button" onClick={() => onTip(0)} data-testid="tip-clear" {...painted(look.clear)}>Clear</button>
+          <button type="button" onClick={() => onTip(0)} data-testid="tip-clear" {...painted(look.clear)}>{w('clear')}</button>
         )}
       </div>
     </div>

@@ -12,7 +12,23 @@
  * printer will wrap is worse than no preview.
  */
 
-import type { Document, TextBlock } from './document';
+import type { Document, TextBlock, ScriptPart } from './document';
+
+/**
+ * Multilingual: a drawn line (ScriptBlock) as text — each part at its place on the line. The settings screen shows the
+ * words themselves (the browser draws Arabic); the printer gets the image of the same parts.
+ */
+export function scriptPreviewLine(parts: ScriptPart[], cols: number): string {
+  const row: string[] = Array(cols).fill(' ');
+  for (const p of parts) {
+    const t = [...p.text].slice(0, cols);
+    const at = Math.round(p.x * cols);
+    const start = p.anchor === 'right' ? at - t.length : p.anchor === 'center' ? at - Math.floor(t.length / 2) : at;
+    const from = Math.max(0, Math.min(cols - t.length, start));
+    t.forEach((ch, i) => { row[from + i] = ch; });
+  }
+  return row.join('').replace(/\s+$/, '');
+}
 
 export interface PreviewOptions {
   /** Draw the paper edges, for the settings screen. */
@@ -56,6 +72,9 @@ export function toPreview(doc: Document, opts: PreviewOptions = {}): string {
         lines.push(' '.repeat(pad) + tag.slice(0, cols));
         break;
       }
+      case 'script':
+        lines.push(scriptPreviewLine(block.parts, cols));
+        break;
       case 'feed':
         for (let i = 0; i < block.lines; i++) lines.push('');
         break;

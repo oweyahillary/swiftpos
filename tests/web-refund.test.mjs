@@ -59,14 +59,14 @@ ok('the list offers Refund only when canRefundOrder says so (sales.refund); Void
   assert.match(tab, /\{canRefundOrder\(order, mayRefund\) && \(\s*<button/);
   assert.match(tab, /\{canVoidOrder\(order, mayVoid\) && inVoidWindow\(order\) && \(\s*<button data-testid="history-void"/);
   assert.doesNotMatch(tab, /hasPermission\('orders\.void'\)/);
-  assert.match(tab, /\{isRefunded\(order\.payments\) && <span style=\{s\.refundedBadge\}>refunded<\/span>\}/);
+  assert.match(tab, /\{isRefunded\(order\.payments\) && <span style=\{s\.refundedBadge\}>\{sw\('refunded'\)\}<\/span>\}/);
 });
 ok('it posts to the cloud refund with a reason and the manager\'s PIN, and shows the cloud\'s own words', () => {
   // A444: the same form voids too (inside the window) — `revMode` is 'refund' or 'void'.
   // A518: the owner's own session sends no PIN (the cloud self-approves the owner); everyone else sends the manager's.
   assert.match(tab, /await posApi\.post\(`\/api\/orders\/\$\{order\.id\}\/\$\{revMode\}`, \{ reason, \.\.\.\(ownerSelf \? \{\} : \{ override_pin: refundPin\.trim\(\) \}\) \}\);/);
-  assert.match(tab, /setRefundMsg\(\{ id: order\.id, text: e\?\.message \?\? 'Refund failed', ok: false \}\);/);
-  assert.match(tab, /placeholder="Manager or owner PIN"/);
+  assert.match(tab, /setRefundMsg\(\{ id: order\.id, text: e\?\.message \?\? \(revMode === 'void' \? w\('voidFailed'\) : w\('refundFailed'\)\), ok: false \}\);/);
+  assert.match(tab, /placeholder=\{w\('managerOrOwnerPin'\)\}/);   // multilingual 2b
 });
 ok('the web POS drawer renders this list', () => {
   assert.match(read('apps/dashboard/src/pages/pos/POSDrawer.tsx'), /'orders\.view_all': \(\{ currency \}\) => <POSOrderHistoryTab currency=\{currency\} \/>/);

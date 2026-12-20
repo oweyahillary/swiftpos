@@ -33,6 +33,8 @@ import { getLocalDb } from './localDb';
 import { isSoldByWeight, weightUnitOf } from '@zaptill/core/scaleBarcode';   // A577
 import { getDeviceConfig, saveDeviceConfig } from './deviceConfig';
 import { queueTickets } from './print/printWorker';
+import { tillPrintLanguages } from './print/printLanguages';   // multilingual
+import { withSecondNames } from './print/menuSecondNames';   // multilingual phase 3
 import type { PrintContext, StationConfig, OrderLine, OrderUnit,
   PaymentLeg, OrderType } from '@swiftpos/printing';
 // Routing + unit expansion now live in shared/printing (A249) so web and desktop
@@ -74,6 +76,8 @@ interface CartLine {
   product: {
     id: string;
     name: string;
+    /** Multilingual phase 3: the name in the business's second language (the till's products row carries it). */
+    name_second?: string | null;
     /** Desktop products carry this. The web catalogue nests it under categories. */
     category_id?: string | null;
     categories?: { id?: string } | null;
@@ -92,10 +96,13 @@ interface CartLine {
   note?: string;
   /** Owner, 2026-11-04: a restaurant's course ("Mains") — a heading on the kitchen and dispatch tickets. */
   course?: string | null;
-  selectedVariants?: Array<{ groupName?: string; optionName?: string }>;
-  selectedModifiers?: Array<{ name?: string; optionName?: string; price?: number }>;   // A555: the till sends optionName
+  // The …Second / name_second fields: multilingual phase 3 (print/menuSecondNames.ts fills them from the till's menu).
+  selectedVariants?: Array<{ optionId?: string; groupName?: string; optionName?: string; optionNameSecond?: string | null }>;
+  selectedModifiers?: Array<{ optionId?: string; name?: string; optionName?: string; optionNameSecond?: string | null; price?: number }>;   // A555: the till sends optionName
   comboComponents?: Array<{
+    product_id?: string;
     name: string;
+    name_second?: string | null;
     quantity: number;
     is_kitchen?: boolean;
     /** The component's OWN category, so it can be routed like any other line. */
@@ -394,11 +401,16 @@ export function printSale(
     const stripKitchen = (u: OrderUnit): OrderUnit =>
       ({ ...u, stationIds: stripKitchenIfExcluded(u.name, u.stationIds, ids, excluded) });
 
-    const lines: OrderLine[] = sale.cart.map(l => {
+    // Multilingual: each printout's language(s); phase 3 reads the menu's second-language names only when one prints in it.
+    const languages = tillPrintLanguages();
+    const lines: OrderLine[] = sale.cart.map(raw => {
+      const l = languages ? withSecondNames(raw) : raw;
+      const nameSecond = l.product.name_second?.trim();
       const lineStationIds = stationsForCategory(l.product.category_id ?? l.product.categories?.id, ids, routing);
       const course = cleanCourse(l.course);
       return {
         name:       l.product.name,
+        ...(nameSecond ? { nameSecond } : {}),   // multilingual phase 3
         quantity:   l.quantity,
         ...measureOf(l),   // A577: "0.452 kg @ 650/kg" on the receipt, "0.452 kg   GOAT MEAT" on the kitchen ticket
         stationIds: stripKitchenIfExcluded(l.product.name, lineStationIds, ids, excluded),
@@ -414,6 +426,7 @@ export function printSale(
 
     const ctx: Omit<PrintContext, 'station'> = {
       business,
+      languages,   // multilingual: each printout in the owner's chosen language(s); none = English
       reprint: sale.reprint,
       voided:  sale.voided,   // 0.6.28: kitchen void
       moved:   sale.moved,    // 2026-11-05: Transfer table
@@ -441,8 +454,8 @@ export function printSale(
       },
     };
 
-    const { queued, skipped, failed } = queueTickets([ctx], targets);
-    return { queued: queued.length, skipped, failed };
+    const { queued, drawing, skipped, failed } = queueTickets([ctx], targets);
+    return { queued: queued.length + drawing.length, skipped, failed };   // multilingual: a drawn ticket is printing too
   } catch (err) {
     console.error('[escpos] printSale failed (non-blocking):', err);
     // A349: named, so the cashier is told the order's tickets did not print (it used to be the log only).

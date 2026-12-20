@@ -6,6 +6,7 @@ import { money } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
 import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the drawer
 import Sheet from '../../components/Sheet';   // sub-modals as bottom sheets on the phone
+import SecondNameField, { InlineSecondName, secondNamePayload, useSecondLanguageName } from './SecondNameField';   // multilingual phase 3
 
 interface Props {
   product: Product;
@@ -215,21 +216,24 @@ function SectionHeader({ title, onAdd }: { title: string; onAdd: () => void }) {
 
 interface OptionForm extends StockForm {
   name: string;
+  name_second: string;   // multilingual phase 3: '' = the English name
   price: string;
 }
 
 interface AddGroupState {
   name: string;
+  name_second: string;   // multilingual phase 3
   required: boolean;       // variants only
   min_select: number;      // modifiers only
   max_select: string;      // modifiers only — string so input can be empty
   options: OptionForm[];
 }
 
-const EMPTY_OPTION: OptionForm = { name: '', price: '0', ...EMPTY_STOCK };
+const EMPTY_OPTION: OptionForm = { name: '', name_second: '', price: '0', ...EMPTY_STOCK };
 
 const EMPTY_GROUP: AddGroupState = {
   name: '',
+  name_second: '',
   required: false,
   min_select: 0,
   max_select: '',
@@ -294,6 +298,8 @@ function AddGroupModal({
             className={inputCls}
           />
         </div>
+        <SecondNameField value={form.name_second} onChange={(v) => setForm(f => ({ ...f, name_second: v }))}
+          englishName={form.name} testId="group-name-second" />
 
         {mode === 'variant' && (
           <label className="flex items-center gap-2 cursor-pointer">
@@ -360,6 +366,10 @@ function AddGroupModal({
                     <button onClick={() => removeOption(i)} className="text-gray-600 hover:text-red-400 transition-colors">✕</button>
                   )}
                 </div>
+                <div className="mt-2">
+                  <SecondNameField compact value={opt.name_second} onChange={(v) => updateOption(i, { name_second: v })}
+                    testId={`option-name-second-${i}`} />
+                </div>
 
                 {/* Stock rule — variants only */}
                 {mode === 'variant' && (
@@ -402,10 +412,12 @@ function EditOptionModal({
   currency: string;
   products: Product[];
   ingredients: IngredientLite[];
-  onSave: (patch: { name: string; price_adjustment: number } & ReturnType<typeof stockPayload>) => Promise<void>;
+  onSave: (patch: { name: string; price_adjustment: number; name_second?: string | null } & ReturnType<typeof stockPayload>) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(option.name);
+  const [nameSecond, setNameSecond] = useState(option.name_second ?? '');   // multilingual phase 3
+  const { second } = useSecondLanguageName();
   const [price, setPrice] = useState(String(option.price_adjustment ?? 0));
   const [stock, setStock] = useState<StockForm>(stockFormFromOption(option));
   const [saving, setSaving] = useState(false);
@@ -415,7 +427,7 @@ function EditOptionModal({
     if (!name.trim()) { setError('Name is required'); return; }
     setSaving(true);
     try {
-      await onSave({ name: name.trim(), price_adjustment: parseFloat(price) || 0, ...stockPayload(stock) });
+      await onSave({ name: name.trim(), ...secondNamePayload(second, nameSecond), price_adjustment: parseFloat(price) || 0, ...stockPayload(stock) });
     } catch (err: any) {
       setError(err.message);
       setSaving(false);
@@ -444,6 +456,8 @@ function EditOptionModal({
             </div>
           </div>
         </div>
+
+        <SecondNameField value={nameSecond} onChange={setNameSecond} englishName={name} testId="option-edit-name-second" />
 
         <div>
           <label className="block text-xs text-gray-400 mb-1">Stock rule</label>
@@ -480,6 +494,12 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
 
   const currency = useBusiness().business?.currency ?? 'KES';   // A471: the business currency, not a hard-coded KES
+  const { second } = useSecondLanguageName();   // multilingual phase 3: the second language in force (null = none)
+  /** Multilingual phase 3: a saved group's or add-on option's second-language name, saved at once (its own PATCH). */
+  const saveSecond = (path: string) => async (next: string | null) => {
+    await api.patch(path, { name_second: next });
+    await fetchAll();
+  };
 
   const fetchAll = async () => {
     const [vg, mg] = await Promise.all([
@@ -517,9 +537,11 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
     await api.post('/api/variants/groups', {
       product_id: product.id,
       name: form.name,
+      ...secondNamePayload(second, form.name_second),
       required: form.required,
       options: form.options.map(o => ({
         name: o.name,
+        ...secondNamePayload(second, o.name_second),
         price_adjustment: parseFloat(o.price) || 0,
         ...stockPayload(o),
       })),
@@ -533,10 +555,12 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
     await api.post('/api/modifiers/groups', {
       product_id: product.id,
       name: form.name,
+      ...secondNamePayload(second, form.name_second),
       min_select: form.min_select,
       max_select: form.max_select !== '' ? parseInt(form.max_select) : null,
       options: form.options.map(o => ({
         name: o.name,
+        ...secondNamePayload(second, o.name_second),
         price: parseFloat(o.price) || 0,
       })),
     });
@@ -546,7 +570,7 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
   };
 
   const saveOptionEdit = async (
-    patch: { name: string; price_adjustment: number } & ReturnType<typeof stockPayload>,
+    patch: { name: string; price_adjustment: number; name_second?: string | null } & ReturnType<typeof stockPayload>,
   ) => {
     if (!editingOption) return;
     await api.patch(`/api/variants/options/${editingOption.id}`, patch);
@@ -651,6 +675,8 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                             {group.required && (
                               <span className="ml-2 text-xs text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">Required</span>
                             )}
+                            <InlineSecondName value={group.name_second} onSave={saveSecond(`/api/variants/groups/${group.id}`)}
+                              testId={`variant-group-name-second-${group.id}`} />
                           </div>
                           <button
                             onClick={() => deleteVariantGroup(group.id)}
@@ -667,7 +693,10 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                               : money(opt.price_adjustment, currency, { sign: true });
                             return (
                               <div key={opt.id} className="flex items-center justify-between py-1.5 px-3 bg-gray-800/60 rounded-lg text-sm">
-                                <span className="text-gray-300">{opt.name}</span>
+                                <span className="text-gray-300">
+                                  {opt.name}
+                                  {opt.name_second && second && <span dir="auto" className="block text-xs text-gray-500">{opt.name_second}</span>}
+                                </span>
                                 <div className="flex items-center gap-3">
                                   {badge && (
                                     <span className="text-green-400/80 text-xs bg-green-400/10 px-1.5 py-0.5 rounded">{badge}</span>
@@ -718,6 +747,8 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                               {group.min_select > 0 ? `min ${group.min_select}` : 'optional'}
                               {group.max_select ? `, max ${group.max_select}` : ''}
                             </span>
+                            <InlineSecondName value={group.name_second} onSave={saveSecond(`/api/modifiers/groups/${group.id}`)}
+                              testId={`modifier-group-name-second-${group.id}`} />
                           </div>
                           <button
                             onClick={() => deleteModifierGroup(group.id)}
@@ -729,7 +760,11 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                         <div className="space-y-1.5">
                           {group.modifier_options.map(opt => (
                             <div key={opt.id} className="flex items-center justify-between py-1.5 px-3 bg-gray-800/60 rounded-lg text-sm">
-                              <span className="text-gray-300">{opt.name}</span>
+                              <span className="text-gray-300">
+                                {opt.name}
+                                <InlineSecondName value={opt.name_second} onSave={saveSecond(`/api/modifiers/options/${opt.id}`)}
+                                  testId={`modifier-option-name-second-${opt.id}`} />
+                              </span>
                               <div className="flex items-center gap-3">
                                 <span className="text-gray-500 text-xs">{opt.price === 0 ? 'Free' : money(opt.price, currency, { sign: true })}</span>
                                 <button onClick={() => deleteModifierOption(opt.id)} className="text-gray-600 hover:text-red-400 transition-colors text-xs">✕</button>

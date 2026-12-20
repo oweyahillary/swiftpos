@@ -21,6 +21,8 @@
     "./TileBadges": "./src/TileBadges.tsx",
     "./FuelKeypad": "./src/FuelKeypad.tsx",
     "./Pumps": "./src/Pumps.tsx",
+    "./i18n": "./src/i18n.tsx",
+    "./methodWords": "./src/methodWords.ts",
     "./package.json": "./package.json"
   },
   "peerDependencies": {

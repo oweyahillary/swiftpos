@@ -57,7 +57,9 @@ ok('A261: reprint reuses the built receipt renderer with the duplicate marker', 
   const e = r('scripts/escpos-renderer/entry.ts');
   assert.match(e, /renderReceiptEscPos\(order, business, paperWidth, reprint\)/);
   // 0.6.28: `voided` rides along (a kitchen void's VOID ticket); reprint and proforma unchanged.
-  assert.match(e, /renderTicket\(\{ order: withDate\(order\), business, station, reprint, proforma,\s*voided:/);
+  // Multilingual: the context is built once (ctx), then rendered with the printout's languages (English if drawing fails).
+  assert.match(e, /const ctx = \{ order: withDate\(order\), business: biz, station, reprint, proforma,\s*voided:/);
+  assert.match(e, /let doc = renderTicket\(\{ \.\.\.ctx, languages \}\);/);
   const rp = r('apps/dashboard/src/lib/reprintReceipt.ts');
   assert.match(rp, /renderReceiptEscPos\(toReceiptOrder\(order\), biz as any, receipt\.paper_width, \{ at: new Date\(\), count: 1 \}\)/);
   assert.match(rp, /printBytesToServer\(`printer:\$\{receipt\.printer_name\}`, bytes\)/);
@@ -67,7 +69,8 @@ ok('A261: reprint reuses the built receipt renderer with the duplicate marker', 
   // A261b: the manager's Orders tab is the CARD view (POSOrderHistoryTab), not the table.
   const pos = r('apps/dashboard/src/pages/pos/POSOrderHistoryTab.tsx');
   assert.match(pos, /reprintOrderReceipt\(order\.id\)/);
-  assert.match(pos, /Reprint receipt/);
+  assert.match(pos, /w\('reprintReceipt'\)/);   // multilingual 2b
+  assert.match(r('packages/core/src/words/orders.ts'), /reprintReceipt: 'Reprint receipt',/);
 });
 
 ok('A259b: staff report attributes via shift.cashier_id when the order cashier is unresolved + returns avg', () => {

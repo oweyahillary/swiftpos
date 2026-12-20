@@ -123,6 +123,15 @@ export const POS_FEATURES = [
     label: 'Rooms',
     description: 'The business has rooms: a sale can be charged to a guest’s room (Room on the web POS, the Room charge payment where a branch takes it). Desktop POS: with the online licence.',
   },
+  // Multilingual (owner, 2026-12-20: "leave it as a feature on the admin panel i can switch it on or off"). ZapTill's switch
+  // alone — NOT in controls.ts OWNER_POS_KEYS, so the client cannot turn it on. On: Settings › Business shows Languages
+  // (the owner picks the second language, the default, each printout's language) and every POS offers the toggle. Off:
+  // English everywhere; the client's language settings are kept for when it is switched back on (languages.ts).
+  {
+    key: 'multilingual',
+    label: 'Languages (English + a second language)',
+    description: 'The owner chooses a second language (Arabic, Kiswahili) for screens and printouts; each POS and each dashboard user switches between English and it with one tap. Off: English only, the owner’s choices kept.',
+  },
 ] as const;
 
 /**
@@ -155,6 +164,13 @@ export function receiptClassicFrom(features: Partial<Record<string, unknown>> | 
 
 /** A543/A551: the kitchen-ticket switches, in the order the admin portal lists them — set by ZapTill, never by the owner. */
 export const KITCHEN_OPTION_KEYS = ['kitchen_font_b'] as const;
+
+/**
+ * Multilingual (owner, 2026-12-20: "leave it as a feature on the admin panel i can switch it on or off"): the language
+ * switch, set by ZapTill per client in the admin portal, never by the owner. The owner then chooses the language itself
+ * (Settings › Business › Languages).
+ */
+export const LANGUAGE_OPTION_KEYS = ['multilingual'] as const;
 
 /** A551: shared/printing's BusinessConfig.kitchenFontB. Only a real `true` — anything else is the standard, Font A. The
  *  retired 'kitchen_font_a' is not read (Font A is what it asked for). */

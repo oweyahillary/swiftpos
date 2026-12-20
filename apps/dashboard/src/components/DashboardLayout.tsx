@@ -20,6 +20,7 @@ import { showAttendanceNav } from '../lib/attendanceView';   // A599
 import CommandPalette from './CommandPalette';   // A627: global search (Cmd/Ctrl-K, or the Search button)
 import MobileShell from './MobileShell';   // the Android owner-phone chrome (bottom tabs + More) — web/desktop never render it
 import { NavIcon, isGroup, type NavItem, type NavGroup, type NavEntry } from './navShared';   // shared nav vocabulary (icon set + nav shape), also used by MobileShell
+import { LanguageToggle } from '@zaptill/ui/i18n';   // multilingual
 
 // The final rendered group label the current route belongs to (labels are
 // vertical-relabelled, so this must run against the computed `nav`, not NAV).
@@ -662,6 +663,9 @@ export default function DashboardLayout() {
 
         <div className="px-3 py-4 border-t border-gray-800 space-y-1">
           <ThemeToggle />
+          {/* Multilingual: English ⇄ the business's second language for this user (nothing without one). */}
+          <LanguageToggle testId="nav-language-toggle"
+            className="block w-full text-start px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" />
           {/* 0.6.35 (A384): "What to do when" + who to call (the shop's tech) */}
           <NavLink to="/help" data-testid="nav-help"
             className="block w-full text-left px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">

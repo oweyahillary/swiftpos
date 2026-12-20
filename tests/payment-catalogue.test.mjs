@@ -136,7 +136,7 @@ ok('kept on the till (schema 69, the cloud requires it), pulled, relayed to the 
 ok('the payment screen shows the branch\'s methods (not a fixed list), starting on cash where taken', () => {
   const pm = read('apps/desktop/src/renderer/components/PaymentModal.tsx');
   assert.ok(pm.includes("const buttons = useMemo(() => withRoomCharge(paymentButtons(enabledFromSetting(enabledMethods), customMethods, 'till'), rooms),"));
-  assert.ok(pm.includes('{methods.map(b => ({ code: b.code, label: b.name, icon: b.icon })).map(m => ('));   // A552: less On account unless offered
+  assert.ok(pm.includes('{methods.map(b => ({ code: b.code, label: mw.name(b.code, b.name), icon: b.icon })).map(m => ('));   // multilingual 2b: the method's name in the POS's language   // A552: less On account unless offered
   assert.ok(!pm.includes('METHOD_META'));
   assert.ok(pm.includes("{ method: firstMethod, amount: '', tendered: '', reference: '' },"));
   assert.ok(read('apps/desktop/src/renderer/pages/POSPage.tsx').includes('enabledMethods={enabledMethods}'));

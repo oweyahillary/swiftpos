@@ -12,6 +12,7 @@ import { gateDisplayContent, slidesFromWire, type DisplayContent } from '@zaptil
 import { cleanOffer, type Offer } from '@zaptill/core/offers';   // A445
 import { cleanPricing, type PlatformPricing } from '@zaptill/core/platformPrices';   // A619
 import { categoryLayoutOf, DEFAULT_CATEGORY_LAYOUT, type CategoryLayout } from '@zaptill/core/categoryLayout';   // 8n
+import { rememberPosLanguages } from '../../../context/LanguageProviders';   // multilingual
 import { parseNotePicks } from '@zaptill/core/orderNotes';
 import { parsePosFeatures, noPosFeatures, type PosFeatures } from '@zaptill/core/posFeatures';
 import { scaleSettingsOrDefault, type ScaleSettings } from '@zaptill/core/scaleBarcode';   // A577
@@ -159,6 +160,7 @@ export function usePOSData(): POSData {
       setScaleSettings(scaleSettingsOrDefault((init as any).scaleBarcodes ?? null));   // A577 (an older cloud: the default)
       setCategoryLayout(categoryLayoutOf(init.posCategoryLayout));   // 8n (an older cloud sends none: the side panel)
       setPosFeatures(parsePosFeatures(init.posFeatures ?? null));   // 0.6.27 (an older cloud sends none → all off)
+      rememberPosLanguages(init as any);   // multilingual: the second language in force + the default → PosLanguages (cached)
       setAttendanceDevice((init as any).attendanceDevice === true);   // A599 (an older cloud sends none → the PIN clock-in stays)
       setEtimsEnabled((init as any).etimsEnabled === true);   // A607 (an older cloud sends none → no PIN asked)
       setWebDayCutoff((init as any).businessDayCutoff);   // 0.6.34: History's "today" follows the business day

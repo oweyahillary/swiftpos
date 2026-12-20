@@ -17,7 +17,9 @@
  *   <Pager paged={paged} onPage={setPage} onSize={n => { setSize(n); setPage(1); }} />
  */
 import { useCallback, useState } from 'react';
-import { PAGE_SIZES, DEFAULT_PAGE_SIZE, cleanPageSize, pageWindow, rangeLabel, type Paged } from '@zaptill/core/paginate';
+import { PAGE_SIZES, DEFAULT_PAGE_SIZE, cleanPageSize, groupDigits, pageWindow, type Paged } from '@zaptill/core/paginate';
+import { PAGER_WORDS } from '@zaptill/core/words/pager';
+import { useWords } from './i18n';
 
 /** The page size for one screen, remembered on this device. Storage may be blocked (a private window): then 50. */
 export function usePageSize(key: string): [number, (n: number) => void] {
@@ -38,10 +40,8 @@ export interface PagerLook {
   /** The range and the size picker. */
   sizeRow: string;
   range: string;
-  /** The short range for a phone: its class and its text (@zaptill/core/paginate rangeShort, "51–100 of 1,234"); left
-   *  out, it is not drawn. The text comes with the look so that an app without it (the desktop) never bundles
-   *  rangeShort: the desktop POS's main chunk, which holds the page maths, stays the same size. */
-  rangeShort?: { className: string; text: (paged: Paged<unknown>) => string };
+  /** The short range for a phone ("51–100 of 1,234", in the screen's language): its class; left out, it is not drawn. */
+  rangeShort?: { className: string };
   label: string;
   /** "Per page" in its own span; left out, it is plain text in the label. */
   perPage?: string;
@@ -67,6 +67,7 @@ export interface PagerProps {
 }
 
 export default function Pager({ paged, onPage, onSize, noun = 'items', look }: PagerProps & { look: PagerLook }) {
+  const w = useWords(PAGER_WORDS);
   const { page, pages, size } = paged;
   // Owner, 2026-10-17: the pager shows only when there is more than one page — not "Showing 1–4 of 4" under a short list.
   if (pages <= 1) return null;
@@ -80,14 +81,15 @@ export default function Pager({ paged, onPage, onSize, noun = 'items', look }: P
         {slot}
       </button>
     ));
+  const range = { from: groupDigits(paged.from), to: groupDigits(paged.to), total: groupDigits(paged.total) };
   return (
-    <nav data-testid="pager" aria-label="Pages" className={look.nav}>
+    <nav data-testid="pager" aria-label={w('pages')} className={look.nav}>
       <div className={look.sizeRow}>
-        <span data-testid="pager-range" className={look.range}>{rangeLabel(paged)}</span>
-        {look.rangeShort !== undefined && <span data-testid="pager-range-short" className={look.rangeShort.className}>{look.rangeShort.text(paged)}</span>}
+        <span data-testid="pager-range" className={look.range}>{paged.total ? w('showing', range) : w('nothing')}</span>
+        {look.rangeShort !== undefined && <span data-testid="pager-range-short" className={look.rangeShort.className}>{w('short', range)}</span>}
         <label className={look.label}>
-          {look.perPage !== undefined ? <span className={look.perPage}>Per page</span> : 'Per page'}
-          <select data-testid="pager-size" aria-label={`${noun} a page`} value={size} onChange={e => onSize(Number(e.target.value))}
+          {look.perPage !== undefined ? <span className={look.perPage}>{w('perPage')}</span> : w('perPage')}
+          <select data-testid="pager-size" aria-label={w('nounPerPage', { noun })} value={size} onChange={e => onSize(Number(e.target.value))}
             className={look.select}>
             {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
@@ -95,11 +97,11 @@ export default function Pager({ paged, onPage, onSize, noun = 'items', look }: P
       </div>
       {pages > 1 && (
         <div className={look.buttons}>
-          <button type="button" data-testid="pager-first" className={look.edge} disabled={first} onClick={() => onPage(1)}>First</button>
-          <button type="button" data-testid="pager-prev" className={look.step} disabled={first} onClick={() => onPage(page - 1)}>Prev</button>
+          <button type="button" data-testid="pager-first" className={look.edge} disabled={first} onClick={() => onPage(1)}>{w('first')}</button>
+          <button type="button" data-testid="pager-prev" className={look.step} disabled={first} onClick={() => onPage(page - 1)}>{w('prev')}</button>
           {look.pages !== undefined ? <span className={look.pages}>{numbered}</span> : numbered}
-          <button type="button" data-testid="pager-next" className={look.step} disabled={last} onClick={() => onPage(page + 1)}>Next</button>
-          <button type="button" data-testid="pager-last" className={look.edge} disabled={last} onClick={() => onPage(pages)}>Last</button>
+          <button type="button" data-testid="pager-next" className={look.step} disabled={last} onClick={() => onPage(page + 1)}>{w('next')}</button>
+          <button type="button" data-testid="pager-last" className={look.edge} disabled={last} onClick={() => onPage(pages)}>{w('last')}</button>
         </div>
       )}
     </nav>

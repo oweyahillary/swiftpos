@@ -51,6 +51,12 @@ let pass = 0, fail = 0;
 const ok = (n, c, d = '') => { if (c) { console.log(`  ok   ${n}`); pass++; } else { console.log(`  FAIL ${n}  ${d}`); fail++; } };
 
 const CDT = require('@zaptill/core/customerDetails');   // shared-components batch E: packages/core
+// Multilingual 2b: the checks hand back a key of the customer word list (words/customer.ts) — the screen says it in its
+// language. These read it in English (a cloud / main refusal that is already a sentence passes through as it is).
+const { CUSTOMER_WORDS } = require('@zaptill/core/words/customer');
+const { inEnglish, sayEither } = require('@zaptill/core/words/define');
+const say = (keyOrText) => sayEither(CUSTOMER_WORDS, inEnglish(CUSTOMER_WORDS), String(keyOrText ?? ''));
+const PAY_EN = require('@zaptill/core/words/payment').PAY_WORDS.en;   // the payment screen's English
 const CD = require(path.join(dist, 'customerDisplay.js'));
 const STK = require(path.join(dist, 'mpesaStk.js'));
 
@@ -115,9 +121,9 @@ try {
       ans.ok && JSON.stringify(ans.value) === JSON.stringify({ id: 'ask-abcdef', name: 'Mary Wanjiku', phone: '254712345678', kraPin: 'A123456789Z', save: true }), JSON.stringify(ans));
     ok('…only to the request that is open (another id refused)', !CDT.cleanAnswer({ id: 'ask-other0', phone: '0712345678' }, a).ok && !CDT.cleanAnswer({ id: 'ask-abcdef' }, null).ok);
     const bad = CDT.cleanAnswer({ id: 'ask-abcdef', phone: '0812', kraPin: 'B1' }, a);
-    ok('…a bad phone or PIN comes back to the customer by field', !bad.ok && /Kenyan/.test(bad.errors.phone) && /KRA PIN/.test(bad.errors.kraPin));
-    ok('…"save" needs a name and a phone; nothing typed asks to type or skip', /name and phone/.test(CDT.cleanAnswer({ id: 'ask-abcdef', name: 'Mary', save: true }, a).errors?.save ?? '')
-      && /Skip/.test(CDT.cleanAnswer({ id: 'ask-abcdef' }, a).errors?.form ?? ''));
+    ok('…a bad phone or PIN comes back to the customer by field', !bad.ok && /Kenyan/.test(say(bad.errors.phone)) && /KRA PIN/.test(say(bad.errors.kraPin)));
+    ok('…"save" needs a name and a phone; nothing typed asks to type or skip', /name and phone/.test(say(CDT.cleanAnswer({ id: 'ask-abcdef', name: 'Mary', save: true }, a).errors?.save))
+      && /Skip/.test(say(CDT.cleanAnswer({ id: 'ask-abcdef' }, a).errors?.form)));
     const noPin = CDT.sanitiseAsk({ id: 'ask-abcdef', purpose: 'details', needPin: false });
     ok('…a PIN the request did not ask for (eTIMS off) is dropped', CDT.cleanAnswer({ id: 'ask-abcdef', name: 'Mary', kraPin: 'A123456789Z' }, noPin).value?.kraPin === null);
     const mp = CDT.sanitiseAsk({ id: 'ask-mpesa1', purpose: 'mpesa', amount: 500 });
@@ -136,8 +142,8 @@ try {
       !/0712|254712/.test(JSON.stringify(CDT.sanitiseStk({ stage: 'failed', amount: 500, reason: 'Request to 254712345678 cancelled', phone: '0712345678', mpesaRef: 'QJK7XT3L5P' })))
       && JSON.stringify(CDT.sanitiseStk({ stage: 'idle', amount: 9 })) === JSON.stringify({ stage: 'idle', amount: 0, currency: 'KES', reason: null }));
     ok('the words: "Waiting for M-Pesa… (check your phone)", "Paid ✓", "Not completed — try again / pay by M-Pesa Till number"',
-      CDT.stkWords('waiting').title === 'Waiting for M-Pesa… (check your phone)' && CDT.stkWords('paid').title === 'Paid ✓'
-      && CDT.stkWords('failed').title === 'Not completed — try again / pay by M-Pesa Till number');
+      say(CDT.stkWords('waiting').title) === 'Waiting for M-Pesa… (check your phone)' && say(CDT.stkWords('paid').title) === 'Paid ✓'
+      && say(CDT.stkWords('failed').title) === 'Not completed — try again / pay by M-Pesa Till number');
     ok('amounts: whole shillings rounded up, 1 to 250,000', CDT.stkAmount(99.2) === 100 && CDT.stkAmount(100) === 100 && CDT.stkAmount(0.4) === 1
       && CDT.stkAmount(0) === null && CDT.stkAmount(250_001) === null);
   }
@@ -151,9 +157,9 @@ try {
     const sentAsk = () => w.sent.filter(([ch]) => ch === 'customerDisplay:ask').map(([, p]) => p);
     const raw = { id: 'ask-round1', purpose: 'details', needPin: true, amount: 450, currency: 'KES', customerName: 'Previous customer', staff: 'Cate' };
     let r = d.askCustomer(raw, { touch: true, licensed: false });
-    ok('without the online licence: refused, nothing reaches the customer screen', !r.ok && /online licence/.test(r.why) && sentAsk().length === 0);
+    ok('without the online licence: refused, nothing reaches the customer screen', !r.ok && /online licence/.test(say(r.why)) && sentAsk().length === 0);
     r = d.askCustomer(raw, { touch: false, licensed: true });
-    ok('without "The customer screen is a touch screen": refused', !r.ok && /touch screen/.test(r.why) && sentAsk().length === 0);
+    ok('without "The customer screen is a touch screen": refused', !r.ok && /touch screen/.test(say(r.why)) && sentAsk().length === 0);
     r = d.askCustomer(raw, ALLOWED);
     ok('allowed: the customer screen gets the CLEANED request (no previous customer, no staff)', r.ok
       && JSON.stringify(sentAsk().at(-1)) === JSON.stringify({ id: 'ask-round1', purpose: 'details', needPin: true, amount: 450, currency: 'KES' }), JSON.stringify(sentAsk()));
@@ -163,7 +169,7 @@ try {
     a = d.answer({ id: 'ask-wrong01', name: 'Mary', phone: '0712345678' }, w.page);
     ok('an answer to another request is refused', !a.ok && pc.cashier.length === 0);
     a = d.answer({ id: 'ask-round1', name: 'Mary', phone: '0712345678', kraPin: 'B999' }, w.page);
-    ok('a bad PIN goes back to the customer (the form stays); the cashier is told nothing yet', !a.ok && /KRA PIN/.test(a.errors.kraPin) && pc.cashier.length === 0 && d.currentAsk()?.id === 'ask-round1');
+    ok('a bad PIN goes back to the customer (the form stays); the cashier is told nothing yet', !a.ok && /KRA PIN/.test(say(a.errors.kraPin)) && pc.cashier.length === 0 && d.currentAsk()?.id === 'ask-round1');
     a = d.answer({ id: 'ask-round1', name: 'Mary Wanjiku', phone: '0712 345 678', kraPin: 'a123456789z', save: true, customer_id: 'c-x', total: 1, permissions: ['*'] }, w.page);
     const told = pc.cashier.at(-1);
     ok('a good answer: checked in main, ONLY the typed fields reach the cashier\'s window',
@@ -183,7 +189,7 @@ try {
     ok('the customer screen unplugged mid-form → the cashier is told (types it instead)',
       JSON.stringify(pc.cashier.at(-1)) === JSON.stringify(['customerDisplay:answered', { id: 'ask-close1', cancelled: true }]) && d.currentAsk() === null);
     r = d.askCustomer({ id: 'ask-noscr1', purpose: 'details' }, ALLOWED);
-    ok('…and with no customer screen showing, it cannot ask', !r.ok && /not showing/.test(r.why));
+    ok('…and with no customer screen showing, it cannot ask', !r.ok && /not showing/.test(say(r.why)));
     pc.screens = [pc.screens[0], { id: 22, x: 1366, y: 0, width: 1024, height: 600, primary: false }];
     d.apply();
     d.askCustomer({ id: 'ask-again1', purpose: 'details' }, ALLOWED);
@@ -220,7 +226,7 @@ try {
       /class="ca" data-testid="customer-ask" style="z-index:9999"/.test(page) && /\.ca\{position:fixed;inset:0;z-index:60;[^}]*background:#f6f7f9/.test(page));
     ok('…only the form: phone, name, KRA PIN (eTIMS on), "Save my details for next time", the consent line and the bill total',
       /data-testid="ca-phone"/.test(page) && /data-testid="ca-name"/.test(page) && /data-testid="ca-kraPin"/.test(page) && page.includes('Save my details for next time')
-      && page.includes(CDT.CONSENT_LINE) && /Total <b>KES 1,250\.00<\/b>/.test(page));
+      && page.includes(CUSTOMER_WORDS.en.consent) && /Total <b dir="ltr">KES 1,250\.00<\/b>/.test(page));   // the amount never mirrors in Arabic
     ok('…nothing private: it is given no customer, staff or cart — no cashier, no other customer, no menu, no line',
       !/Cashier|Cate|Manager|Mary|History|Void|Bread/.test(page) && /Back to the cashier/.test(page));
     const noPin = html(UI.TypesIt, { purpose: 'details', needPin: false, amount: 0, currency: 'KES', onDone() {}, onBack() {} });
@@ -311,7 +317,8 @@ try {
     // 2026-11-02 (owner): "once prompting is confirmed and paid by the customer it should print direct no need to click charge"
     const pm = src('renderer/components/PaymentModal.tsx');
     ok('a prompt out: no Charge button ("The sale completes and prints when the customer pays")',
-      /const stkOut = stkStage === 'sending' \|\| stkStage === 'waiting';/.test(pm) && /\) : stkOut \? \(\n\s*<p [^\n]*data-testid="stk-completes">\n\s*The sale completes and prints when the customer pays/.test(pm));
+      /const stkOut = stkStage === 'sending' \|\| stkStage === 'waiting';/.test(pm) && /\) : stkOut \? \(\n\s*<p [^\n]*data-testid="stk-completes">\n\s*\{w\('completesWhenPaid'\)\}/.test(pm)   // multilingual 2b
+      && PAY_EN.completesWhenPaid === 'The sale completes and prints when the customer pays');
     ok('paid: the sale completes by itself (as Charge) when that payment settles the bill — never a platform, else Charge as before',
       /if \(!stkCompletes\.current\) return;\n\s*stkCompletes\.current = false;\n\s*if \(canConfirm && !platform\) handleConfirm\(\);\n\s*\}, \[legs\]\);/.test(pm)
       && /onPaid\(s\.mpesaRef, Number\(s\.amount\) \|\| 0\)/.test(src('renderer/components/MpesaStkPanel.tsx')));

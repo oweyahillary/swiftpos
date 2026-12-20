@@ -147,13 +147,14 @@ console.log('\nThe screens');
   const ipc = fs.readFileSync(path.join(srcDir, 'main', 'ipc', 'credit.ts'), 'utf8');
   ok('credit:customers answers selfApproves under the kept rule, and says the owner chose', /selfApproves: selfApproves\(person, rule\),\s+chosenApprovers: rule\.on,/.test(ipc));
   const pm = fs.readFileSync(path.join(srcDir, 'renderer', 'components', 'PaymentModal.tsx'), 'utf8');
-  ok('the payment screen asks for an approver\'s PIN (no new modal — the A517 main-chunk budget)', pm.includes(`"Approver's PIN — someone the owner chose"`) && pm.includes('const needsPin = !onAccount?.selfApproves;'));
+  ok('the payment screen asks for an approver\'s PIN (no new modal — the A517 main-chunk budget)', pm.includes("onAccount?.chosen ? w('approverPinLabel') : w('managerPinLabel')")   // multilingual 2b: the payment words
+    && fs.readFileSync(path.join(srcDir, '..', '..', '..', 'packages', 'core', 'src', 'words', 'payment.ts'), 'utf8').includes("approverPinLabel: 'Approver\\'s PIN — someone the owner chose") && pm.includes('const needsPin = !onAccount?.selfApproves;'));
   const pos = fs.readFileSync(path.join(srcDir, 'renderer', 'pages', 'POSPage.tsx'), 'utf8');
   ok('POSPage passes it on', pos.includes('chosen: !!r?.chosenApprovers'));
   const ls = fs.readFileSync(path.join(srcDir, 'main', 'localDb.ts'), 'utf8');
   // A607 moved the local schema to 78 (orders.buyer_kra_pin), A619 to 79 (the delivery platforms' prices); A585 itself
   // bumped nothing.
-  ok('no local schema bump for A585 (77 when it shipped; 78 since A607, 79 since A619)', /LOCAL_SCHEMA_VERSION = (77|78|79);/.test(ls));
+  ok('no local schema bump for A585 (77 when it shipped; 78 since A607, 79 since A619, 80 since multilingual phase 3)', /LOCAL_SCHEMA_VERSION = (77|78|79|80);/.test(ls));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

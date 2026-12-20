@@ -34,6 +34,9 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import MpesaStkPanel from './MpesaStkPanel';
+import { PAY_WORDS } from '@zaptill/core/words/payment';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -85,6 +88,8 @@ function fmt(amount: number, currency: string) {
 export default function SplitPaymentPanel({
   total, currency, onConfirm, onCancel, mpesaEnabled = true, enabledMethods,
 }: Props) {
+  const w = useWords(PAY_WORDS);
+  const mw = useMethodWords();
 
   const [legs, setLegs] = useState<PaymentLeg[]>([
     { id: uid(), method: ((enabledMethods?.[0] ?? 'cash') as PaymentMethod), amount: 0 },   // A429: the branch's first method
@@ -147,7 +152,7 @@ export default function SplitPaymentPanel({
 
       {/* ── Order total ───────────────────────────────────────────────────── */}
       <div style={s.totalRow}>
-        <span style={s.totalLabel}>Order total</span>
+        <span style={s.totalLabel}>{w('orderTotal')}</span>
         <span style={s.totalValue}>{fmt(total, currency)}</span>
       </div>
 
@@ -162,21 +167,21 @@ export default function SplitPaymentPanel({
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
           <span style={{ fontSize: 12, color: '#64748b' }}>
-            Allocated: {fmt(allocated, currency)}
+            {w('allocated')} {fmt(allocated, currency)}
           </span>
           {remainder > 0.01 && (
             <span style={{ fontSize: 12, color: '#f59e0b', fontWeight: 600 }}>
-              Still owed: {fmt(remainder, currency)}
+              {w('stillOwed')} {fmt(remainder, currency)}
             </span>
           )}
           {overage > 0.01 && (
             <span style={{ fontSize: 12, color: '#ef4444', fontWeight: 600 }}>
-              Over by: {fmt(overage, currency)}
+              {w('overBy')} {fmt(overage, currency)}
             </span>
           )}
           {canCharge && (
             <span style={{ fontSize: 12, color: '#22c55e', fontWeight: 600 }}>
-              ✓ Balanced
+              {w('balanced')}
             </span>
           )}
         </div>
@@ -195,15 +200,15 @@ export default function SplitPaymentPanel({
                   <span style={{ fontSize: 18 }}>{meta.icon}</span>
                   <div>
                     <div style={{ fontSize: 14, fontWeight: 700, color: '#f1f5f9' }}>
-                      {meta.label}
+                      {mw.name(leg.method, meta.label)}
                     </div>
                     <div style={{ fontSize: 11, color: '#64748b' }}>
-                      Payment leg {idx + 1}
+                      {w('legN', { n: idx + 1 })}
                     </div>
                   </div>
                 </div>
                 {legs.length > 1 && (
-                  <button style={s.removeLeg} onClick={() => removeLeg(leg.id)} title="Remove">
+                  <button style={s.removeLeg} onClick={() => removeLeg(leg.id)} title={w('remove')}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -230,13 +235,13 @@ export default function SplitPaymentPanel({
               {/* Quick-fill chips */}
               <div style={s.quickFill}>
                 <button style={s.qfChip} onClick={() => quickFill(leg.id, 'remainder')}>
-                  Remainder ({fmt(Math.max(0, total - legs.filter(l => l.id !== leg.id).reduce((s, l) => s + l.amount, 0)), currency)})
+                  {w('remainder', { amount: fmt(Math.max(0, total - legs.filter(l => l.id !== leg.id).reduce((s, l) => s + l.amount, 0)), currency) })}
                 </button>
                 <button style={s.qfChip} onClick={() => quickFill(leg.id, 'half')}>
-                  Half
+                  {w('half')}
                 </button>
                 <button style={s.qfChip} onClick={() => quickFill(leg.id, 'exact')}>
-                  Full total
+                  {w('fullTotal')}
                 </button>
               </div>
 
@@ -250,17 +255,17 @@ export default function SplitPaymentPanel({
               )}
               {leg.method === 'mpesa' && promptingId !== leg.id && (
                 <div style={s.referenceWrap}>
-                  <label style={s.refLabel}>M-Pesa reference code</label>
+                  <label style={s.refLabel}>{w('mpesaRef')}</label>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <input
                       style={s.refInput}
-                      placeholder="e.g. QJK7XT3L5P"
+                      placeholder={w('mpesaRefEg')}
                       value={leg.reference ?? ''}
                       onChange={e => updateLeg(leg.id, { reference: e.target.value.toUpperCase(), prompted: false })}
                       maxLength={12}
                     />
                     {!leg.prompted && leg.amount > 0 && (
-                      <button style={s.qfChip} data-testid="split-stk" onClick={() => setPromptingId(leg.id)}>Send prompt</button>
+                      <button style={s.qfChip} data-testid="split-stk" onClick={() => setPromptingId(leg.id)}>{w('sendPrompt')}</button>
                     )}
                   </div>
                 </div>
@@ -269,10 +274,10 @@ export default function SplitPaymentPanel({
               {/* Card reference */}
               {leg.method === 'card' && (
                 <div style={s.referenceWrap}>
-                  <label style={s.refLabel}>Card approval code (optional)</label>
+                  <label style={s.refLabel}>{w('cardCode')}</label>
                   <input
                     style={s.refInput}
-                    placeholder="e.g. 123456"
+                    placeholder={w('cardCodeEg')}
                     value={leg.reference ?? ''}
                     onChange={e => updateLeg(leg.id, { reference: e.target.value })}
                   />
@@ -286,7 +291,7 @@ export default function SplitPaymentPanel({
       {/* ── Add another payment method ───────────────────────────────────── */}
       {availableMethods.length > 0 && legs.length < 4 && (
         <div style={s.addMethodRow}>
-          <span style={s.addMethodLabel}>+ Add payment method</span>
+          <span style={s.addMethodLabel}>{w('addMethod')}</span>
           <div style={s.addMethodBtns}>
             {availableMethods.map(m => (
               <button
@@ -294,7 +299,7 @@ export default function SplitPaymentPanel({
                 style={s.addMethodBtn}
                 onClick={() => addLeg(m)}
               >
-                {METHOD_META[m].icon} {METHOD_META[m].label}
+                {METHOD_META[m].icon} {mw.name(m, METHOD_META[m].label)}
               </button>
             ))}
           </div>
@@ -304,7 +309,7 @@ export default function SplitPaymentPanel({
       {/* ── Actions ──────────────────────────────────────────────────────── */}
       <div style={s.actions}>
         {onCancel && (
-          <button style={s.btnCancel} onClick={onCancel}>Cancel</button>
+          <button style={s.btnCancel} onClick={onCancel}>{w('cancel')}</button>
         )}
         <button
           style={{
@@ -316,10 +321,10 @@ export default function SplitPaymentPanel({
           onClick={() => onConfirm(legs)}
         >
           {canCharge
-            ? `Charge ${fmt(total, currency)}`
+            ? w('charge', { amount: fmt(total, currency) })
             : remainder > 0.01
-              ? `Still owed ${fmt(remainder, currency)}`
-              : `Over by ${fmt(overage, currency)}`
+              ? w('stillOwedAmount', { amount: fmt(remainder, currency) })
+              : w('overByAmount', { amount: fmt(overage, currency) })
           }
         </button>
       </div>

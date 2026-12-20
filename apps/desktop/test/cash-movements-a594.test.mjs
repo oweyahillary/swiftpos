@@ -160,7 +160,8 @@ ok('the shift screen confirms a cash in ("This ADDS …"), then asks again on th
   /setFloatStep\('adds'\)/.test(sp) && /msg\.includes\(DRAWER_COUNT_WARNING\)\) \{ setFloatStep\('count'\)/.test(sp) && /sendFloat\(true\)/.test(sp)
   && /data-testid="cash-in-adds"/.test(sp) && /data-testid="cash-in-count-warning"/.test(sp));
 ok('…asks the manager\'s PIN for a cash in by someone without the right, and requires the reason',
-  /const floatNeedsPin = cashMovementNeedsApprover\(floatType, mayCashIn\) && !isManager;/.test(sp) && /setError\(CASH_MOVEMENT_REASON_REQUIRED\)/.test(sp));
+  /const floatNeedsPin = cashMovementNeedsApprover\(floatType, mayCashIn\) && !isManager;/.test(sp) && /setError\(w\('reasonNeeded'\)\)/.test(sp)   // multilingual 2b: the shift panel's words — the same sentence
+    && read('../../packages/core/src/words/shift.ts').includes(`reasonNeeded: 'Say why the cash came in or went out (a reason) — e.g. "change from the bank".',`));
 const bc = read('src/renderer/pages/BranchCloseTab.tsx');
 ok('Close Branch\'s cash in / out: the reason, the confirmation and count_ack', /setError\(CASH_MOVEMENT_REASON_REQUIRED\)/.test(bc)
   && /r\.code === DRAWER_COUNT_CODE\) \{ setStep\('count'\)/.test(bc) && /count_ack: true/.test(bc));

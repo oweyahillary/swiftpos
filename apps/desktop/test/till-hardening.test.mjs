@@ -246,7 +246,7 @@ console.log('\n3. No PIN oracles\n');
   const alone = await call('update:installNow');
   ok('…and nobody signed in: refused', alone.ok === false && alone.reason === 'manager_required', JSON.stringify(alone));
   const curtain = fs.readFileSync(path.join(desktop, 'src/renderer/components/LockCurtain.tsx'), 'utf8');
-  ok('the lock screen shows one message for any refusal', /if \(r\.ok\) \{[\s\S]{0,120}\}\s*setError\(`That is not \$\{staffName\}'s PIN\. Try again\.`\);/.test(curtain));
+  ok('the lock screen shows one message for any refusal', /if \(r\.ok\) \{[\s\S]{0,120}\}\s*setError\(w\('notTheirPin', \{ name: staffName \}\)\);/.test(curtain));   // multilingual 2b
   PA.resetPinAttempts();
 }
 

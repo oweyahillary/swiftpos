@@ -12,6 +12,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import CustomerTypesIt from './CustomerTypesIt';
+import { useWords } from '@zaptill/ui/i18n';
+import { MPESA_WORDS } from '@zaptill/core/words/mpesa';
+import { CUSTOMER_WORDS } from '@zaptill/core/words/customer';
+import { sayEither } from '@zaptill/core/words/define';
 import { phoneError, maskTypedPhone, newAskId, stkWords, type StkStage } from '@zaptill/core/customerDetails';
 
 interface Stk { stage: StkStage; amount: number; currency: string; reason: string | null; mpesaRef: string | null }
@@ -23,6 +27,8 @@ export default function MpesaStkPanel({ amount, currency, phone: given, masked: 
   /** 2026-11-02: the prompt's stage — the payment screen hides Charge while a prompt is out (the sale completes itself). */
   onStage?: (stage: StkStage) => void;
 }) {
+  const w = useWords(MPESA_WORDS);
+  const cw = useWords(CUSTOMER_WORDS);
   const [offered, setOffered] = useState(false);
   const [askable, setAskable] = useState(false);
   const [phone, setPhone] = useState(given ?? '');
@@ -65,14 +71,14 @@ export default function MpesaStkPanel({ amount, currency, phone: given, masked: 
   const paid = stk?.stage === 'paid';
   const send = async () => {
     setError('');
-    if (pErr || busy || paid || !(amount > 0)) { if (pErr) setError(pErr); return; }
+    if (pErr || busy || paid || !(amount > 0)) { if (pErr) setError(cw(pErr)); return; }
     paidRef.current = false;
-    await posApi.mpesa.stkStart({ phone, amount, currency, ref: `POS-${Date.now().toString(36).toUpperCase()}` }).catch((e: any) => setError(e?.message ?? 'The prompt could not be sent.'));
+    await posApi.mpesa.stkStart({ phone, amount, currency, ref: `POS-${Date.now().toString(36).toUpperCase()}` }).catch((e: any) => setError(e?.message ?? w('promptNotSent')));
   };
   const askScreen = async () => {
     const id = newAskId();
     const r = await posApi.customerDisplay.ask({ id, purpose: 'mpesa', needPin: false, amount, currency }).catch(() => null);
-    if (!r || !r.ok) { setError(r && !r.ok ? r.why : 'The customer screen could not ask.'); return; }
+    if (!r || !r.ok) { setError(r && !r.ok ? sayEither(CUSTOMER_WORDS, cw, r.why) : w('screenCouldNotAsk')); return; }
     askId.current = id; setWaiting(true);
   };
 
@@ -84,27 +90,27 @@ export default function MpesaStkPanel({ amount, currency, phone: given, masked: 
   const words = stk && stk.stage !== 'idle' ? stkWords(stk.stage) : null;
   return (
     <div className="space-y-2 rounded-lg bg-gray-800/70 p-2" data-testid="stk-panel">
-      <p className="text-xs font-semibold text-gray-200">M-Pesa prompt to the customer's phone</p>
+      <p className="text-xs font-semibold text-gray-200">{w('promptToPhone')}</p>
       {masked ? (
         <div className="flex items-center justify-between text-sm text-white" data-testid="stk-masked">
           <span>{maskTypedPhone(phone)}</span>
-          {!paid && <button onClick={() => { setPhone(''); setMasked(false); }} className="text-xs text-action-400">Change</button>}
+          {!paid && <button onClick={() => { setPhone(''); setMasked(false); }} className="text-xs text-action-400">{w('change')}</button>}
         </div>
       ) : (
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="M-Pesa phone (07XX XXX XXX)" inputMode="tel" disabled={busy || paid}
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={w('phonePh')} inputMode="tel" disabled={busy || paid}
           className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white" data-testid="stk-phone" />
       )}
       {!paid && <div className="flex flex-wrap gap-2">
         <button onClick={send} disabled={busy || waiting} className="rounded-lg bg-action-500 px-3 py-1.5 text-xs font-semibold text-gray-950 disabled:opacity-40" data-testid="stk-send">
-          {stk?.stage === 'failed' ? 'Try again' : 'Send M-Pesa prompt'}
+          {stk?.stage === 'failed' ? w('tryAgain') : w('sendPrompt')}
         </button>
-        {!busy && <button onClick={() => setTypesIt(true)} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200">Customer types it</button>}
-        {!busy && askable && !waiting && <button onClick={askScreen} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200" data-testid="stk-ask">Ask the customer</button>}
+        {!busy && <button onClick={() => setTypesIt(true)} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200">{w('customerTypesIt')}</button>}
+        {!busy && askable && !waiting && <button onClick={askScreen} className="rounded-lg border border-gray-600 px-3 py-1.5 text-xs text-gray-200" data-testid="stk-ask">{w('askCustomer')}</button>}
       </div>}
-      {waiting && <p className="text-xs text-sky-300">The customer is typing their M-Pesa number on the customer screen…</p>}
+      {waiting && <p className="text-xs text-sky-300">{w('customerTypingMpesa')}</p>}
       {words && (
         <p className={`text-sm font-semibold ${stk?.stage === 'paid' ? 'text-white' : stk?.stage === 'failed' ? 'text-red-400' : 'text-sky-300'}`} data-testid="stk-status">
-          {words.title}{stk?.stage === 'paid' && stk.mpesaRef ? ` — ${stk.mpesaRef}` : ''}{stk?.stage === 'failed' && stk.reason ? ` (${stk.reason})` : ''}
+          {cw(words.title)}{stk?.stage === 'paid' && stk.mpesaRef ? ` — ${stk.mpesaRef}` : ''}{stk?.stage === 'failed' && stk.reason ? ` (${stk.reason})` : ''}
         </p>
       )}
       {error && <p className="text-xs text-red-400">{error}</p>}

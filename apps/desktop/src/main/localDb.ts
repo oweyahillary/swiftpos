@@ -1298,6 +1298,11 @@ function initSchema(db: Database.Database) {
   migrateColumns(db, 'orders', [
     ['buyer_kra_pin', 'TEXT'],
   ]);
+  // Multilingual phase 3 (80): each menu entry's name in the business's second language (migration 215) — pulled, never
+  // pushed. NULL = the English name (@zaptill/core/itemNames). combo_items keeps its part's, as it keeps its name.
+  for (const table of ['products', 'categories', 'variant_groups', 'variant_options', 'modifier_groups', 'modifier_options', 'combo_items']) {
+    migrateColumns(db, table, [['name_second', 'TEXT']]);
+  }
 }
 
 // Adds columns that don't yet exist on a table (SQLite has no ADD COLUMN IF NOT EXISTS).
@@ -1376,7 +1381,9 @@ function initSchema(db: Database.Database) {
 // 78 adds A607: orders.buyer_kra_pin (the order payload — the buyer's KRA PIN for this sale; migration 181). REQUIRED moves.
 // 79 adds A619: device_config.platform_prices and products.platform_prices (both pulled — the delivery platforms' prices;
 // migration 187). REQUIRED moves.
-export const LOCAL_SCHEMA_VERSION = 79;
+// 80 adds multilingual phase 3: name_second on products, categories, variant/modifier groups and options, combo_items (all
+// pulled — the menu's names in the business's second language; migration 215). REQUIRED moves.
+export const LOCAL_SCHEMA_VERSION = 80;
 
 /** What this install has actually applied, for support and for skipping backfills. */
 export function getLocalSchemaVersion(): number {

@@ -99,7 +99,8 @@ const deviceConfigShim = w('deviceConfig.cjs', `
                      setThemesPremium: () => {},   // A617
                      setPlatformPricing: () => {},   // A619
                      setCategoryLayout: () => {},   // 8n
-                     setOnscreenKeyboard: () => {} };   // owner 2026-11-09: applyReferenceConfig calls it now`);
+                     setOnscreenKeyboard: () => {},   // owner 2026-11-09: applyReferenceConfig calls it now
+                     setLanguageSettings: () => {} };   // multilingual: the second language, the default, the printouts`);
 
 const nodeClientShim = w('nodeClient.cjs', `
   module.exports = { hasNode: () => false, pushRowsToNode: async () => ({}), measureNodeDrift: async () => ({}),

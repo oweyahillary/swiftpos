@@ -24,6 +24,9 @@ import { paginate } from '@zaptill/core/paginate';
 import { approvalPinOn } from '@zaptill/core/posFeatures';   // A562
 import { businessTerms } from '@zaptill/core/businessTerms';   // A575
 import type { CsvRow } from '../lib/csv';
+import { useI18n } from '@zaptill/ui/i18n';   // multilingual phase 3: the second language in force
+import { dirOf } from '@zaptill/core/languages';
+import type { MessageKey } from '@zaptill/core/messages/index';
 
 const input =
   'w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white ' +
@@ -288,6 +291,37 @@ export function MenuTab({ currency }: { currency: string }) {
 
 /* ── Categories ───────────────────────────────────────────────────────────── */
 
+/**
+ * Multilingual phase 3: a category's name in the business's second language, typed in its row and saved when the field is
+ * left (a till change, offline too — A448). Nothing without a second language in force.
+ */
+function CategorySecondName({ category, onChanged, onError }: { category: any; onChanged: () => void; onError: (m: string) => void }) {
+  const { second, t } = useI18n();
+  const saved: string = category.name_second ?? '';
+  const [value, setValue] = useState(saved);
+  useEffect(() => { setValue(saved); }, [saved]);
+  if (!second) return null;
+  const language = t(`lang.name.${second}` as MessageKey);
+  const save = async () => {
+    const next = value.replace(/\s+/g, ' ').trim();
+    if (next === saved.trim()) return;
+    try {
+      await posApi.manage.updateCategory(category.id, { name_second: next || null });
+      onChanged();
+    } catch (e: any) {
+      onError(e?.message ?? 'Could not update category.');
+      setValue(saved);
+    }
+  };
+  return (
+    <input value={value} onChange={e => setValue(e.target.value)} onBlur={() => void save()}
+      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+      dir={dirOf(second)} lang={second} maxLength={120} data-testid="category-name-second"
+      placeholder={t('product.secondName.compact', { language })} aria-label={t('product.secondName.label', { language })}
+      className="w-40 bg-gray-800 border border-gray-700 rounded-md px-2 py-1 text-xs text-gray-200 focus:outline-none focus:border-action-500" />
+  );
+}
+
 function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged: () => void }) {
   const [name, setName] = useState('');
   const [isKitchen, setIsKitchen] = useState(false);
@@ -358,6 +392,7 @@ function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged
         {categories.map(c => (
           <div key={c.id} className="flex items-center gap-3 px-4 py-2">
             <span className="flex-1 text-gray-200 truncate">{c.name}</span>
+            <CategorySecondName category={c} onChanged={onChanged} onError={setErr} />
             {(menus.length > 0 || c.menu_id) && (
               <select data-testid="category-menu" value={c.menu_id ?? ''} disabled={busy} aria-label={`${terms.menu} of ${c.name}`}
                 onChange={e => void setMenu(c, e.target.value)}

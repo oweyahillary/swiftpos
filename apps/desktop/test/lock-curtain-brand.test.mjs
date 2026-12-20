@@ -41,7 +41,7 @@ test('the background is opaque (nothing shows through the text)', () => {
 });
 test('the small text is brighter and larger', () => {
   assert.match(src, /<p className="text-base text-gray-200 mt-1">/);
-  assert.match(src, /<p className="text-sm text-gray-400 mt-1 mb-5">\s*Nothing was lost/);
+  assert.match(src, /<p className="text-sm text-gray-400 mt-1 mb-5">\{w\('nothingLost'\)\}<\/p>/);   // multilingual 2b: 'Nothing was lost — …' (words/dialogs.ts)
 });
 
 // 0.6.25 (owner, PIN screen screenshot: "increase the size of the logo abit … the white space is big").
@@ -53,8 +53,8 @@ test('0.6.25: the PIN screen logo is up to 160 × 240 on a tight card', () => {
 // day, "POS locked", the named PIN prompt — sized so the whole column (keypad and all) centres without scrolling.
 test('2026-11-09: the lock screen is centred and compact — logo above the time (up to 100 × 200), the named PIN prompt', () => {
   assert.match(src, /style=\{\{ padding: '8px 12px' \}\}>\s*<img src=\{logoUrl && !logoUrlFailed \? logoUrl : logoPng\} alt=""[\s\S]{0,160}maxHeight: 100, maxWidth: 200,/);
-  assert.match(src, /<h1 className="text-lg font-semibold text-white mt-5">POS locked<\/h1>/);
-  assert.match(src, /Enter \{staffName\}&apos;s PIN to continue/);
+  assert.match(src, /<h1 className="text-lg font-semibold text-white mt-5">\{w\('posLocked'\)\}<\/h1>/);   // multilingual 2b (words/dialogs.ts)
+  assert.match(src, /\{w\('enterPinOf', \{ name: staffName \}\)\}/);
 });
 
 // 0.6.25 (owner, manager screenshot: "Where its b foods can we add the logo there").

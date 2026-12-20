@@ -11,6 +11,9 @@ import BillSplit, { type BillLine, type SplitWay } from '@zaptill/ui/BillSplit';
 import type { PaymentLeg, PaymentMethod } from './SplitPaymentPanel';
 import MpesaStkPanel from './MpesaStkPanel';
 import { BILL_SPLIT_LOOK } from './paymentLooks';
+import { PAY_WORDS } from '@zaptill/core/words/payment';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
 
 const METHODS: { id: PaymentMethod; label: string; icon: string }[] = [
   { id: 'cash',  label: 'Cash',   icon: '💵' },
@@ -33,6 +36,8 @@ export default function SplitBillPanel({ total, lines, currency, enabledMethods,
   onConfirm: (legs: PaymentLeg[]) => void;
   onCancel?: () => void;
 }) {
+  const w = useWords(PAY_WORDS);
+  const mw = useMethodWords();
   const methods = METHODS.filter((m) => !enabledMethods || enabledMethods.includes(m.id));
   const first = methods[0]?.id ?? 'cash';
   // One entry per person, by position (a person added later starts on the first method).
@@ -70,7 +75,7 @@ export default function SplitBillPanel({ total, lines, currency, enabledMethods,
                             className={`py-2 rounded-lg text-xs font-medium border transition-colors ${part(i).method === m.id
                               ? 'bg-action-500/10 border-action-500 text-action-400'
                               : 'bg-gray-800 border-gray-700 text-gray-400 hover:border-gray-600'}`}>
-                            {m.icon} {m.label}
+                            {m.icon} {mw.name(m.id, m.label)}
                           </button>
                         ))}
                       </div>
@@ -82,12 +87,12 @@ export default function SplitBillPanel({ total, lines, currency, enabledMethods,
                         </div>
                       ) : (
                         <div className="mt-2 flex gap-2">
-                          <input value={part(i).reference} placeholder="M-Pesa code (optional)"
+                          <input value={part(i).reference} placeholder={w('mpesaCode')}
                             onChange={(e) => setPart(i, { reference: e.target.value.toUpperCase(), prompted: false })}
                             className="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600" />
                           {!part(i).prompted && (
                             <button type="button" onClick={() => setPart(i, { prompting: true })} data-testid="split-stk"
-                              className="px-3 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-200">Send prompt</button>
+                              className="px-3 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-200">{w('sendPrompt')}</button>
                           )}
                         </div>
                       ))}
@@ -97,16 +102,16 @@ export default function SplitBillPanel({ total, lines, currency, enabledMethods,
               ))}
             </div>
             <div className="flex items-center justify-between pt-1">
-              <span className="text-sm text-gray-400">Total</span>
+              <span className="text-sm text-gray-400">{w('total')}</span>
               <span className="text-sm font-semibold text-white">{fmt(total, currency)}</span>
             </div>
             <div className="flex gap-2">
               {onCancel && (
-                <button type="button" onClick={onCancel} className="flex-1 py-3 rounded-xl bg-gray-800 text-gray-300 text-sm font-medium">Cancel</button>
+                <button type="button" onClick={onCancel} className="flex-1 py-3 rounded-xl bg-gray-800 text-gray-300 text-sm font-medium">{w('cancel')}</button>
               )}
               <button type="button" onClick={charge} disabled={!ready || parts.some((p) => p.prompting)}
                 className="flex-[2] py-3 rounded-xl bg-action-600 text-white text-sm font-bold disabled:opacity-40">
-                {ready ? `Charge ${fmt(total, currency)} · ${shares.filter((x) => x.amount > 0).length} ways` : 'Put items on at least 2 guests'}
+                {ready ? w('chargeWays', { amount: fmt(total, currency), count: shares.filter((x) => x.amount > 0).length }) : w('needTwoGuests')}
               </button>
             </div>
           </>

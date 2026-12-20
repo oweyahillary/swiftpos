@@ -27,6 +27,11 @@ var DocBuilder = class {
     for (let i = 0; i < n; i++) this.line("");
     return this;
   }
+  /** Multilingual: a line drawn as an image (ScriptBlock). */
+  script(block) {
+    this.blocks.push({ kind: "script", ...block });
+    return this;
+  }
   image(raster, align = "center") {
     this.blocks.push({ kind: "image", raster, align });
     return this;
@@ -378,19 +383,243 @@ function monoRasterToAscii(r, black = "#", white = " ") {
   return rows;
 }
 
+// shared/printing/src/words.ts
+var PRINT_WORDS_EN = {
+  // Banners
+  "void": "VOID",
+  "moved": "MOVED",
+  "duplicate": "Duplicate Print",
+  "proforma": "BILL - NOT A RECEIPT",
+  // The order type, in capitals (production tickets) and as a title (receipt)
+  "typeCaps.takeaway": "TAKEAWAY",
+  "typeCaps.dine_in": "DINE IN",
+  "typeCaps.delivery": "DELIVERY",
+  "typeCaps.counter": "COUNTER",
+  "type.takeaway": "Takeaway",
+  "type.dine_in": "Dine In",
+  "type.delivery": "Delivery",
+  "type.counter": "Counter",
+  // Production tickets (kitchen, dispatch)
+  "ticket.order": "Order  {number}",
+  "ticket.cashier": "Cashier  {name}",
+  "ticket.table": "Table  {table}",
+  "ticket.fromTable": "From table  {table}",
+  "ticket.rider": "Rider  {name}",
+  "ticket.note": "NOTE: {note}",
+  "ticket.reprint": "REPRINT  {at}  (#{count})",
+  "ticket.itemsToCook": "{count} items to cook",
+  "ticket.bags": "{count} bags",
+  // Customer receipt — the order's details
+  "receipt.pin": "PIN: {pin}",
+  "receipt.tel": "Tel: {tel}",
+  "receipt.type": "Type: {type}",
+  "receipt.billNo": "Bill No.: {number}",
+  "receipt.deliveryBoy": "Delivery Boy: {name}",
+  "receipt.table": "Table: {table}",
+  "receipt.cashier": "Cashier: {name}",
+  "receipt.date": "Date: {at}",
+  "receipt.reprintAt": "RePrint T.: {at}",
+  "receipt.voided": "Voided: {at} by {by}",
+  "receipt.kots": "Kots: {count}",
+  "receipt.buyerPin": "Buyer PIN: {pin}",
+  "receipt.note": "Note: {note}",
+  // Customer receipt — the items and the money
+  "receipt.item": "Item",
+  "receipt.qty": "Qty",
+  "receipt.amt": "Amt",
+  "receipt.totalQty": "Total Qty:",
+  "receipt.discount": "Discount:",
+  "receipt.subtotal": "SubTotal:",
+  "receipt.ctl": "CTL ({rate}%)",
+  "receipt.vat": "VAT ({rate}%)",
+  "receipt.roundOff": "Round Off:",
+  "receipt.total": "Total:",
+  "receipt.tip": "Tip:",
+  "receipt.deliveryFee": "Delivery fee:",
+  "receipt.delivery": "Delivery:",
+  "receipt.free": "FREE",
+  "receipt.pay": "PAY: {amount}",
+  "receipt.account": "Account: {account}",
+  "receipt.change": "CHANGE",
+  "receipt.payCash": "CASH",
+  "receipt.payCard": "CARD",
+  "receipt.thankYou": "Thank you for your business!",
+  "receipt.taxOnRequest": "TAX RECEIPT UPON REQUEST"
+};
+var PRINT_WORD_KEYS = Object.keys(PRINT_WORDS_EN);
+function fillWords(template, vars) {
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (whole, name) => name in vars ? String(vars[name]) : whole);
+}
+var ENGLISH_PRINT = {
+  code: "en",
+  dir: "ltr",
+  latin: true,
+  say: (key, vars) => fillWords(PRINT_WORDS_EN[key], vars)
+};
+
+// shared/printing/src/voice.ts
+function paperDots(paperWidthMm) {
+  return paperWidthMm === 80 ? 576 : 384;
+}
+var GLOSS_KEEPS = /* @__PURE__ */ new Set(["rate", "count", "type"]);
+function languagesFor(languages, kind) {
+  const list = (languages?.[kind] ?? []).filter((l) => !!l && typeof l.say === "function");
+  if (!list.length) return [ENGLISH_PRINT];
+  return list.filter((l, i) => list.findIndex((m) => m.code === l.code) === i);
+}
+var Voice = class {
+  constructor(d, cols, paperWidthMm, languages) {
+    this.d = d;
+    this.cols = cols;
+    this.primary = languages[0] ?? ENGLISH_PRINT;
+    this.glosses = languages.slice(1);
+    this.drawn = !this.primary.latin;
+    this.rtl = this.drawn && this.primary.dir === "rtl";
+    this.dots = paperDots(paperWidthMm);
+  }
+  /** The words in the primary language. */
+  say(key, vars) {
+    return this.primary.say(key, varsIn(vars, this.primary));
+  }
+  /** The words in English (a drawn line's twin, printed if nothing draws it). */
+  english(key, vars) {
+    return ENGLISH_PRINT.say(key, varsIn(vars, ENGLISH_PRINT));
+  }
+  /** A second language's words for a line: its labels, the values it keeps (GLOSS_KEEPS) — the rest blank, trimmed. */
+  glossSay(g, key, vars) {
+    const all = varsIn(vars, g);
+    if (!all) return g.say(key);
+    const kept = {};
+    for (const [k, val] of Object.entries(all)) kept[k] = GLOSS_KEEPS.has(k) ? val : "";
+    return g.say(key, kept).replace(/\s{2,}/g, " ").replace(/\s*\(#\)\s*/g, " ").trim();
+  }
+  /**
+   * A point `chars` columns in from the reading START of the line (0 = the start edge) — the left on English paper, the
+   * right on Arabic. `anchor` 'start' keeps the text on that side of the point.
+   */
+  at(chars, anchor, lang = this.primary) {
+    const f = Math.max(0, Math.min(1, chars / this.cols));
+    const rtl = lang.dir === "rtl" && !lang.latin;
+    const x = rtl ? 1 - f : f;
+    if (anchor === "center") return { x, anchor: "center" };
+    const startSide = rtl ? "right" : "left";
+    const endSide = rtl ? "left" : "right";
+    return { x, anchor: anchor === "start" ? startSide : endSide };
+  }
+  /** One drawn line in `lang` (ScriptBlock). */
+  draw(lang, parts, opts, fallback, fallbackAlign = "left") {
+    this.d.script({
+      parts: parts.filter((p) => p.text !== ""),
+      dir: lang.dir,
+      lang: lang.code,
+      size: opts.size ?? "normal",
+      bold: opts.bold ?? false,
+      widthDots: this.dots,
+      fallback: fallback === null ? null : sanitize(fallback).slice(0, this.cols),
+      fallbackAlign
+    });
+  }
+  /** The words drawn from the start edge (Arabic: the right), `indent` columns in, wrapping when too long. */
+  drawStart(text, opts, fallback, indent = 0) {
+    this.draw(this.primary, [{ text, ...this.at(indent, "start") }], opts, fallback);
+  }
+  /**
+   * The same words in each second language, under the line ("both"): Kiswahili as text, Arabic drawn. Normal size. Placed
+   * by the LINE's layout (the English one above it), so each word sits under the words it translates.
+   */
+  gloss(key, vars, shape = "start", opts = {}) {
+    for (const g of this.glosses) {
+      const text = this.glossSay(g, key, vars);
+      if (g.latin) {
+        this.d.line(shape === "center" ? center(this.cols, text) : sanitize(text).slice(0, this.cols), { bold: opts.bold });
+      } else {
+        this.draw(
+          g,
+          [{ text, ...shape === "center" ? { x: 0.5, anchor: "center" } : this.at(0, "start") }],
+          { bold: opts.bold },
+          null
+        );
+      }
+    }
+  }
+  // ── The shapes a printout's lines take ────────────────────────────────────────────────────────────────────────────
+  /** A second language's line under the English one, as printer text (a Latin second language). */
+  glossText(text) {
+    this.d.line(sanitize(text).slice(0, this.cols));
+  }
+  /** A banner (VOID, Duplicate Print): centred, as large as asked. */
+  banner(key, opts) {
+    const text = this.say(key);
+    if (!this.drawn) this.d.line(text, { ...opts, align: "center" });
+    else this.draw(this.primary, [{ text, x: 0.5, anchor: "center" }], opts, this.english(key), "center");
+    this.gloss(key, void 0, "center", { bold: opts.bold });
+  }
+  /** A centred line of ZapTill's words (PIN, Tel, TAX RECEIPT UPON REQUEST). */
+  centred(key, vars) {
+    const text = this.say(key, vars);
+    if (!this.drawn) this.d.line(center(this.cols, text));
+    else this.draw(this.primary, [{ text, x: 0.5, anchor: "center" }], {}, center(this.cols, this.english(key, vars)));
+    this.gloss(key, vars, "center");
+  }
+  /**
+   * A line of words from the start edge (Type, Bill No., Cashier…). `lay` is how printer text lays it out (one row, or
+   * wrapped rows); a drawn line wraps itself.
+   */
+  text(key, vars, opts, lay = (s) => [s], indent = 0) {
+    const text = this.say(key, vars);
+    if (!this.drawn) {
+      const rows = lay(text);
+      if (rows.length === 1) this.d.line(rows[0], opts);
+      else this.d.lines(rows, opts);
+    } else {
+      this.drawStart(text, opts ?? {}, lay(this.english(key, vars))[0] ?? "", indent);
+    }
+    this.gloss(key, vars, "start", { bold: opts?.bold });
+  }
+  /** A label and its value at the far side (SubTotal … 1,000.00). The value is printed once, whatever the languages. */
+  pair(key, vars, value, opts) {
+    this.pairLabel(this.say(key, vars), value, opts, pair(this.cols, this.english(key, vars), value));
+    this.gloss(key, vars, "start", { bold: opts?.bold });
+  }
+  /** A pair whose label is data, not ZapTill's words (an offer's name, a payment method ZapTill has no word for). */
+  pairLabel(label, value, opts, fallback) {
+    if (!this.drawn) this.d.line(pair(this.cols, label, value), opts);
+    else this.draw(
+      this.primary,
+      [{ text: label, ...this.at(0, "start") }, { text: value, ...this.at(this.cols, "end") }],
+      opts ?? {},
+      fallback ?? pair(this.cols, label, value)
+    );
+  }
+  /** Two things on one line, one at each side (compact receipt, production header) — drawn mirrored. */
+  twoUp(start, end, lay, englishLay, opts) {
+    if (!this.drawn) {
+      this.d.lines(lay(), opts);
+      return;
+    }
+    this.draw(
+      this.primary,
+      [{ text: start, ...this.at(0, "start") }, { text: end, ...this.at(this.cols, "end") }],
+      opts ?? {},
+      englishLay()[0] ?? ""
+    );
+  }
+};
+var RTL_LETTERS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+function sealValue(value) {
+  const s = String(value);
+  return !s || RTL_LETTERS.test(s) ? s : `\u2066${s}\u2069`;
+}
+function varsIn(vars, lang) {
+  const all = typeof vars === "function" ? vars(lang) : vars;
+  if (!all || lang.latin || lang.dir !== "rtl") return all;
+  const sealed = {};
+  for (const [k, v] of Object.entries(all)) sealed[k] = typeof v === "number" ? v : sealValue(v);
+  return sealed;
+}
+
 // shared/printing/src/render.ts
-var TYPE_CAPS = {
-  takeaway: "TAKEAWAY",
-  dine_in: "DINE IN",
-  delivery: "DELIVERY",
-  counter: "COUNTER"
-};
-var TYPE_TITLE = {
-  takeaway: "Takeaway",
-  dine_in: "Dine In",
-  delivery: "Delivery",
-  counter: "Counter"
-};
 var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 var p2 = (n) => String(n).padStart(2, "0");
@@ -477,6 +706,29 @@ function receiptHeading(line) {
   }
   return { name: options.length ? nameWithVariant(line.name, options) : line.name, hidden, moved };
 }
+function lineIn(line, lang) {
+  if (lang.code === ENGLISH_PRINT.code) return line;
+  return {
+    ...line,
+    name: line.nameSecond || line.name,
+    units: line.units.map((u) => ({
+      ...u,
+      name: u.nameSecond || u.name,
+      attributes: u.attributes.map((a) => ({ ...a, option: a.optionSecond || a.option }))
+    }))
+  };
+}
+function orderIn(order, lang) {
+  return lang.code === ENGLISH_PRINT.code ? order : { ...order, lines: order.lines.map((l) => lineIn(l, lang)) };
+}
+function glossNames(v, english, inLang, indent) {
+  for (const g of v.glosses) {
+    const text = inLang(g);
+    if (!text || text === english) continue;
+    if (g.latin) for (const row of indentedWrap(v.cols, text, indent)) v.glossText(row);
+    else v.draw(g, [{ text, ...v.at(indent, "start") }], {}, null);
+  }
+}
 function lineEarnsPlace(line, visible, station) {
   return line.units.some((u) => !u.modifier) ? visible.some((u) => !u.modifier) : station.includeUnits === "all" || line.stationIds.includes(station.id);
 }
@@ -489,34 +741,51 @@ function linesByCourse(lines) {
   return [...lines.filter((l) => !l.course), ...courses.flatMap((c) => lines.filter((l) => l.course === c))];
 }
 function renderProduction(ctx) {
-  const { order, station } = ctx;
+  const { station } = ctx;
   const fontB = station.kind === "kitchen" && ctx.business.kitchenFontB === true;
   const cols = columnsFor(station.paperWidthMm, fontB ? "B" : "A");
   const d = new DocBuilder(cols);
+  const v = new Voice(d, cols, station.paperWidthMm, languagesFor(ctx.languages, station.kind));
+  const order = orderIn(ctx.order, v.primary);
   if (fontB) d.fontB().lineSpacing(KITCHEN_FONT_B_LINE_SPACING_DOTS);
   d.cutFeed(PRODUCTION_CUT_FEED);
   if (ctx.voided) {
-    d.line("VOID", { align: "center", size: "large", bold: true });
+    v.banner("void", { size: "large", bold: true });
     d.line(rule(cols));
   }
   if (ctx.moved) {
-    d.line("MOVED", { align: "center", size: "large", bold: true });
+    v.banner("moved", { size: "large", bold: true });
     d.line(rule(cols));
   }
   d.line(`* * ${station.name.toUpperCase()} * *`, { align: "center", size: "tall", bold: true });
   d.blank();
-  d.lines(pairOrStack(cols, `Order  ${order.billNumber}`, TYPE_CAPS[order.orderType]));
-  d.lines(pairOrStack(cols, shortStamp(order.soldAt), `Cashier  ${order.cashierName}`));
+  const orderText = (l = v.primary) => l.say("ticket.order", { number: order.billNumber });
+  const typeText = (l = v.primary) => l.say(`typeCaps.${order.orderType}`);
+  v.twoUp(
+    orderText(),
+    typeText(),
+    () => pairOrStack(cols, orderText(), typeText()),
+    () => pairOrStack(cols, orderText(ENGLISH_PRINT), typeText(ENGLISH_PRINT))
+  );
+  for (const g of v.glosses) glossTwoUp(v, g, v.glossSay(g, "ticket.order", { number: order.billNumber }), typeText(g));
+  const cashierText = (l = v.primary) => l.say("ticket.cashier", { name: order.cashierName });
+  v.twoUp(
+    shortStamp(order.soldAt),
+    cashierText(),
+    () => pairOrStack(cols, shortStamp(order.soldAt), cashierText()),
+    () => pairOrStack(cols, shortStamp(order.soldAt), cashierText(ENGLISH_PRINT))
+  );
+  for (const g of v.glosses) glossTwoUp(v, g, "", v.glossSay(g, "ticket.cashier", { name: order.cashierName }));
   if (order.orderType === "dine_in" && order.tableNumber) {
-    d.line(`Table  ${order.tableNumber}`, ctx.moved ? { bold: true } : void 0);
+    v.text("ticket.table", { table: order.tableNumber }, ctx.moved ? { bold: true } : void 0);
   }
-  if (ctx.moved) d.line(`From table  ${ctx.moved.from}`);
+  if (ctx.moved) v.text("ticket.fromTable", { table: ctx.moved.from });
   if (order.orderType === "delivery" && order.deliveryPerson) {
-    d.line(`Rider  ${order.deliveryPerson}`);
+    v.text("ticket.rider", { name: order.deliveryPerson });
   }
-  for (const ln of noteRows(order.note)) d.lines(indentedWrap(cols, `NOTE: ${ln}`, 0), { bold: true });
+  for (const ln of noteRows(order.note)) v.text("ticket.note", { note: ln }, { bold: true }, (s) => indentedWrap(cols, s, 0));
   if (ctx.reprint) {
-    d.line(`REPRINT  ${fullStamp(ctx.reprint.at)}  (#${ctx.reprint.count})`);
+    v.text("ticket.reprint", { at: fullStamp(ctx.reprint.at), count: ctx.reprint.count });
   }
   d.line(rule(cols));
   let unitRows = 0;
@@ -528,19 +797,27 @@ function renderProduction(ctx) {
     if (printedLines > 0) d.gap(ITEM_GAP_DOTS);
     printedLines++;
     if (line.course && line.course !== courseShown) {
-      d.line(`-- ${sanitize(line.course).toUpperCase()} --`, { bold: true });
+      const heading2 = `-- ${sanitize(line.course).toUpperCase()} --`;
+      if (v.drawn) v.drawStart(heading2, { bold: true }, heading2);
+      else d.line(heading2, { bold: true });
       courseShown = line.course;
     }
     const { name, folded } = lineHeading(line);
     const qtyPrefix = `${isMeasured(line) ? measureText(line) : line.quantity}   `;
     const headingWidth = cols;
-    d.lines(
-      hangingWrap(`${qtyPrefix}${name.toUpperCase()}`, headingWidth, qtyPrefix.length),
-      { size: station.emphasizeParent ? "tall" : "normal", bold: true }
-    );
+    const headingOpts = { size: station.emphasizeParent ? "tall" : "normal", bold: true };
+    const heading = `${qtyPrefix}${name.toUpperCase()}`;
+    if (v.drawn) v.drawStart(heading, headingOpts, hangingWrap(heading, headingWidth, qtyPrefix.length)[0] ?? "");
+    else d.lines(hangingWrap(heading, headingWidth, qtyPrefix.length), headingOpts);
+    const twin = (g, u) => lineIn(line, g).units[line.units.indexOf(u)] ?? u;
+    glossNames(v, name.toUpperCase(), (g) => lineHeading(lineIn(line, g)).name.toUpperCase(), qtyPrefix.length);
+    const rows = (text, indent, opts) => {
+      if (v.drawn) v.drawStart(text, opts ?? {}, indentedWrap(cols, text, indent)[0] ?? "", indent);
+      else d.lines(indentedWrap(cols, text, indent), opts);
+    };
     if (line.units.length === 0) {
       unitRows++;
-      for (const ln of noteRows(line.note)) d.lines(indentedWrap(cols, `** ${ln}`, 6), { bold: true });
+      for (const ln of noteRows(line.note)) rows(`** ${ln}`, 6, { bold: true });
       continue;
     }
     const dishRows = units.filter((u) => !u.modifier).length;
@@ -549,31 +826,45 @@ function renderProduction(ctx) {
       if (u === folded) continue;
       if (u.modifier) {
         const times = u.quantity > 1 ? ` x${u.quantity}` : "";
-        d.lines(indentedWrap(cols, `+ ${u.name}${times}`, 6));
+        rows(`+ ${u.name}${times}`, 6);
+        glossNames(v, `+ ${u.name}`, (g) => `+ ${twin(g, u).name}`, 6);
         continue;
       }
       const attrs = describeAttributes(u);
       const qty = u.quantity > 1 ? ` x${u.quantity}` : "";
       const inline = station.attributeStyle === "inline-when-simple" && attrs ? ` (${attrs})` : "";
-      d.lines(indentedWrap(cols, `${u.name}${qty}${inline}`, 6));
+      rows(`${u.name}${qty}${inline}`, 6);
+      const inlineIn = (t) => inline ? ` (${describeAttributes(t)})` : "";
+      glossNames(v, `${u.name}${inline}`, (g) => `${twin(g, u).name}${inlineIn(twin(g, u))}`, 6);
       if (attrs && !inline) {
-        d.lines(indentedWrap(cols, attrs, 8));
+        rows(attrs, 8);
+        glossNames(v, attrs, (g) => describeAttributes(twin(g, u)), 8);
       }
     }
-    for (const ln of noteRows(line.note)) d.lines(indentedWrap(cols, `** ${ln}`, 6), { bold: true });
+    for (const ln of noteRows(line.note)) rows(`** ${ln}`, 6, { bold: true });
   }
   d.line(rule(cols));
   if (station.showFooterCount) {
-    const label = station.kind === "kitchen" ? `${unitRows} items to cook` : `${printedLines} bags`;
-    d.line(center(cols, label));
+    if (station.kind === "kitchen") v.centred("ticket.itemsToCook", { count: unitRows });
+    else v.centred("ticket.bags", { count: printedLines });
   }
   return d.build();
 }
+function glossTwoUp(v, g, start, end) {
+  if (g.latin) {
+    v.glossText(start && end ? pair(v.cols, start, end) : start ? start : pair(v.cols, "", end));
+    return;
+  }
+  v.draw(g, [{ text: start, ...v.at(0, "start") }, { text: end, ...v.at(v.cols, "end") }], {}, null);
+}
 function renderReceipt(ctx) {
-  const { order, business, station } = ctx;
+  const { business, station } = ctx;
   const cols = columnsFor(station.paperWidthMm);
   const c = itemColumns(cols);
   const d = new DocBuilder(cols);
+  const v = new Voice(d, cols, station.paperWidthMm, languagesFor(ctx.languages, "receipt"));
+  const order = orderIn(ctx.order, v.primary);
+  const typeTitle = (l = v.primary) => l.say(`type.${order.orderType}`);
   const classic = business.receiptClassic ?? {};
   const full = classic.compactLayout !== true;
   if (classic.spacing !== true) d.lineSpacing(RECEIPT_LINE_SPACING_DOTS);
@@ -582,20 +873,20 @@ function renderReceipt(ctx) {
     if (full) d.line(rule(cols));
   };
   let infoLines = 0;
-  const info = (text) => {
+  const info = (key, vars) => {
     if (full && infoLines++ > 0) d.gap(INFO_GAP_DOTS);
-    d.line(text);
+    v.text(key, vars);
   };
   if (ctx.voided) {
-    d.line("VOID", { align: "center", size: "large", bold: true });
+    v.banner("void", { size: "large", bold: true });
     d.line(rule(cols));
   }
   if (ctx.reprint) {
-    d.line("Duplicate Print", { align: "center", size: "tall", bold: true });
+    v.banner("duplicate", { size: "tall", bold: true });
     d.line(rule(cols));
   }
   if (ctx.proforma) {
-    d.line("BILL - NOT A RECEIPT", { align: "center", size: "tall", bold: true });
+    v.banner("proforma", { size: "tall", bold: true });
     d.line(rule(cols));
   }
   if (business.logoRaster) {
@@ -608,42 +899,68 @@ function renderReceipt(ctx) {
       d.line(center(cols, ln));
     }
   }
-  if (business.kraPin) d.line(center(cols, `PIN: ${business.kraPin}`));
-  if (business.telephone) d.line(center(cols, `Tel: ${business.telephone}`));
+  if (business.kraPin) v.centred("receipt.pin", { pin: business.kraPin });
+  if (business.telephone) v.centred("receipt.tel", { tel: business.telephone });
   d.line(rule(cols));
   if (full) {
-    d.line(`Type: ${TYPE_TITLE[order.orderType]}`);
+    v.text("receipt.type", (l) => ({ type: typeTitle(l) }));
     d.line(rule(cols));
-    if (!ctx.proforma) info(`Bill No.: ${order.billNumber}`);
+    if (!ctx.proforma) info("receipt.billNo", { number: order.billNumber });
   } else if (ctx.proforma) {
-    d.line(`Type: ${TYPE_TITLE[order.orderType]}`);
+    v.text("receipt.type", (l) => ({ type: typeTitle(l) }));
   } else {
-    const bill = `Bill No.: ${order.billNumber}`;
-    const labelled = `Type: ${TYPE_TITLE[order.orderType]}`;
-    const type = labelled.length + 1 + sanitize(bill).length <= cols ? labelled : TYPE_TITLE[order.orderType];
-    d.lines(pairOrStack(cols, type, bill));
+    const both = (l) => {
+      const bill = l.say("receipt.billNo", { number: order.billNumber });
+      const labelled = l.say("receipt.type", { type: typeTitle(l) });
+      const type = labelled.length + 1 + sanitize(bill).length <= cols ? labelled : typeTitle(l);
+      return { type, bill };
+    };
+    const p = both(v.primary), e = both(ENGLISH_PRINT);
+    v.twoUp(p.type, p.bill, () => pairOrStack(cols, p.type, p.bill), () => pairOrStack(cols, e.type, e.bill));
+    for (const g of v.glosses) glossTwoUp(v, g, typeTitle(g), v.glossSay(g, "receipt.billNo", { number: order.billNumber }));
   }
-  if (order.orderType === "delivery") info(`Delivery Boy: ${order.deliveryPerson ?? ""}`);
-  if (order.orderType === "dine_in" && order.tableNumber) info(`Table: ${order.tableNumber}`);
+  if (order.orderType === "delivery") info("receipt.deliveryBoy", { name: order.deliveryPerson ?? "" });
+  if (order.orderType === "dine_in" && order.tableNumber) info("receipt.table", { table: order.tableNumber });
   if (full) {
-    info(`Cashier: ${order.cashierName}`);
-    info(`Date: ${fullStamp(order.soldAt)}`);
+    info("receipt.cashier", { name: order.cashierName });
+    info("receipt.date", { at: fullStamp(order.soldAt) });
   } else {
-    const who = `Cashier: ${order.cashierName}`;
-    const stamp2 = sanitize(who).length + 1 + 19 <= cols ? fullStamp(order.soldAt) : compactStamp(order.soldAt);
-    d.lines(pairOrStack(cols, who, stamp2));
+    const who = v.say("receipt.cashier", { name: order.cashierName });
+    const stampFor = (w) => sanitize(w).length + 1 + 19 <= cols ? fullStamp(order.soldAt) : compactStamp(order.soldAt);
+    const stamp2 = stampFor(who);
+    const enWho = v.english("receipt.cashier", { name: order.cashierName });
+    v.twoUp(who, stamp2, () => pairOrStack(cols, who, stamp2), () => pairOrStack(cols, enWho, stampFor(enWho)));
+    for (const g of v.glosses) glossTwoUp(v, g, v.glossSay(g, "receipt.cashier", { name: order.cashierName }), "");
   }
-  if (ctx.reprint) info(`RePrint T.: ${fullStamp(ctx.reprint.at)}`);
+  if (ctx.reprint) info("receipt.reprintAt", { at: fullStamp(ctx.reprint.at) });
   if (ctx.voided) {
-    const voided = `Voided: ${fullStamp(ctx.voided.at)} by ${ctx.voided.by}`;
-    if (full) info(voided);
-    else d.lines(wrap(voided, cols));
+    const vars = { at: fullStamp(ctx.voided.at), by: ctx.voided.by };
+    if (full) info("receipt.voided", vars);
+    else v.text("receipt.voided", vars, void 0, (s) => wrap(s, cols));
   }
-  if (full && business.kitchenTickets !== false) info(`Kots: ${order.kotCount}`);
-  if (order.buyerPin) info(`Buyer PIN: ${order.buyerPin}`);
-  for (const ln of noteRows(order.note)) d.lines(subRow(cols, `Note: ${ln}`, void 0, 0));
+  if (full && business.kitchenTickets !== false) info("receipt.kots", { count: order.kotCount });
+  if (order.buyerPin) info("receipt.buyerPin", { pin: order.buyerPin });
+  for (const ln of noteRows(order.note)) v.text("receipt.note", { note: ln }, void 0, (s) => subRow(cols, s, void 0, 0));
   minorRule();
-  d.line("Item".padEnd(c.name) + "Qty".padStart(c.qty) + "Amt".padStart(c.amt));
+  const fit = (s, w) => s.length > w ? s.slice(0, Math.max(1, w)) : s;
+  const heads = (l) => ({ item: l.say("receipt.item"), qty: l.say("receipt.qty"), amt: l.say("receipt.amt") });
+  const h = heads(v.primary);
+  const headRow = (x) => fit(x.item, c.name - 1).padEnd(c.name) + fit(x.qty, c.qty - 1).padStart(c.qty) + fit(x.amt, c.amt - 1).padStart(c.amt);
+  if (!v.drawn) d.line(headRow(h));
+  else v.draw(v.primary, [
+    { text: h.item, ...v.at(0, "start") },
+    { text: h.qty, ...v.at(c.name + c.qty, "end") },
+    { text: h.amt, ...v.at(cols, "end") }
+  ], {}, headRow(heads(ENGLISH_PRINT)));
+  for (const g of v.glosses) {
+    const x = heads(g);
+    if (g.latin) v.glossText(headRow(x));
+    else v.draw(g, [
+      { text: x.item, ...v.at(0, "start") },
+      { text: x.qty, ...v.at(c.name + c.qty, "end") },
+      { text: x.amt, ...v.at(cols, "end") }
+    ], {}, null);
+  }
   d.line(rule(cols));
   const tax = splitTax(
     order.lines.map((l) => l.lineTotal),
@@ -656,6 +973,27 @@ function renderReceipt(ctx) {
   const deliveryFee = order.deliveryFree ? 0 : Math.max(0, order.deliveryFee ?? 0);
   let totalQty = 0;
   let lastHadSubLines = false;
+  const drawnItem = (name, qty, amt, english) => {
+    if (sanitize(name).length > c.name - 1) {
+      v.drawStart(name, {}, english);
+      v.draw(v.primary, [{ text: qty, ...v.at(c.name + c.qty, "end") }, { text: amt, ...v.at(cols, "end") }], {}, null);
+    } else {
+      v.draw(v.primary, [
+        { text: name, ...v.at(0, "start") },
+        { text: qty, ...v.at(c.name + c.qty, "end") },
+        { text: amt, ...v.at(cols, "end") }
+      ], {}, english);
+    }
+  };
+  const sub = (text, amt, indent = 2) => {
+    if (!v.drawn) {
+      d.lines(subRow(cols, text, amt, indent));
+      return;
+    }
+    const english = subRow(cols, text, amt, indent)[0] ?? "";
+    if (amt) v.draw(v.primary, [{ text, ...v.at(indent, "start") }, { text: amt, ...v.at(cols, "end") }], {}, english);
+    else v.drawStart(text, {}, english, indent);
+  };
   order.lines.forEach((line, i) => {
     const measured = isMeasured(line);
     totalQty += measured ? 1 : line.quantity;
@@ -663,56 +1001,69 @@ function renderReceipt(ctx) {
     const deltas = line.units.reduce((a, u) => a + u.priceDelta * u.quantity, 0);
     const baseNet = tax.lineNets[i] - netOf(deltas * line.quantity, business.vatRate, business.ctlRate);
     const { name, hidden, moved } = receiptHeading(line);
-    d.lines(itemRow(cols, name, measured ? "1" : String(line.quantity), formatCents(baseNet)));
-    const units = visibleUnits(line, ctx).filter((u) => !hidden.has(u)).map((u) => moved.has(u) ? { ...u, attributes: [] } : u);
+    const qty = measured ? "1" : String(line.quantity);
+    if (!v.drawn) d.lines(itemRow(cols, name, qty, formatCents(baseNet)));
+    else drawnItem(name, qty, formatCents(baseNet), itemRow(cols, name, qty, formatCents(baseNet))[0] ?? "");
+    glossNames(v, name, (g) => receiptHeading(lineIn(line, g)).name, 0);
+    const shown = (u, from = u) => moved.has(from) ? { ...u, attributes: [] } : u;
+    const visible = visibleUnits(line, ctx).filter((u) => !hidden.has(u));
+    const twin = (g, u) => shown(lineIn(line, g).units[line.units.indexOf(u)] ?? u, u);
     const before = d.length;
-    if (measured) d.lines(subRow(cols, measureRow(line), void 0, 2));
+    if (measured) sub(measureRow(line), void 0, 2);
     const plain = [];
-    for (const u of units) {
+    const withChoice = (u) => `${u.name}  ${describeAttributes(u)}`;
+    for (const raw of visible) {
+      const u = shown(raw);
       const attrs = describeAttributes(u);
       const delta = u.priceDelta * u.quantity;
       if (!attrs && delta === 0) {
-        plain.push(u.name);
+        plain.push(raw);
         continue;
       }
       if (attrs) {
-        d.lines(subRow(cols, `${u.name}  ${attrs}`, void 0, 2));
+        sub(withChoice(u), void 0, 2);
+        glossNames(v, withChoice(u), (g) => withChoice(twin(g, raw)), 2);
       }
       if (delta !== 0 && station.showOptionPrices) {
         const net = netOf(delta * line.quantity, business.vatRate, business.ctlRate);
-        d.lines(subRow(cols, u.name, formatCents(net), 2));
+        sub(u.name, formatCents(net), 2);
       } else if (delta !== 0) {
-        d.lines(subRow(cols, u.name, void 0, 2));
+        sub(u.name, void 0, 2);
       }
+      if (delta !== 0) glossNames(v, u.name, (g) => twin(g, raw).name, 2);
     }
-    if (plain.length) d.lines(subRow(cols, plain.join(", "), void 0, 2));
-    for (const ln of noteRows(line.note)) d.lines(subRow(cols, `** ${ln}`, void 0, 2));
+    if (plain.length) {
+      const names = plain.map((u) => u.name).join(", ");
+      sub(names, void 0, 2);
+      glossNames(v, names, (g) => plain.map((u) => twin(g, u).name).join(", "), 2);
+    }
+    for (const ln of noteRows(line.note)) sub(`** ${ln}`, void 0, 2);
     lastHadSubLines = d.length > before;
   });
   d.line(rule(cols));
-  d.line(pair(cols, "Total Qty:", String(totalQty)));
+  v.pair("receipt.totalQty", void 0, String(totalQty));
   let manualNet = tax.discount;
   if (tax.discount > 0 && order.offers?.length) {
     for (const o of order.offers) {
       const net = Math.min(manualNet, netOf(o.amount, business.vatRate, business.ctlRate));
       if (net <= 0) continue;
       manualNet -= net;
-      d.line(pair(cols, `${o.name.slice(0, Math.max(8, cols - 14))}:`, `-${formatCents(net)}`));
+      v.pairLabel(`${o.name.slice(0, Math.max(8, cols - 14))}:`, `-${formatCents(net)}`);
     }
   }
-  if (manualNet > 0) d.line(pair(cols, "Discount:", `-${formatCents(manualNet)}`));
-  d.line(pair(cols, "SubTotal:", formatCents(tax.subtotal)));
+  if (manualNet > 0) v.pair("receipt.discount", void 0, `-${formatCents(manualNet)}`);
+  v.pair("receipt.subtotal", void 0, formatCents(tax.subtotal));
   minorRule();
-  if (business.ctlRate > 0 || tax.ctl !== 0) d.line(pair(cols, `CTL (${rate(business.ctlRate)}%)`, formatCents(tax.ctl)));
-  d.line(pair(cols, `VAT (${rate(business.vatRate)}%)`, formatCents(tax.vat)));
+  if (business.ctlRate > 0 || tax.ctl !== 0) v.pair("receipt.ctl", { rate: rate(business.ctlRate) }, formatCents(tax.ctl));
+  v.pair("receipt.vat", { rate: rate(business.vatRate) }, formatCents(tax.vat));
   minorRule();
-  if (tax.roundOff !== 0) d.line(pair(cols, "Round Off:", formatCents(tax.roundOff)));
-  if (full || tip > 0 || deliveryFee > 0) d.line(pair(cols, "Total:", formatCents(tax.total)), { bold: true });
-  if (tip > 0) d.line(pair(cols, "Tip:", formatCents(tip)));
-  if (deliveryFee > 0) d.line(pair(cols, "Delivery fee:", formatCents(deliveryFee)));
-  else if (order.deliveryFree && order.orderType === "delivery") d.line(pair(cols, "Delivery:", "FREE"));
+  if (tax.roundOff !== 0) v.pair("receipt.roundOff", void 0, formatCents(tax.roundOff));
+  if (full || tip > 0 || deliveryFee > 0) v.pair("receipt.total", void 0, formatCents(tax.total), { bold: true });
+  if (tip > 0) v.pair("receipt.tip", void 0, formatCents(tip));
+  if (deliveryFee > 0) v.pair("receipt.deliveryFee", void 0, formatCents(deliveryFee));
+  else if (order.deliveryFree && order.orderType === "delivery") v.pair("receipt.delivery", void 0, v.say("receipt.free"));
   d.line(rule(cols));
-  d.line(`PAY: ${business.currencyCode} ${formatCents(tax.total + tip + deliveryFee)}`, { size: "tall", bold: true });
+  v.text("receipt.pay", { amount: `${business.currencyCode} ${formatCents(tax.total + tip + deliveryFee)}` }, { size: "tall", bold: true });
   minorRule();
   if (full && business.tillNumber?.trim()) {
     const label = `${sanitize(business.tillLabel ?? "").trim().toUpperCase() || "BUY GOODS"}:`;
@@ -721,19 +1072,32 @@ function renderReceipt(ctx) {
     const number = cut > 0 ? raw.slice(0, cut).trim() : raw;
     const account = cut > 0 ? raw.slice(cut + ", Account ".length).trim() : "";
     for (const t of [label, number]) d.lines(wrap(t, cols), { align: "center", size: "tall", bold: true });
-    if (account) d.lines(wrap(`Account: ${account}`, cols), { align: "center" });
+    if (account) {
+      if (!v.drawn) d.lines(wrap(v.say("receipt.account", { account }), cols), { align: "center" });
+      else v.draw(
+        v.primary,
+        [{ text: v.say("receipt.account", { account }), x: 0.5, anchor: "center" }],
+        {},
+        v.english("receipt.account", { account }),
+        "center"
+      );
+    }
     d.line(rule(cols));
   }
   for (const leg of order.payments) {
-    d.line(pair(cols, leg.label.toUpperCase(), formatCents(leg.amount)));
+    const upper = leg.label.toUpperCase();
+    const key = upper === PRINT_WORDS_EN["receipt.payCash"] ? "receipt.payCash" : upper === PRINT_WORDS_EN["receipt.payCard"] ? "receipt.payCard" : null;
+    if (key) v.pair(key, void 0, formatCents(leg.amount));
+    else v.pairLabel(upper, formatCents(leg.amount));
   }
   if (order.changeGiven > 0) {
-    d.line(pair(cols, "CHANGE", formatCents(order.changeGiven)));
+    v.pair("receipt.change", void 0, formatCents(order.changeGiven));
   }
   if (!full && business.tillNumber) {
     const payLine = `${business.tillLabel ?? "Buy Goods"}: ${business.tillNumber}`;
     const cut = payLine.indexOf(", Account ");
-    if (payLine.length > cols && cut > 0) {
+    if (v.drawn) v.drawStart(payLine, {}, payLine);
+    else if (payLine.length > cols && cut > 0) {
       d.line(payLine.slice(0, cut));
       d.line(payLine.slice(cut + 2));
     } else d.line(payLine);
@@ -746,12 +1110,16 @@ function renderReceipt(ctx) {
     d.lines(wrapAuthored(business.deliveryMessage, cols).map((l) => center(cols, l)));
   }
   if (full && (business.thankYouMessage || business.deliveryMessage)) d.line(rule(cols));
-  const closing = business.closingMessage ?? "Thank you for your business!";
-  if (!ownerAlreadySays(closing, business.thankYouMessage, business.deliveryMessage)) {
-    d.lines(wrap(closing, cols).map((l) => center(cols, l)));
+  if (business.closingMessage !== void 0) {
+    const closing = business.closingMessage;
+    if (!ownerAlreadySays(closing, business.thankYouMessage, business.deliveryMessage)) {
+      d.lines(wrap(closing, cols).map((l) => center(cols, l)));
+    }
+  } else if (!ownerAlreadySays(v.english("receipt.thankYou"), business.thankYouMessage, business.deliveryMessage) && !ownerAlreadySays(v.say("receipt.thankYou"), business.thankYouMessage, business.deliveryMessage)) {
+    v.text("receipt.thankYou", void 0, void 0, (s) => wrap(s, cols).map((l) => center(cols, l)));
   }
   if (business.vatRate > 0) {
-    d.line(center(cols, "TAX RECEIPT UPON REQUEST"));
+    v.centred("receipt.taxOnRequest");
   }
   if (business.footerCredit) d.line(center(cols, business.footerCredit));
   return d.build();
@@ -1008,6 +1376,9 @@ function sizeByte(size) {
       return 17;
   }
 }
+function scriptFallback(b) {
+  return { kind: "text", text: b.fallback ?? "", align: b.fallbackAlign, size: b.size, bold: b.bold };
+}
 function toEscPos(doc, opts = {}) {
   const out = [];
   const push = (...bytes) => out.push(...bytes);
@@ -1024,7 +1395,9 @@ function toEscPos(doc, opts = {}) {
   let curAlign = -1;
   let curSize = -1;
   let curBold = -1;
-  for (const block of doc.blocks) {
+  for (const raw of doc.blocks) {
+    if (raw.kind === "script" && raw.fallback === null) continue;
+    const block = raw.kind === "script" ? scriptFallback(raw) : raw;
     switch (block.kind) {
       case "text": {
         const b = block;
@@ -1092,8 +1465,111 @@ function toEscPos(doc, opts = {}) {
   return PrinterBuffer.from(out);
 }
 
+// shared/printing/src/scriptRaster.ts
+function drawScriptLines(requests, doc) {
+  const d = doc || (typeof document !== "undefined" ? document : null);
+  if (!d) throw new Error("no canvas to draw on");
+  const PX = { normal: 26, wide: 26, tall: 44, large: 48 };
+  const FONTS = '"Segoe UI", Tahoma, Arial, "Noto Naskh Arabic", "Noto Sans Arabic", "Droid Arabic Naskh", sans-serif';
+  const THRESHOLD = 150;
+  const out = [];
+  for (const req of requests) {
+    const width = Math.max(8, Math.min(576, Math.round(req.widthDots)));
+    const px = PX[req.size] || PX.normal;
+    const lineH = Math.ceil(px * 1.45);
+    const font = (req.bold ? "bold " : "") + px + "px " + FONTS;
+    const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+    const dirOf = (text) => RTL.test(text) ? req.dir : "ltr";
+    const probe = d.createElement("canvas").getContext("2d");
+    probe.font = font;
+    probe.direction = req.dir;
+    const rows = [];
+    if (req.parts.length === 1 && probe.measureText(req.parts[0].text).width > width - 4) {
+      const p = req.parts[0];
+      let line = "";
+      for (const word of p.text.split(/\s+/)) {
+        const next = line ? line + " " + word : word;
+        if (line && probe.measureText(next).width > width - 4) {
+          rows.push([{ text: line, x: p.x, anchor: p.anchor }]);
+          line = word;
+        } else line = next;
+      }
+      if (line) rows.push([{ text: line, x: p.x, anchor: p.anchor }]);
+    } else {
+      rows.push(req.parts.map((p) => ({ text: p.text, x: p.x, anchor: p.anchor })));
+    }
+    const height = Math.max(1, rows.length) * lineH;
+    const canvas = d.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#000";
+    ctx.font = font;
+    ctx.textBaseline = "middle";
+    rows.forEach((row, r) => {
+      for (const p of row) {
+        ctx.direction = dirOf(p.text);
+        ctx.textAlign = p.anchor === "center" ? "center" : p.anchor === "right" ? "right" : "left";
+        const x = Math.max(2, Math.min(width - 2, p.x * width));
+        ctx.fillText(p.text, x, r * lineH + lineH / 2);
+      }
+    });
+    const rgba = ctx.getImageData(0, 0, width, height).data;
+    const rowBytes = Math.ceil(width / 8);
+    const bytes = new Array(rowBytes * height).fill(0);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const a = rgba[i + 3] / 255;
+        const lum = (0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]) * a + 255 * (1 - a);
+        if (lum < THRESHOLD) bytes[y * rowBytes + (x >> 3)] |= 128 >> (x & 7);
+      }
+    }
+    out.push({ width, height, bytes });
+  }
+  return out;
+}
+var SCRIPT_RASTER_SOURCE = drawScriptLines.toString();
+function hasScriptBlocks(doc) {
+  return doc.blocks.some((b) => b.kind === "script");
+}
+function scriptRequests(doc) {
+  return doc.blocks.filter((b) => b.kind === "script").map((b) => ({
+    parts: b.parts.map((p) => ({ text: p.text, x: p.x, anchor: p.anchor })),
+    dir: b.dir,
+    lang: b.lang,
+    size: b.size,
+    bold: b.bold,
+    widthDots: b.widthDots
+  }));
+}
+function withScriptRasters(doc, results) {
+  const count = doc.blocks.filter((b) => b.kind === "script").length;
+  if (!Array.isArray(results) || results.length !== count) throw new Error(`drew ${results?.length ?? 0} of ${count} lines`);
+  let i = 0;
+  const blocks = doc.blocks.map((b) => {
+    if (b.kind !== "script") return b;
+    const r = results[i++];
+    if (!r || !(r.width > 0) || !(r.height > 0) || !Array.isArray(r.bytes) || r.bytes.length !== bytesPerRow(r.width) * r.height) {
+      throw new Error(`line ${i} drew a malformed image`);
+    }
+    return { kind: "image", raster: { width: r.width, height: r.height, bytes: Uint8Array.from(r.bytes) }, align: "left" };
+  });
+  return { ...doc, blocks };
+}
+function rasterizeScriptsSync(doc, draw = (reqs) => drawScriptLines(reqs)) {
+  if (!hasScriptBlocks(doc)) return doc;
+  return withScriptRasters(doc, draw(scriptRequests(doc)));
+}
+
 // shared/printing/src/routing.ts
 var toCents = (v) => Math.round((Number(v) || 0) * 100);
+function secondField(field, raw) {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  return s ? { [field]: s } : {};
+}
 function idsByKind(stations) {
   return {
     kitchen: stations.filter((s) => s.kind === "kitchen").map((s) => s.id),
@@ -1168,6 +1644,7 @@ function toUnits(line, ids, lineStationIds, routing) {
     units.push({
       productId: c.name,
       name: c.name,
+      ...secondField("nameSecond", c.name_second),
       quantity: c.quantity,
       portions: 1,
       priceDelta: 0,
@@ -1194,6 +1671,7 @@ function toUnits(line, ids, lineStationIds, routing) {
   const attrs = (line.selectedVariants ?? []).filter((v) => v.optionName).map((v) => ({
     group: v.groupName ?? "",
     option: v.optionName,
+    ...secondField("optionSecond", v.optionNameSecond),
     count: 1,
     priceDelta: 0
   }));
@@ -1205,6 +1683,7 @@ function toUnits(line, ids, lineStationIds, routing) {
       units.push({
         productId: lineProductId,
         name: lineName,
+        ...secondField("nameSecond", line.product.name_second),
         quantity: 1,
         portions: 1,
         priceDelta: 0,
@@ -1221,6 +1700,7 @@ function toUnits(line, ids, lineStationIds, routing) {
     units.push({
       productId: modName,
       name: modName,
+      ...secondField("nameSecond", m.optionNameSecond),
       quantity: 1,
       portions: 1,
       priceDelta: toCents(m.price ?? 0),
@@ -1236,15 +1716,23 @@ function toUnits(line, ids, lineStationIds, routing) {
 // scripts/escpos-renderer/entry.ts
 var withDate = (order) => ({ ...order, soldAt: order.soldAt ? new Date(order.soldAt) : /* @__PURE__ */ new Date() });
 function emit(station, order, business, reprint, proforma, voided, moved) {
-  const doc = renderTicket({
+  const { languages, ...biz } = business ?? {};
+  const ctx = {
     order: withDate(order),
-    business,
+    business: biz,
     station,
     reprint,
     proforma,
     voided: voided ? { at: /* @__PURE__ */ new Date(), by: String(voided.by ?? ""), reason: voided.reason } : void 0,
     moved: moved ? { from: String(moved.from ?? "") } : void 0
-  });
+  };
+  let doc = renderTicket({ ...ctx, languages });
+  try {
+    doc = rasterizeScriptsSync(doc);
+  } catch (err) {
+    console.error("[print] second-language lines could not be drawn \u2014 printing in English:", err);
+    doc = renderTicket(ctx);
+  }
   return toEscPos(doc, {
     cut: station.cutPaper,
     feedBeforeCut: station.feedBeforeCut,

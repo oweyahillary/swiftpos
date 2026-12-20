@@ -22,7 +22,7 @@
  * a week.
  */
 
-import type { Document, TextBlock, ImageBlock, Size } from './document';
+import type { Document, TextBlock, ImageBlock, ScriptBlock, Size } from './document';
 import { bytesPerRow, PRINTER_MAX_DOTS } from './raster';
 
 const ESC = 0x1b;
@@ -59,6 +59,10 @@ export interface EscPosOptions {
   openDrawer?: boolean;
 }
 
+function scriptFallback(b: ScriptBlock): TextBlock {
+  return { kind: 'text', text: b.fallback ?? '', align: b.fallbackAlign, size: b.size, bold: b.bold };
+}
+
 export function toEscPos(doc: Document, opts: EscPosOptions = {}): Buffer {
   const out: number[] = [];
   const push = (...bytes: number[]) => out.push(...bytes);
@@ -87,7 +91,11 @@ export function toEscPos(doc: Document, opts: EscPosOptions = {}): Buffer {
   let curSize = -1;
   let curBold = -1;
 
-  for (const block of doc.blocks) {
+  for (const raw of doc.blocks) {
+    // Multilingual: a line still waiting to be drawn (scriptRaster.ts) prints its English twin as text — never the
+    // second language's letters, which the code page turns into "?????".
+    if (raw.kind === 'script' && raw.fallback === null) continue;
+    const block = raw.kind === 'script' ? scriptFallback(raw) : raw;
     switch (block.kind) {
       case 'text': {
         const b = block as TextBlock;

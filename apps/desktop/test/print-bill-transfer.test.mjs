@@ -65,7 +65,7 @@ db.prepare(`INSERT INTO print_stations (id, name, kind, sort_order, active) VALU
 db.prepare(`INSERT INTO category_stations (category_id, station_id) VALUES ('c-food', 'st-k')`).run();
 
 const queued = [];
-PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), skipped: [], failed: [] }; };
+PW.queueTickets = (contexts, stations) => { queued.push({ contexts, stations }); return { queued: stations.map((s) => s.id), drawing: [], skipped: [], failed: [] }; };
 PW.assignments = () => [{ stationId: 'st-k', target: 'tcp://10.0.0.5:9100', paperWidthMm: 80 }, { stationId: 'st-r', target: 'tcp://10.0.0.7:9100', paperWidthMm: 80 }];
 const handlers = {};
 const ctx = createIpcShared((channel, fn) => { handlers[channel] = fn; });
@@ -177,7 +177,7 @@ console.log('\nM. the kitchen told of a move\n');
   ok('an order the kitchen never had: nothing prints', none?.printed === false && queued.length === 0, JSON.stringify(none));
   const p = src('renderer/pages/POSPage.tsx');
   ok('the sale screen asks the kitchen only for an order with something sent',
-    /if \(!orderNumber \|\| !from \|\| !anySent\(cart\)\) \{ setBillMsg\(`Moved to Table \$\{to\}\.`\); return; \}\s+try \{\s+const r = await posApi\.kitchen\.move\(\{ order_number: orderNumber, from, to \}\);/.test(p));
+    /if \(!orderNumber \|\| !from \|\| !anySent\(cart\)\) \{ setBillMsg\(w\('moved', \{ table: to \}\)\); return; \}\s+try \{\s+const r = await posApi\.kitchen\.move\(\{ order_number: orderNumber, from, to \}\);/.test(p));
 }
 
 console.log('\nW. the sale screen\n');

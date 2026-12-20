@@ -135,9 +135,12 @@ export function inMenuScope(p: ProductLike, scope: MenuScope | null): boolean {
 export function menuBarTabs(menus: readonly MenuLike[] | null | undefined, categories: readonly CategoryLike[]): MenuTab[] {
   return menuTabs(menus, categories);
 }
-/** A top tab's words: "All" for every menu (the panel's "All menus"), else the menu's name. */
-export function menuBarLabel(t: MenuTab): string {
-  return t.id === ALL_MENUS ? 'All' : t.name;
+/**
+ * A top tab's words: "All" for every menu (the panel's "All menus"), else the menu's name. The screen passes its own
+ * word for "All" ({ all }) — an options object, so `tabs.map(menuBarLabel)` (which hands over the index) still says "All".
+ */
+export function menuBarLabel(t: MenuTab, { all = 'All' }: { all?: string } = {}): string {
+  return t.id === ALL_MENUS ? all : t.name;
 }
 /** A search looks through every menu: while the cashier types, the chosen menu does not narrow the grid. */
 export function gridMenuScope(scope: MenuScope | null, search: string | null | undefined): MenuScope | null {

@@ -21,10 +21,12 @@ const ok = (n, f) => { try { f(); pass++; console.log(`PASS  ${n}`); } catch (e)
 const pos = read('apps/desktop/src/renderer/pages/POSPage.tsx');
 const app = read('apps/desktop/src/renderer/App.tsx');
 const mgr = read('apps/desktop/src/renderer/pages/ManagerPage.tsx');
+const saleWords = read('packages/core/src/words/sale.ts');   // multilingual 2b: the sale screen's words
 ok('a manager signed in: "Close day now" on the red lock and the amber reminder → Manager › Close Day', () => {
   // A490: "a manager" is someone who may close the day (shifts.close_day) — App passes canCloseDay; the button opens Manager.
   assert.match(pos, /\{onOpenManager && canCloseDay \? \(\s*<button onClick=\{\(\) => onOpenManager\('dayclose'\)\} data-testid="close-day-now"/);
-  assert.match(pos, /\{onOpenManager && canCloseDay\s*\? <button onClick=\{\(\) => onOpenManager\('dayclose'\)\}[^>]*>Close day now<\/button>/);
+  assert.match(pos, /\{onOpenManager && canCloseDay\s*\? <button onClick=\{\(\) => onOpenManager\('dayclose'\)\}[^>]*>\{w\('closeDayNow'\)\}<\/button>/);
+  assert.match(saleWords, /closeDayNow: 'Close day now',/);
   assert.match(app, /canCloseDay=\{can\(staff, 'shifts\.close_day'\)\}/);
 });
 ok('opens on Close Day (App passes the tab; Manager starts on it when this manager may see it)', () => {
@@ -35,7 +37,8 @@ ok('opens on Close Day (App passes the tab; Manager starts on it when this manag
   assert.match(read('apps/desktop/src/renderer/lib/managerNav.ts'), /export function firstTab\(nav: NavGroup\[\], wanted\?: TabKey \| null\): TabKey \| null \{\s*if \(wanted && groupOf\(nav, wanted\)\) return wanted;/);
 });
 ok('a cashier is told who can clear it', () => {
-  assert.match(pos, /A manager signs in with their PIN and closes it here — or closes it from the web \(Manager › Close day\)\./);
+  assert.match(pos, /w\('managerClosesHere'\)/);
+  assert.match(saleWords, /managerClosesHere: 'A manager signs in with their PIN and closes it here — or closes it from the web \(Manager › Close day\)\.',/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

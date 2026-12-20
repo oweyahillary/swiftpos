@@ -7,6 +7,8 @@
  * VOID ticket and the void is on the Z-report.
  */
 import { useEffect, useState } from 'react';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import { posApi, type KitchenLinePayload } from '../lib/posApi';
 import { KITCHEN_VOID_REASONS, KITCHEN_VOID_NOTE_MAX } from '@zaptill/core/kitchenLines';
 
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export default function KitchenVoidModal({ orderNumber, orderType, tableNumber, lines, needsManager, currency, title, onDone, onClose }: Props) {
+  const w = useWords(DIALOG_WORDS);
   const [reason, setReason] = useState('');
   const [cooked, setCooked] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
@@ -42,9 +45,9 @@ export default function KitchenVoidModal({ orderNumber, orderType, tableNumber, 
   const askPin = needsManager && !signedInManager;
 
   const submit = async () => {
-    if (!reason) { setError('Choose why these items are being taken back.'); return; }
-    if (cooked === null) { setError('Say whether the kitchen had already made them.'); return; }
-    if (askPin && !pin.trim()) { setError('A manager must approve this. Enter a manager’s PIN.'); return; }
+    if (!reason) { setError(w('kvChooseWhy')); return; }
+    if (cooked === null) { setError(w('kvSayCooked')); return; }
+    if (askPin && !pin.trim()) { setError(w('kvNeedsManager')); return; }
     setBusy(true); setError('');
     try {
       const r = await posApi.kitchen.void({
@@ -54,7 +57,7 @@ export default function KitchenVoidModal({ orderNumber, orderType, tableNumber, 
       setPin('');
       onDone({ total: r.total, approvedBy: r.approvedBy, skipped: r.skipped ?? [] });
     } catch (e: any) {
-      setError(e?.message ?? 'Could not void these items.');
+      setError(e?.message ?? w('kvFailed'));
     } finally { setBusy(false); }
   };
 
@@ -69,8 +72,7 @@ export default function KitchenVoidModal({ orderNumber, orderType, tableNumber, 
         </div>
         <div className="p-6 space-y-4 overflow-y-auto">
           <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-2">
-            Already sent to the kitchen (order #{orderNumber}). Taking it back is a kitchen void: the kitchen gets a VOID
-            ticket and it shows on the Z-report{needsManager ? ', approved by a manager' : ''}.
+            {w(needsManager ? 'kvIntroManager' : 'kvIntro', { order: orderNumber })}
           </p>
           <ul className="text-sm text-gray-200 space-y-1" data-testid="kitchen-void-lines">
             {lines.map((l) => (
@@ -79,26 +81,26 @@ export default function KitchenVoidModal({ orderNumber, orderType, tableNumber, 
               </li>
             ))}
             <li className="flex justify-between border-t border-gray-800 pt-1 font-semibold">
-              <span>Total</span><span>{money(total)}</span>
+              <span>{w('total')}</span><span>{money(total)}</span>
             </li>
           </ul>
           {error && <p className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">{error}</p>}
           <div>
-            <p className="text-xs text-gray-300 mb-1">Why?</p>
+            <p className="text-xs text-gray-300 mb-1">{w('why')}</p>
             <div className="grid grid-cols-1 gap-1.5">
               {KITCHEN_VOID_REASONS.map((r) => (
                 <button key={r.code} type="button" data-testid={`kv-reason-${r.code}`} onClick={() => setReason(r.code)}
-                  className={`text-left text-sm rounded-lg px-3 py-2 border ${reason === r.code
+                  className={`text-start text-sm rounded-lg px-3 py-2 border ${reason === r.code
                     ? 'border-action-500 bg-action-500/10 text-white' : 'border-gray-700 text-gray-300 hover:border-gray-500'}`}>
-                  {r.label}
+                  {w(`reason_${r.code}` as 'reason_wrong_item')}
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <p className="text-xs text-gray-300 mb-1">Had the kitchen already made it?</p>
+            <p className="text-xs text-gray-300 mb-1">{w('kvMadeQ')}</p>
             <div className="flex gap-2">
-              {[{ v: false, label: 'No — not made yet' }, { v: true, label: 'Yes — already made' }].map((o) => (
+              {[{ v: false, label: w('kvNotMade') }, { v: true, label: w('kvMade') }].map((o) => (
                 <button key={String(o.v)} type="button" data-testid={`kv-cooked-${o.v}`} onClick={() => setCooked(o.v)}
                   className={`flex-1 text-sm rounded-lg px-3 py-2 border ${cooked === o.v
                     ? 'border-action-500 bg-action-500/10 text-white' : 'border-gray-700 text-gray-300 hover:border-gray-500'}`}>
@@ -108,16 +110,16 @@ export default function KitchenVoidModal({ orderNumber, orderType, tableNumber, 
             </div>
           </div>
           <input type="text" maxLength={KITCHEN_VOID_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)}
-            placeholder="Note (optional)" className={inputCls} />
+            placeholder={w('noteOptional')} className={inputCls} />
           {askPin && (
             <div data-testid="kv-pin">
-              <label className="block text-xs text-gray-300 mb-1">Manager PIN</label>
+              <label className="block text-xs text-gray-300 mb-1">{w('managerPin')}</label>
               <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} className={inputCls} />
             </div>
           )}
           <button onClick={() => void submit()} disabled={busy}
             className="w-full bg-red-500 hover:bg-red-400 disabled:opacity-40 text-white font-bold rounded-xl py-2.5 text-sm">
-            {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? 'Voiding…' : `Void ${money(total)}`}
+            {busy && <span className="btn-spinner" aria-hidden="true" />}{busy ? w('voiding') : w('voidAmount', { amount: money(total) })}
           </button>
         </div>
       </div>

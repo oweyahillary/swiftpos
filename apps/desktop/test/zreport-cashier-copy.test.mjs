@@ -83,7 +83,8 @@ console.log('\nThe wiring\n');
     /const declared = \{ \.\.\.\(declaredRead\.ok \? declaredRead\.map : \{\}\), cash: counted \};/.test(blind)
     && blind.indexOf('printShiftReport(r, { cashierCopy: { declared } })') > 0
     && blind.indexOf('printShiftReport(r, { cashierCopy') < blind.indexOf('onSignOut('));
-  ok('…and says if the slip did not print', /Your slip did not print: \$\{p\.error/.test(blind));
+  ok('…and says if the slip did not print', /w\('closedNoSlip', \{ error: p\.error/.test(blind)   // multilingual 2b
+    && /closedNoSlip: '[^']*Your slip did not print: \{error\}',/.test(fs.readFileSync(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'words', 'shift.ts'), 'utf8')));
   ok('a manager\'s close still prints the full Z-report (with the reconciliation)', /printShiftReport\(r\)\.then\(\(p\) => \{ if \(!p\.ok\) setPrintMsg/.test(panel));
 }
 

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import { KITCHEN_VOID_REASONS, KITCHEN_VOID_NOTE_MAX } from '@zaptill/core/kitchenLines';
 
 /**
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export default function KitchenVoidModal({ title, orderNumber, lines, needsManager, signedInManager, currency, onSubmit, onClose }: Props) {
+  const w = useWords(DIALOG_WORDS);
   const [reason, setReason] = useState('');
   const [cooked, setCooked] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
@@ -35,14 +38,14 @@ export default function KitchenVoidModal({ title, orderNumber, lines, needsManag
   const money = (n: number) => `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const submit = async () => {
-    if (!reason) { setError('Choose why these items are being taken back.'); return; }
-    if (cooked === null) { setError('Say whether the kitchen had already made them.'); return; }
-    if (askPin && !pin.trim()) { setError('A manager must approve this. Enter a manager’s PIN.'); return; }
+    if (!reason) { setError(w('kvChooseWhy')); return; }
+    if (cooked === null) { setError(w('kvSayCooked')); return; }
+    if (askPin && !pin.trim()) { setError(w('kvNeedsManager')); return; }
     setBusy(true); setError('');
     try {
       await onSubmit({ reason, cooked, note: note.trim() || null, pin: askPin ? pin.trim() : undefined });
     } catch (e: any) {
-      setError(e?.message ?? 'Could not void these items.');
+      setError(e?.message ?? w('kvFailed'));
       setBusy(false);
     }
   };
@@ -52,39 +55,38 @@ export default function KitchenVoidModal({ title, orderNumber, lines, needsManag
       <div className="animate-pop-in" style={st.card} onClick={(e) => e.stopPropagation()} data-testid="kitchen-void">
         <div style={{ fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>{title}</div>
         <div style={st.warn}>
-          Already sent to the kitchen (order #{orderNumber}). Taking it back is a kitchen void: the kitchen gets a VOID
-          ticket and it shows on the Z-report{needsManager ? ', approved by a manager' : ''}.
+          {w(needsManager ? 'kvIntroManager' : 'kvIntro', { order: orderNumber })}
         </div>
         {lines.map((l) => (
           <div key={l.order_item_id} style={st.row}><span>{l.qty} × {l.name}</span><span>{money(l.amount)}</span></div>
         ))}
-        <div style={{ ...st.row, fontWeight: 600, borderTop: '1px solid #334155', paddingTop: 4 }}><span>Total</span><span>{money(total)}</span></div>
+        <div style={{ ...st.row, fontWeight: 600, borderTop: '1px solid #334155', paddingTop: 4 }}><span>{w('total')}</span><span>{money(total)}</span></div>
         {error && <div style={st.err}>{error}</div>}
-        <div style={st.label}>Why?</div>
+        <div style={st.label}>{w('why')}</div>
         <div style={{ display: 'grid', gap: 6 }}>
           {KITCHEN_VOID_REASONS.map((r) => (
             <button key={r.code} type="button" onClick={() => setReason(r.code)} data-testid={`kv-reason-${r.code}`}
-                    style={{ ...st.opt, ...(reason === r.code ? st.optOn : {}) }}>{r.label}</button>
+                    style={{ ...st.opt, ...(reason === r.code ? st.optOn : {}) }}>{w(`reason_${r.code}` as 'reason_wrong_item')}</button>
           ))}
         </div>
-        <div style={st.label}>Had the kitchen already made it?</div>
+        <div style={st.label}>{w('kvMadeQ')}</div>
         <div style={{ display: 'flex', gap: 6 }}>
-          {[{ v: false, label: 'No — not made yet' }, { v: true, label: 'Yes — already made' }].map((o) => (
+          {[{ v: false, label: w('kvNotMade') }, { v: true, label: w('kvMade') }].map((o) => (
             <button key={String(o.v)} type="button" onClick={() => setCooked(o.v)} data-testid={`kv-cooked-${o.v}`}
                     style={{ ...st.opt, flex: 1, ...(cooked === o.v ? st.optOn : {}) }}>{o.label}</button>
           ))}
         </div>
         <input value={note} maxLength={KITCHEN_VOID_NOTE_MAX} onChange={(e) => setNote(e.target.value)}
-               placeholder="Note (optional)" style={{ ...st.input, marginTop: 10 }} />
+               placeholder={w('noteOptional')} style={{ ...st.input, marginTop: 10 }} />
         {askPin && (
           <>
-            <div style={st.label}>Manager PIN</div>
+            <div style={st.label}>{w('managerPin')}</div>
             <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} style={st.input} data-testid="kv-pin" />
           </>
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          <button style={st.danger} disabled={busy} onClick={() => void submit()}>{busy ? 'Voiding…' : `Void ${money(total)}`}</button>
-          <button style={st.plain} onClick={onClose}>Cancel</button>
+          <button style={st.danger} disabled={busy} onClick={() => void submit()}>{busy ? w('voiding') : w('voidAmount', { amount: money(total) })}</button>
+          <button style={st.plain} onClick={onClose}>{w('cancel')}</button>
         </div>
       </div>
     </div>

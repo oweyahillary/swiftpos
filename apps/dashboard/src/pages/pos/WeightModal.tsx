@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useItemName, useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
 import { weighedLine, formatWeight, type WeighedLine } from '@zaptill/core/scaleBarcode';
 
 /**
@@ -29,6 +31,8 @@ export function typeKey(text: string, key: string): string {
 }
 
 export default function WeightModal({ product, pricePerKg, currency, onConfirm, onClose }: Props) {
+  const w = useWords(DIALOG_WORDS);
+  const nameOf = useItemName();
   const [text, setText] = useState('');
   const line = weighedLine(pricePerKg, Number(text) || 0);
   const ready = line.quantity > 0;
@@ -48,11 +52,11 @@ export default function WeightModal({ product, pricePerKg, currency, onConfirm, 
   return (
     <div className="animate-fade-in" style={st.overlay} onClick={onClose}>
       <div className="animate-pop-in" style={st.card} onClick={(e) => e.stopPropagation()} data-testid="weight-modal">
-        <div style={{ fontWeight: 600, color: '#f1f5f9' }}>Weight</div>
-        <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>{product.name} · {currency} {pricePerKg.toLocaleString()}/kg</div>
+        <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{w('weight')}</div>
+        <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>{w('perKg', { name: nameOf(product), price: `${currency} ${pricePerKg.toLocaleString()}` })}</div>
         <div style={st.display}>
           <span style={{ fontSize: 30, color: '#fff', fontVariantNumeric: 'tabular-nums' }} data-testid="weight-value">{text || '0'}</span>
-          <span style={{ color: '#94a3b8', marginLeft: 8 }}>kg</span>
+          <span style={{ color: '#94a3b8', marginInlineStart: 8 }}>{w('kg')}</span>
           {product.unit_label === 'g' && ready && <div style={{ fontSize: 12, color: '#64748b' }}>{formatWeight(line.quantity, 'g')}</div>}
         </div>
         <div style={st.keys}>
@@ -61,15 +65,15 @@ export default function WeightModal({ product, pricePerKg, currency, onConfirm, 
           ))}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, margin: '12px 0' }}>
-          <span style={{ color: '#94a3b8' }}>Amount</span>
+          <span style={{ color: '#94a3b8' }}>{w('amount')}</span>
           <span style={{ color: '#fff', fontWeight: 600 }} data-testid="weight-amount">
             {currency} {line.lineTotal.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" style={st.plain} onClick={onClose}>Cancel</button>
+          <button type="button" style={st.plain} onClick={onClose}>{w('cancel')}</button>
           <button type="button" style={{ ...st.save, opacity: ready ? 1 : 0.4 }} disabled={!ready} onClick={confirm} data-testid="weight-add">
-            Add {ready ? formatWeight(line.quantity, 'kg') : ''}
+            {w('addWeight', { weight: ready ? formatWeight(line.quantity, 'kg') : '' })}
           </button>
         </div>
       </div>

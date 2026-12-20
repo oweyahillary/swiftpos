@@ -9,6 +9,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { QUICK_AMOUNTS, keyIn, fuelSale, litresText, moneyText, type FuelField } from '@zaptill/core/forecourt';
+import { FUEL_WORDS } from '@zaptill/core/words/fuel';
+import { useWords } from './i18n';
 import { painted, type Paint } from './paint';
 
 export interface FuelKeypadLook {
@@ -57,6 +59,7 @@ export default function FuelKeypad({ title, grade, colour, price, currency, unit
   onClose: () => void;
   look: FuelKeypadLook;
 }) {
+  const w = useWords(FUEL_WORDS);
   const [field, setField] = useState<FuelField>('amount');
   const [entry, setEntry] = useState('');
   const [fullTank, setFullTank] = useState(false);
@@ -90,20 +93,20 @@ export default function FuelKeypad({ title, grade, colour, price, currency, unit
               {' · '}{currency} {moneyText(price)}/{unit}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" {...painted(look.close)}>×</button>
+          <button type="button" onClick={onClose} aria-label={w('close')} {...painted(look.close)}>×</button>
         </div>
 
         <div {...painted(look.tabs)} role="tablist">
           {(['amount', 'litres'] as FuelField[]).map((f) => (
             <button key={f} type="button" role="tab" aria-selected={field === f} data-testid={`fuel-field-${f}`} onClick={() => switchField(f)}
               {...painted(look.tab(field === f))}>
-              {f === 'amount' ? `Amount (${currency})` : unit === 'L' ? 'Litres' : unit}
+              {f === 'amount' ? w('amountIn', { currency }) : unit === 'L' ? w('litres') : unit}
             </button>
           ))}
         </div>
 
         {/* The display: what is typed, and what it comes to */}
-        <div {...painted(look.display)}>
+        <div {...painted(look.display)} dir="ltr">
           <div {...painted(look.entry)} data-testid="fuel-entry">
             {field === 'amount' ? `${currency} ${entry || '0'}` : `${entry || '0'} ${unit}`}
           </div>
@@ -111,7 +114,7 @@ export default function FuelKeypad({ title, grade, colour, price, currency, unit
             {field === 'amount' ? `= ${qtyText(sale.litres, unit)}` : `= ${currency} ${moneyText(sale.amount)}`}
           </div>
         </div>
-        {fullTank && <p {...painted(look.hint)} data-testid="full-tank-hint">Full tank: fill up, then enter the {unit === 'L' ? 'litres' : unit} the pump shows.</p>}
+        {fullTank && <p {...painted(look.hint)} data-testid="full-tank-hint">{w('fullTankHint', { what: unit === 'L' ? w('litresLower') : unit })}</p>}
 
         <div {...painted(look.quickRow)}>
           {QUICK_AMOUNTS.map((q) => (
@@ -122,13 +125,13 @@ export default function FuelKeypad({ title, grade, colour, price, currency, unit
           ))}
           <button type="button" data-testid="fuel-full-tank" onClick={() => { setField('litres'); setEntry(''); setFullTank(true); }}
             {...painted(look.fullTank(fullTank))}>
-            Full tank
+            {w('fullTank')}
           </button>
         </div>
 
-        <div {...painted(look.keys)}>
+        <div {...painted(look.keys)} dir="ltr">
           {KEYS.map((k) => (
-            <button key={k} type="button" onClick={() => press(k)} data-testid={`fuel-key-${k}`} aria-label={k === 'back' ? 'Delete' : k}
+            <button key={k} type="button" onClick={() => press(k)} data-testid={`fuel-key-${k}`} aria-label={k === 'back' ? w('delete') : k}
               {...painted(look.key)}>
               {k === 'back' ? '⌫' : k}
             </button>
@@ -136,9 +139,9 @@ export default function FuelKeypad({ title, grade, colour, price, currency, unit
         </div>
 
         <div {...painted(look.actions)}>
-          <button type="button" onClick={onClose} {...painted(look.cancel)}>Cancel</button>
+          <button type="button" onClick={onClose} {...painted(look.cancel)}>{w('cancel')}</button>
           <button type="button" onClick={confirm} disabled={!ready} data-testid="fuel-add" {...painted(look.add)}>
-            Add to sale · {currency} {moneyText(sale.amount)}
+            {w('addToSale', { amount: `${currency} ${moneyText(sale.amount)}` })}
           </button>
         </div>
       </div>

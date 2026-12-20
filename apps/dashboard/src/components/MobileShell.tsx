@@ -18,6 +18,7 @@ import { useBackDismiss } from '../hooks/useBackDismiss';
 import BranchSelector from './BranchSelector';
 import CloudTrialNotice from './CloudTrialNotice';
 import { NavIcon, isGroup, type NavEntry } from './navShared';
+import { LanguageToggle } from '@zaptill/ui/i18n';   // multilingual
 
 interface Business { id?: string; name?: string | null; type?: string | null }
 /** Only the brand fields the shell reads (ThemeLayer's BrandLook is structurally compatible). */
@@ -177,6 +178,9 @@ export default function MobileShell(props: MobileShellProps) {
               <NavIcon name={theme === 'dark' ? 'sun' : 'moon'} className="flex-shrink-0 text-gray-400" />
               <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
             </button>
+            {/* Multilingual: English ⇄ the business's second language for this user (nothing without one). */}
+            <LanguageToggle testId="mobile-language-toggle"
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-300 active:bg-gray-800" />
             <button onClick={() => goMore('/help')} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-300 active:bg-gray-800">
               <NavIcon name="dot" className="flex-shrink-0 text-gray-400" /><span>Help</span>
             </button>

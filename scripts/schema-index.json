@@ -376,7 +376,8 @@
     "updated_at": "\"timestamp with time zone\" NOT NULL",
     "super_category": "\"text\"",
     "is_kitchen": "\"boolean\" NOT NULL",
-    "menu_id": "\"uuid\""
+    "menu_id": "\"uuid\"",
+    "name_second": "\"text\""
   },
   "category_stations": {
     "category_id": "\"uuid\" NOT NULL",
@@ -951,7 +952,8 @@
     "min_select": "\"integer\" NOT NULL",
     "max_select": "\"integer\"",
     "sort_order": "\"integer\" NOT NULL",
-    "created_at": "\"timestamp with time zone\" NOT NULL"
+    "created_at": "\"timestamp with time zone\" NOT NULL",
+    "name_second": "\"text\""
   },
   "modifier_options": {
     "id": "\"uuid\" NOT NULL",
@@ -959,7 +961,8 @@
     "name": "\"character varying\" NOT NULL",
     "price": "\"numeric\" NOT NULL",
     "sort_order": "\"integer\" NOT NULL",
-    "created_at": "\"timestamp with time zone\" NOT NULL"
+    "created_at": "\"timestamp with time zone\" NOT NULL",
+    "name_second": "\"text\""
   },
   "money_movements": {
     "id": "\"uuid\" NOT NULL",
@@ -1383,7 +1386,8 @@
     "menu_visible": "\"boolean\" NOT NULL",
     "portions": "\"integer\" NOT NULL",
     "show_days": "\"ARRAY\"",
-    "platform_prices": "\"jsonb\""
+    "platform_prices": "\"jsonb\"",
+    "name_second": "\"text\""
   },
   "promotions": {
     "id": "\"uuid\" NOT NULL",
@@ -2059,7 +2063,8 @@
     "kind": "\"text\" NOT NULL",
     "shared": "\"boolean\" NOT NULL",
     "combo_item_id": "\"uuid\"",
-    "updated_at": "\"timestamp with time zone\" NOT NULL"
+    "updated_at": "\"timestamp with time zone\" NOT NULL",
+    "name_second": "\"text\""
   },
   "variant_options": {
     "id": "\"uuid\" NOT NULL",
@@ -2071,7 +2076,8 @@
     "stock_factor": "\"numeric\" NOT NULL",
     "linked_product_id": "\"uuid\"",
     "deduct_qty": "\"numeric\" NOT NULL",
-    "linked_ingredient_id": "\"uuid\""
+    "linked_ingredient_id": "\"uuid\"",
+    "name_second": "\"text\""
   },
   "waitlist": {
     "id": "\"uuid\" NOT NULL",

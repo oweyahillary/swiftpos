@@ -11,6 +11,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
+import { useWords } from '@zaptill/ui/i18n';
+import { MPESA_WORDS } from '@zaptill/core/words/mpesa';
 import { RECEIVED_POLL_MS, paidAtLabel, paymentsForBill, receivedNotice, type ReceivedPayment } from '@zaptill/core/mpesaPayments';
 
 interface RecentAnswer { offered: boolean; payments?: ReceivedPayment[]; unchanged?: boolean; stamp?: number }
@@ -34,6 +36,7 @@ function recentPath(toPay: number, billRef: string | null | undefined, stamp: nu
 }
 
 export default function MpesaReceivedList({ toPay, currency, billRef, take, onTaken, disabled = false }: Props) {
+  const w = useWords(MPESA_WORDS);
   const [offered, setOffered] = useState(false);
   const [payments, setPayments] = useState<ReceivedPayment[]>([]);
   const [newest, setNewest] = useState<string | null>(null);
@@ -82,17 +85,17 @@ export default function MpesaReceivedList({ toPay, currency, billRef, take, onTa
   };
 
   return (
-    <div className="bg-gray-800/60 rounded-xl p-3 space-y-1.5 text-left" data-testid="c2b-panel">
-      <p className="text-sm font-semibold text-gray-200">Payments received</p>
+    <div className="bg-gray-800/60 rounded-xl p-3 space-y-1.5 text-start" data-testid="c2b-panel">
+      <p className="text-sm font-semibold text-gray-200">{w('paymentsReceived')}</p>
       {newest && <p className="text-xs text-action-400" data-testid="c2b-notice">📱 {newest}</p>}
-      {payments.length === 0 && <p className="text-xs text-gray-400">No payment of {money(toPay)} yet — it shows here as it arrives.</p>}
+      {payments.length === 0 && <p className="text-xs text-gray-400">{w('noPaymentYet', { amount: money(toPay) })}</p>}
       {payments.map((p) => (
         <button key={p.trans_id} type="button" onClick={() => void tap(p)} disabled={disabled || busy !== null} data-testid="c2b-payment"
           className="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm border border-action-500 bg-gray-900 disabled:opacity-40">
           <span className="text-white font-semibold">{money(p.amount)}</span>
-          <span className="flex-1 truncate text-gray-300 text-left">{p.first_name ?? ''}</span>
+          <span className="flex-1 truncate text-gray-300 text-start">{p.first_name ?? ''}</span>
           <span className="text-gray-500 text-xs">{paidAtLabel(p.paid_at)}</span>
-          <span className="font-mono text-xs text-gray-300">{busy === p.trans_id ? 'Taking…' : p.trans_id}</span>
+          <span className="font-mono text-xs text-gray-300">{busy === p.trans_id ? w('taking') : p.trans_id}</span>
         </button>
       ))}
       {error && <p className="text-xs text-red-400" data-testid="c2b-error">{error}</p>}
