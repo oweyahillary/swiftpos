@@ -9,7 +9,7 @@
 import { monoRasterFromString } from './escposRenderer';
 import { renderReceiptEscPos } from './escposRenderer';
 import { buildReceiptBusinessConfig } from './buildReceiptOrder';
-import { webPrintLanguages } from './posLanguageCache';   // multilingual: the reprint in the receipt's chosen language(s)
+import { webPrintLanguages, webReceiptNameLines } from './posLanguageCache';   // multilingual: the reprint in the receipt's chosen language(s)
 import { resolveBranchBranding, branchBrandingFromWire } from '@zaptill/core/branchBranding';   // A547
 import { getQZStatus, printBytesToServer } from './localPrintServer';
 import { api } from './api';
@@ -97,7 +97,7 @@ export async function reprintOrderReceipt(orderId: string): Promise<{ ok: boolea
   const map: Record<string, string> = {};
   for (const s of settings ?? []) map[s.key] = s.value;
   const biz = buildReceiptBusinessConfig(business, undefined, 0, {
-    languages:  webPrintLanguages(),   // multilingual
+    languages:  webPrintLanguages(), nameLines: webReceiptNameLines,   // multilingual
     branchName: order.branch_name ?? undefined,
     header:     map['receipt_header'] || undefined,
     // A547: the branch's effective footer, as the till prints it — the branch's override → the business's (the shared

@@ -30,7 +30,7 @@ import { escposEnabled, setEscposEnabled } from '../escposBridge';
 import { renderShiftReport, hasPrintableContent, monoRasterFromString } from '@swiftpos/printing';
 import { printHtmlSilent } from '../printService';   // A454: the Z-report on the Windows receipt printer
 import { getBranding } from '../localDb';
-import { getPosFeatures } from '../deviceConfig';   // A530
+import { getPosFeatures, receiptNameLines } from '../deviceConfig';   // A530; owner 2026-12-21: the business's names in order
 import { receiptClassicFrom, kitchenFontBFrom } from '@zaptill/core/posFeatures';   // A530; A543/A551
 import { noteActivity, setPrintPendingProbe } from '../activityTracker';   // A508
 import { signedInCan } from '../tillAccess';   // A490
@@ -74,7 +74,10 @@ function sampleBusinessForThisTill(): typeof sampleBusiness {
   // A543/A551: and its kitchen font, so a kitchen test print is the kitchen ticket the till prints (Font A unless 'kitchen_font_b').
   let kitchenFontB = false;
   try { kitchenFontB = kitchenFontBFrom(getPosFeatures()); } catch { /* no device_config yet: the standard, Font A */ }
-  return { ...sampleBusiness, name: name?.trim() || sampleBusiness.name, ...(receiptClassic ? { receiptClassic } : {}),
+  // Owner, 2026-12-21: and its names in the owner's order, so the test print shows the receipt's header (no logo on it).
+  const shownName = name?.trim() || sampleBusiness.name;
+  const nameLines = receiptNameLines(shownName, false);
+  return { ...sampleBusiness, name: shownName, ...(nameLines ? { nameLines } : {}), ...(receiptClassic ? { receiptClassic } : {}),
     ...(kitchenFontB ? { kitchenFontB } : {}) };
 }
 

@@ -191,7 +191,9 @@ export function rowMatchKeys(row: Record<string, any>): { barcode?: string; plu?
 }
 
 // ── Upgrades & Spices tab → variant groups + options (A165 slice 2) ───────────
-export interface ChoiceOption { name: string; price_adjustment: number; sort_order: number }
+/** second: the row's option_second cell as typed (multilingual round 2 — the route reads it: blank leaves the option's
+ *  second name as it was, DELETE clears it). */
+export interface ChoiceOption { name: string; price_adjustment: number; sort_order: number; second?: unknown }
 export interface ChoiceGroup {
   product: string;
   group: string;
@@ -199,6 +201,8 @@ export interface ChoiceGroup {
   required: boolean;
   del: boolean;                 // true = delete this whole group
   options: ChoiceOption[];
+  /** The group's group_second cell as typed (multilingual round 2); undefined = none in the file. */
+  second?: unknown;
 }
 export interface ChoiceImport { groups: ChoiceGroup[]; errors: { row: number; error: string }[] }
 
@@ -217,7 +221,7 @@ export interface ChoiceImport { groups: ChoiceGroup[]; errors: { row: number; er
 export function buildChoiceImport(rows: Record<string, any>[]): ChoiceImport {
   const errors: { row: number; error: string }[] = [];
   const order: string[] = [];
-  const map = new Map<string, { product: string; group: string; kind?: 'choice' | 'upgrade'; del: boolean; opts: ChoiceOption[]; firstRow: number }>();
+  const map = new Map<string, { product: string; group: string; kind?: 'choice' | 'upgrade'; del: boolean; opts: ChoiceOption[]; firstRow: number; second?: unknown }>();
 
   rows.forEach((row, i) => {
     const rn = i + 1;
@@ -233,6 +237,8 @@ export function buildChoiceImport(rows: Record<string, any>[]): ChoiceImport {
     const key = `${importKey(product)}\u0000${importKey(group)}`;   // 2026-10-04: "Drink size" / "drink  size" rows are one group
     if (!map.has(key)) { map.set(key, { product, group, del: false, opts: [], firstRow: rn }); order.push(key); }
     const g = map.get(key)!;
+    // Multilingual round 2: the group's second-language name — the first row of the group that fills group_second.
+    if (g.second === undefined && String(row.group_second ?? '').trim() !== '') g.second = row.group_second;
 
     if (option && isDelete(option)) { g.del = true; return; }
     if (!option) { errors.push({ row: rn, error: 'option is required' }); return; }
@@ -251,7 +257,7 @@ export function buildChoiceImport(rows: Record<string, any>[]): ChoiceImport {
       if (!Number.isFinite(n) || n < 0) { errors.push({ row: rn, error: `invalid price_added: ${priceS}` }); return; }
       price = n;
     }
-    g.opts.push({ name: option, price_adjustment: price, sort_order: g.opts.length });
+    g.opts.push({ name: option, price_adjustment: price, sort_order: g.opts.length, second: row.option_second });
   });
 
   const groups: ChoiceGroup[] = [];
@@ -269,7 +275,7 @@ export function buildChoiceImport(rows: Record<string, any>[]): ChoiceImport {
       errors.push({ row: g.firstRow, error: `upgrade "${g.group}" needs one option at 0 (the included baseline)` });
       continue;
     }
-    groups.push({ product: g.product, group: g.group, kind: g.kind, required: true, del: false, options: g.opts });
+    groups.push({ product: g.product, group: g.group, kind: g.kind, required: true, del: false, options: g.opts, second: g.second });
   }
   return { groups, errors };
 }

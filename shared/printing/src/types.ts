@@ -155,6 +155,10 @@ export interface Order {
 export interface BusinessConfig {
   name: string;
   branchName?: string;
+  /** Owner, 2026-12-21: the business's names at the top of a customer receipt, top to bottom, in the owner's order (the
+   *  caller works them out with @zaptill/core/languages businessNameLines). `english` = the business's own name, printer
+   *  text; any other is the name in the second language. Empty = the logo carries the name. Absent = `name` alone. */
+  nameLines?: Array<{ text: string; lang: string; dir: 'ltr' | 'rtl'; english: boolean }>;
   /** Owner's editable header lines, printed under the business/branch name — the
    *  same text the on-screen ReceiptView shows. One entry per line. */
   header?: string;

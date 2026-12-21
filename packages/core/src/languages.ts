@@ -44,6 +44,8 @@ export interface LanguageInfo {
    */
   latinScript: boolean;
   status: TranslationStatus;
+  /** Other spellings of its English name a person may type (a spreadsheet column "name_swahili"). */
+  aliases?: readonly string[];
 }
 
 /** English — the base. Always present, never the "second" language. */
@@ -53,7 +55,7 @@ export const BASE_LANGUAGE = 'en';
 export const LANGUAGES: readonly LanguageInfo[] = [
   { code: 'en', english: 'English',   native: 'English',   dir: 'ltr', latinScript: true,  status: 'ready' },
   { code: 'ar', english: 'Arabic',    native: 'العربية',    dir: 'rtl', latinScript: false, status: 'draft' },
-  { code: 'sw', english: 'Kiswahili', native: 'Kiswahili', dir: 'ltr', latinScript: true,  status: 'draft' },
+  { code: 'sw', english: 'Kiswahili', native: 'Kiswahili', dir: 'ltr', latinScript: true,  status: 'draft', aliases: ['swahili'] },
 ];
 
 /** The entry for a code, or null when ZapTill does not have that language. */
@@ -103,6 +105,118 @@ export function secondLanguageOf(raw: unknown): string | null {
  */
 export function secondLanguageIn(features: Partial<Record<string, unknown>> | null | undefined, raw: unknown): string | null {
   return features?.[MULTILINGUAL_FEATURE] === true ? secondLanguageOf(raw) : null;
+}
+
+// ── The language the menu's second names are in (multilingual round 2, docs/SCOPE-MULTILINGUAL.md §8 R2.2) ─────────
+
+/**
+ * The business_settings key the cloud keeps (never written by a client): the last second language chosen, so it knows
+ * which language the typed menu names are in even after the owner sets "none" in between.
+ */
+export const MENU_NAMES_LANGUAGE_KEY = 'menu_names_language';
+
+/**
+ * Does saving `next` as the second language need the owner to confirm clearing the menu's second names first?
+ * A business's names are always in its current second language: changing to another language while `count` names exist
+ * would show them as the wrong language, so the cloud asks (and clears once confirmed). "None" ('') never asks — the
+ * names are kept for when a language is chosen again. `namesLanguage` = the language the names are in (null = unknown:
+ * names from before this rule — asked about too, never silently shown under a new language).
+ */
+export function secondLanguageChangeNeedsClear(next: string, namesLanguage: string | null, count: number): boolean {
+  return next !== '' && count > 0 && namesLanguage !== next;
+}
+
+// ── The business's name in its second language (client, 2026-12-21) ─────────────────────────────────────────────────
+
+/**
+ * A client's menu shows its name in Arabic above the English one, under the logo ("اليمن للمندي" over "AL YEMEN AL MANDI");
+ * they asked for the same in ZapTill. The owner types it in Settings › Branding; where it shows beside the English name
+ * is the owner's name order (below). Typed text, never translated. '' = none. The key starts business_ so a change reaches every POS by the look topic (sync_setting_topic).
+ */
+export const BUSINESS_NAME_SECOND_KEY = 'business_name_second';
+export const BUSINESS_NAME_SECOND_MAX = 120;
+
+/** The cloud's check: the cleaned name to store ('' = none), or null when it is too long to keep. */
+export function businessNameSecondSettingValue(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return '';
+  if (typeof raw !== 'string') return null;
+  const v = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return v.length > BUSINESS_NAME_SECOND_MAX ? null : v;
+}
+
+/**
+ * The name to SHOW: only while a second language is in force (`second` from secondLanguageIn — the admin portal's switch
+ * applied), so turning languages off returns the screens and the receipt to the English name alone. null = show none.
+ */
+export function businessNameSecondIn(second: string | null, raw: unknown): string | null {
+  if (!second) return null;
+  const v = businessNameSecondSettingValue(raw);
+  return v ? v : null;
+}
+
+// ── The order the business's names show in (owner, 2026-12-21) ───────────────────────────────────────────────────────
+
+/**
+ * Owner, 2026-12-21: "under branding the client can choose if they want their name … in english or the second language,
+ * he can choose to have them both … they can choose in which order they want it to appear"; and, because a logo can
+ * already carry both names, "Logo only". ONE order for every screen (PIN and lock screens, the POS sign-in, the receipt
+ * view) and the printed receipt ("They should share the name order"). Set in Settings › Branding while a second language
+ * is in force; the key starts business_ so a change reaches every POS by the look topic (sync_setting_topic).
+ *
+ *   second_first   the second-language name above the English one (the default — what the client asked for first)
+ *   english_first  the English name above the second-language one
+ *   english_only   the English name alone
+ *   second_only    the second-language name alone
+ *   logo_only      no name: the logo carries it
+ */
+export const BUSINESS_NAME_ORDER_KEY = 'business_name_order';
+export const BUSINESS_NAME_ORDERS = ['second_first', 'english_first', 'english_only', 'second_only', 'logo_only'] as const;
+export type BusinessNameOrder = typeof BUSINESS_NAME_ORDERS[number];
+export const DEFAULT_BUSINESS_NAME_ORDER: BusinessNameOrder = 'second_first';
+
+const isNameOrder = (v: unknown): v is BusinessNameOrder =>
+  typeof v === 'string' && (BUSINESS_NAME_ORDERS as readonly string[]).includes(v);
+
+/** The cloud's check: the order to store ('' or nothing = the default), or null when it is not one of the five. */
+export function businessNameOrderSettingValue(raw: unknown): BusinessNameOrder | null {
+  if (raw === null || raw === undefined || raw === '') return DEFAULT_BUSINESS_NAME_ORDER;
+  return isNameOrder(raw) ? raw : null;
+}
+
+/** The order a reader uses: anything unknown (an older cloud, a garbled value) is the default. */
+export function businessNameOrderOf(raw: unknown): BusinessNameOrder {
+  return isNameOrder(raw) ? raw : DEFAULT_BUSINESS_NAME_ORDER;
+}
+
+/** One name line, top to bottom. `english` marks the business's own (English) name — printer text on a receipt. */
+export type BusinessNameLine = { text: string; lang: string; dir: TextDirection; english: boolean };
+
+/**
+ * The names to show, top to bottom, for every screen and the receipt.
+ *
+ *   english   the business's name (businesses.name)
+ *   second    the language in force (secondLanguageIn — null while languages are off)
+ *   shown     the name in that language (businessNameSecondIn — null when none is typed)
+ *   hasLogo   a client logo shows here (on a receipt: a logo is printed)
+ *
+ * Never leaves the business unnamed by mistake: "Logo only" without a logo, or a second-language order without a
+ * second-language name, falls back — to both names (the default order), or to the English name alone.
+ */
+export function businessNameLines(input: {
+  order: unknown; english: string; second: string | null; shown: string | null | undefined; hasLogo: boolean;
+}): BusinessNameLine[] {
+  const order = businessNameOrderOf(input.order);
+  if (order === 'logo_only' && input.hasLogo) return [];
+  const en: BusinessNameLine = { text: input.english, lang: 'en', dir: 'ltr', english: true };
+  const other: BusinessNameLine | null = input.second && input.shown
+    ? { text: input.shown, lang: input.second, dir: dirOf(input.second), english: false } : null;
+  if (!other) return input.english ? [en] : [];
+  switch (order) {
+    case 'english_only': return [en];
+    case 'second_only': return [other];
+    case 'english_first': return [en, other];
+    default: return [other, en];   // second_first, and logo_only with no logo to carry the name
+  }
 }
 
 // ── The business's default screen language ───────────────────────────────────────────────────────────────────────

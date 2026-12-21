@@ -31,7 +31,7 @@ import { applyPriceOp, parsePriceOp } from '../lib/priceOps';
 import { cleanShowDays } from '@zaptill/core/productDays';
 import { ownPricesValue, cleanOwnPrices } from '@zaptill/core/platformPrices';   // A619
 import { cleanMenuName, isDuplicateName, menusMissing } from '../lib/menus';   // A542: the import's `menu` column
-import { nameSecondPatchOr } from '../lib/menuSecondNames';   // multilingual phase 3
+import { nameSecondPatchOr, importSecondNameValues } from '../lib/menuSecondNames';   // multilingual phase 3; round 2 (the upload)
 
 const router = safeRouter();
 router.use(requireAuth);
@@ -717,6 +717,16 @@ router.post('/bulk', BULK, async (req, res) => {   // A595: the spreadsheet impo
     return;
   }
 
+  // Multilingual round 2 (R2.1): the second-language columns (name_second / category_second / menu_second — the upload
+  // screen turns name_arabic … into these; @zaptill/core/menuImportNames). Blank = leave alone, DELETE = clear. Checked
+  // before anything is written: a typed name needs ZapTill's switch on, as in the editors.
+  const seconds = { product: [] as Array<string | null | undefined>, category: [] as Array<string | null | undefined>, menu: [] as Array<string | null | undefined> };
+  for (const [field, key] of [['product', 'name_second'], ['category', 'category_second'], ['menu', 'menu_second']] as const) {
+    const v = await importSecondNameValues(req.businessId, rows.map((r: Record<string, unknown>) => r?.[key]));
+    if ('status' in v) { res.status(v.status).json({ error: v.error, code: v.code }); return; }
+    seconds[field] = v.values;
+  }
+
   // Build category name → id map for this business
   const { data: categories } = await supabase
     .from('categories')
@@ -837,6 +847,8 @@ router.post('/bulk', BULK, async (req, res) => {   // A595: the spreadsheet impo
     // that exists only for menu.prices (a new product takes its first price with it).
     if (!mayCost) delete patch.cost_price;
     if (!isCreate && !mayPrice) delete patch.base_price;
+    if (seconds.product[i] !== undefined) patch.name_second = seconds.product[i];   // multilingual round 2
+    else delete patch.name_second;   // only the neutral column sets it, never a stray key
 
     if (isCreate) {
       const { data: inserted, error } = await supabase
@@ -915,6 +927,40 @@ router.post('/bulk', BULK, async (req, res) => {   // A595: the spreadsheet impo
     }
   }
 
+  // Multilingual round 2 (R2.1): the categories' and menus' second names — from the rows that went in, the first row
+  // naming a category's (or a menu's) wins. Applied after the menus above, so a menu the file created takes its name too.
+  const secondNames = { products: seconds.product.filter((v, i) => v !== undefined && rowDone.has(i)).length, categories: 0, menus: 0 };
+  const catSecond = new Map<string, string | null>();
+  const menuSecond = new Map<string, string | null>();
+  rows.forEach((row: Record<string, unknown>, i: number) => {
+    if (!rowDone.has(i)) return;
+    const catRaw = String(row.category_name ?? row.category ?? '').trim();
+    const catId = catRaw ? (catMap[importKey(catRaw)] ?? null) : null;
+    if (catId && seconds.category[i] !== undefined && !catSecond.has(catId)) catSecond.set(catId, seconds.category[i] ?? null);
+    const cell = menuCell(row);
+    if (cell && cell.toUpperCase() !== 'DELETE' && seconds.menu[i] !== undefined) {
+      const k = importKey(cell);
+      if (k && !menuSecond.has(k)) menuSecond.set(k, seconds.menu[i] ?? null);
+    }
+  });
+  for (const [catId, v] of catSecond) {
+    const { error } = await supabase.from('categories').update({ name_second: v }).eq('id', catId).eq('business_id', req.businessId);
+    if (error) menuErrors.push({ row: 0, error: `a category's second-language name not saved — ${error.message}` });
+    else secondNames.categories++;
+  }
+  if (menuSecond.size > 0) {
+    const { data: ms } = await supabase.from('menus').select('id, name').eq('business_id', req.businessId).is('deleted_at', null);
+    const idOf = new Map<string, string>();
+    for (const m of (ms ?? []) as Array<{ id: string; name: string }>) { const k = importKey(m.name); if (k && !idOf.has(k)) idOf.set(k, m.id); }
+    for (const [k, v] of menuSecond) {
+      const id = idOf.get(k);
+      if (!id) continue;
+      const { error } = await supabase.from('menus').update({ name_second: v }).eq('id', id).eq('business_id', req.businessId);
+      if (error) menuErrors.push({ row: 0, error: `a menu's second-language name not saved — ${menusMissing(error) ? 'run database migration 216 first' : error.message}` });
+      else secondNames.menus++;
+    }
+  }
+
   // Flat fields AND the summary object. The desktop Import tab reads
   // res.created / res.updated at the top level, so a nested-only response made
   // every successful import report "0 added, 0 updated".
@@ -928,6 +974,7 @@ router.post('/bulk', BULK, async (req, res) => {   // A595: the spreadsheet impo
     menus_created: menusCreated,
     categories_moved: categoriesMoved,
     menu_errors: menuErrors,
+    second_names: secondNames,   // multilingual round 2: how many second-language names the file set or cleared
     summary: {
       total:   rows.length,
       created: results.created,

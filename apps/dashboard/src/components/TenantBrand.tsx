@@ -4,10 +4,15 @@
  */
 import type { TenantInfo } from '../lib/tenant';
 import { cleanRootDomain } from '@zaptill/core/tenantHost';
+import type { BusinessNameLine } from '@zaptill/core/languages';
 
 /** The client's logo (when they have one) and name, with a small "on SwiftPOS" under it. `fit` (the POS sign-in): the
  *  logo shrinks with the screen's height so the keypad below stays on screen. */
-export function TenantBrand({ tenant, fit = false }: { tenant: TenantInfo; fit?: boolean }) {
+export function TenantBrand({ tenant, fit = false, nameLines }: { tenant: TenantInfo; fit?: boolean;
+  /** Owner, 2026-12-21: the business's names in the owner's order (empty = the logo carries the name). Absent = the
+   *  cloud's order for this address (tenant.names), else the English name alone. */
+  nameLines?: BusinessNameLine[] }) {
+  const lines = nameLines ?? tenant.names ?? [{ text: tenant.name, lang: 'en', dir: 'ltr' as const, english: true }];
   return (
     <div className={`flex flex-col items-center ${fit ? 'gap-1' : 'gap-2'}`} data-testid="tenant-brand">
       {tenant.logo && (
@@ -15,10 +20,14 @@ export function TenantBrand({ tenant, fit = false }: { tenant: TenantInfo; fit?:
              style={fit ? { maxHeight: 'clamp(36px, 8vh, 80px)' } : undefined}
              className="max-h-20 max-w-[220px] object-contain rounded-lg bg-white/5 p-1" />
       )}
-      <span className="text-xl font-bold text-white tracking-tight text-center"
-            style={tenant.accent ? { color: tenant.accent } : undefined}>
-        {tenant.name}
-      </span>
+      {lines.map((n) => (
+        <span key={n.english ? 'en' : 'second'} data-testid={n.english ? 'tenant-name' : 'tenant-name-second'}
+              dir={n.dir} lang={n.lang}
+              className={`text-xl font-bold text-white text-center leading-tight ${n.english ? 'tracking-tight' : ''}`}
+              style={tenant.accent ? { color: tenant.accent } : undefined}>
+          {n.text}
+        </span>
+      ))}
       <span className="text-[11px] text-gray-500">on ZapTill</span>
     </div>
   );

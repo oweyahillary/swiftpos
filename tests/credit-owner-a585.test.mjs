@@ -297,7 +297,7 @@ try {
     assert.ok(db.audit_log.some((a) => a.action === 'credit.approvers.changed'));
   });
   await ok('the generic settings write never takes the key (READ_ONLY_KEY in routes/business.ts)', () => {
-    assert.match(read('apps/server/src/routes/business.ts'), /\|\| String\(key\) === CREDIT_APPROVERS_KEY\) \{/);
+    assert.match(read('apps/server/src/routes/business.ts'), /\|\| String\(key\) === CREDIT_APPROVERS_KEY\b/);
   });
   await ok('the till\'s list carries its branch\'s approvers (and the owner) — kept offline', async () => {
     const r = await quiet(() => call('GET', '/api/pos/credit-customers', T.till));

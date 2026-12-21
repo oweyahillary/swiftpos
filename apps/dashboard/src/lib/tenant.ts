@@ -8,8 +8,21 @@
 import { useEffect, useState } from 'react';
 import { API_URL } from './config';
 import { subdomainFromHost } from '@zaptill/core/tenantHost';
+import type { BusinessNameLine } from '@zaptill/core/languages';
 
-export interface TenantInfo { name: string; logo: string | null; accent: string | null }
+export interface TenantInfo {
+  name: string; logo: string | null; accent: string | null;
+  /** Owner, 2026-12-21: the client's names in their order, as the cloud works them out (null = an older cloud: the name). */
+  names: BusinessNameLine[] | null;
+}
+
+/** The cloud's (or the cache's) names, kept only when each line is whole; anything else = null (the name alone). */
+function namesFrom(raw: unknown): BusinessNameLine[] | null {
+  if (!Array.isArray(raw)) return null;
+  const ok = raw.every((n) => n && typeof n.text === 'string' && typeof n.lang === 'string'
+    && (n.dir === 'ltr' || n.dir === 'rtl') && typeof n.english === 'boolean');
+  return ok ? (raw as BusinessNameLine[]) : null;
+}
 
 export type TenantState =
   | { status: 'none' }                                            // not on a client's address
@@ -39,7 +52,8 @@ function cachedTenant(sub: string): TenantInfo | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY(sub));
     const t = raw ? JSON.parse(raw) : null;
-    return t && typeof t.name === 'string' && t.name ? { name: t.name, logo: t.logo ?? null, accent: t.accent ?? null } : null;
+    return t && typeof t.name === 'string' && t.name
+      ? { name: t.name, logo: t.logo ?? null, accent: t.accent ?? null, names: namesFrom(t.names) } : null;
   } catch { return null; }
 }
 function rememberTenant(sub: string, t: TenantInfo | null): void {
@@ -67,7 +81,7 @@ export function useTenant(): TenantState {
         if (res.status === 404) { rememberTenant(sub, null); setState({ status: 'unknown', subdomain: sub }); return; }
         if (!res.ok) { setState({ status: 'error', subdomain: sub }); return; }
         const t = await res.json();
-        const info: TenantInfo = { name: String(t.name ?? ''), logo: t.logo ?? null, accent: t.accent ?? null };
+        const info: TenantInfo = { name: String(t.name ?? ''), logo: t.logo ?? null, accent: t.accent ?? null, names: namesFrom(t.names) };
         rememberTenant(sub, info);
         setState({ status: 'found', subdomain: sub, tenant: info });
       })

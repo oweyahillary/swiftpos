@@ -118,9 +118,10 @@ await ok('/pos-login: on a client\'s address only that business\'s people match 
   assert.match(posSrc, /if \(tenant\.kind === 'found'\) \{\s*matches = matches\.filter\(\(u: any\) => u\.business_id === tenant\.tenant\.id\);\s*\}/);
   assert.ok(posSrc.indexOf('matches = matches.filter((u: any) => u.business_id === tenant.tenant.id)') < posSrc.indexOf('const user = matches[0];'));
 });
-await ok('the public lookup gives the name, logo and accent only — and is mounted', () => {
+// Owner 2026-12-21: + the names in the owner's order (the name in the second language is shown on the sign-in page anyway).
+await ok('the public lookup gives the name, logo, accent and the names only — and is mounted', () => {
   const r = read('apps/server/src/routes/tenant.ts');
-  assert.match(r, /res\.json\(\{\s*name:\s+found\.tenant\.name,\s*logo:\s+[^\n]+,\s*accent: [^\n]+,\s*\}\);/);
+  assert.match(r, /res\.json\(\{\s*name:\s+found\.tenant\.name,\s*logo,\s*accent: [^\n]+,\s*names,\s*\}\);/);
   assert.match(read('apps/server/src/routes/index.ts'), /router\.use\('\/tenant',\s+tenantRoutes\);/);
 });
 await ok('CORS lets a client\'s address in (the shared rule, TENANT_ROOT_DOMAIN)', () => {

@@ -19,7 +19,7 @@ import {
   type StationIds, type CategoryRouting,
 } from './escposRenderer';
 import { buildReceiptBusinessConfig } from './buildReceiptOrder';
-import { webPrintLanguages } from './posLanguageCache';   // multilingual: each printout in its chosen language(s)
+import { webPrintLanguages, webReceiptNameLines } from './posLanguageCache';   // multilingual: each printout in its chosen language(s)
 import { getQZStatus, printBytesToServer } from './localPrintServer';
 import type { BranchPrinter } from './printKOT';
 import type { CartItem } from './cart';
@@ -183,7 +183,7 @@ export async function printRoutedStations(a: PrintRoutedArgs): Promise<PrintRout
     note: a.orderNote || undefined,   // A367
   } as any;
   const biz = buildReceiptBusinessConfig(a.business, a.footerMessage, a.ctlRate ?? 0,
-    { languages: webPrintLanguages(),   // multilingual
+    { languages: webPrintLanguages(), nameLines: webReceiptNameLines,   // multilingual
       branchName: a.branchName, header: a.receiptHeader, footerText: a.receiptFooter, logoRaster: a.receiptLogo, pay: a.receiptPay,
       posFeatures: a.posFeatures });   // A530
 

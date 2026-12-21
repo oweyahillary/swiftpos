@@ -206,7 +206,7 @@ try {
   ok('/pos/init: each menu with its hours (cleaned), and the menus still go before migration 165 (read again without the column)',
     /read\('id, name, sort_order, active, color, icon, availability'\)/.test(lib) && /if \(error && menusMissing\(error\)\) \(\{ data, error \} = await read\('id, name, sort_order, active, color, icon'\)\);/.test(lib)
     && /availability: readAvailability\(m\.availability\)/.test(lib));
-  ok('/pos/changes: a changed menu carries its hours (155\'s trigger already writes the entry)', /availability: readAvailability\(r\.availability\) \}\)\);/.test(sc));
+  ok('/pos/changes: a changed menu carries its hours (155\'s trigger already writes the entry)', /availability: readAvailability\(r\.availability\),/.test(sc));
 } finally {
   try { fs.rmSync(bundleDir, { recursive: true, force: true }); } catch { /* */ }
 }

@@ -64,8 +64,9 @@ import { LanguageToggle, useItemName, useWords } from '@zaptill/ui/i18n';   // m
 import { useMethodWords } from '@zaptill/ui/methodWords';   // multilingual: built-in payment methods' names
 import { SALE_WORDS } from '@zaptill/core/words/sale';   // multilingual (phase 2b): this screen's words
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { CATEGORY_WORDS } from '@zaptill/core/words/categories';   // multilingual round 2: "Other" for the categories in no menu
 import { PAY_WORDS } from '@zaptill/core/words/payment';
-import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, menuScope, menuTabs, resolveCategory } from '@zaptill/core/menuFilter';   // A537; A566
+import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, menuScope, menuTabs, resolveCategory, menuBarLabel } from '@zaptill/core/menuFilter';   // A537; A566
 // A566: A564's lookup, from the selling screen. A588: loaded when opened (rarely used; A517's budget).
 const FindInBranches = lazy(() => import('../components/BranchStockTab').then((m) => ({ default: m.FindInBranches })));
 import { mayCheckOtherBranches, outHereMatches, outHereNote } from '../lib/branchCheck';   // A566
@@ -255,6 +256,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
   const payW = useWords(PAY_WORDS);
   const mw = useMethodWords();
   const nameOf = useItemName();   // multilingual phase 3: menu names in the second language
+  const categoryWords = useWords(CATEGORY_WORDS);
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [menus, setMenus] = useState<any[]>([]);   // A537: Food, Soft drinks … ([] = none: the plain category list)
@@ -1619,7 +1621,8 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
   // A279: which filter the grid is showing, and one Clear back to everything.
   // A537: the chosen category, else the chosen menu ("Food menu") — the chip by the search and this line both say it.
   const chosenCategoryName = activeCategory === 'all' ? null : ((c) => (c ? nameOf(c) : null))(categories.find((c: any) => c.id === activeCategory));
-  const chosenMenuName = menuTabs(menusNow, categoriesNow).find((t) => t.id === activeMenu && t.id !== ALL_MENUS)?.name ?? null;
+  const chosenMenuTab = menuTabs(menusNow, categoriesNow).find((t) => t.id === activeMenu && t.id !== ALL_MENUS);
+  const chosenMenuName = chosenMenuTab ? menuBarLabel(chosenMenuTab, { other: categoryWords('other'), nameOf }) : null;   // multilingual round 2
   // A566 (owner, 2026-10-22: "if a client has larger categories eg drinks, fast foods etc they should appear the way
   // categories used to appear so that cashiers can easily pick the menu"): with menus they are big tabs across the top
   // of the grid (MenuBar) — the chip and the filter line then name only the chosen category (the bar shows the menu).

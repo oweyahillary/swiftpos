@@ -177,7 +177,8 @@ if (sqlM && createM && sq) {
 
 // ── A312: the print path gates on the toggle AND the raster ────────────────────────────────
 const ih = ipcHandlersSource();
-ok('A312: print config passes logoRaster via resolveReceiptLogo()', /logoRaster:\s*resolveReceiptLogo\(\)/.test(ih));
+// Owner 2026-12-21: resolved once, so "Logo only" leaves the names off exactly when this logo prints.
+ok('A312: print config passes logoRaster via resolveReceiptLogo()', /const receiptLogo = resolveReceiptLogo\(\);/.test(ih) && /logoRaster:\s*receiptLogo,/.test(ih));
 const rr = /function resolveReceiptLogo\(\)[\s\S]*?\n\}/.exec(ih)?.[0] ?? '';
 ok('A312: resolveReceiptLogo requires the toggle ON', /!b\.receiptLogoEnabled/.test(rr));
 ok('A312: resolveReceiptLogo requires a raster', /!b\.logoReceipt/.test(rr));

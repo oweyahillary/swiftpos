@@ -214,6 +214,7 @@ function useSideScroll(items: unknown, chosen: string) {
  */
 export function MenuBar({ tabs, active, onPick, label = 'Menus', hints, trailing, greyed, look }: MenuBarProps & { look: CategoryPanelLook }) {
   const w = useWords(CATEGORY_WORDS);
+  const nameOf = useItemName();   // multilingual round 2: a menu's second-language name
   const shown = resolveMenu(active, tabs);
   const { rowRef, edges, measure, nudge } = useSideScroll(tabs, shown);
   if (tabs.length === 0 && !trailing) return null;
@@ -228,7 +229,7 @@ export function MenuBar({ tabs, active, onPick, label = 'Menus', hints, trailing
             return (
               <button key={t.id} type="button" role="tab" aria-selected={on} data-testid={later ? 'menu-bar-tab-later' : 'menu-bar-tab'} onClick={() => onPick(t.id)}
                 data-later={later ? 'true' : undefined} {...painted(look.barTab(on, later))}>
-                {t.icon && <span aria-hidden {...painted(look.barTabIcon)}>{t.icon}</span>}{menuBarLabel(t, { all: w('all') })}
+                {t.icon && <span aria-hidden {...painted(look.barTabIcon)}>{t.icon}</span>}{menuBarLabel(t, { all: w('all'), other: w('other'), nameOf })}
                 {hints?.[t.id] && <span data-testid="menu-bar-hint" {...painted(look.barHint(on, later))}>{hints[t.id]}</span>}
               </button>
             );
@@ -265,8 +266,9 @@ export function LaterButton({ on, onToggle, label = 'Menus', look }: LaterButton
 export interface PanelCategory extends CategoryLike { name: string; color?: string | null; icon?: string | null }
 
 /** The "All" row / pill: "All" for every menu, else "All Food" (the menu chosen) — the panel and the bar say the same. */
-function allLabel(tabs: readonly MenuTab[], shownMenu: string, w: Say<typeof CATEGORY_WORDS.en>): string {
-  return shownMenu !== ALL_MENUS ? w('allOf', { menu: tabs.find((t) => t.id === shownMenu)?.name ?? '' }) : w('all');
+function allLabel(tabs: readonly MenuTab[], shownMenu: string, w: Say<typeof CATEGORY_WORDS.en>, nameOf: (t: MenuTab) => string): string {
+  const tab = tabs.find((t) => t.id === shownMenu);
+  return shownMenu !== ALL_MENUS ? w('allOf', { menu: tab ? menuBarLabel(tab, { other: w('other'), nameOf }) : '' }) : w('all');
 }
 
 export interface CategoryBarProps {
@@ -306,7 +308,7 @@ export function CategoryBar({ panel, categories, menus, activeMenu, activeCatego
     <div data-testid="category-bar" {...painted(look.catBar)}>
       <div {...painted(look.barScroller)}>
         <div ref={rowRef} role="tablist" aria-label={label} onScroll={measure} {...painted(look.catRow)}>
-          {pill(ALL_CATEGORIES, allLabel(tabs, shownMenu, w), null)}
+          {pill(ALL_CATEGORIES, allLabel(tabs, shownMenu, w, nameOf), null)}
           {list.map((c) => pill(c.id, nameOf(c), c.color, c.icon))}
         </div>
         {edges.left && <button type="button" data-testid="category-bar-left" aria-label={w('moreLeft', { what: word })} onClick={() => nudge(-1)} {...painted(look.barArrow('left'))}>‹</button>}
@@ -364,7 +366,7 @@ export default function CategoryPanel({ panel, categories, menus, products, acti
         <div data-testid="menu-tabs" role="tablist" aria-label={menusLabel} {...painted(look.tabs)}>
           {tabs.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={t.id === shownMenu} onClick={() => onMenu(t.id)} {...painted(look.tab(t.id === shownMenu))}>
-              {t.icon && <span {...painted(look.tabIcon)}>{t.icon}</span>}{t.id === ALL_MENUS ? allMenusLabel : t.name}
+              {t.icon && <span {...painted(look.tabIcon)}>{t.icon}</span>}{t.id === ALL_MENUS ? allMenusLabel : menuBarLabel(t, { other: w('other'), nameOf })}
             </button>
           ))}
         </div>
@@ -372,11 +374,11 @@ export default function CategoryPanel({ panel, categories, menus, products, acti
 
       <div {...painted(look.list)}>
         <button type="button" data-testid="category-all" onClick={() => pick(ALL_CATEGORIES)} {...painted(look.row(activeCategory === ALL_CATEGORIES))}>
-          <span {...painted(look.rowLabel)}>{allLabel(tabs, shownMenu, w)}</span>
+          <span {...painted(look.rowLabel)}>{allLabel(tabs, shownMenu, w, nameOf)}</span>
         </button>
         {groups.map((g) => (
           <div key={g.menu?.id ?? 'plain'}>
-            {g.menu && groups.length > 1 && <div {...painted(look.heading)}>{g.menu.name}</div>}
+            {g.menu && groups.length > 1 && <div {...painted(look.heading)}>{menuBarLabel(g.menu, { other: w('other'), nameOf })}</div>}
             {g.categories.map((c) => (
               <button key={c.id} type="button" data-testid="category-row" onClick={() => pick(c.id)} {...painted(look.row(activeCategory === c.id))}>
                 <span aria-hidden {...painted(look.dot(c.color))} />

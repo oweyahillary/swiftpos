@@ -17,7 +17,7 @@ import path from 'path';   // A516
 import { configureStaffSession, syncAll, syncPush, refreshAccessToken, refreshStaffToken, pullWebSales } from '../syncEngine';
 import { receiptClassicFrom, kitchenFontBFrom } from '@zaptill/core/posFeatures';
 import { signedIn as sessionPerson, signedInCan, personCan, roleCeilingRefusal, mayActOn, type PersonLike } from '../tillAccess';
-import { getCloudUrl, getDeviceConfig, getPosFeatures } from '../deviceConfig';
+import { getCloudUrl, getDeviceConfig, getPosFeatures, receiptNameLines } from '../deviceConfig';
 import { localShiftIds, type ForeignCash } from '../shiftService';
 import { type RangePreset } from '../managerReports';
 import { createOpenBills } from '../sellGate';
@@ -286,6 +286,9 @@ export function createIpcShared(handle: IpcHandle) {
       const sess = db.prepare(
         `SELECT business_name, currency FROM session WHERE id = 1`
       ).get() as { business_name?: string; currency?: string } | undefined;
+      // A312: the client logo on customer receipts (only with the client's toggle on); owner 2026-12-21: "Logo only"
+      // leaves the names off only when this logo prints.
+      const receiptLogo = resolveReceiptLogo();
 
       const saleResult = printSale(
         {
@@ -330,6 +333,8 @@ export function createIpcShared(handle: IpcHandle) {
         },
         {
           name:            sess?.business_name ?? '',
+          // Owner, 2026-12-21: the business's names in the owner's order (Settings › Branding), receipts only.
+          nameLines:       receiptNameLines(sess?.business_name ?? '', !!receiptLogo),
           branchName:      staff?.branch_name ?? undefined,
           header:          (cfg as any)?.receipt_header || undefined,
           currencyCode:    sess?.currency ?? 'KES',
@@ -348,7 +353,7 @@ export function createIpcShared(handle: IpcHandle) {
           // A312: the client logo on customer receipts — ONLY when the client's toggle is on
           // and a raster exists. Decoded by shared/printing; a malformed stored value decodes
           // to null and prints no logo. The renderer prints it on receipts only (A310).
-          logoRaster:      resolveReceiptLogo(),
+          logoRaster:      receiptLogo,
           // A530: the admin portal's receipt switches for this client (pos/init, cached) — all off = the standard
           // (A538: the classic layout at ~3.75 mm, small logo, 1-line feed; receipt_compact_layout opts in to compact).
           receiptClassic:  receiptClassicFrom(getPosFeatures()),

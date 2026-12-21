@@ -478,7 +478,14 @@ function renderReceipt(ctx: PrintContext): Document {
       : fitMonoRaster(business.logoRaster, RECEIPT_LOGO_MAX_WIDTH, RECEIPT_LOGO_PRINT_MAX_HEIGHT), 'center');
   }
 
-  d.line(center(cols, business.name), { bold: true });
+  // Owner, 2026-12-21: the business's names in the owner's order ("اليمن للمندي" over "AL YEMEN AL MANDI", the other way
+  // round, one of them, or none under a logo that carries them). Absent = the English name alone, as before. A name the
+  // printer cannot draw (the web and Android printers) falls back to the English name when it stands alone.
+  const nameLines = business.nameLines ?? [{ text: business.name, lang: 'en', dir: 'ltr' as const, english: true }];
+  for (const n of nameLines) {
+    if (n.english) d.line(center(cols, n.text), { bold: true });
+    else v.typedCentred(n.text, n.lang, n.dir, { bold: true }, nameLines.some((x) => x.english) ? null : business.name);
+  }
   if (business.branchName) d.line(center(cols, business.branchName));
   // Owner's custom header (address, phone, tagline…), one line per line, centred
   // — matching the on-screen ReceiptView. Blank lines dropped so a stray return

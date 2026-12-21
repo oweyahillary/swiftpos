@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import type { CartItem } from '../../lib/cart';
 import type { Business } from '../../types';
 import { nameWithVariants } from '../../lib/buildReceiptOrder';
+import { webReceiptNameLines } from '../../lib/posLanguageCache';   // owner 2026-12-21: the names in the owner's order
 
 interface PaymentLine {
   method: string;
@@ -94,6 +95,9 @@ const ReceiptView = forwardRef<HTMLDivElement, Props>((
   // (a rapid double-click could render this before business context resolves).
   if (!business) return <div ref={ref} />;
 
+  // The business's names in the owner's order; no logo on this receipt, so "Logo only" shows both names here.
+  const nameLines = webReceiptNameLines(business.name.toUpperCase(), false)
+    ?? [{ text: business.name.toUpperCase(), lang: 'en', dir: 'ltr' as const, english: true }];
   const now     = new Date();
   const dateStr = now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
   const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
@@ -128,7 +132,10 @@ const ReceiptView = forwardRef<HTMLDivElement, Props>((
 
       {/* Header */}
       <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-        <p style={{ fontSize: '15px', fontWeight: 'bold' }}>{business.name.toUpperCase()}</p>
+        {nameLines.map((n) => (
+          <p key={n.english ? 'en' : 'second'} data-testid={n.english ? 'receipt-business-name' : 'receipt-business-name-second'}
+            dir={n.dir} lang={n.lang} style={{ fontSize: '15px', fontWeight: 'bold' }}>{n.text}</p>
+        ))}
         {branchName && branchName !== business.name && (
           <p style={{ fontSize: '11px' }}>{branchName}</p>
         )}

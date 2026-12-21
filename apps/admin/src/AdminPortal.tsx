@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
 import MigrationsPage from "./MigrationsPage";
 import { visibleVersions, RECENT_VERSIONS, tillUpdateLine } from "./desktopVersions";   // A534: tillUpdateLine
+import { secondLanguageChoices, languageInfo, MULTILINGUAL_FEATURE } from "@zaptill/core/languages";   // owner 2026-12-21: ZapTill sets the second language
 import { POS_FEATURES, POS_FEATURE_KEYS, RECEIPT_OPTION_KEYS, KITCHEN_OPTION_KEYS, LANGUAGE_OPTION_KEYS, RETIRED_POS_FEATURE_KEYS, STANDARD_POS_FEATURES } from "@zaptill/core/posFeatures";   // A538; A543 (A594: the approval PIN is the owner's); A604
 // A491: the POS options, the cashier switches and till updates moved to the owner (A490) — shown here read-only.
 import { PER_ROLE_SWITCHES, OWNER_POS_OPTIONS_WHERE, PER_ROLE_WHERE, adminSwitches, ownerSetsMessage,
@@ -775,6 +776,7 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
   const [tab, setTab]     = useState(initialTab);   // A592: an alert's button can open a tab (POS & days)
   const [detail, setDetail] = useState(null);
   const [features, setFeatures] = useState([]);
+  const [languages, setLanguages] = useState(null);   // owner 2026-12-21: { enabled, second, menuNamesLanguage, menuNames }
   const [cloudPlan, setCloudPlan] = useState(null);   // redesign: the Plan & billing status strip reads GET /clients/:id/cloud-plan
   const [invoices, setInvoices] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -835,6 +837,41 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
       })
       .catch(e => setDesktopReleases({ error: e.message }));
   }, [client.id]);
+
+  // Owner, 2026-12-21 ("i will configure them on the admin portal not owners portal"): the client's second language is set
+  // here, once Languages is switched on. Read afresh whenever the switch changes.
+  const multilingualOn = features.some(f => f.key === MULTILINGUAL_FEATURE && f.enabled);
+  useEffect(() => {
+    if (tab !== "features") return;
+    let live = true;
+    req("GET", `/clients/${client.id}/languages`)
+      .then(l => { if (live) setLanguages(l); })
+      .catch(() => { if (live) setLanguages(null); });
+    return () => { live = false; };
+  }, [client.id, tab, multilingualOn, req]);
+
+  const languageName = (code) => (code ? (languageInfo(code)?.english ?? code) : "English only");
+
+  async function chooseSecondLanguage(value) {
+    const put = (clear) => req("PUT", `/clients/${client.id}/second-language`, { value, ...(clear ? { clear_menu_names: true } : {}) });
+    try {
+      const r = await put(false);
+      setLanguages(l => ({ ...(l ?? {}), second: r.second, menuNamesLanguage: r.second ?? l?.menuNamesLanguage ?? null }));
+    } catch (e) {
+      // R2.2: the menu has names in the other language — they go only if support says so.
+      if (e?.code === "MENU_NAMES_OTHER_LANGUAGE") {
+        const n = Number(e.data?.count) || 0;
+        const ok = await askConfirm(`This client's menu has ${n} name${n === 1 ? "" : "s"} in ${languageName(e.data?.language)}. Changing to ${languageName(value)} removes them (the English names stay). Remove them and change?`);
+        if (!ok) return;
+        try {
+          const r = await put(true);
+          setLanguages(l => ({ ...(l ?? {}), second: r.second, menuNamesLanguage: r.second, menuNames: 0 }));
+        } catch (e2) { setError(e2.message); }
+        return;
+      }
+      setError(e.message);
+    }
+  }
 
   // A491: only the flags the admin portal still holds (themes, web hosting and the like); the owner's POS options and
   // the per-role switches are never written from here — the cloud answers OWNER_SETS, and its message is shown.
@@ -1792,9 +1829,10 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
             );
           })}
           {/* Multilingual (owner, 2026-12-20: "leave it as a feature on the admin panel i can switch it on or off"): ZapTill
-              switches Languages on for a client; the owner then picks the language (Settings › Business › Languages). */}
+              switches Languages on for a client and (owner, 2026-12-21) sets their second language below; the owner keeps
+              each printout's language (Settings › Business › Languages) and how their name shows (Settings › Branding). */}
           <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, margin: "18px 0 0", textTransform: "uppercase", letterSpacing: 0.4 }}>Languages</div>
-          <div data-testid="language-switches-note" style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Off = English only. On: the owner chooses a second language in their dashboard (Settings › Business › Languages), for the screens and each printout.</div>
+          <div data-testid="language-switches-note" style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>Off = English only. On: choose the client's second language below. The owner then chooses each printout's language (Settings › Business › Languages) and how their name shows (Settings › Branding).</div>
           {LANGUAGE_OPTION_KEYS.map(key => {
             const lf = POS_FEATURES.find(x => x.key === key);
             const on = features.some(f => f.key === key && f.enabled);
@@ -1808,6 +1846,27 @@ function ClientDetailPage({ client, req, apiUrl = "", onBack, isSuper = false, i
               </div>
             );
           })}
+          {multilingualOn && (
+            <div data-testid="language-second" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: `1px solid ${C.border}` }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>Second language</div>
+                <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>English is always there. Set the language the client asked for; every POS and the dashboard then switch between English and it.</div>
+                {languages?.menuNames ? (
+                  <div data-testid="language-second-names" style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
+                    The menu has {languages.menuNames} name{languages.menuNames === 1 ? "" : "s"} in {languageName(languages.menuNamesLanguage)}. Changing the language removes them, after asking.
+                  </div>
+                ) : null}
+              </div>
+              <select data-testid="language-second-select" value={languages?.second ?? ""} disabled={!languages}
+                onChange={e => { void chooseSecondLanguage(e.target.value); }}
+                style={{ background: C.bg, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: "6px 10px", fontSize: 13 }}>
+                <option value="">None (English only)</option>
+                {secondLanguageChoices().map(l => (
+                  <option key={l.code} value={l.code}>{l.english} — {l.native}{l.status === "draft" ? " (draft)" : ""}</option>
+                ))}
+              </select>
+            </div>
+          )}
           {/* A538: a retired switch's stored row (receipt_classic_layout) is read by nothing — not listed here either.
               A604: nor a STANDARD key (always on, a stored value ignored — the line above) or loyalty (the owner's, above).
               What is left is ZapTill's to switch (etims_enabled, named), each under its plain name. */}

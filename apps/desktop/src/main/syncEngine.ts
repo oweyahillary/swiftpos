@@ -2233,7 +2233,8 @@ function applyReferenceConfig(c: AcquiredReference['config']): void {
   // Owner 2026-11-09: the branch's on-screen keyboard on/off (desktop). undefined = not said → keep.
   setOnscreenKeyboard(c.posOnscreenKeyboard);
   // Multilingual: the second language, the default screen language, each printout's language. undefined = not said → keep.
-  setLanguageSettings({ secondLanguage: c.secondLanguage, defaultLanguage: c.defaultLanguage, printLanguages: c.printLanguages });
+  setLanguageSettings({ secondLanguage: c.secondLanguage, defaultLanguage: c.defaultLanguage, printLanguages: c.printLanguages,
+    businessNameSecond: c.businessNameSecond, businessNameOrder: c.businessNameOrder });
   // 0.6.27: the per-client POS switches. undefined = not said → keep.
   setPosFeatures(c.posFeatures);
   // A599: the 'attendance' flag (premium) — the branch server pulls the attendance devices only while it is on.
@@ -2307,6 +2308,8 @@ function configFromInit(_j: any, branchId: string | null): AcquiredReference['co
     secondLanguage: typeof _j.secondLanguage === 'string' ? _j.secondLanguage : undefined,
     defaultLanguage: typeof _j.defaultLanguage === 'string' ? _j.defaultLanguage : undefined,
     printLanguages: _j.printLanguages && typeof _j.printLanguages === 'object' ? _j.printLanguages : undefined,
+    businessNameSecond: typeof _j.businessNameSecond === 'string' ? _j.businessNameSecond : undefined,   // '' = none; absent → keep
+    businessNameOrder: typeof _j.businessNameOrder === 'string' ? _j.businessNameOrder : undefined,   // owner 2026-12-21: absent → keep
     posFeatures: _j.posFeatures && typeof _j.posFeatures === 'object' ? _j.posFeatures : undefined,   // 0.6.27
     attendanceDevice: typeof _j.attendanceDevice === 'boolean' ? _j.attendanceDevice : undefined,   // A599: absent → keep
     etimsEnabled: typeof _j.etimsEnabled === 'boolean' ? _j.etimsEnabled : undefined,   // A607: absent → keep
@@ -2646,11 +2649,12 @@ function writeMenus(db: LocalDbT, menus: any[] | null, now: string, onlyIds?: st
   if (!Array.isArray(menus)) return;
   if (onlyIds) { const del = db.prepare(`DELETE FROM menus WHERE id = ?`); for (const id of onlyIds) del.run(id); }
   else db.prepare(`DELETE FROM menus`).run();
-  const ins = db.prepare(`INSERT OR REPLACE INTO menus (id, name, sort_order, active, color, icon, availability, synced_at)
-    VALUES (@id, @name, @sort_order, @active, @color, @icon, @availability, @synced_at)`);
+  // name_second: multilingual round 2 (migration 216) — replaced with the row, like its hours.
+  const ins = db.prepare(`INSERT OR REPLACE INTO menus (id, name, name_second, sort_order, active, color, icon, availability, synced_at)
+    VALUES (@id, @name, @name_second, @sort_order, @active, @color, @icon, @availability, @synced_at)`);
   for (const m of menus) {
     if (!m || typeof m.id !== 'string' || !m.id || m.active === false || m.active === 0 || m.deleted_at) continue;
-    ins.run({ id: m.id, name: String(m.name ?? ''), sort_order: Number(m.sort_order) || 0, active: 1,
+    ins.run({ id: m.id, name: String(m.name ?? ''), name_second: cleanNameSecond(m.name_second), sort_order: Number(m.sort_order) || 0, active: 1,
       color: m.color ?? null, icon: m.icon ?? null, availability: menuAvailabilityText(m.availability), synced_at: now });
   }
 }

@@ -11,6 +11,7 @@
  *                     switch is on (owner, 2026-12-20: "leave it as a feature on the admin panel i can switch it on or off")
  */
 import { cleanNameSecond, NAME_SECOND_MAX } from '@zaptill/core/itemNames';
+import { secondNameCell } from '@zaptill/core/menuImportNames';
 import { MULTILINGUAL_FEATURE } from '@zaptill/core/languages';
 import { businessPosFeatures } from './posFeatureFlags';
 import { supabase } from './supabase';
@@ -49,6 +50,19 @@ export async function nameSecondWrite(businessId: string | undefined | null, bod
   return 'patches' in w ? { ok: true, patch: w.patches[0] } : w;
 }
 
+/**
+ * Multilingual round 2 (R2.1): a spreadsheet column of second-language names (one cell per row) → what each row stores:
+ * undefined = leave it alone (blank), null = clear it (DELETE), else the cleaned name. The same checks as an editor's
+ * write — refused as a whole while ZapTill's switch is off, or when a name is too long.
+ */
+export async function importSecondNameValues(businessId: string | undefined | null, cells: unknown[]):
+    Promise<{ ok: true; values: Array<string | null | undefined> } | Refusal> {
+  const parsed = cells.map(secondNameCell);
+  const w = await nameSecondWrites(businessId, parsed.map((v) => (v === undefined ? {} : { name_second: v })));
+  if ('status' in w) return w;
+  return { ok: true, values: w.patches.map((p) => ('name_second' in p ? p.name_second : undefined)) };
+}
+
 type Res = { status: (n: number) => { json: (b: unknown) => unknown } };
 
 /** Express glue: answers the refusal and returns null, or returns the patch to spread. */
@@ -63,6 +77,22 @@ export async function nameSecondPatchesOr(res: Res, businessId: string | undefin
   const w = await nameSecondWrites(businessId, bodies);
   if ('status' in w) { res.status(w.status).json({ error: w.error, code: w.code }); return null; }
   return w.patches;
+}
+
+// ── A change of the business's second language (multilingual round 2, R2.2, migration 216) ───────────────────────────
+
+/** How many menu entries carry a second-language name (menus, categories, products, choice groups and options). */
+export async function countMenuSecondNames(businessId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('count_menu_second_names', { p_business: businessId });
+  if (error) throw error;
+  return Number(data) || 0;
+}
+
+/** Clears them all in one statement (the owner confirmed a change of second language). Returns how many were cleared. */
+export async function clearMenuSecondNames(businessId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('clear_menu_second_names', { p_business: businessId });
+  if (error) throw error;
+  return Number(data) || 0;
 }
 
 // ── An order's names in the second language (a reprint, the order panel) ─────────────────────────────────────────────

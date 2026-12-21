@@ -71,6 +71,7 @@ import { signTechToken, generateRevealCode } from '../lib/techToken';
 import { makeCode, hashCode, expiryFromNow } from '../lib/enrolCode';
 import { resolveOwnerUserId } from '../lib/ownerBusiness';
 import { listDesktopReleasesOrStale } from '../lib/desktopReleases';
+import { readSecondLanguage, setSecondLanguage } from '../lib/secondLanguage';   // owner 2026-12-21: ZapTill sets the language
 import { ownerSetsFeature, alwaysOnFeature } from './controls';        // A490; A604 alwaysOnFeature
 import { checkApprovableVersion } from '../lib/desktopVersionApproval';   // A493: the admin approves till updates
 import { startTrialIfEligible, readTrial, trialPhase, planLabel, planLabelsFor } from '../lib/cloudTrial';   // A569
@@ -1282,6 +1283,35 @@ router.patch('/clients/:id/features/:key', requireAdmin, async (req, res) => {
 
   // A584: a trial is converted by Record payment only (A569's "Enable web access = a year" is retired with the KES 10,000).
   res.json(data);
+});
+
+// ─── LANGUAGES (owner, 2026-12-21: "i will configure them on the admin portal not owners portal") ─────────────
+// ZapTill switches Languages on (the 'multilingual' feature above) and sets the client's second language here; the owner
+// keeps the rest (Settings › Business › Languages, Settings › Branding). lib/secondLanguage.ts holds the rules.
+
+router.get('/clients/:id/languages', requireAdmin, async (req, res) => {
+  try { res.json(await readSecondLanguage(String(req.params.id))); }
+  catch (e) { sendError(res, e); }
+});
+
+router.put('/clients/:id/second-language', requireAdmin, async (req: any, res) => {
+  const id = String(req.params.id);
+  const { value, clear_menu_names } = (req.body ?? {}) as { value?: unknown; clear_menu_names?: unknown };
+  let before: string | null = null;
+  let r;
+  try {
+    before = (await readSecondLanguage(id)).second;
+    r = await setSecondLanguage(id, value ?? '', clear_menu_names === true);
+  } catch (e) { sendError(res, e); return; }
+  if (!r.ok) { res.status(r.status).json(r.body); return; }
+  const { data: biz } = await supabase.from('businesses').select('name').eq('id', id).maybeSingle();
+  await writeAdminAudit({
+    adminId: req.adminId, adminEmail: req.adminEmail,
+    action: 'languages.second', resource: 'business_settings',
+    businessId: id, businessName: biz?.name ?? undefined,
+    before: { second_language: before }, after: { second_language: r.value || null, cleared_menu_names: r.cleared },
+  });
+  res.json({ second: r.value || null, cleared_menu_names: r.cleared });
 });
 
 // ─── WEB ACCESS (recurring portal subscription — renewal clock) ───────────────

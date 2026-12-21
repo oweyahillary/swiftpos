@@ -18,6 +18,7 @@ export const CATEGORY_WORDS = defineWords('pos.categories', {
   later: 'Later',
   laterOn: 'Later ✕',
   all: 'All',
+  other: 'Other',
   allOf: 'All {menu}',
   categories: 'Categories',
   pinned: 'Pinned — stays open',

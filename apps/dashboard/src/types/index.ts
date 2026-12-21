@@ -32,6 +32,8 @@ export interface Category {
 export interface Menu {
   id: string;
   name: string;
+  /** Multilingual round 2 (migration 216): the menu's name in the business's second language; null = the English name. */
+  name_second?: string | null;
   sort_order: number;
   active: boolean;
   color?: string | null;

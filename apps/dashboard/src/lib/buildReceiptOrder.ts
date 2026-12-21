@@ -45,6 +45,8 @@ export interface ReceiptOrder {
   buyerPin?: string;
 }
 export interface ReceiptBusinessConfig {
+  /** Owner 2026-12-21: the business's names at the top, in the owner's order (shared/printing BusinessConfig.nameLines). */
+  nameLines?: Array<{ text: string; lang: string; dir: 'ltr' | 'rtl'; english: boolean }>;
   /** Multilingual: each printout's language(s) (shared/printing PrintContext.languages); absent = English. */
   languages?: PrintoutLanguages;
   name: string;
@@ -210,7 +212,11 @@ export function buildReceiptBusinessConfig(
            posFeatures?: Partial<Record<string, unknown>> | null;
            /** Multilingual: each printout's language(s) — the caller passes webPrintLanguages() (lib/posLanguageCache.ts).
             *  Passed in, not imported: this file stays import-free so the Node tests load it as it is. */
-           languages?: PrintoutLanguages } = {},
+           languages?: PrintoutLanguages;
+           /** Owner 2026-12-21: the business's names in the owner's order — the caller passes webReceiptNameLines
+            *  (lib/posLanguageCache.ts), asked here with the name and whether the logo prints ("Logo only" leaves the
+            *  names off only then). Absent or undefined = the English name alone. */
+           nameLines?: (english: string, hasLogo: boolean) => Array<{ text: string; lang: string; dir: 'ltr' | 'rtl'; english: boolean }> | undefined } = {},
 ): ReceiptBusinessConfig {
   return {
     // Multilingual: each printout in the owner's chosen language(s); undefined = English, byte for byte as before. The
@@ -225,6 +231,7 @@ export function buildReceiptBusinessConfig(
     kitchenTickets:  kitchenBusiness(b.type),
     logoRaster:      extra.logoRaster ?? undefined,
     name:            b.name,
+    nameLines:       extra.nameLines?.(b.name, !!extra.logoRaster),   // owner 2026-12-21: the names in the owner's order
     branchName:      extra.branchName || undefined,
     header:          extra.header || undefined,          // A255: owner address/tagline block
     footerCredit:    'Powered by ZapTill',              // A255: closing credit line

@@ -108,7 +108,7 @@ export function registerCatalogueHandlers(ctx: IpcShared) {
     let menus: unknown[] = [];
     try {
       // A578: each menu's hours (JSON text → the object; NULL = always) — the sale screen decides what is open by its clock.
-      menus = (db.prepare(`SELECT id, name, sort_order, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name`).all() as any[])
+      menus = (db.prepare(`SELECT id, name, name_second, sort_order, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name`).all() as any[])
         .map((m) => { let availability: unknown = null; try { availability = m.availability ? JSON.parse(m.availability) : null; } catch { availability = null; } return { ...m, availability }; });
     }
     catch { menus = []; }   // a database before local schema 73

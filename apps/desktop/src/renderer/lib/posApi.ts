@@ -704,6 +704,9 @@ declare global {
           second: string | null;
           defaultLanguage: import('@zaptill/core/languages').DefaultLanguageMode;
           printLanguages: import('@zaptill/core/languages').PrintLanguages;
+          /** The business's name in the second language (null = none, or no second language in force). */
+          businessNameSecond?: string | null;
+          businessNameOrder?: string;   // owner 2026-12-21: the order the names show in
         }>;
         onscreenKeyboard: () => Promise<{ value: import('@zaptill/core/onscreenKeyboard').OnscreenKeyboard }>;   // owner 2026-11-09
         /** A445: the branch's offers as the till holds them, and its branch (an offer may be for chosen branches). */

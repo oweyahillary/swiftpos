@@ -28,7 +28,7 @@ import { cleanPricing, type PlatformPricing } from '@zaptill/core/platformPrices
 import { categoryLayoutOf, categoryLayoutSettingValue, type CategoryLayout } from '@zaptill/core/categoryLayout';   // 8n
 import { onscreenKeyboardOf, onscreenKeyboardSettingValue, type OnscreenKeyboard } from '@zaptill/core/onscreenKeyboard';   // owner 2026-11-09
 import { secondLanguageSettingValue, secondLanguageIn, defaultLanguageOf, printLanguagesStored,
-  type DefaultLanguageMode, type PrintLanguages } from '@zaptill/core/languages';   // multilingual
+  businessNameSecondSettingValue, businessNameSecondIn, businessNameOrderOf, businessNameLines, type BusinessNameLine, type BusinessNameOrder, type DefaultLanguageMode, type PrintLanguages } from '@zaptill/core/languages';   // multilingual
 
 export type DeployMode = 'cloud' | 'local';
 
@@ -441,6 +441,10 @@ export function getOnscreenKeyboard(): OnscreenKeyboard {
 export const SECOND_LANGUAGE_STATE_KEY = 'second_language';
 export const DEFAULT_LANGUAGE_STATE_KEY = 'default_language';
 export const PRINT_LANGUAGES_STATE_KEY = 'print_languages';
+/** The business's name in its second language, as the cloud sent it ('' = none). */
+export const BUSINESS_NAME_SECOND_STATE_KEY = 'business_name_second';
+/** The order the business's names show in (owner, 2026-12-21; languages.ts BUSINESS_NAME_ORDERS). */
+export const BUSINESS_NAME_ORDER_STATE_KEY = 'business_name_order';
 function putState(key: string, value: string): void {
   getLocalDb().prepare(`INSERT OR REPLACE INTO maintenance_state (key, value, updated_at) VALUES (?, ?, ?)`)
     .run(key, value, new Date().toISOString());
@@ -451,13 +455,18 @@ function getState(key: string): string | null {
     return typeof row?.value === 'string' ? row.value : null;
   } catch { return null; }
 }
-export function setLanguageSettings(c: { secondLanguage?: unknown; defaultLanguage?: unknown; printLanguages?: unknown }): void {
+export function setLanguageSettings(c: { secondLanguage?: unknown; defaultLanguage?: unknown; printLanguages?: unknown; businessNameSecond?: unknown; businessNameOrder?: unknown }): void {
   if (typeof c.secondLanguage === 'string') {
     const v = secondLanguageSettingValue(c.secondLanguage);
     if (v !== null) putState(SECOND_LANGUAGE_STATE_KEY, v);
   }
   if (typeof c.defaultLanguage === 'string') putState(DEFAULT_LANGUAGE_STATE_KEY, defaultLanguageOf(c.defaultLanguage));
   if (c.printLanguages && typeof c.printLanguages === 'object') putState(PRINT_LANGUAGES_STATE_KEY, JSON.stringify(printLanguagesStored(c.printLanguages)));
+  if (typeof c.businessNameSecond === 'string') {
+    const v = businessNameSecondSettingValue(c.businessNameSecond);
+    if (v !== null) putState(BUSINESS_NAME_SECOND_STATE_KEY, v);
+  }
+  if (typeof c.businessNameOrder === 'string') putState(BUSINESS_NAME_ORDER_STATE_KEY, businessNameOrderOf(c.businessNameOrder));
 }
 
 /** What the till's screens and printers use — the admin switch and the second language applied. Works offline. */
@@ -466,13 +475,32 @@ export interface LanguageSettings {
   second: string | null;
   defaultLanguage: DefaultLanguageMode;
   printLanguages: PrintLanguages;
+  /** The business's name in the second language, to show above the English one (null = none, or no second language in force). */
+  businessNameSecond: string | null;
+  /** The order the names show in, on every screen and the receipt (languages.ts businessNameLines). */
+  businessNameOrder: BusinessNameOrder;
 }
 export function getLanguageSettings(): LanguageSettings {
+  const second = secondLanguageIn(getPosFeatures(), getState(SECOND_LANGUAGE_STATE_KEY));
   return {
-    second: secondLanguageIn(getPosFeatures(), getState(SECOND_LANGUAGE_STATE_KEY)),
+    second,
+    businessNameSecond: businessNameSecondIn(second, getState(BUSINESS_NAME_SECOND_STATE_KEY)),
+    businessNameOrder: businessNameOrderOf(getState(BUSINESS_NAME_ORDER_STATE_KEY)),
     defaultLanguage: defaultLanguageOf(getState(DEFAULT_LANGUAGE_STATE_KEY)),
     printLanguages: printLanguagesStored(getState(PRINT_LANGUAGES_STATE_KEY)),
   };
+}
+
+/**
+ * The business's names at the top of a customer receipt, in the owner's order (owner, 2026-12-21). `hasLogo` = a logo
+ * prints above them ("Logo only" then prints no name). undefined = the language settings could not be read: the English
+ * name alone, as before.
+ */
+export function receiptNameLines(english: string, hasLogo: boolean): BusinessNameLine[] | undefined {
+  try {
+    const l = getLanguageSettings();
+    return businessNameLines({ order: l.businessNameOrder, english, second: l.second, shown: l.businessNameSecond, hasLogo });
+  } catch { return undefined; }
 }
 
 /** 0.6.27: the switches as the till last heard them (all off until told). */

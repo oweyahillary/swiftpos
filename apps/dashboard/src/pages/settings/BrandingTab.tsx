@@ -8,6 +8,7 @@ import { monoRasterFromRGBA, monoRasterToString, monoRasterFromString, fitMonoRa
 import { api } from '../../lib/api';
 import { uploadImage } from '../../lib/upload';   // the logo goes to Cloudinary; the DB keeps the URL, not the base64
 import CustomerScreenSection from './CustomerScreenSection';   // A606
+import BusinessNamesSection from './BusinessNamesSection';   // owner 2026-12-21: the names and their order
 import { money } from '../../lib/format';
 
 /**
@@ -304,6 +305,9 @@ export default function BrandingTab() {
           </label>
           <p className="text-xs text-gray-500 ml-6">Off by default. Check the receipt preview first — thermal printers are black-and-white.</p>
         </Section>
+
+        {/* ── Your name: in the second language, and the order the names show in (owner, 2026-12-21) ── */}
+        <BusinessNamesSection logoSrc={logoSrc} bizName={bizName} />
 
         {/* ── Brand colours (A597 / A605) ── */}
         {themesEnabled && (

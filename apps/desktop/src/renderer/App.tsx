@@ -11,6 +11,7 @@ import UpdateBanner from './pages/UpdateBanner';
 import JoinPrompt from './components/JoinPrompt';   // A427
 import OnScreenKeyboard from './components/OnScreenKeyboard';   // A417
 import TillLanguages from './components/TillLanguages';   // multilingual
+import { useLanguagePerson } from '@zaptill/ui/i18n';   // multilingual round 2: each cashier's own last language tap
 import { computeThemeVars, applyThemeVars, stripBackground } from './lib/themeVars';
 import { schedulePreload, browserPreloadDeps } from './lib/preloadScreens';   // A517
 
@@ -78,6 +79,7 @@ function AppScreens() {
   const [managerTab, setManagerTab] = useState<'dayclose' | null>(null);
   const [session, setSession] = useState<{ till?: { device_id: string | null }; business: any } | null>(null);
   const [staff, setStaff] = useState<StaffSession | null>(null);
+  useLanguagePerson(staff?.staff?.id ?? null);   // the screens follow the signed-in cashier's language (TillLanguages)
   // A52 — the idle lock. A CURTAIN over whatever is mounted, never a reset: the
   // cart and the part-entered payment stay exactly where they are behind it.
   const [locked, setLocked] = useState(false);

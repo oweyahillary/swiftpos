@@ -3,18 +3,21 @@
  * the business in the admin portal (posFeatures 'multilingual' — owner, 2026-12-20: "leave it as a feature on the admin
  * panel i can switch it on or off"); the cloud refuses the writes otherwise too.
  *
- *   - the second language (one per business; English always there)
+ *   - the second language — SHOWN, not chosen: ZapTill support sets it in the admin portal (owner, 2026-12-21: "i will
+ *     configure them on the admin portal not owners portal")
  *   - the language screens start in ("the whole system can be in arabic"; each till / user still toggles and keeps its own)
  *   - each printout's language: customer receipt, kitchen ticket (food service only — A573), dispatch ticket
  *     ("customer can be english, dispatcher and kitchen arabic")
  *
- * Its own words go through t(), so this section is itself the first screen that reads in the chosen language.
+ * The business's name in the second language and the order the names show in are under Settings › Branding
+ * (BusinessNamesSection). Its own words go through t(), so this section is itself the first screen that reads in the chosen
+ * language.
  */
 import { useEffect, useState } from 'react';
 import { useI18n } from '@zaptill/ui/i18n';
 import {
   SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY, MULTILINGUAL_FEATURE, PRINT_LANGUAGE_MODES,
-  languageInfo, secondLanguageChoices, secondLanguageOf, defaultLanguageOf, printLanguagesStored,
+  languageInfo, secondLanguageOf, defaultLanguageOf, printLanguagesStored,
   type PrintDocument, type PrintLanguageMode, type PrintLanguages,
 } from '@zaptill/core/languages';
 import { isFoodService } from '@zaptill/core/businessTerms';
@@ -38,7 +41,7 @@ export default function LanguagesSection({ settings, onToast }: {
   const { t } = useI18n();
   const { business } = useBusiness();
   const [featureOn, setFeatureOn] = useState<boolean | null>(null);
-  const [second, setSecond] = useState<string | null>(() => secondLanguageOf(settings[SECOND_LANGUAGE_KEY]));
+  const second = secondLanguageOf(settings[SECOND_LANGUAGE_KEY]);   // set by ZapTill support (admin portal)
   const [startIn, setStartIn] = useState(() => defaultLanguageOf(settings[DEFAULT_LANGUAGE_KEY]));
   const [prints, setPrints] = useState<PrintLanguages>(() => printLanguagesStored(settings[PRINT_LANGUAGES_KEY]));
 
@@ -74,22 +77,15 @@ export default function LanguagesSection({ settings, onToast }: {
       <h3 className="text-white font-semibold">{t('lang.settings.title')}</h3>
       <p className="text-gray-500 text-sm mt-0.5 mb-4">{t('lang.settings.explain')}</p>
 
-      {/* ── The second language ── */}
+      {/* ── The second language: set by ZapTill support (admin portal), shown here ── */}
       <div className="flex items-center justify-between gap-4">
-        <label className="text-white text-sm" htmlFor="second-language">{t('lang.settings.second')}</label>
-        <select id="second-language" data-testid="second-language" className={selectCls}
-          value={second ?? ''}
-          onChange={async (e) => {
-            const v = e.target.value;
-            if (await save(SECOND_LANGUAGE_KEY, v)) setSecond(v || null);
-          }}>
-          <option value="">{t('lang.settings.none')}</option>
-          {secondLanguageChoices().map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.native} — {nameOf(l.code)}{l.status === 'draft' ? ` (${t('lang.settings.draft')})` : ''}
-            </option>
-          ))}
-        </select>
+        <div>
+          <span className="text-white text-sm">{t('lang.settings.second')}</span>
+          <p className="text-gray-500 text-xs mt-0.5">{t('lang.settings.secondBySupport')}</p>
+        </div>
+        <span data-testid="second-language" className="text-white text-sm font-medium flex-shrink-0" lang={second ?? 'en'}>
+          {info ? `${info.native} — ${nameOf(second)}` : t('lang.settings.none')}
+        </span>
       </div>
       {info?.status === 'draft' && <p className="text-xs text-amber-400/80 mt-2">{t('lang.settings.draftNote')}</p>}
       {info?.dir === 'rtl' && <p className="text-xs text-gray-500 mt-1">{t('lang.settings.rtlNote', { language: nameOf(second) })}</p>}

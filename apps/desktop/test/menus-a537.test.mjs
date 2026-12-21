@@ -211,7 +211,7 @@ try {
     && /const matchMenu\s+= inMenuScope\(p, gridMenuScope\(menuFilterScope, search\)\);/.test(pos) && /&& matchCat && matchMenu && matchSearch/.test(pos)
     && /from '@zaptill\/core\/menuFilter'/.test(pos));
   ok('pos:init gives the sale screen the menus (on, in order; none before schema 73)',
-    /SELECT id, name, sort_order, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name/.test(ipcHandlersSource())   // A578: + the hours
+    /SELECT id, name, name_second, sort_order, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name/.test(ipcHandlersSource())   // A578: + the hours; multilingual 216: + the second name
     && /menus: mn, businessDayCutoff: bdc, branchId/.test(pos));
   const manage = src('renderer/pages/ManageTabs.tsx');
   const TC = await import(pathToFileURL(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'tillChanges.ts')).href);

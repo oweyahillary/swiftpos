@@ -167,7 +167,7 @@ await ok('migration 215 adds a checked, nullable name_second to the six menu tab
 await ok('the desktop keeps the names (local schema 80, REQUIRED moves) and a pull never wipes them on an older source', () => {
   const ldb = read('apps/desktop/src/main/localDb.ts');
   assert.ok(/export const LOCAL_SCHEMA_VERSION = 80;/.test(ldb));
-  assert.ok(/'combo_items'\]\) \{\s*migrateColumns\(db, table, \[\['name_second', 'TEXT'\]\]\)/.test(ldb));
+  assert.ok(/'combo_items', 'menus'\]\) \{\s*migrateColumns\(db, table, \[\['name_second', 'TEXT'\]\]\)/.test(ldb));
   assert.ok(/export const REQUIRED_DESKTOP_SCHEMA = 80;/.test(read('apps/server/src/lib/desktopSchema.ts')));
   const se = read('apps/desktop/src/main/syncEngine.ts');
   assert.ok(se.includes("CASE WHEN @has_second = 1 THEN excluded.name_second ELSE ${table}.name_second END"), 'kept when not sent');

@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase';
 import { buildChoiceImport, importKey } from '../lib/productImport';
 import { tillChoiceGroups } from '../lib/choiceGroups';   // A591
 
-import { nameSecondPatchOr, nameSecondPatchesOr } from '../lib/menuSecondNames';   // multilingual phase 3
+import { nameSecondPatchOr, nameSecondPatchesOr, importSecondNameValues } from '../lib/menuSecondNames';   // multilingual phase 3; round 2 (the upload)
 
 const router = safeRouter();
 router.use(requireAuth);
@@ -74,6 +74,15 @@ router.post('/bulk', requirePermission('menu.bulk'), async (req, res) => {   // 
   if (groups.some((g) => g.options.some((o) => Number(o.price_adjustment) !== 0)) && !can(req, 'menu.prices')) {
     res.status(403).json({ error: 'Forbidden', detail: 'Missing permission: menu.prices (the file sets option prices)' }); return;
   }
+  // Multilingual round 2 (R2.1): group_second / option_second (the upload screen turns group_arabic … into these). Blank
+  // = leave alone — the options are replaced wholesale below, so an option keeps the second name it had (matched by its
+  // English name); DELETE = clear. A typed name needs ZapTill's switch on, as in the editors.
+  const groupSecond = await importSecondNameValues(req.businessId, groups.map((g) => g.second));
+  if ('status' in groupSecond) { res.status(groupSecond.status).json({ error: groupSecond.error, code: groupSecond.code }); return; }
+  const flatOptions = groups.flatMap((g) => g.options);
+  const optionSecond = await importSecondNameValues(req.businessId, flatOptions.map((o) => o.second));
+  if ('status' in optionSecond) { res.status(optionSecond.status).json({ error: optionSecond.error, code: optionSecond.code }); return; }
+  const secondOfOption = new Map(flatOptions.map((o, i) => [o, optionSecond.values[i]]));
   const results = { created: 0, updated: 0, deleted: 0, merged: 0, errors: [...errors] as { row: number; error: string }[] };
 
   // Resolve products (name or plu) within this business only — variant_groups
@@ -99,7 +108,7 @@ router.post('/bulk', requirePermission('menu.bulk'), async (req, res) => {   // 
     if (pl && !(pl in byPlu)) byPlu[pl] = p.id;
   }
 
-  for (const g of groups) {
+  for (const [gi, g] of groups.entries()) {
     const productId = byPlu[importKey(g.product)] || byName[importKey(g.product)];
     if (!productId) { results.errors.push({ row: 0, error: `unknown product: ${g.product}` }); continue; }
 
@@ -123,14 +132,22 @@ router.post('/bulk', requirePermission('menu.bulk'), async (req, res) => {   // 
     if (g.del) continue;
 
     let groupId: string;
+    const gSecond = groupSecond.values[gi];   // multilingual round 2
+    const kept = new Map<string, string>();   // the replaced options' second names, by English name
     if (existing) {
-      await supabase.from('variant_groups').update({ kind: g.kind, required: g.required }).eq('id', existing.id);
+      const { data: had } = await supabase.from('variant_options').select('name, name_second').eq('variant_group_id', existing.id);
+      for (const o of (had ?? []) as Array<{ name: string; name_second?: string | null }>) {
+        const k = importKey(o.name);
+        if (k && o.name_second && !kept.has(k)) kept.set(k, o.name_second);
+      }
+      await supabase.from('variant_groups').update({ kind: g.kind, required: g.required, ...(gSecond !== undefined ? { name_second: gSecond } : {}) }).eq('id', existing.id);
       await supabase.from('variant_options').delete().eq('variant_group_id', existing.id); // replace options wholesale
       groupId = existing.id;
       results.updated++;
     } else {
       const { data: created, error } = await supabase
-        .from('variant_groups').insert({ product_id: productId, name: g.group, kind: g.kind, required: g.required, sort_order: 0 })
+        .from('variant_groups').insert({ product_id: productId, name: g.group, kind: g.kind, required: g.required, sort_order: 0,
+          ...(gSecond ? { name_second: gSecond } : {}) })
         .select('id').single();
       if (error || !created) { results.errors.push({ row: 0, error: `${g.product}/${g.group}: ${error?.message ?? 'insert failed'}` }); continue; }
       groupId = created.id;
@@ -139,7 +156,11 @@ router.post('/bulk', requirePermission('menu.bulk'), async (req, res) => {   // 
 
     if (g.options.length > 0) {
       const { error: optErr } = await supabase.from('variant_options').insert(
-        g.options.map(o => ({ variant_group_id: groupId, name: o.name, price_adjustment: o.price_adjustment, sort_order: o.sort_order })),
+        g.options.map(o => {
+          const typed = secondOfOption.get(o);
+          const second = typed !== undefined ? typed : (kept.get(importKey(o.name)) ?? null);
+          return { variant_group_id: groupId, name: o.name, price_adjustment: o.price_adjustment, sort_order: o.sort_order, ...(second ? { name_second: second } : {}) };
+        }),
       );
       if (optErr) { results.errors.push({ row: 0, error: `${g.product}/${g.group} options: ${optErr.message}` }); continue; }
     }

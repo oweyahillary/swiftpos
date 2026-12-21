@@ -36,6 +36,8 @@ export const PANEL_PREFS_KEY = 'zaptill.categoryPanel.v1';
 export interface MenuLike {
   id: string;
   name: string;
+  /** Multilingual round 2 (migration 216): the menu's name in the business's second language; null = the English name. */
+  name_second?: string | null;
   sort_order?: number | null;
   active?: boolean | number | null;
   deleted_at?: string | null;
@@ -52,7 +54,7 @@ export interface ProductLike {
 }
 
 /** A tab at the top of the panel. `id` is a menu's id, ALL_MENUS or OTHER_MENU. */
-export interface MenuTab { id: string; name: string; color: string | null; icon: string | null }
+export interface MenuTab { id: string; name: string; color: string | null; icon: string | null; name_second?: string | null }
 /** One heading of the category list ("Food", "Other"); `menu` null = no heading (the plain list). */
 export interface CategoryGroup<C> { menu: MenuTab | null; categories: C[] }
 
@@ -80,7 +82,7 @@ export function menuTabs(menus: readonly MenuLike[] | null | undefined, categori
   const shown = live.filter((m) => used.has(m.id));
   if (shown.length === 0) return [];
   const tabs: MenuTab[] = [{ id: ALL_MENUS, name: 'All menus', color: null, icon: null }];
-  for (const m of shown) tabs.push({ id: m.id, name: String(m.name ?? ''), color: m.color ?? null, icon: m.icon ?? null });
+  for (const m of shown) tabs.push({ id: m.id, name: String(m.name ?? ''), color: m.color ?? null, icon: m.icon ?? null, name_second: m.name_second ?? null });
   if (categories.some((c) => menuOfCategory(c, ids) === null)) tabs.push({ id: OTHER_MENU, name: 'Other', color: null, icon: null });
   return tabs;
 }
@@ -136,11 +138,14 @@ export function menuBarTabs(menus: readonly MenuLike[] | null | undefined, categ
   return menuTabs(menus, categories);
 }
 /**
- * A top tab's words: "All" for every menu (the panel's "All menus"), else the menu's name. The screen passes its own
- * word for "All" ({ all }) — an options object, so `tabs.map(menuBarLabel)` (which hands over the index) still says "All".
+ * A top tab's words: "All" for every menu (the panel's "All menus"), "Other" for the categories in no menu, else the
+ * menu's name. The screen passes its own words ({ all, other }) and how it names a menu ({ nameOf } — the second-language
+ * name on a POS reading it). An options object, so `tabs.map(menuBarLabel)` (which hands over the index) still works.
  */
-export function menuBarLabel(t: MenuTab, { all = 'All' }: { all?: string } = {}): string {
-  return t.id === ALL_MENUS ? all : t.name;
+export function menuBarLabel(t: MenuTab, { all = 'All', other = 'Other', nameOf }: { all?: string; other?: string; nameOf?: (t: MenuTab) => string } = {}): string {
+  if (t.id === ALL_MENUS) return all;
+  if (t.id === OTHER_MENU) return other;
+  return nameOf ? nameOf(t) : t.name;
 }
 /** A search looks through every menu: while the cashier types, the chosen menu does not narrow the grid. */
 export function gridMenuScope(scope: MenuScope | null, search: string | null | undefined): MenuScope | null {

@@ -4,6 +4,7 @@ import { resolveBranding } from '@zaptill/core/contrast';
 import { useWords } from '@zaptill/ui/i18n';
 import { SIGNIN_WORDS } from '@zaptill/core/words/signin';
 import { resolveTheme, brandPalette } from '@zaptill/core/themes';
+import { businessNameLines } from '@zaptill/core/languages';   // owner 2026-12-21: the names in the owner's order
 
 interface Branch { id: string; name: string; desktop_licensed: boolean; }
 
@@ -49,6 +50,9 @@ export default function PinPage({ businessName, onStaffLogin, onTechUnlock, onHe
   const [logoDataUri, setLogoDataUri] = useState<string | null>(null);   // the cached base64 — the OFFLINE fallback
   const [logoUrl, setLogoUrl] = useState<string | null>(null);           // the Cloudinary brand-logo URL — shown when online
   const [logoUrlFailed, setLogoUrlFailed] = useState(false);             // the URL could not load (offline) → use the cache
+  // Owner, 2026-12-21: the business's name in its second language and the order the names show in (Settings › Branding).
+  const [names, setNames] = useState<{ second: string | null; shown: string | null; order: string | undefined }>(
+    { second: null, shown: null, order: undefined });
   // A321: read on mount AND whenever a background pull lands. This read once and never listened, so a
   // till waiting on the PIN screen kept the old colour/logo until someone signed in and out (VERIFY A2;
   // owner 2026-09-23). A cleared branding (null) now returns the screen to the default instead of
@@ -69,12 +73,20 @@ export default function PinPage({ businessName, onStaffLogin, onTechUnlock, onHe
         setLogoUrl(b?.logoUrl ?? null);
         setLogoUrlFailed(false);
       }).catch(() => { /* keep what is on screen; first paint falls back to the ZapTill default */ });
+      // The business's name in its second language, read with the look (a change of it is a look change too).
+      posApi.pos.languages().then((l) => {
+        if (cancelled) return;
+        setNames({ second: l?.second ?? null, shown: l?.businessNameSecond ?? null, order: l?.businessNameOrder });
+      }).catch(() => { /* an older main: the English name alone, as before */ });
     };
     load();
     const unsubscribe = posApi.pos.onCatalogueChanged(load);
     return () => { cancelled = true; unsubscribe(); };
   }, []);
   const brand = resolveBranding(accentHex, LOCK_SURFACE);
+  const shownLogo = logoUrl && !logoUrlFailed ? logoUrl : logoDataUri;   // the client's logo (none → the ZapTill mark)
+  // The names under the logo, in the owner's order; "Logo only" leaves them off only while the client's logo shows.
+  const nameLines = businessNameLines({ order: names.order, english: businessName, second: names.second, shown: names.shown, hasLogo: !!shownLogo });
 
   // ── Hidden tech entry: long-press the logo -> reveal code -> token ──
   const [techStage, setTechStage] = useState<null | 'reveal' | 'token'>(null);
@@ -284,12 +296,12 @@ export default function PinPage({ businessName, onStaffLogin, onTechUnlock, onHe
             onPointerUp={cancelPress}
             onPointerLeave={cancelPress}
           >
-            {(logoUrl && !logoUrlFailed ? logoUrl : logoDataUri) ? (
+            {shownLogo ? (
               // 0.6.25 (owner: "increase the size of the logo … the white space is big"): up to 160 × 240 on a tighter
               // card — as tall as the SwiftPOS default mark; was 88 × 220, which left a square logo small in its card.
               // The Cloudinary URL is shown when online; if it fails to load (offline) we fall back to the cached base64.
               <span data-testid="pin-logo" className="inline-flex items-center justify-center bg-white rounded-xl" style={{ padding: '8px 10px' }}>
-                <img src={logoUrl && !logoUrlFailed ? logoUrl : logoDataUri} alt=""
+                <img src={shownLogo} alt=""
                   onError={() => { if (logoUrl && !logoUrlFailed) setLogoUrlFailed(true); }}
                   style={{ maxHeight: 160, maxWidth: 240, objectFit: 'contain', display: 'block' }} />
               </span>
@@ -303,7 +315,11 @@ export default function PinPage({ businessName, onStaffLogin, onTechUnlock, onHe
             )}
           </div>
 
-          <div className="text-xl font-bold mt-4" style={{ color: brand.accent }}>{businessName}</div>
+          {nameLines.map((n, i) => (
+            <div key={n.english ? 'en' : 'second'} data-testid={n.english ? 'pin-business-name' : 'pin-business-name-second'}
+                 dir={n.dir} lang={n.lang} className={`text-xl font-bold ${i === 0 ? 'mt-4' : 'mt-0.5'}`}
+                 style={{ color: brand.accent }}>{n.text}</div>
+          ))}
 
           {/* Branch — bound to the device; a chip once bound, a picker on first run. */}
           <div className="mt-4 w-full max-w-[240px]">

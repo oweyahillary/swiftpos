@@ -22,6 +22,7 @@ import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import MenuHoursEditor from './MenuHoursEditor';   // A578: a menu's hours
 import { availabilityLabel, readAvailability, type MenuAvailability } from '@zaptill/core/menuHours';   // A578
 import { isFoodService } from '@zaptill/core/businessTerms';   // A578: the hours' examples follow the type
+import SecondNameField, { secondNamePayload, useSecondLanguageName } from './SecondNameField';   // multilingual round 2
 
 export default function MenusPage() {
   const { business } = useBusiness();
@@ -35,6 +36,9 @@ export default function MenusPage() {
   const [icon, setIcon] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [nameSecond, setNameSecond] = useState('');       // multilingual round 2: the new menu's second-language name
+  const [editSecond, setEditSecond] = useState('');       // … and the one being renamed
+  const { second } = useSecondLanguageName();
   const [hoursFor, setHoursFor] = useState<string | null>(null);   // A578: the menu whose hours are open
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -58,13 +62,13 @@ export default function MenusPage() {
   const add = () => {
     if (!name.trim()) { setError(`A ${one} needs a name`); return; }
     void run(async () => {
-      await api.post('/api/menus', { name: name.trim(), ...(icon.trim() ? { icon: icon.trim() } : {}) });
-      setName(''); setIcon('');
+      await api.post('/api/menus', { name: name.trim(), ...(icon.trim() ? { icon: icon.trim() } : {}), ...secondNamePayload(second, nameSecond) });
+      setName(''); setIcon(''); setNameSecond('');
     });
   };
   const rename = (m: Menu) => {
     if (!editName.trim()) { setError(`A ${one} needs a name`); return; }
-    void run(async () => { await api.patch(`/api/menus/${m.id}`, { name: editName.trim() }); setEditing(null); });
+    void run(async () => { await api.patch(`/api/menus/${m.id}`, { name: editName.trim(), ...secondNamePayload(second, editSecond) }); setEditing(null); });
   };
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -103,6 +107,11 @@ export default function MenusPage() {
           className="flex-1 min-w-[12rem] bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors" />
         <input value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={8} placeholder={`Icon (optional) ${terms.menuIcon}`} aria-label="Icon"
           className="w-40 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors" />
+        {second && (
+          <div className="w-48">
+            <SecondNameField compact value={nameSecond} onChange={setNameSecond} englishName={name} testId="menu-name-second" />
+          </div>
+        )}
         <button onClick={add} disabled={busy || !name.trim()}
           className="bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 font-semibold px-4 py-2.5 rounded-lg text-sm transition-colors">
           + Add {one}
@@ -135,6 +144,11 @@ export default function MenusPage() {
                     <input value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={60} autoFocus
                       onKeyDown={(e) => { if (e.key === 'Enter') rename(m); if (e.key === 'Escape') setEditing(null); }}
                       className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-swift" />
+                    {second && (
+                      <div className="w-40">
+                        <SecondNameField compact value={editSecond} onChange={setEditSecond} englishName={editName} testId="menu-rename-second" />
+                      </div>
+                    )}
                     <button onClick={() => rename(m)} disabled={busy} className="text-xs bg-swift text-gray-950 font-semibold px-3 rounded-lg">Save</button>
                     <button onClick={() => setEditing(null)} className="text-xs text-gray-400 hover:text-white px-2">Cancel</button>
                   </div>
@@ -142,6 +156,7 @@ export default function MenusPage() {
                   <>
                     <p className={`font-medium truncate ${m.active ? 'text-white' : 'text-gray-500'}`}>
                       {m.icon && <span className="mr-1.5">{m.icon}</span>}{m.name}
+                      {second && m.name_second && <span className="ml-2 text-gray-400 font-normal" dir="auto" data-testid="menu-second-name">{m.name_second}</span>}
                     </p>
                     <p className="text-xs text-gray-500 mt-0.5">
                       {m.category_count ?? 0} {(m.category_count ?? 0) === 1 ? lower('category') : lower('categories')}
@@ -159,7 +174,7 @@ export default function MenusPage() {
               </div>
               {editing !== m.id && (
                 <div className="flex items-center gap-1">
-                  <button onClick={() => { setEditing(m.id); setEditName(m.name); }} disabled={busy}
+                  <button onClick={() => { setEditing(m.id); setEditName(m.name); setEditSecond(m.name_second ?? ''); }} disabled={busy}
                     className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded hover:bg-gray-800 transition-colors">Rename</button>
                   <button onClick={() => setHoursFor(hoursFor === m.id ? null : m.id)} disabled={busy} data-testid="menu-hours-button"
                     className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded hover:bg-gray-800 transition-colors">Hours</button>

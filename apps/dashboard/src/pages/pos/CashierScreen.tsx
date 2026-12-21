@@ -33,7 +33,7 @@ import MinimartPOS from './MinimartPOS';
 import CategoryPanel, { useCategoryPanel, PanelToggle, CategoryChip, MenuBar, LaterButton, CategoryBar } from './cashier/CategoryPanel';   // A537; A566; A580; 8n
 import { shopPosHost, branchTabsHost, type BranchTab } from '../../lib/shopPos';   // Till stage 1 + 3b (shared tables)
 import { tableOccupied as tabOccupied, heldBy as tabHeldBy, tapAction as tabTapAction, claimAction as tabClaimAction, editLost as tabEditLost, takeOverAction as tabTakeOverAction } from './branchTabsUx';
-import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, menuScope, menuTabs, resolveCategory } from '@zaptill/core/menuFilter';   // A537
+import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, menuScope, menuTabs, resolveCategory, menuBarLabel } from '@zaptill/core/menuFilter';   // A537
 import { deliveryProblem, cleanDeliveryFee, autoFreeDelivery } from '@zaptill/core/delivery';
 import KitchenVoidModal, { type KitchenVoidLine } from './KitchenVoidModal';
 import { maySendBeforePay, voidReasonLabel } from '@zaptill/core/kitchenLines';
@@ -45,6 +45,7 @@ import { SALE_WORDS } from '@zaptill/core/words/sale';
 import { WEB_SALE_WORDS } from '@zaptill/core/words/saleWeb';   // the web POS's own words (multilingual)   // multilingual (phase 2b): the sale screen's words — the desktop's too
 import type { Say } from '@zaptill/core/words/define';
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { CATEGORY_WORDS } from '@zaptill/core/words/categories';   // multilingual round 2: "Other" for the categories in no menu
 import { PAY_WORDS } from '@zaptill/core/words/payment';
 import { onGrid } from '@zaptill/core/productDays';
 import { exactFirst } from '@zaptill/core/paginate';   // A472
@@ -184,6 +185,7 @@ export default function CashierScreen() {
   const payW = useWords(PAY_WORDS);
   const mw = useMethodWords();
   const nameOf = useItemName();   // multilingual phase 3: menu names in the second language
+  const categoryWords = useWords(CATEGORY_WORDS);
   const navigate = useNavigate();
   const { session, clearCashierSession, posApi, hasPermission } = usePOSAuth();
 
@@ -1121,7 +1123,8 @@ export default function CashierScreen() {
     const keep = resolveCategory(activeCategory, menuCats);
     if (keep !== activeCategory) setActiveCategory(keep);
   }, [menuCats, activeCategory]);
-  const chosenMenuName = menuTabs(menusNow, categoriesNow).find((t) => t.id === activeMenu && t.id !== ALL_MENUS)?.name ?? null;
+  const chosenMenuTab = menuTabs(menusNow, categoriesNow).find((t) => t.id === activeMenu && t.id !== ALL_MENUS);
+  const chosenMenuName = chosenMenuTab ? menuBarLabel(chosenMenuTab, { other: categoryWords('other'), nameOf }) : null;   // multilingual round 2
   const chosenCategoryName = activeCategory === 'all' ? null : ((c) => (c ? nameOf(c) : null))(categories.find((c) => c.id === activeCategory));
   // A566 (owner, 2026-10-22: "if a client has larger categories eg drinks, fast foods etc they should appear the way
   // categories used to appear so that cashiers can easily pick the menu"): with menus they are big tabs across the top

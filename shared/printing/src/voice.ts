@@ -120,6 +120,20 @@ export class Voice {
     }
   }
 
+  /**
+   * Text a person typed, centred, whatever the printout's language — the business's name in its second language (client,
+   * 2026-12-21: "their arabic name above their english name"). Latin letters print as printer text; any other script is
+   * drawn. Undrawn (a printer path with no drawing), it prints `fallback` instead — null = nothing (the English name beside
+   * it still names the business).
+   */
+  typedCentred(text: string, lang: string, dir: 'ltr' | 'rtl', opts: TextOpts = {}, fallback: string | null = null): void {
+    if (/^[\x20-\x7e]*$/.test(text)) { this.d.line(center(this.cols, text), { bold: opts.bold }); return; }
+    this.d.script({
+      parts: [{ text, x: 0.5, anchor: 'center' }], dir, lang, size: opts.size ?? 'normal', bold: opts.bold ?? false,
+      widthDots: this.dots, fallback: fallback === null ? null : sanitize(fallback).slice(0, this.cols), fallbackAlign: 'center',
+    });
+  }
+
   // ── The shapes a printout's lines take ────────────────────────────────────────────────────────────────────────────
 
   /** A second language's line under the English one, as printer text (a Latin second language). */

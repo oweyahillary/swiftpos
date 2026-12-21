@@ -63,7 +63,10 @@ export async function menuIdForCategory(businessId: string, v: unknown): Promise
 export async function menusForPos(businessId: string): Promise<Array<Record<string, unknown>>> {
   const read = (cols: string) => supabase.from('menus').select(cols)
     .eq('business_id', businessId).eq('active', true).is('deleted_at', null).order('sort_order', { ascending: true });
-  let { data, error } = await read('id, name, sort_order, active, color, icon, availability');
+  // Newest columns first, each later read without the newest one a database may still lack: name_second (migration 216,
+  // multilingual round 2), then availability (migration 165).
+  let { data, error } = await read('id, name, name_second, sort_order, active, color, icon, availability');
+  if (error && menusMissing(error)) ({ data, error } = await read('id, name, sort_order, active, color, icon, availability'));
   if (error && menusMissing(error)) ({ data, error } = await read('id, name, sort_order, active, color, icon'));
   if (error) return [];
   return ((data ?? []) as unknown as Array<Record<string, unknown>>).map((m) => ({ ...m, availability: readAvailability(m.availability) }));

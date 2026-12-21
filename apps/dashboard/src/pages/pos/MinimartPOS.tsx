@@ -58,12 +58,13 @@ import type { Product, Category, Menu } from '../../types';
 import CategoryPanel, { useCategoryPanel, PanelToggle, CategoryChip, MenuBar, CategoryBar } from './cashier/CategoryPanel';   // A537; A566; 8n
 import { shopPosHost } from '../../lib/shopPos';   // Till stage 1: the Android Shop POS (no category pin on the tablet)
 import type { CategoryLayout } from '@zaptill/core/categoryLayout';   // 8n
-import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, menuScope, menuTabs, resolveCategory } from '@zaptill/core/menuFilter';   // A537
+import { ALL_MENUS, categoriesForMenu, gridMenuScope, inMenuScope, menuBarTabs, menuScope, menuTabs, resolveCategory, menuBarLabel } from '@zaptill/core/menuFilter';   // A537
 import { exactFirst } from '@zaptill/core/paginate';   // A472
 import { parseScaleBarcode, findScaleProduct, scaleLine, weighedLine, isSoldByWeight, weightUnitOf, formatWeight, scaleSettingsOrDefault, type ScaleSettings, type WeighedLine } from '@zaptill/core/scaleBarcode';   // A577
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573
 import { useItemName, useWords } from '@zaptill/ui/i18n';   // multilingual
 import { SHOP_WORDS } from '@zaptill/core/words/shop';
+import { CATEGORY_WORDS } from '@zaptill/core/words/categories';   // multilingual round 2: "Other" for the categories in no menu
 
 /** A573: this screen is the minimart's (CashierScreen opens it for a minimart only) — Departments, not Menus. */
 const WORDS = businessTerms('minimart');
@@ -169,6 +170,7 @@ export default function MinimartPOS({
 }: Props) {
   const w = useWords(SHOP_WORDS);
   const nameOf = useItemName();   // multilingual phase 3: menu names in the second language
+  const categoryWords = useWords(CATEGORY_WORDS);
 
   // ── UI state ───────────────────────────────────────────────────────────────
   const [showCatalogue, setShowCatalogue]     = useState(false);
@@ -183,8 +185,9 @@ export default function MinimartPOS({
     const keep = resolveCategory(activeCategory, menuCats);
     if (keep !== activeCategory) setActiveCategory(keep);
   }, [menuCats, activeCategory]);
-  const chosenCategoryName = activeCategory === 'all' ? null : (categories.find((c) => c.id === activeCategory)?.name ?? null);
-  const chosenMenuName = menuTabs(menus, categories).find((t) => t.id === activeMenu && t.id !== ALL_MENUS)?.name ?? null;
+  const chosenCategoryName = activeCategory === 'all' ? null : ((c) => (c ? nameOf(c) : null))(categories.find((c) => c.id === activeCategory));   // multilingual: the category's second name
+  const chosenMenuTab = menuTabs(menus, categories).find((t) => t.id === activeMenu && t.id !== ALL_MENUS);
+  const chosenMenuName = chosenMenuTab ? menuBarLabel(chosenMenuTab, { other: categoryWords('other'), nameOf }) : null;   // multilingual round 2
   // A566 (owner, 2026-10-22: "if a client has larger categories eg drinks, fast foods etc they should appear the way
   // categories used to appear so that cashiers can easily pick the menu"): with menus they are big tabs across the top
   // of the grid (MenuBar) and the chip names only the chosen category; a tap on a menu shows its items (its category and

@@ -16,6 +16,7 @@ import { API_URL } from '../../lib/config';
 import { getDeviceHint } from '../../lib/deviceFingerprint';
 import { useTenant, tenantSignInFields } from '../../lib/tenant';
 import { TenantBrand, UnknownTenantAddress } from '../../components/TenantBrand';
+import { usePosNameLines } from '../../context/LanguageProviders';   // owner 2026-12-21: the names in the owner's order
 import { readOtpTrust, saveOtpTrust, dropOtpTrust } from '../../lib/otpTrust';   // A391
 import OtpCodeStep, { type OtpPrompt } from '../../components/OtpCodeStep';
 import { useWords } from '@zaptill/ui/i18n';
@@ -34,6 +35,9 @@ export default function POSLoginScreen() {
   const { setCashierSession, session } = usePOSAuth();
   const { business } = useBusiness();
   const tenant = useTenant();   // A378: on a client's own address — their logo, and sign-in locked to them
+  // Owner, 2026-12-21: the business's names in the owner's order, in the name pill (no logo beside it). On the client's
+  // own address TenantBrand shows the cloud's order under their logo (tenant.names — right even on a new device).
+  const nameLines = usePosNameLines(business?.name ?? '', false);
 
   const [step, setStep]               = useState<Step>('login');
   const [email, setEmail]             = useState('');
@@ -388,7 +392,15 @@ export default function POSLoginScreen() {
       </div>
       <div style={st.main}>
         <div style={st.card}>
-          {business?.name && tenant.status !== 'found' && <div style={st.bizPill}>{business.name}</div>}
+          {business?.name && tenant.status !== 'found' && (
+            // Owner, 2026-12-21: the business's names in the owner's order.
+            <div style={st.bizPill}>
+              {nameLines.map((n) => (
+                <div key={n.english ? 'en' : 'second'} data-testid={n.english ? 'pos-business-name' : 'pos-business-name-second'}
+                  dir={n.dir} lang={n.lang}>{n.text}</div>
+              ))}
+            </div>
+          )}
           <h2 style={st.title}>{w('staffLogin')}</h2>
           <p style={st.subtitle}>{w('emailAndPin')}</p>
 

@@ -31,6 +31,7 @@
     "162_analytics_stock_customers_costs.sql": "A561: analytics_stock_use, analytics_customers, analytics_cost_watch (Analytics: how fast stock goes, who comes back, cost moves and items with no cost, for /api/analytics/stock, /customers, /costs and the recommendations; no table) - written 2026-10-22, not yet run in production.",
     "164_analytics_together.sql": "A575: analytics_together (Analytics what sells together: the orders of a period, how many hold two or more products, the product pairs bought together most, for /api/analytics/together and the recommendations; no table) - written 2026-10-23, not yet run in production.",
     "171_analytics_branch_sets.sql": "A582: the ten analytics aggregates take p_branches uuid[] (last, DEFAULT NULL; the old signatures dropped) - a partner's All my branches reads exactly their branches combined; no table - written 2026-10-23, not yet run in production.",
-    "213_error_events_context.sql": "Observability Slice C: record_error_context (enrich an error_events fault row with the running release + affected business ids; error_events gains first_release/last_release/business_ids) - written 2026-12-13, not yet run in production."
+    "213_error_events_context.sql": "Observability Slice C: record_error_context (enrich an error_events fault row with the running release + affected business ids; error_events gains first_release/last_release/business_ids) - written 2026-12-13, not yet run in production.",
+    "216_menu_names_language.sql": "Multilingual round 2: menus.name_second, count_menu_second_names, clear_menu_second_names (a change of second language offers to clear the old language's second names) - written 2026-12-20, not yet run in production."
   }
 }

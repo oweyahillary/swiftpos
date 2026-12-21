@@ -169,6 +169,7 @@ export const AR_SCREENS: Readonly<Record<ScreenKey, MessageEntry>> = {
   'pos.categories.later': 'لاحقًا',
   'pos.categories.laterOn': 'لاحقًا ✕',
   'pos.categories.all': 'الكل',
+  'pos.categories.other': 'أخرى',
   'pos.categories.allOf': 'كل {menu}',
   'pos.categories.categories': 'الفئات',
   'pos.categories.pinned': 'مثبّتة — تبقى مفتوحة',

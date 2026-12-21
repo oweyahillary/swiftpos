@@ -4,6 +4,7 @@ import { expandMap, hasPermission as holds } from '@zaptill/core/permissions';  
 import { getCoveredTerminal } from '../lib/posTerminal';
 import { posError } from '../lib/posError';   // A506
 import { refreshSession, RefreshFailed, type RefreshAnswer } from '../lib/api';   // A506: one renewal
+import { useLanguagePerson } from '@zaptill/ui/i18n';   // multilingual round 2: the screens follow the signed-in cashier's language
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -108,6 +109,7 @@ const BASE_URL = API_URL;
 
 export function POSAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<CashierSession | null>(loadAnySession);
+  useLanguagePerson(session?.staffId ?? null);   // each cashier's own last language tap (PosLanguages)
 
   const setCashierSession = useCallback((s: CashierSession) => {
     // Write to userId-scoped key

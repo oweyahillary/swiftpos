@@ -104,6 +104,10 @@ export interface ReferenceBundle {
     posOnscreenKeyboard?: string | null;
     /** Multilingual: the business's second language ('' = none); null = the node has not been told. */
     secondLanguage?: string | null;
+    /** Multilingual: the business's name in its second language ('' = none); null = the node has not been told. */
+    businessNameSecond?: string | null;
+    /** Owner 2026-12-21: the order the business's names show in; null = the node has not been told. */
+    businessNameOrder?: string | null;
     /** Multilingual: the business's default screen language ('en' | 'second'); null = the node has not been told. */
     defaultLanguage?: string | null;
     /** Multilingual: each printout's language ({ receipt, kitchen, dispatch }, as stored); null = the node has not been told. */
@@ -185,6 +189,8 @@ export interface ReferenceRows {
     posCategoryLayout?: string | null; // 8n
     posOnscreenKeyboard?: string | null; // owner 2026-11-09
     secondLanguage?: string | null;      // multilingual
+    businessNameSecond?: string | null;  // multilingual
+    businessNameOrder?: string | null;   // owner 2026-12-21
     defaultLanguage?: string | null;     // multilingual
     printLanguages?: PrintLanguages | null; // multilingual
     posFeatures?: Record<string, boolean> | null; // 0.6.27
@@ -324,6 +330,8 @@ export function mapReferenceBundle(rows: ReferenceRows): ReferenceBundle {
       posCategoryLayout: rows.config.posCategoryLayout ?? null,   // 8n: relayed so a peer shows the categories as the branch chose
       posOnscreenKeyboard: rows.config.posOnscreenKeyboard ?? null,   // owner 2026-11-09: relayed so a peer's on-screen keyboard follows the branch
       secondLanguage: rows.config.secondLanguage ?? null,     // multilingual: relayed so a peer offers the same language toggle
+      businessNameSecond: rows.config.businessNameSecond ?? null,   // multilingual: relayed so a peer shows the name above the English one
+      businessNameOrder: rows.config.businessNameOrder ?? null,     // owner 2026-12-21: relayed so a peer shows the names in the same order
       defaultLanguage: rows.config.defaultLanguage ?? null,   // multilingual: relayed so a peer starts in the business's language
       printLanguages: rows.config.printLanguages ?? null,     // multilingual: relayed so a peer prints each printout in its language(s)
       posFeatures: rows.config.posFeatures ?? null,       // 0.6.27: relayed so a peer follows the same switches
@@ -409,7 +417,7 @@ export function buildReferenceBundle(db: RefDb, cfg: any): ReferenceBundle {
                           sold_by, unit_label, platform_prices
                    FROM products`),
     categories: all(`SELECT id, name, name_second, color, icon, sort_order, status, is_kitchen, menu_id FROM categories`),
-    menus: all(`SELECT id, name, sort_order, active, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name`),   // A537; A578 hours
+    menus: all(`SELECT id, name, name_second, sort_order, active, color, icon, availability FROM menus WHERE active = 1 ORDER BY sort_order, name`),   // A537; A578 hours
     comboItems: all(`SELECT combo_id, product_id, name, name_second, quantity, sort_order, is_kitchen FROM combo_items ORDER BY combo_id, sort_order`),
     paymentMethods: all(`SELECT code, name, sort_order FROM payment_methods ORDER BY sort_order`),
     offers: all(`SELECT id, data FROM offers`),   // A445
@@ -521,6 +529,18 @@ export function buildReferenceBundle(db: RefDb, cfg: any): ReferenceBundle {
           return typeof raw === 'string' ? raw : null;
         } catch { return null; }
       })(),
+      businessNameSecond: (() => {
+        try {
+          const raw = all(`SELECT value FROM maintenance_state WHERE key = 'business_name_second'`)[0]?.value;
+          return typeof raw === 'string' ? raw : null;
+        } catch { return null; }
+      })(),
+      businessNameOrder: (() => {
+        try {
+          const raw = all(`SELECT value FROM maintenance_state WHERE key = 'business_name_order'`)[0]?.value;
+          return typeof raw === 'string' ? raw : null;
+        } catch { return null; }
+      })(),
       defaultLanguage: (() => {
         try {
           const raw = all(`SELECT value FROM maintenance_state WHERE key = 'default_language'`)[0]?.value;
@@ -617,6 +637,10 @@ export interface AcquiredReference {
     posOnscreenKeyboard?: string;
     /** Multilingual: the business's second language ('' = none). undefined = not said (older cloud / older node) → keep. */
     secondLanguage?: string;
+    /** Multilingual: the business's name in its second language ('' = none). undefined = not said → keep. */
+    businessNameSecond?: string;
+    /** Owner 2026-12-21: the order the business's names show in. undefined = not said → keep. */
+    businessNameOrder?: string;
     /** Multilingual: the business's default screen language. undefined = not said → keep. */
     defaultLanguage?: string;
     /** Multilingual: each printout's language, as stored. undefined = not said → keep. */
@@ -696,6 +720,8 @@ export function unpackNodeBundle(bundle: any): AcquiredReference {
       posCategoryLayout: typeof pi.posCategoryLayout === 'string' ? pi.posCategoryLayout : undefined,   // 8n: a node that has not heard says nothing
       posOnscreenKeyboard: typeof pi.posOnscreenKeyboard === 'string' ? pi.posOnscreenKeyboard : undefined,   // owner 2026-11-09: a node that has not heard says nothing
       secondLanguage: typeof pi.secondLanguage === 'string' ? pi.secondLanguage : undefined,     // multilingual: '' = none; a node that has not heard says nothing
+      businessNameSecond: typeof pi.businessNameSecond === 'string' ? pi.businessNameSecond : undefined,   // multilingual
+      businessNameOrder: typeof pi.businessNameOrder === 'string' ? pi.businessNameOrder : undefined,   // owner 2026-12-21
       defaultLanguage: typeof pi.defaultLanguage === 'string' ? pi.defaultLanguage : undefined,   // multilingual
       printLanguages: pi.printLanguages && typeof pi.printLanguages === 'object' ? printLanguagesStored(pi.printLanguages) : undefined,   // multilingual
       posFeatures: pi.posFeatures && typeof pi.posFeatures === 'object' ? parsePosFeatures(pi.posFeatures) : undefined,   // 0.6.27

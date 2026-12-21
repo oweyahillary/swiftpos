@@ -169,6 +169,7 @@ export const SW_SCREENS: Readonly<Record<ScreenKey, MessageEntry>> = {
   'pos.categories.later': 'Baadaye',
   'pos.categories.laterOn': 'Baadaye ✕',
   'pos.categories.all': 'Zote',
+  'pos.categories.other': 'Nyingine',
   'pos.categories.allOf': '{menu} zote',
   'pos.categories.categories': 'Makundi',
   'pos.categories.pinned': 'Imebandikwa — inabaki wazi',

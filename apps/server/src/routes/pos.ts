@@ -43,7 +43,7 @@ import { branchCreditEnabled, branchLimitsAt, owedByCustomerAt } from '../lib/br
 import { scaleSettingsOrDefault, SCALE_SETTINGS_KEY } from '@zaptill/core/scaleBarcode';   // A577
 import { slidesFromWire, CUSTOMER_SCREEN_KEY } from '@zaptill/core/customerScreen';   // A606
 import { CATEGORY_LAYOUT_KEY, categoryLayoutOf } from '@zaptill/core/categoryLayout';   // 8n
-import { SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY, secondLanguageOf, defaultLanguageOf, printLanguagesStored } from '@zaptill/core/languages';   // multilingual
+import { SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY, BUSINESS_NAME_SECOND_KEY, BUSINESS_NAME_ORDER_KEY, businessNameSecondSettingValue, businessNameOrderOf, secondLanguageOf, defaultLanguageOf, printLanguagesStored } from '@zaptill/core/languages';   // multilingual
 import { ONSCREEN_KEYBOARD_KEY, onscreenKeyboardOf } from '@zaptill/core/onscreenKeyboard';   // owner 2026-11-09
 import { loadCreditRule, approversAt } from '../lib/creditApprovers';   // A585
 import { quietMemo, quietNow } from '../lib/quietMemo';   // A593
@@ -483,6 +483,8 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
         SCALE_SETTINGS_KEY,   // A577: the business's scale label layout
         CUSTOMER_SCREEN_KEY,   // A606: the customer screen's slideshow (the owner's images)
         SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY,   // multilingual: second language, default, each printout's
+        BUSINESS_NAME_SECOND_KEY,   // multilingual: the business's name in its second language
+        BUSINESS_NAME_ORDER_KEY,    // owner 2026-12-21: the order the names show in (Settings › Branding)
         ...REVERSAL_SETTING_KEYS]),
     // The MAIN branch — used only as the fallback operating branch for a till
     // that has not sent its binding yet, and as the `branchId` the desktop falls
@@ -742,6 +744,11 @@ export async function buildInit(req: InitCaller, requestedBranchId: string | nul
     secondLanguage: secondLanguageOf(receiptText[SECOND_LANGUAGE_KEY]) ?? '',
     defaultLanguage: defaultLanguageOf(receiptText[DEFAULT_LANGUAGE_KEY]),
     printLanguages: printLanguagesStored(receiptText[PRINT_LANGUAGES_KEY]),
+    // The business's name in its second language ('' = none), AS STORED — each POS shows it only while its second
+    // language is in force (languages.ts businessNameSecondIn), above the English name under the logo and on the receipt.
+    businessNameSecond: businessNameSecondSettingValue(receiptText[BUSINESS_NAME_SECOND_KEY]) ?? '',
+    // Owner, 2026-12-21: the order the names show in, on every screen and the receipt (languages.ts businessNameLines).
+    businessNameOrder: businessNameOrderOf(receiptText[BUSINESS_NAME_ORDER_KEY]),
     // A450: how a customer pays the business by M-Pesa, printed under the payments ("Buy Goods: 123456", "Paybill: …").
     // '' = not set (the receipt prints no such line). The branch's own value wins, as for the header and footer.
     // A492: a Paybill's account is printed with its number ("4098201, Account 1234") — so a till on an older build prints

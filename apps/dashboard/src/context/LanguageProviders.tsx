@@ -6,15 +6,16 @@
  *     read from the business's settings and the admin portal's switches; each SIGNED-IN USER keeps their own choice.
  *
  *   PosLanguages — the web POS and the Android Shop POS (which runs the web POS's screens). Fed by /api/pos/init through
- *     rememberPosLanguages (usePOSData), cached on the device so the PIN pad shows the last-known language offline; the
- *     choice is the DEVICE's — owner, 2026-12-20: "a single till can operate in english or vice versa".
+ *     rememberPosLanguages (usePOSData), cached on the device so the PIN pad shows the last-known language offline. The
+ *     choice is the signed-in CASHIER's (POSAuthProvider names them with useLanguagePerson), the POS's last tap before
+ *     anyone signs in — owner, 2026-12-20: "its the cashier today he might want english tomorrow".
  *
  * With no second language in force (none chosen, or the admin portal's switch off) both are plain English.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { I18nProvider } from '@zaptill/ui/i18n';
-import { defaultLanguageOf, secondLanguageIn, SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY,
-  type DefaultLanguageMode } from '@zaptill/core/languages';
+import { defaultLanguageOf, secondLanguageIn, businessNameLines, SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY,
+  type BusinessNameLine, type DefaultLanguageMode } from '@zaptill/core/languages';
 import { useAuth } from './AuthContext';
 import { useBusiness } from './BusinessContext';
 import { api } from '../lib/api';
@@ -68,5 +69,20 @@ export function PosLanguages({ children }: { children: ReactNode }) {
     window.addEventListener(POS_LANGUAGES_EVENT, on);
     return () => window.removeEventListener(POS_LANGUAGES_EVENT, on);
   }, []);
-  return <I18nProvider second={state.second} businessDefault={state.defaultLanguage} person={null}>{children}</I18nProvider>;
+  return <I18nProvider second={state.second} businessDefault={state.defaultLanguage}>{children}</I18nProvider>;
+}
+
+/**
+ * Owner, 2026-12-21: the business's names in the owner's order, as the web POS / Shop POS last heard them — kept on the
+ * device, so the sign-in screen shows them offline. `hasLogo` = the client's logo shows above them ("Logo only" then
+ * shows none). Follows a new /api/pos/init at once.
+ */
+export function usePosNameLines(english: string, hasLogo: boolean): BusinessNameLine[] {
+  const [cache, setCache] = useState(() => readPosLanguages());
+  useEffect(() => {
+    const on = () => setCache(readPosLanguages());
+    window.addEventListener(POS_LANGUAGES_EVENT, on);
+    return () => window.removeEventListener(POS_LANGUAGES_EVENT, on);
+  }, []);
+  return businessNameLines({ order: cache.businessNameOrder, english, second: cache.second, shown: cache.businessNameSecond, hasLogo });
 }

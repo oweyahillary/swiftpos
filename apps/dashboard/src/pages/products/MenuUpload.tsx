@@ -18,6 +18,8 @@ import * as XLSX from 'xlsx';
 import { api } from '../../lib/api';
 import { useBranch } from '../../context/BranchContext';
 import { useTerm } from '../../lib/terminology';   // A573
+import { languageColumn, mapSecondNameColumns } from '@zaptill/core/menuImportNames';   // multilingual round 2: the language columns
+import { useSecondLanguageName } from './SecondNameField';
 
 type Tab = 'ingredients' | 'products' | 'upgrades' | 'recipe';
 const ORDER: Tab[] = ['ingredients', 'products', 'upgrades', 'recipe'];
@@ -37,7 +39,15 @@ type TabResult = { created?: number; updated?: number; skipped?: number; cleared
   /** 2026-10-04: the rows that became NEW products, and copies of a choice group an earlier upload left (removed). */
   created_names?: string[]; merged?: number;
   /** A542: the Products tab's `menu` column — menus created, categories put in / taken out of a menu, what failed. */
-  menus_created?: string[]; categories_moved?: number; menu_errors?: { row: number; error: string }[] };
+  menus_created?: string[]; categories_moved?: number; menu_errors?: { row: number; error: string }[];
+  /** Multilingual round 2: how many second-language names the file set or cleared. */
+  second_names?: { products: number; categories: number; menus: number } };
+
+/** The template's example cells in the second language (Products: name, category, menu; Upgrades: group, option). */
+const SECOND_EXAMPLES: Record<string, { name: string; category: string; menu: string; group: string; options: [string, string] }> = {
+  ar: { name: 'برغر دجاج مقرمش', category: 'برغر', menu: 'طعام', group: 'حجم المشروب', options: ['350 مل', '1.25 لتر'] },
+  sw: { name: 'Baga ya kuku crispy', category: 'Baga', menu: 'Chakula', group: 'Ukubwa wa kinywaji', options: ['350ml', 'Lita 1.25'] },
+};
 
 const empty = (): Parsed => ({ ingredients: [], products: [], upgrades: [], recipe: [] });
 const val = (r: Record<string, any>, ...keys: string[]) => {
@@ -116,6 +126,7 @@ export default function MenuUpload({
   const { isFood, terms } = useTerm();   // A573: "Menu upload" at a restaurant, "Product upload" at a shop
   const group = terms.menu.toLowerCase();   // A575: "menu" / "department" / "group" in the template's help
   const uploadName = isFood ? 'Menu upload' : 'Product upload';
+  const { second, languageName } = useSecondLanguageName();   // multilingual round 2: the business's second language in force
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [preview, setPreview] = useState<Record<Tab, TabPreview> | null>(null);
   const [fileName, setFileName] = useState('');
@@ -143,21 +154,34 @@ export default function MenuUpload({
       isFood
         ? ['MENU (optional): e.g. Food — puts the product\'s CATEGORY in that menu (a menu holds whole categories, one menu per category); a menu not there yet is created. Blank = leave the category\'s menu alone; DELETE = take the category out of its menu. Two rows of one category naming different menus: the first row wins, the other is refused.']
         : [`MENU (optional): the product's ${group}, e.g. ${terms.menuExamples[0]} — puts the product's CATEGORY in that ${group} (a ${group} holds whole categories, one ${group} per category); a ${group} not there yet is created. Blank = leave the category's ${group} alone; DELETE = take the category out of its ${group}. Two rows of one category naming different ${terms.menus.toLowerCase()}: the first row wins, the other is refused.`],
+      // Multilingual round 2: the second-language columns, named for this business's language (name_arabic …).
+      ...(second ? [
+        [''],
+        [`${languageName.toUpperCase()} NAMES (optional): ${languageColumn('name', second)}, ${languageColumn('category', second)} and ${languageColumn('menu', second)} on Products; ${languageColumn('group', second)} and ${languageColumn('option', second)} on Upgrades & Spices.`],
+        ['• Keep the English name too: it is how the item is matched, reported, and shown on a POS reading English. Blank = leave that name alone; DELETE = clear it.'],
+        ['• A category\'s or menu\'s name only needs to be on one of its rows.'],
+      ] : []),
     ]), 'Read me');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['name', 'category', 'price', 'cost_price', 'description', 'sold_by', 'unit_label', 'pieces_per_unit',
-        'track_stock', 'source', 'is_kitchen', 'tax_type', 'kra_item_class_code', 'reorder_level', 'plu_code', 'barcode', 'status', 'show_days', 'menu'],
-      ['Crispy Chicken Burger', 'Burgers', 550, '', 'Crispy fillet + house sauce', 'each', 'pc', 1,
-        'yes', 'central_kitchen', 'yes', 'B', '', '', 'CCB01', '', 'active', '', 'Food'],
-    ]), 'Products');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['product', 'group', 'type', 'option', 'price_added', 'notes'],
+    const ex = second ? (SECOND_EXAMPLES[second] ?? { name: '', category: '', menu: '', group: '', options: ['', ''] as [string, string] }) : null;
+    const productHead = ['name', 'category', 'price', 'cost_price', 'description', 'sold_by', 'unit_label', 'pieces_per_unit',
+      'track_stock', 'source', 'is_kitchen', 'tax_type', 'kra_item_class_code', 'reorder_level', 'plu_code', 'barcode', 'status', 'show_days', 'menu'];
+    const productRow: (string | number)[] = ['Crispy Chicken Burger', 'Burgers', 550, '', 'Crispy fillet + house sauce', 'each', 'pc', 1,
+      'yes', 'central_kitchen', 'yes', 'B', '', '', 'CCB01', '', 'active', '', 'Food'];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(second && ex ? [
+      [...productHead, languageColumn('name', second), languageColumn('category', second), languageColumn('menu', second)],
+      [...productRow, ex.name, ex.category, ex.menu],
+    ] : [productHead, productRow]), 'Products');
+    const upgradeRows: (string | number)[][] = [
       ['Soda', 'Drink size', 'upgrade', '350ml', 0, 'baseline — must be 0'],
       ['Soda', 'Drink size', 'upgrade', '1.25L', 130, ''],
       ['Regular Fries', 'Fries size', 'upgrade', 'Regular', 0, 'baseline — must be 0'],
       ['Regular Fries', 'Fries size', 'upgrade', 'Large', 60, 'example surcharge — set your own'],
       ['Crispy Chicken Burger', 'Spice level', 'free', 'Spicy', 0, 'free — no price change'],
-    ]), 'Upgrades & Spices');
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(second && ex ? [
+      ['product', 'group', 'type', 'option', 'price_added', 'notes', languageColumn('group', second), languageColumn('option', second)],
+      ...upgradeRows.map((r, i) => [...r, i === 0 ? ex.group : '', i < 2 ? ex.options[i] : '']),
+    ] : [['product', 'group', 'type', 'option', 'price_added', 'notes'], ...upgradeRows]), 'Upgrades & Spices');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['product', 'ingredient', 'quantity_per_serving', 'unit', 'notes'],
       ['Crispy Chicken Burger', 'Chicken Fillet', 1, 'pc', ''],
@@ -183,8 +207,16 @@ export default function MenuUpload({
           const tab = ORDER.find(t => MATCH[t](n));
           if (tab) out[tab] = normSheet(wb.Sheets[sheetName]);
         }
+        // Multilingual round 2: name_arabic … → the neutral keys the cloud reads; a column for another language is
+        // refused here, before anything is sent (@zaptill/core/menuImportNames).
+        const fileErrors = {} as Record<Tab, { row: number; error: string }[]>;
+        for (const t of ORDER) {
+          const m = mapSecondNameColumns(out[t], second);
+          out[t] = m.rows as Record<string, any>[];
+          fileErrors[t] = m.errors.map((error) => ({ row: 1, error }));
+        }
         const pv = {} as Record<Tab, TabPreview>;
-        for (const t of ORDER) pv[t] = { rows: out[t].length, errors: validate(t, out[t]) };
+        for (const t of ORDER) pv[t] = { rows: out[t].length, errors: [...fileErrors[t], ...validate(t, out[t])] };
         setParsed(out); setPreview(pv);
         if (ORDER.every(t => out[t].length === 0)) setMsg('No recognisable tabs found (Products, Upgrades & Spices, Recipe, Ingredients).');
       } catch (err: any) { setMsg(`Could not read the file: ${err?.message ?? err}`); setParsed(null); setPreview(null); }
@@ -292,6 +324,11 @@ export default function MenuUpload({
                           {(!!r.menus_created?.length || !!r.categories_moved) && (
                             <span className="block text-[11px] text-gray-400" data-testid="upload-menus">
                               {r.categories_moved ?? 0} categor{r.categories_moved === 1 ? 'y' : 'ies'} moved to a menu{r.menus_created?.length ? ` · new menus: ${r.menus_created.join(', ')}` : ''}
+                            </span>
+                          )}
+                          {!!r.second_names && (r.second_names.products + r.second_names.categories + r.second_names.menus) > 0 && (
+                            <span className="block text-[11px] text-gray-400" data-testid="upload-second-names">
+                              {languageName} names: {r.second_names.products} products · {r.second_names.categories} categories · {r.second_names.menus} menus
                             </span>
                           )}
                           {(r.errors ?? []).concat(r.menu_errors ?? []).slice(0, 5).map((er: any, k: number) => (

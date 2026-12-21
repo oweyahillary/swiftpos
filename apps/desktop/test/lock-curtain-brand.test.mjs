@@ -47,7 +47,8 @@ test('the small text is brighter and larger', () => {
 // 0.6.25 (owner, PIN screen screenshot: "increase the size of the logo abit … the white space is big").
 const pin = fs.readFileSync(path.join(DESKTOP, 'src/renderer/pages/PinPage.tsx'), 'utf8');
 test('0.6.25: the PIN screen logo is up to 160 × 240 on a tight card', () => {
-  assert.match(pin, /data-testid="pin-logo" className="inline-flex items-center justify-center bg-white rounded-xl" style=\{\{ padding: '8px 10px' \}\}>\s*<img src=\{logoUrl && !logoUrlFailed \? logoUrl : logoDataUri\} alt=""[\s\S]{0,160}maxHeight: 160, maxWidth: 240,/);
+  assert.match(pin, /data-testid="pin-logo" className="inline-flex items-center justify-center bg-white rounded-xl" style=\{\{ padding: '8px 10px' \}\}>\s*<img src=\{shownLogo\} alt=""[\s\S]{0,160}maxHeight: 160, maxWidth: 240,/);
+  assert.match(pin, /const shownLogo = logoUrl && !logoUrlFailed \? logoUrl : logoDataUri;/);
 });
 // 2026-11-09 (owner: "exactly like that screenshot but centred"): the single centred column — logo above the time, the
 // day, "POS locked", the named PIN prompt — sized so the whole column (keypad and all) centres without scrolling.

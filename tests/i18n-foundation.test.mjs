@@ -202,8 +202,13 @@ ok('the cloud admits the three keys for settings.business and reads them back', 
   has(biz, /READABLE_SETTING_KEYS[\s\S]*?SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY, PRINT_LANGUAGES_KEY[\s\S]*?\]\);/);
 });
 ok('the cloud refuses the settings while the switch is off, and checks each value', () => {
-  has(biz, /key === SECOND_LANGUAGE_KEY \|\| key === DEFAULT_LANGUAGE_KEY \|\| key === PRINT_LANGUAGES_KEY\)\s*\{[\s\S]{0,400}businessPosFeatures\(req\.businessId\)\)\[MULTILINGUAL_FEATURE[\s\S]{0,40}!== true[\s\S]{0,200}ADMIN_ONLY_FEATURE/);
-  has(biz, /secondLanguageSettingValue\(value\)[\s\S]{0,80}defaultLanguageSettingValue\(value\)[\s\S]{0,80}printLanguagesSettingValue\(value\)/);
+  // Owner 2026-12-21: the second language is ZapTill's (admin portal, lib/secondLanguage.ts) — the owner's route refuses it.
+  has(biz, /if \(key === SECOND_LANGUAGE_KEY\) \{\s*res\.status\(403\)/);
+  has(biz, /key === DEFAULT_LANGUAGE_KEY \|\| key === PRINT_LANGUAGES_KEY \|\| key === BUSINESS_NAME_SECOND_KEY \|\| key === BUSINESS_NAME_ORDER_KEY\)\s*\{[\s\S]{0,400}businessPosFeatures\(req\.businessId\)\)\[MULTILINGUAL_FEATURE[\s\S]{0,40}!== true[\s\S]{0,200}ADMIN_ONLY_FEATURE/);
+  has(biz, /defaultLanguageSettingValue\(value\)[\s\S]{0,240}printLanguagesSettingValue\(value\)/);
+  const lib = read('apps/server/src/lib/secondLanguage.ts');
+  has(lib, /businessPosFeatures\(businessId\)\)\[MULTILINGUAL_FEATURE[\s\S]{0,40}!== true[\s\S]{0,200}ADMIN_ONLY_FEATURE/);
+  has(lib, /const clean = secondLanguageSettingValue\(raw\);/);
 });
 
 const pos = read('apps/server/src/routes/pos.ts');
@@ -229,10 +234,10 @@ ok('the change log: each key\'s topic (migration 151\'s rules) carries its pos/i
 // ── The desktop till ────────────────────────────────────────────────────────────────────────────────────────────────
 ok('the till caches the three settings from a pull (cloud or branch server)', () => {
   const se = read('apps/desktop/src/main/syncEngine.ts');
-  has(se, /setLanguageSettings\(\{ secondLanguage: c\.secondLanguage, defaultLanguage: c\.defaultLanguage, printLanguages: c\.printLanguages \}\)/);
+  has(se, /setLanguageSettings\(\{ secondLanguage: c\.secondLanguage, defaultLanguage: c\.defaultLanguage, printLanguages: c\.printLanguages,\s*businessNameSecond: c\.businessNameSecond, businessNameOrder: c\.businessNameOrder \}\)/);
   has(se, /secondLanguage: typeof _j\.secondLanguage === 'string'/);
   const dc = read('apps/desktop/src/main/deviceConfig.ts');
-  has(dc, /second: secondLanguageIn\(getPosFeatures\(\), getState\(SECOND_LANGUAGE_STATE_KEY\)\)/, 'the till applies the admin switch itself');
+  has(dc, /const second = secondLanguageIn\(getPosFeatures\(\), getState\(SECOND_LANGUAGE_STATE_KEY\)\);\s*return \{\s*second,/, 'the till applies the admin switch itself');
 });
 
 ok('a branch server relays the three settings to its tablets', () => {
@@ -252,7 +257,9 @@ ok('the till\'s screens get the settings over IPC and keep the TILL\'s own choic
   has(read('apps/desktop/src/main/ipcSchemas.ts'), /'pos:languages':\s+NO_PAYLOAD/);
   has(read('apps/desktop/src/main/preload.ts'), /languages: \(\)\s+=> ipcRenderer\.invoke\('pos:languages'\)/);
   const tl = read('apps/desktop/src/renderer/components/TillLanguages.tsx');
-  has(tl, /person=\{null\}/, 'the till\'s choice, not a cashier\'s');
+  // Round 2: the language follows the signed-in cashier (useLanguagePerson), the device's choice before anyone signs in.
+  assert.ok(!/person=/.test(tl), 'TillLanguages names no person: the signed-in cashier does (useLanguagePerson)');
+  has(read('apps/desktop/src/renderer/App.tsx'), /useLanguagePerson\(staff\?\.staff\?\.id \?\? null\)/);
   has(tl, /onCatalogueChanged\(load\)/, 'follows the owner\'s change without a restart');
   has(read('apps/desktop/src/renderer/App.tsx'), /<TillLanguages><AppScreens \/>/);
   has(read('apps/desktop/src/renderer/pages/POSPage.tsx'), /<LanguageToggle testId="pos-language-toggle"/);
@@ -266,7 +273,8 @@ ok('the web: the dashboard by user, the web POS / Shop POS by device — sibling
   const lp = read('apps/dashboard/src/context/LanguageProviders.tsx');
   has(lp, /person=\{user\?\.id \?\? null\}/);
   has(lp, /secondLanguageIn\(flags, map\[SECOND_LANGUAGE_KEY\]\)/);
-  has(lp, /<I18nProvider second=\{state\.second\} businessDefault=\{state\.defaultLanguage\} person=\{null\}>/);
+  has(lp, /<I18nProvider second=\{state\.second\} businessDefault=\{state\.defaultLanguage\}>/);
+  has(read('apps/dashboard/src/context/POSAuthContext.tsx'), /useLanguagePerson\(session\?\.staffId \?\? null\)/);
   has(read('apps/dashboard/src/pages/pos/cashier/usePOSData.ts'), /rememberPosLanguages\(init as any\)/);
   has(read('apps/dashboard/src/pages/pos/CashierScreen.tsx'), /<LanguageToggle testId="webpos-language-toggle"/);
   has(read('apps/dashboard/src/components/DashboardLayout.tsx'), /<LanguageToggle testId="nav-language-toggle"/);

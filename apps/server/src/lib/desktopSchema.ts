@@ -86,7 +86,7 @@
 /** 79 = A619: device_config.platform_prices and products.platform_prices (both pulled; migration 187). A POS on 78 keeps
  *  syncing; its sales simply stay at normal prices whatever the method (the cloud prices a sale for a platform only when
  *  the sale claims it). */
-/** 80 = multilingual phase 3: name_second on the menu tables (all pulled; migration 215). A POS on 79 keeps syncing; its
+/** 80 = multilingual phase 3: name_second on the menu tables and menus (all pulled; migrations 215, 216). A POS on 79 keeps syncing; its
  *  screens and printouts simply show the English names. */
 export const REQUIRED_DESKTOP_SCHEMA = 80;
 

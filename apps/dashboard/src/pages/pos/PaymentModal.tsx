@@ -32,7 +32,7 @@ import { shopPosHost, serverPrintOrder } from '../../lib/shopPos';   // Till sta
 import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes this screen
 import { renderEscPos } from '../../lib/escposRenderer';
 import { buildReceiptOrder, buildReceiptBusinessConfig } from '../../lib/buildReceiptOrder';
-import { webPrintLanguages } from '../../lib/posLanguageCache';   // multilingual: the receipt in its chosen language(s)
+import { webPrintLanguages, webReceiptNameLines } from '../../lib/posLanguageCache';   // multilingual: the receipt in its chosen language(s)
 import { usePOSAuth } from '../../context/POSAuthContext';
 import { usePrinterSettings } from '../../hooks/usePrinterSettings';
 
@@ -637,7 +637,7 @@ export default function PaymentModal({
         buyerPin: buyer?.sale.buyer_kra_pin,   // A607
       });
       const biz = buildReceiptBusinessConfig(resolvedBusiness, printerSettings.footerMessage, 0,
-        { languages: webPrintLanguages(),   // multilingual
+        { languages: webPrintLanguages(), nameLines: webReceiptNameLines,   // multilingual
           branchName, header: receiptHeader, footerText: receiptFooter, logoRaster: receiptLogo, pay: receiptPay, posFeatures });   // A530
       const bytes = renderEscPos(order, biz, printerSettings.paperWidth);
       const copies = printerSettings.copies ?? 1;

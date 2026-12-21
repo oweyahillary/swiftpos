@@ -256,7 +256,8 @@ async function rowsFor(c: ChangesCaller, branch: string | null, entries: RawEntr
       const r = byId.get(e.row_id);
       if (r && r.active === true && !r.deleted_at) {
         out.push(entry(e, 'menus', e.row_id, 'upsert', { id: r.id, name: r.name, sort_order: r.sort_order, active: true, color: r.color ?? null, icon: r.icon ?? null,
-          availability: readAvailability(r.availability) }));
+          availability: readAvailability(r.availability),
+          name_second: r.name_second ?? null }));
       } else out.push(entry(e, 'menus', e.row_id, 'delete'));
     }
   }

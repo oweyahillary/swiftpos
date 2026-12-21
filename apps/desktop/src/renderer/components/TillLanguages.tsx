@@ -8,9 +8,9 @@ import { posApi } from '../lib/posApi';
  *
  * The business's second language (in force: the admin portal's switch applied in main) and its default come from main's
  * cache — offline too — and are read again after every pull (onCatalogueChanged, as the category layout), so the owner's
- * change reaches an open till without a restart. The till's OWN choice (English or the second) is kept on this PC
- * (person = null: the till's, not a cashier's) — owner, 2026-12-20: "the whole system can be in arabic but a single till
- * can operate in english or vice versa".
+ * change reaches an open till without a restart. The choice is the signed-in CASHIER's (App names them with
+ * useLanguagePerson): owner, 2026-12-20 — "its the cashier today he might want english tomorrow … or based on the client
+ * they are serving". Each cashier's last tap is kept on this PC; the PIN pad shows the POS's last tap.
  */
 export default function TillLanguages({ children }: { children: ReactNode }) {
   const [second, setSecond] = useState<string | null>(null);
@@ -26,5 +26,5 @@ export default function TillLanguages({ children }: { children: ReactNode }) {
     return () => { live = false; off?.(); };
   }, []);
 
-  return <I18nProvider second={second} businessDefault={businessDefault} person={null}>{children}</I18nProvider>;
+  return <I18nProvider second={second} businessDefault={businessDefault}>{children}</I18nProvider>;
 }

@@ -14,6 +14,7 @@ import { AuthProvider } from '../context/AuthContext';
 import { BusinessProvider } from '../context/BusinessContext';
 import { Navigate } from 'react-router-dom';
 import { POSAuthProvider, usePOSAuth } from '../context/POSAuthContext';
+import { PosLanguages } from '../context/LanguageProviders';   // multilingual: the Shop POS reads the web POS's languages
 import CashierScreen from '../pages/pos/CashierScreen';
 import { bootBrandTheme } from '../lib/themeBoot';
 import '../index.css';
@@ -32,9 +33,11 @@ export function ShopPosSelling() {
     <ThemeProvider>
       <AuthProvider>
         <BusinessProvider>
-          <POSAuthProvider>
-            <SignedIn />
-          </POSAuthProvider>
+          <PosLanguages>
+            <POSAuthProvider>
+              <SignedIn />
+            </POSAuthProvider>
+          </PosLanguages>
         </BusinessProvider>
       </AuthProvider>
     </ThemeProvider>

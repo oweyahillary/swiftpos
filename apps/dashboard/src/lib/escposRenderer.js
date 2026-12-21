@@ -543,6 +543,28 @@ var Voice = class {
       }
     }
   }
+  /**
+   * Text a person typed, centred, whatever the printout's language — the business's name in its second language (client,
+   * 2026-12-21: "their arabic name above their english name"). Latin letters print as printer text; any other script is
+   * drawn. Undrawn (a printer path with no drawing), it prints `fallback` instead — null = nothing (the English name beside
+   * it still names the business).
+   */
+  typedCentred(text, lang, dir, opts = {}, fallback = null) {
+    if (/^[\x20-\x7e]*$/.test(text)) {
+      this.d.line(center(this.cols, text), { bold: opts.bold });
+      return;
+    }
+    this.d.script({
+      parts: [{ text, x: 0.5, anchor: "center" }],
+      dir,
+      lang,
+      size: opts.size ?? "normal",
+      bold: opts.bold ?? false,
+      widthDots: this.dots,
+      fallback: fallback === null ? null : sanitize(fallback).slice(0, this.cols),
+      fallbackAlign: "center"
+    });
+  }
   // ── The shapes a printout's lines take ────────────────────────────────────────────────────────────────────────────
   /** A second language's line under the English one, as printer text (a Latin second language). */
   glossText(text) {
@@ -892,7 +914,11 @@ function renderReceipt(ctx) {
   if (business.logoRaster) {
     d.image(classic.fullLogo === true ? business.logoRaster : fitMonoRaster(business.logoRaster, RECEIPT_LOGO_MAX_WIDTH, RECEIPT_LOGO_PRINT_MAX_HEIGHT), "center");
   }
-  d.line(center(cols, business.name), { bold: true });
+  const nameLines = business.nameLines ?? [{ text: business.name, lang: "en", dir: "ltr", english: true }];
+  for (const n of nameLines) {
+    if (n.english) d.line(center(cols, n.text), { bold: true });
+    else v.typedCentred(n.text, n.lang, n.dir, { bold: true }, nameLines.some((x) => x.english) ? null : business.name);
+  }
   if (business.branchName) d.line(center(cols, business.branchName));
   if (business.header) {
     for (const ln of business.header.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {

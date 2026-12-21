@@ -6,8 +6,11 @@
  * (categories.menu_id — set through PATCH /api/categories/:id { menu_id }).
  *
  *   GET    /api/menus           the business's menus (not deleted), in order, each with how many categories it holds
- *   POST   /api/menus           { name, color?, icon?, sort_order? }                      menu.edit
- *   PATCH  /api/menus/:id       { name?, color?, icon?, sort_order?, active?, availability? }   menu.edit
+ *   POST   /api/menus           { name, name_second?, color?, icon?, sort_order? }        menu.edit
+ *   PATCH  /api/menus/:id       { name?, name_second?, color?, icon?, sort_order?, active?, availability? }   menu.edit
+ *
+ * name_second (multilingual round 2, migration 216): the menu's name in the business's second language — the same rule
+ * as the products' (lib/menuSecondNames.ts: typed only while ZapTill's switch is on; null clears).
  *
  * A578: availability — the menu's hours (days of the week and time windows, shared/menuHours.ts; null = always). POST
  * takes it too. Before migration 165 a write that carries hours answers 409 "run migration 165"; one without hours works.
@@ -24,6 +27,7 @@ import { requirePermission } from '../middleware/rbac';
 import { supabase } from '../lib/supabase';
 import { sendError } from '../lib/sendError';
 import { cleanMenuName, cleanMenuColor, cleanMenuIcon, cleanMenuAvailability, isDuplicateName, menusMissing } from '../lib/menus';
+import { nameSecondPatchOr } from '../lib/menuSecondNames';
 
 const router = safeRouter();
 router.use(requireAuth);
@@ -56,6 +60,8 @@ router.post('/', requirePermission('menu.edit'), async (req, res) => {
   if (!icon.ok) { res.status(400).json({ error: icon.error }); return; }
   const hours = cleanMenuAvailability(req.body?.availability);   // A578
   if (!hours.ok) { res.status(400).json({ error: hours.error }); return; }
+  const second = await nameSecondPatchOr(res, req.businessId, req.body);   // multilingual round 2
+  if (!second) return;
   let sort = Number.isInteger(req.body?.sort_order) && req.body.sort_order >= 0 ? Number(req.body.sort_order) : null;
   if (sort === null) {
     const { data: last } = await supabase.from('menus').select('sort_order').eq('business_id', req.businessId)
@@ -64,7 +70,7 @@ router.post('/', requirePermission('menu.edit'), async (req, res) => {
   }
   const { data, error } = await supabase.from('menus')
     .insert({ business_id: req.businessId, name: name.value, color: color.value, icon: icon.value, sort_order: sort, active: true,
-      ...(hours.value ? { availability: hours.value } : {}) })
+      ...(hours.value ? { availability: hours.value } : {}), ...second })
     .select().single();
   if (error) {
     if (hours.value && menusMissing(error)) { res.status(409).json({ error: NO_HOURS_YET }); return; }
@@ -109,6 +115,9 @@ router.patch('/:id', requirePermission('menu.edit'), async (req, res) => {
   if (b.availability !== undefined) {   // A578: null clears the hours (always)
     const v = cleanMenuAvailability(b.availability); if (!v.ok) { res.status(400).json({ error: v.error }); return; } patch.availability = v.value;
   }
+  const second = await nameSecondPatchOr(res, req.businessId, b);   // multilingual round 2: the menu's second name
+  if (!second) return;
+  Object.assign(patch, second);
   if (Object.keys(patch).length === 0) { res.status(400).json({ error: 'Nothing to change' }); return; }
   const { data, error } = await supabase.from('menus').update(patch)
     .eq('id', req.params.id).eq('business_id', req.businessId).is('deleted_at', null).select().maybeSingle();
