@@ -120,7 +120,7 @@ ok('the Z-report screen shows refunds, net sales, VAT, CTL and tips', /row\('−
 // the same money rule is pinned on the receipt that prints (shared/printing render.ts): PAY = total + tip + delivery fee.
 const rv = fs.readFileSync(path.join(here, '..', '..', '..', 'shared', 'printing', 'src', 'render.ts'), 'utf8');
 ok('the printed receipt: PAY = total + tip (+ delivery fee, 0.6.27); the dead HTML receipt is gone',
-  /PAY: \$\{business\.currencyCode\} \$\{formatCents\(tax\.total \+ tip \+ deliveryFee\)\}/.test(rv)
+  /v\.text\('receipt\.pay', \{ amount: `\$\{business\.currencyCode\} \$\{formatCents\(tax\.total \+ tip \+ deliveryFee\)\}` \}/.test(rv)   // multilingual: the PAY line's words from the print word list
   && !fs.existsSync(path.join(here, '..', 'src', 'renderer', 'components', 'ReceiptView.tsx')));
 // 0.6.27: the sale screen hands the receipt the BILL (it passed amountDue — bill + tip — so a tip showed as "Round
 // Off" and was counted twice in PAY on the screen; the printed receipt was right).
@@ -128,8 +128,8 @@ const pp = fs.readFileSync(path.join(here, '..', 'src', 'renderer', 'pages', 'PO
 // 0.6.29 (owner): the on-screen receipt after payment became a success screen with no print button. Same money rule:
 // the bill, then the tip and the delivery fee, and "Paid" = what the customer handed over (amountDue) — never the tip twice.
 ok('0.6.29: the success screen shows the bill, tip and fee apart, and Paid = amountDue; no print button',
-  /<Row l="Bill" v=\{fmtMoney\(p\.total\)\} \/>/.test(pp) && /<Row l="Paid" v=\{fmtMoney\(p\.amountDue\)\} strong \/>/.test(pp)
-  && /p\.deliveryFee > 0 && <Row l=\{`Delivery fee/.test(pp) && !/Print receipt/.test(pp) && !/handlePrint/.test(pp));
+  /<Row l=\{w\('bill'\)\} v=\{fmtMoney\(p\.total\)\} \/>/.test(pp) && /<Row l=\{w\('paid'\)\} v=\{fmtMoney\(p\.amountDue\)\} strong \/>/.test(pp)   // multilingual 2b: the words from words/sale.ts
+  && /p\.deliveryFee > 0 && <Row l=\{completedOrder\.deliveryPerson \? w\('deliveryFeeBy'/.test(pp) && !/Print receipt/.test(pp) && !/handlePrint/.test(pp));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -18,11 +18,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { loadTs } from './lib-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const require = createRequire(path.join(ROOT, 'apps/server/package.json'));
-const P = createRequire(path.join(ROOT, 'shared/printing/package.json'))('./dist/index.js');
+const P = await loadTs('shared/printing/src/index.ts');   // from source: CI's offline suites build no dist
 const { printoutLanguages } = require('@zaptill/core/printoutLanguages');
 const { CATALOGUES } = require('@zaptill/core/messages/all');
 
