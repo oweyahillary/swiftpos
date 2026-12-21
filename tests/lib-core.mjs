@@ -15,7 +15,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const esbuild = createRequire(path.join(ROOT, 'apps/dashboard/package.json'))('esbuild');
+// esbuild from whichever app is installed: the dashboard's (the offline suites), else the desktop's (its CI job installs
+// only apps/desktop — esbuild comes with its vite).
+const esbuild = (() => {
+  for (const app of ['apps/dashboard', 'apps/desktop']) {
+    try { return createRequire(path.join(ROOT, app, 'package.json'))('esbuild'); } catch { /* not installed here */ }
+  }
+  throw new Error('lib-core.mjs: esbuild not found — run npm ci in apps/dashboard or apps/desktop');
+})();
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zaptill-core-'));
 const loaded = new Map();
 
