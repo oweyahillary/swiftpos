@@ -13,17 +13,19 @@ import DoThisNextCard from '../components/screens/DoThisNextCard.astro';
 import { WA_MESSAGES } from '../lib/site';
 import { HOME_FAQ } from '../lib/faq';
 import { softwareApplication, website } from '../lib/schema';
+import { ONLINE, kes, perMonth } from '../lib/pricing';
 
 // Public scope (owner, 2026-12-17): the public site markets every business type ZapTill is set up for. Each lane is set
 // up in that trade's own words (shared/businessTerms.ts): menus for restaurants, departments for shops, pumps for fuel.
-const lanes: { href: string; name: string; line: string }[] = [
-  { href: '/for/restaurants/', name: 'Restaurants and cafés', line: 'Kitchen tickets, tables and menus as big tabs.' },
-  { href: '/for/bars/', name: 'Bars and lounges', line: 'Over and short by name at every close, credit for regulars.' },
-  { href: '/for/quick-service/', name: 'Quick service and takeaways', line: 'A fast counter, dispatch tickets, offers and M-Pesa.' },
-  { href: '/for/retail/', name: 'Shops and supermarkets', line: 'A barcode on everything, stock that adds up.' },
-  { href: '/for/minimarts/', name: 'Minimarts', line: 'Scan or tap, weigh the kilo, count every drawer.' },
-  { href: '/for/petrol-stations/', name: 'Petrol stations', line: 'The point of sale opens on your pumps; tanks in litres.' },
-  { href: '/for/parking/', name: 'Car parks', line: 'Open a bay by its plate, charge the hours.' },
+// Each trade wears its own colour and a small drawn icon (owner, 2026-12-23: make the site colourful).
+const lanes: { href: string; name: string; line: string; tone: string; icon: string }[] = [
+  { href: '/for/restaurants/', name: 'Restaurants and cafés', line: 'Kitchen tickets, tables and menus as big tabs.' , tone: 'teal', icon: 'M7 2v8a3 3 0 002 2.83V22h2V12.83A3 3 0 0013 10V2h-2v7h-1V2H9v7H8V2H7zm9 0c-1.66 0-3 2.24-3 5v6h2v9h2V2h-1z' },
+  { href: '/for/bars/', name: 'Bars and lounges', line: 'Over and short by name at every close, credit for regulars.' , tone: 'violet', icon: 'M4 3h16l-7 9v7h4v2H7v-2h4v-7L4 3zm4.2 2l3.8 4.9L15.8 5H8.2z' },
+  { href: '/for/quick-service/', name: 'Quick service and takeaways', line: 'A fast counter, dispatch tickets, offers and M-Pesa.' , tone: 'sun', icon: 'M13 2L4 14h6l-1 8 9-12h-6l1-8z' },
+  { href: '/for/retail/', name: 'Shops and supermarkets', line: 'A barcode on everything, stock that adds up.' , tone: 'sky', icon: 'M7 7V6a5 5 0 0110 0v1h3l-1 15H5L4 7h3zm2 0h6V6a3 3 0 00-6 0v1z' },
+  { href: '/for/minimarts/', name: 'Minimarts', line: 'Scan or tap, weigh the kilo, count every drawer.' , tone: 'lime', icon: 'M3 4h2l2.4 10.2A2 2 0 009.35 16H18v-2H9.35l-.3-1.3H18.5L21 6H6.2L5.7 4H3zm6 14a2 2 0 100 4 2 2 0 000-4zm8 0a2 2 0 100 4 2 2 0 000-4z' },
+  { href: '/for/petrol-stations/', name: 'Petrol stations', line: 'The point of sale opens on your pumps; tanks in litres.' , tone: 'coral', icon: 'M5 3h9v8h1a2 2 0 012 2v4a1 1 0 002 0V9l-2-2 1.4-1.4L21 8.2V17a3 3 0 01-6 0v-4h-1v8H5V3zm2 2v4h5V5H7z' },
+  { href: '/for/parking/', name: 'Car parks', line: 'Open a bay by its plate, charge the hours.' , tone: 'violet', icon: 'M6 3h7a5 5 0 010 10h-4v8H6V3zm3 3v4h4a2 2 0 000-4H9z' },
 ];
 const description = 'A POS for restaurants, shops, petrol stations and bars in Kenya: M-Pesa on every receipt, stock and drawers by cashier, a desktop POS that sells offline.';
 ---
@@ -39,7 +41,7 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
     <div class="wrap hero__grid">
       <div class="hero__copy">
         <p class="hero__eyebrow reveal">Point of sale · M-Pesa · Works offline</p>
-        <h1 class="reveal" style="--i:1">Know where every shilling went, every single day.</h1>
+        <h1 class="reveal" style="--i:1">Know where <span class="grad-text">every shilling</span> went, every single day.</h1>
         <p class="hero__sub reveal" style="--i:2">
           Restaurant, shop or petrol station. ZapTill runs your point of sale (POS) and <span class="nb">M-Pesa</span> through
           internet cuts, closes your day in minutes, tells you who was short, and sends you the numbers before you sleep.
@@ -50,7 +52,7 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
         </div>
         <p class="hero__small reveal" style="--i:4">Built in Kenya. M-Pesa and KES from the first day. We set it up and train your staff.</p>
       </div>
-      <div class="hero__visual reveal reveal--rise" style="--i:2">
+      <div class="hero__visual">
         <HeroShot />
       </div>
     </div>
@@ -78,8 +80,9 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
       </div>
       <ul class="lanes">
         {lanes.map((l, i) => (
-          <li class="reveal" style={`--i:${i}`}>
+          <li class={`reveal tone-${l.tone}`} style={`--i:${i}`}>
             <a href={l.href}>
+              <span class="lanes__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d={l.icon} /></svg></span>
               <span class="lanes__name">{l.name}</span>
               <span class="lanes__line">{l.line}</span>
             </a>
@@ -94,6 +97,7 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
     <div class="wrap benefits">
       <article class="benefit reveal">
         <div class="benefit__copy">
+          <p class="pill tone-sun">Day close</p>
           <h2>Close the day in minutes, and know who was short.</h2>
           <p>
             Each cashier counts their drawer. ZapTill shows what should be there, what was counted and the difference,
@@ -111,6 +115,7 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
 
       <article class="benefit benefit--flip reveal">
         <div class="benefit__copy">
+          <p class="pill tone-sky">Works offline</p>
           <h2>When the internet goes, your points of sale don't.</h2>
           <p>
             Every point of sale keeps taking orders and printing with no internet: the counter, the kitchen tickets and
@@ -126,6 +131,7 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
 
       <article class="benefit reveal">
         <div class="benefit__copy">
+          <p class="pill tone-lime">Orders and M-Pesa</p>
           <h2>Every order goes where it needs to. Every receipt carries your M-Pesa number.</h2>
           <p>
             In a kitchen, orders print or show on screen with the variant on the same line — "Chips Masala - Spicy" —
@@ -149,6 +155,7 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
 
       <article class="benefit benefit--flip reveal">
         <div class="benefit__copy">
+          <p class="pill tone-violet">From your phone</p>
           <h2>Run your business properly, even when you're not there.</h2>
           <p>
             Every branch sits on one web dashboard that opens on your phone. A summary of the day arrives by email:
@@ -231,15 +238,20 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
     </div>
   </section>
 
-  <!-- Quote in one line -->
+  <!-- Pricing teaser (owner, 2026-12-23: prices back on the site, by the day) -->
   <section class="price-line" aria-labelledby="price-title">
     <div class="wrap price-line__inner reveal">
-      <h2 id="price-title">A quote built for your business.</h2>
-      <p>
-        Set up once per branch and the points of sale are yours — no percentage of your sales. We tailor the quote to
-        your setup, and the first month of the cloud is free.
-        <a href="/contact/">Get a quote</a>
-      </p>
+      <div>
+        <p class="price-line__kicker">{ONLINE.name}, per branch</p>
+        <h2 id="price-title"><span class="price-line__big">{kes(ONLINE.perDay)}</span> a day.</h2>
+      </div>
+      <div>
+        <p>
+          Your whole business on your phone, backed up every minute, for about what a plate of chips costs. Billed monthly
+          ({kes(perMonth(ONLINE.perDay))}), no percentage of your sales, and your first month is free.
+        </p>
+        <a class="btn btn--light" href="/pricing/">See all prices</a>
+      </div>
     </div>
   </section>
 
@@ -302,8 +314,18 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
     padding: var(--s-4) var(--s-2);
     text-decoration: none; color: var(--ink);
   }
-  .lanes a:hover { background: var(--card); }
-  .lanes a:hover .lanes__name { color: var(--teal-strong); }
+  .lanes a { position: relative; transition: background-color 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .lanes a::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tone); transform: scaleY(0.35); transform-origin: top; transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .lanes a:hover { background: var(--tone-wash); }
+  .lanes a:hover::before { transform: none; }
+  .lanes a:hover .lanes__name { color: var(--tone-ink); }
+  .lanes__icon {
+    display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; margin-bottom: var(--s-2);
+    color: #fff; background: linear-gradient(135deg, var(--tone), var(--tone-ink));
+    box-shadow: 0 10px 20px -10px var(--tone);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .lanes a:hover .lanes__icon { transform: rotate(-8deg) scale(1.1); }
   .lanes__name { font: 700 var(--fs-lg)/1.2 var(--font-display); letter-spacing: -0.015em; }
   .lanes__line { color: var(--muted); }
   .lanes li { position: relative; }
@@ -349,7 +371,15 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
     content: ''; position: absolute; left: calc(3.6rem - 5px); top: 0.45rem;
     width: 12px; height: 12px; border-radius: 50%; background: var(--night); border: 2px solid var(--teal-light);
   }
-  .timeline li:nth-child(3)::before { border-color: #fcd34d; }
+  .timeline li:nth-child(2)::before { border-color: #7dd3fc; }
+  .timeline li:nth-child(3)::before { border-color: #fcd34d; background: #fcd34d; }
+  .timeline li:nth-child(4)::before { border-color: #4ade80; background: #4ade80; }
+  .timeline li:nth-child(5)::before { border-color: #c4b5fd; }
+  .timeline li:nth-child(2) time { color: #7dd3fc; }
+  .timeline li:nth-child(3) time { color: #fcd34d; }
+  .timeline li:nth-child(4) time { color: #4ade80; }
+  .timeline li:nth-child(5) time { color: #c4b5fd; }
+  .timeline::before { background: linear-gradient(#2dd4bf, #7dd3fc, #fcd34d, #4ade80, #c4b5fd); opacity: 0.6; }
   .timeline time { font: 700 1rem/1.6 var(--font-display); color: var(--teal-light); font-variant-numeric: tabular-nums; }
   .timeline h3 { font-size: var(--fs-md); margin-bottom: var(--s-1); color: #fff; padding-left: var(--s-3); }
   .timeline p { color: var(--night-muted); margin: 0; padding-left: var(--s-3); }
@@ -358,15 +388,22 @@ const description = 'A POS for restaurants, shops, petrol stations and bars in K
   .teaser { display: grid; gap: var(--s-6); align-items: center; }
   @media (min-width: 900px) { .teaser { grid-template-columns: 1fr 1fr; gap: var(--s-8); } }
 
-  /* Price line */
-  .price-line { background: var(--teal-strong); color: #fff; padding-block: var(--s-7); }
-  .price-line__inner { display: grid; gap: var(--s-3); }
-  .price-line h2 { margin: 0; font-size: var(--fs-2xl); }
-  .price-line p { margin: 0; font-size: var(--fs-md); color: #d7f3ef; max-width: 40rem; }
-  .price-line a { color: #fff; font-weight: 600; display: inline-block; margin-top: var(--s-2); }
-  .price-line a:hover { color: #fff; }
+  /* Pricing teaser: the ribbon colours, moving slowly. */
+  .price-line {
+    position: relative; overflow: hidden; color: #fff; padding-block: var(--s-8);
+    background: linear-gradient(120deg, #0f766e, #0b6aa6 35%, #6131d8 65%, #b3262e 100%);
+    background-size: 200% 200%;
+    animation: price-shift 14s ease-in-out infinite alternate;
+  }
+  @keyframes price-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  .price-line__inner { display: grid; gap: var(--s-5); }
+  .price-line__kicker { font: 700 0.8rem/1 var(--font-text); letter-spacing: 0.12em; text-transform: uppercase; color: #fde68a; margin-bottom: var(--s-3); }
+  .price-line h2 { margin: 0; font-size: var(--fs-2xl); color: #fff; }
+  .price-line h2::before { display: none; }
+  .price-line__big { color: #fde68a; }
+  .price-line p { font-size: var(--fs-md); color: #eef6ff; max-width: 36rem; }
   @media (min-width: 900px) {
-    .price-line__inner { grid-template-columns: auto 1fr; align-items: center; gap: var(--s-7); }
+    .price-line__inner { grid-template-columns: auto 1fr; align-items: center; gap: var(--s-8); }
   }
 
   .faq-more { margin-top: var(--s-5); }

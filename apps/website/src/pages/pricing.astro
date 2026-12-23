@@ -1,107 +1,183 @@
 ---
-// "Build your quote" (owner, 2026-11-13): prices are off the public site. Instead of a public number, a client picks
-// their setup and we send a tailored quote — setup and extra devices vary per client, and support is a conversation,
-// so a self-generated quote fits the model better. The selector carries ONLY their choices into a WhatsApp message
-// (never anything typed that is PII — there are no name/phone fields here; they reach us on WhatsApp). The /pricing/
-// URL is kept so existing links land here. Re-add prices only when the owner says so.
+// Pricing (owner, 2026-12-23): prices are back on the public site. The monthly plans are shown BY THE DAY, per branch
+// (Online, Themes and Analytics KES 150, Attendance KES 100 a day, all 4 KES 400 — see src/lib/pricing.ts), billed monthly.
+// The one-off setup (points of sale, install, products, training) stays a tailored quote, because it varies by place:
+// the selector carries ONLY the visitor's choices into a WhatsApp message (no name/phone fields — they reach us there).
 import Base from '../layouts/Base.astro';
 import DemoButton from '../components/DemoButton.astro';
 import VisitButton from '../components/VisitButton.astro';
-import { WA_MESSAGES } from '../lib/site';
+import Faq from '../components/Faq.astro';
+import { WA_MESSAGES, INDUSTRIES } from '../lib/site';
+import { PLANS, BUNDLE, ONLINE, kes, perMonth, allSeparately, DAYS_IN_MONTH } from '../lib/pricing';
 
-const placeTypes = [
-  { value: 'restaurant', label: 'Restaurant or café' },
-  { value: 'bar', label: 'Bar or lounge' },
-  { value: 'quick-service', label: 'Quick service or takeaway' },
-];
+const saving = allSeparately - BUNDLE.perDay;
+import type { FaqItem } from '../lib/faq';
 
 const setupItems = [
   { t: 'We install it at your place', d: 'The branch server, the points of sale and the printers, set up on site.' },
-  { t: 'Your menu, loaded for you', d: 'Send us your menu or price list in Excel or on paper — we do the typing.' },
-  { t: 'Receipts and kitchen tickets', d: 'Receipts at the counter and tickets at the right station in the kitchen.' },
-  { t: 'Staff roles and PINs', d: 'Cashiers, waiters, supervisors and managers, each seeing only what they should.' },
-  { t: 'Training', d: 'For your cashiers, waiters and managers, on your own menu.' },
-  { t: 'Your brand', d: 'Your logo and colours on the point of sale and the receipt, per branch.' },
+  { t: 'Your products, loaded for you', d: 'Send us your menu or price list in Excel or on paper. We do the typing.' },
+  { t: 'Receipts and tickets', d: 'Receipts at the counter, and order tickets where they are needed.' },
+  { t: 'Staff roles and PINs', d: 'Cashiers, supervisors and managers, each seeing only what they should.' },
+  { t: 'Training', d: 'For your cashiers and managers, on your own products.' },
   { t: 'The first day close, together', d: 'We stay for it, so the first one is right.' },
+];
+
+const worth = [
+  { tone: 'coral', big: kes(200), t: 'One short drawer a day', d: `A cashier ${kes(200)} short every day is ${kes(200 * DAYS_IN_MONTH)} a month. ZapTill shows who, at every close. ${ONLINE.name} costs less than that.` },
+  { tone: 'sky', big: '0%', t: 'No cut of your sales', d: "Sell more and your price stays the same. M-Pesa charges are Safaricom's, and we add nothing on top." },
+  { tone: 'sun', big: '1 month', t: 'Free to start', d: `Your first month of ${ONLINE.name} is free when we set you up, so you see it working before you pay.` },
+];
+
+const faq: FaqItem[] = [
+  { q: 'Do I pay every day?', a: `<p>No. The prices are shown by the day so they are easy to compare, but you pay by the month: ${DAYS_IN_MONTH} days. ${ONLINE.name} for one branch is ${kes(perMonth(ONLINE.perDay))} a month. You can also pay for 3, 6 or 12 months at a time.</p>` },
+  { q: 'Is it per branch?', a: `<p>Yes. Each branch has its own plan, so a second branch can start on ${ONLINE.name} only and add Analytics later. You get one invoice for the whole business.</p>` },
+  { q: 'Do I need Online for the others?', a: `<p>Yes. Themes, Analytics and Attendance all run in the cloud, so they sit on top of ${ONLINE.name}.</p>` },
+  { q: 'What if I stop paying for Online?', a: '<p>Your points of sale keep selling, printing and closing the day, as they always do. Only the cloud pauses: the web dashboard, the backup and the daily email. Pay again and everything catches up.</p>' },
+  { q: 'Do I pay for the points of sale every month?', a: '<p>No. The points of sale are part of the setup, paid once. After that they are yours.</p>' },
+  { q: 'What does Attendance need?', a: '<p>A fingerprint attendance device at the branch. We tell you which one to buy, or quote it with your setup, and connect it for you. Every member of staff can clock in on it, including those who never use the point of sale.</p>' },
 ];
 ---
 <Base
-  title="Get a ZapTill quote for your restaurant | ZapTill"
-  description="Tell us your setup — branches, points of sale and kitchen screens — and we'll send you a tailored quote for your restaurant, café or bar in Kenya."
+  title={`ZapTill pricing: from ${kes(ONLINE.perDay)} a day per branch | ZapTill`}
+  description={`ZapTill prices for Kenyan businesses: Online and Themes at ${kes(ONLINE.perDay)} a day per branch, billed monthly, with no percentage of your sales. The setup is quoted for your place.`}
   waMessage={WA_MESSAGES.pricing}
   ogImage="/og/pricing.png"
-  noindex
 >
-  <section class="page-head quote-head">
+  <section class="page-head pr-head">
     <div class="wrap">
-      <h1>A quote built for your restaurant.</h1>
-      <p class="lede">
-        Every place is different — the number of branches, how many screens take orders, the kitchen. So instead of a
-        one-size-fits-all price, tell us your setup and we'll send you a tailored quote, and talk you through it. No
-        obligation.
+      <p class="pill tone-violet reveal">Pricing</p>
+      <h1 class="reveal" style="--i:1">Prices that pay for themselves, <span class="grad-text grad-text--day">by the day.</span></h1>
+      <p class="lede reveal" style="--i:2">
+        Set up once, then a small daily amount per branch for the cloud and the extras you choose. Billed monthly, no
+        percentage of your sales, and your first month of {ONLINE.name} is free.
       </p>
     </div>
   </section>
 
-  <section class="band band--tight" aria-labelledby="quote-title">
+  <section class="band" aria-labelledby="plans-title">
     <div class="wrap">
-      <form class="quote" data-quote aria-labelledby="quote-title">
-        <h2 id="quote-title">Build your quote</h2>
+      <div class="section-head reveal">
+        <h2 id="plans-title">Per branch, per day</h2>
+        <p>Start with {ONLINE.name}, and add what helps your business. Each branch chooses its own.</p>
+      </div>
+      <ul class="plans">
+        {PLANS.map((p, i) => (
+          <li class={`plan tone-${p.tone} reveal ${p.id === 'online' ? 'plan--lead' : ''}`} style={`--i:${i}`} data-plan={p.id}>
+            {p.id === 'online' && <span class="plan__flag">Start here</span>}
+            <h3 class="plan__name">{p.name}</h3>
+            <p class="plan__line">{p.line}</p>
+            <p class="plan__price">
+              <span class="plan__amount">{kes(p.perDay)}</span>
+              <span class="plan__per">a day</span>
+            </p>
+            <p class="plan__month">{kes(perMonth(p.perDay))} a month, per branch</p>
+            <ul class="plan__gets">
+              {p.gets.map((g) => <li>{g}</li>)}
+            </ul>
+            {p.needsOnline && <p class="plan__needs">Added on top of {ONLINE.name}</p>}
+          </li>
+        ))}
+      </ul>
+
+      <div class="bundle reveal">
+        <div>
+          <p class="bundle__kicker">{BUNDLE.name}</p>
+          <h3>{BUNDLE.line}</h3>
+          <p>Save {kes(saving)} a day, {kes(perMonth(saving))} a month, against {kes(perMonth(allSeparately))} bought one by one.</p>
+        </div>
+        <p class="bundle__price">
+          <span class="bundle__amount">{kes(BUNDLE.perDay)}</span>
+          <span class="bundle__per">a day · {kes(perMonth(BUNDLE.perDay))} a month</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--white" aria-labelledby="worth-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="worth-title">Why it costs less than it looks</h2>
+      </div>
+      <ul class="worth">
+        {worth.map((w, i) => (
+          <li class={`worth__item tone-${w.tone} reveal`} style={`--i:${i}`}>
+            <span class="worth__big">{w.big}</span>
+            <h3>{w.t}</h3>
+            <p>{w.d}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="quote-title">
+    <div class="wrap setup-grid">
+      <div>
+        <div class="section-head reveal">
+          <h2 id="quote-title">The setup, quoted for your place</h2>
+          <p>Paid once per branch. It depends on how many points of sale you need and what you already have, so we quote
+            it for you. Not a download and a password: we come to you and get you selling.</p>
+        </div>
+        <ol class="setup__list">
+          {setupItems.map((s) => (<li class="reveal"><h3>{s.t}</h3><p>{s.d}</p></li>))}
+        </ol>
+      </div>
+
+      <form class="quote reveal" data-quote aria-labelledby="quote-form-title">
+        <h3 id="quote-form-title">Build your quote</h3>
         <p class="quote__lede">A few quick numbers. We'll do the rest.</p>
         <div class="quote__grid">
-          <label>What kind of place is it?
+          <label>What kind of business is it?
             <select name="type">
-              {placeTypes.map((t) => <option value={t.value}>{t.label}</option>)}
+              {INDUSTRIES.map((t) => <option value={t.short}>{t.name}</option>)}
             </select>
           </label>
           <label>How many branches?
             <input name="branches" type="number" min="1" max="99" value="1" inputmode="numeric" />
           </label>
-          <label>Points of sale (screens that take orders)
+          <label>Points of sale (screens that sell)
             <input name="pos" type="number" min="1" max="99" value="1" inputmode="numeric" />
           </label>
-          <label>Kitchen screens
-            <input name="kitchen" type="number" min="0" max="99" value="0" inputmode="numeric" />
-          </label>
+          <fieldset class="quote__extras">
+            <legend>Interested in</legend>
+            {PLANS.map((p) => (
+              <label class="quote__check"><input type="checkbox" name="plans" value={p.name} checked={p.id === 'online'} /> {p.name}</label>
+            ))}
+          </fieldset>
         </div>
         <button class="btn btn--wa" type="submit" data-quote-submit>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M.06 24l1.69-6.16a11.87 11.87 0 01-1.6-5.95A11.9 11.9 0 0112.05 0a11.9 11.9 0 018.41 20.3A11.9 11.9 0 016.2 22.3L.06 24zM6.6 20.1l.37.22a9.87 9.87 0 005.08 1.4 9.9 9.9 0 10-9.9-9.9c0 1.8.48 3.56 1.4 5.1l.24.38-1 3.65 3.81-.85z"/></svg>
-          Get my tailored quote on WhatsApp
+          Get my quote on WhatsApp
         </button>
-        <p class="quote__note">We'll send your quote and talk through setup and support with you. Nothing is charged here.</p>
+        <p class="quote__note">We'll send your quote and talk it through with you. Nothing is charged here.</p>
       </form>
-    </div>
-  </section>
-
-  <section class="band band--white" aria-labelledby="setup-title">
-    <div class="wrap setup">
-      <div class="section-head">
-        <h2 id="setup-title">What your branch setup includes</h2>
-        <p>Not a download and a password. We come to you and get you selling, in this order.</p>
-      </div>
-      <ol class="setup__list">
-        {setupItems.map((s) => (<li><h3>{s.t}</h3><p>{s.d}</p></li>))}
-      </ol>
     </div>
   </section>
 
   <section class="band band--night" aria-labelledby="nosurprise-title">
     <div class="wrap">
-      <div class="section-head"><h2 id="nosurprise-title">No surprises</h2></div>
+      <div class="section-head reveal"><h2 id="nosurprise-title">No surprises</h2></div>
       <ul class="nosurprise">
-        <li><h3>The points of sale are paid for once.</h3><p>Once paid, it's a done deal. No monthly fee for the points of sale themselves.</p></li>
-        <li><h3>No percentage of your sales.</h3><p>Sell more and your quote stays the same.</p></li>
-        <li><h3>The cloud is month to month.</h3><p>A monthly fee per branch — and your first month is free when you set up, so you see it working before you pay.</p></li>
-        <li><h3>M-Pesa charges are Safaricom's.</h3><p>We don't add anything on top.</p></li>
-        <li><h3>Hardware is separate.</h3><p>We quote it, or you bring your own and we check it.</p></li>
-        <li><h3>Your data is yours.</h3><p>Download your reports whenever you want them.</p></li>
+        <li class="reveal tone-teal"><h3>The points of sale are paid for once.</h3><p>No monthly fee for the points of sale themselves.</p></li>
+        <li class="reveal tone-sky" style="--i:1"><h3>No percentage of your sales.</h3><p>Sell more and your price stays the same.</p></li>
+        <li class="reveal tone-violet" style="--i:2"><h3>Month to month.</h3><p>Pay monthly, or for 3, 6 or 12 months at a time.</p></li>
+        <li class="reveal tone-coral" style="--i:3"><h3>M-Pesa charges are Safaricom's.</h3><p>We don't add anything on top.</p></li>
+        <li class="reveal tone-sun" style="--i:4"><h3>Hardware is separate.</h3><p>We quote it, or you bring your own and we check it.</p></li>
+        <li class="reveal tone-lime" style="--i:5"><h3>Your data is yours.</h3><p>Download your reports whenever you want them.</p></li>
       </ul>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="pfaq-title">
+    <div class="wrap">
+      <div class="section-head reveal"><h2 id="pfaq-title">Questions about price</h2></div>
+      <Faq items={faq} />
     </div>
   </section>
 
   <section class="band band--white final" aria-labelledby="pfinal-title">
     <div class="wrap">
-      <h2 id="pfinal-title">Tell us about your place. We'll send you a quote today.</h2>
+      <h2 id="pfinal-title" class="ribbon-top">Tell us about your business. We'll send you a quote today.</h2>
       <div class="actions">
         <DemoButton message={WA_MESSAGES.pricing} />
         <VisitButton label="See it running near you" />
@@ -112,9 +188,6 @@ const setupItems = [
 
 <script>
   import { waLink } from '../lib/site';
-  const LABELS: Record<string, string> = {
-    restaurant: 'Restaurant or café', bar: 'Bar or lounge', 'quick-service': 'Quick service or takeaway',
-  };
   const clamp = (v: FormDataEntryValue | null, min: number) => Math.max(min, Math.min(99, parseInt(String(v ?? '')) || min));
   // Runs on every page arrival (astro:page-load: the site swaps pages without a reload); each form is wired once.
   function initQuote(form: HTMLFormElement) {
@@ -123,11 +196,12 @@ const setupItems = [
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const f = new FormData(form);
-      const type = LABELS[String(f.get('type'))] ?? 'Restaurant or café';
+      const sel = form.querySelector<HTMLSelectElement>('select[name="type"]');
+      const type = sel?.selectedOptions[0]?.textContent?.trim() || 'My business';
       const branches = clamp(f.get('branches'), 1);
       const pos = clamp(f.get('pos'), 1);
-      const kitchen = clamp(f.get('kitchen'), 0);
-      const msg = `Hi ZapTill, I'd like a tailored quote.\n\n• ${type}\n• Branches: ${branches}\n• Points of sale: ${pos}\n• Kitchen screens: ${kitchen}\n\nPlease send me a quote.`;
+      const plans = f.getAll('plans').map(String);
+      const msg = `Hi ZapTill, I'd like a quote.\n\n• ${type}\n• Branches: ${branches}\n• Points of sale: ${pos}\n• Interested in: ${plans.length ? plans.join(', ') : 'not sure yet'}\n\nPlease send me a quote.`;
       window.open(waLink(msg), '_blank', 'noopener');
     });
   }
@@ -137,41 +211,105 @@ const setupItems = [
 </script>
 
 <style>
-  .quote-head { background: var(--card); border-bottom: 1px solid var(--line); }
-  .quote-head h1 { margin-top: var(--s-5); }
-  .quote-head .lede { margin-bottom: var(--s-5); max-width: 42rem; }
+  .pr-head h1 { max-width: 20ch; }
+  .pr-head .lede { margin-bottom: var(--s-5); }
 
-  .quote { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-5); max-width: 46rem; }
-  .quote h2 { font-size: var(--fs-xl); }
+  /* The four plans. */
+  .plans { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); }
+  @media (min-width: 640px) { .plans { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1100px) { .plans { grid-template-columns: repeat(4, 1fr); } }
+  .plan {
+    position: relative; display: flex; flex-direction: column;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+    padding: var(--s-5); overflow: hidden;
+    box-shadow: 0 1px 0 rgba(16, 34, 39, 0.04);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+  }
+  .plan::before { content: ''; position: absolute; inset: 0 0 auto; height: 6px; background: linear-gradient(90deg, var(--tone), var(--tone-ink)); }
+  .plan:hover { transform: translateY(-6px); border-color: var(--tone); box-shadow: 0 26px 44px -24px var(--tone); }
+  .plan--lead { border: 2px solid var(--tone); background: linear-gradient(180deg, var(--tone-wash), var(--card) 45%); }
+  .plan__flag {
+    position: absolute; top: var(--s-4); right: var(--s-4);
+    font: 700 0.72rem/1 var(--font-text); letter-spacing: 0.06em; text-transform: uppercase;
+    color: #fff; background: var(--tone-ink); padding: 0.35rem 0.6rem; border-radius: var(--r-pill);
+  }
+  .plan__name { font-size: var(--fs-lg); color: var(--tone-ink); margin: var(--s-2) 0 var(--s-2); }
+  .plan__line { color: var(--ink-2); }
+  @media (min-width: 1100px) { .plan__line { min-height: 4.9em; } }
+  .plan__price { display: flex; align-items: baseline; gap: 0.4rem; margin: var(--s-2) 0 0; }
+  .plan__amount { font: 800 clamp(1.9rem, 1.5rem + 1.2vw, 2.4rem)/1 var(--font-display); letter-spacing: -0.03em; color: var(--ink); }
+  .plan__per { font-weight: 600; color: var(--tone-ink); }
+  .plan__month { font-size: var(--fs-sm); color: var(--muted); margin: var(--s-1) 0 var(--s-4); }
+  .plan__gets { list-style: none; margin: 0 0 var(--s-4); padding: var(--s-4) 0 0; border-top: 1px dashed var(--line-strong); display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
+  .plan__gets li { padding-left: 1.4rem; position: relative; color: var(--ink-2); }
+  .plan__gets li::before { content: ''; position: absolute; left: 0.15rem; top: 0.42em; width: 0.7rem; height: 0.38rem; border-left: 2.5px solid var(--tone-ink); border-bottom: 2.5px solid var(--tone-ink); transform: rotate(-45deg); }
+  .plan__needs { margin: auto 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--tone-ink); background: var(--tone-wash); padding: 0.35rem 0.6rem; border-radius: var(--r-sm); align-self: flex-start; }
+
+  /* The bundle. */
+  .bundle {
+    margin-top: var(--s-5); display: grid; gap: var(--s-4); align-items: center;
+    padding: var(--s-5) var(--s-6); border-radius: var(--r-lg); color: #fff;
+    background: linear-gradient(120deg, #0f766e, #0b6aa6 35%, #6131d8 70%, #b3262e);
+    background-size: 200% 200%; animation: bundle-shift 12s ease-in-out infinite alternate;
+    box-shadow: 0 26px 50px -28px rgba(97, 49, 216, 0.8);
+  }
+  @keyframes bundle-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  .bundle h3 { font-size: var(--fs-lg); margin-bottom: var(--s-2); color: #fff; }
+  .bundle p { margin: 0; color: #eef6ff; }
+  .bundle .bundle__kicker { font: 700 0.78rem/1 var(--font-text); letter-spacing: 0.12em; text-transform: uppercase; color: #fde68a; margin-bottom: var(--s-3); }
+  .bundle__price { display: grid; gap: 0.2rem; }
+  .bundle__amount { font: 800 clamp(2.2rem, 1.7rem + 1.8vw, 3rem)/1 var(--font-display); letter-spacing: -0.03em; color: #fde68a; }
+  .bundle__per { font-weight: 600; }
+  @media (min-width: 800px) { .bundle { grid-template-columns: 1fr auto; } .bundle__price { text-align: right; } }
+
+  /* Why it's worth it. */
+  .worth { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); }
+  @media (min-width: 800px) { .worth { grid-template-columns: repeat(3, 1fr); } }
+  .worth__item { background: var(--tone-wash); border-radius: var(--r-lg); padding: var(--s-5); border: 1px solid transparent; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease; }
+  .worth__item:hover { transform: translateY(-4px); border-color: var(--tone); }
+  .worth__big { display: block; font: 800 clamp(2rem, 1.6rem + 1.4vw, 2.6rem)/1 var(--font-display); letter-spacing: -0.03em; color: var(--tone-ink); margin-bottom: var(--s-3); }
+  .worth__item p { margin: 0; color: var(--ink-2); }
+
+  /* Setup + quote. */
+  .setup-grid { display: grid; gap: var(--s-7); align-items: start; }
+  @media (min-width: 960px) { .setup-grid { grid-template-columns: 1.1fr 1fr; } }
+  .setup__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); counter-reset: s; }
+  .setup__list li { counter-increment: s; display: grid; grid-template-columns: 2.4rem 1fr; column-gap: var(--s-3); }
+  .setup__list li::before {
+    content: counter(s); grid-row: span 2; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%;
+    font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--teal), var(--sky-ink));
+  }
+  .setup__list li:nth-child(2)::before { background: linear-gradient(135deg, var(--sky), var(--violet-ink)); }
+  .setup__list li:nth-child(3)::before { background: linear-gradient(135deg, var(--violet), var(--coral-ink)); }
+  .setup__list li:nth-child(4)::before { background: linear-gradient(135deg, var(--coral), var(--sun-ink)); }
+  .setup__list li:nth-child(5)::before { background: linear-gradient(135deg, var(--sun), var(--coral-ink)); }
+  .setup__list li:nth-child(6)::before { background: linear-gradient(135deg, var(--lime), var(--teal-strong)); }
+  .setup__list h3 { margin: 0.35rem 0 0.2rem; font-size: 1.05rem; }
+  .setup__list p { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); }
+
+  .quote { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--shadow-object); position: relative; overflow: hidden; }
+  .quote::before { content: ''; position: absolute; inset: 0 0 auto; height: 6px; background: var(--ribbon); }
+  .quote h3 { font-size: var(--fs-lg); margin-top: var(--s-2); }
   .quote__lede { color: var(--ink-2); margin-top: var(--s-1); }
   .quote__grid { display: grid; gap: var(--s-4); margin: var(--s-5) 0; }
   .quote label { display: grid; gap: 0.35rem; font-weight: 600; font-size: var(--fs-sm); }
-  .quote select, .quote input {
+  .quote select, .quote input[type='number'] {
     font: inherit; font-weight: 400; font-size: 1rem; padding: 0.65rem 0.75rem; border: 1px solid var(--line-strong);
-    border-radius: var(--r-md); background: #fff; color: var(--ink); width: 100%; min-width: 0;
+    border-radius: var(--r-sm); background: #fff; color: var(--ink); min-height: 48px;
   }
-  .quote .btn--wa { display: inline-flex; align-items: center; gap: 0.5rem; }
-  .quote__note { color: var(--muted); font-size: var(--fs-sm); margin-top: var(--s-3); }
-  @media (min-width: 560px) { .quote__grid { grid-template-columns: 1fr 1fr; } }
+  .quote__extras { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+  .quote__extras legend { font-weight: 600; font-size: var(--fs-sm); margin-bottom: var(--s-2); padding: 0; }
+  .quote .quote__check { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 500; font-size: 1rem; min-height: 32px; }
+  .quote__check input { width: 1.15rem; height: 1.15rem; accent-color: var(--violet-ink); }
+  .quote__note { font-size: var(--fs-sm); color: var(--muted); margin: var(--s-3) 0 0; }
 
-  .setup__list { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: var(--s-1); max-width: 52rem; }
-  .setup__list li {
-    counter-increment: step; display: grid; grid-template-columns: 2.5rem 1fr; column-gap: var(--s-4);
-    padding: var(--s-4) 0; border-bottom: 1px solid var(--line);
-  }
-  .setup__list li::before {
-    content: counter(step); grid-row: span 2; display: grid; place-items: center;
-    width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--teal-wash); color: var(--teal-deep); font: 700 1rem/1 var(--font-display);
-  }
-  .setup__list h3 { margin: 0.35rem 0 var(--s-1); }
-  .setup__list p { margin: 0; color: var(--ink-2); }
+  /* No surprises. */
+  .nosurprise { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); }
+  @media (min-width: 720px) { .nosurprise { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1040px) { .nosurprise { grid-template-columns: repeat(3, 1fr); } }
+  .nosurprise li { padding: var(--s-4) var(--s-5); border-radius: var(--r-md); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--night-line); border-top: 4px solid var(--tone); }
+  .nosurprise h3 { color: #fff; font-size: 1.05rem; margin-bottom: var(--s-1); }
+  .nosurprise p { margin: 0; color: var(--night-muted); }
 
-  .nosurprise { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-5); }
-  .nosurprise li { border-top: 2px solid var(--teal); padding-top: var(--s-4); }
-  .nosurprise h3 { color: #fff; margin-bottom: var(--s-2); }
-  .nosurprise p { color: var(--night-muted); margin: 0; }
-  @media (min-width: 760px) { .nosurprise { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 1100px) { .nosurprise { grid-template-columns: repeat(3, 1fr); } }
-
-  .final h2 { max-width: 24ch; }
+  .final h2 { max-width: 22ch; font-size: var(--fs-xl); }
 </style>
