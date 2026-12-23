@@ -1,19 +1,22 @@
 /**
- * Multilingual (docs/SCOPE-MULTILINGUAL.md) — the web's two language providers. Siblings, never nested (each sets
- * <html lang dir>):
+ * Multilingual (docs/SCOPE-MULTILINGUAL.md) — the web's two language providers. Siblings, never nested, each on its own
+ * surface (its own choices on the device — a tap on one never changes the other):
  *
- *   DashboardLanguages — the owner dashboard (and the owner phone app, which mounts it). The second language in force is
- *     read from the business's settings and the admin portal's switches; each SIGNED-IN USER keeps their own choice.
+ *   DashboardLanguages — the back office: the owner dashboard (and the owner phone app, which mounts it). The second
+ *     language in force is read from the business's settings and the admin portal's switches; each SIGNED-IN USER keeps
+ *     their own choice. The back office is not translated yet (phase 4), so the page stays English, left to right — it
+ *     never calls usePageLanguage.
  *
  *   PosLanguages — the web POS and the Android Shop POS (which runs the web POS's screens). Fed by /api/pos/init through
  *     rememberPosLanguages (usePOSData), cached on the device so the PIN pad shows the last-known language offline. The
  *     choice is the signed-in CASHIER's (POSAuthProvider names them with useLanguagePerson), the POS's last tap before
- *     anyone signs in — owner, 2026-12-20: "its the cashier today he might want english tomorrow".
+ *     anyone signs in — owner, 2026-12-20: "its the cashier today he might want english tomorrow". Its screens turn the
+ *     page to their language (Arabic: right to left) while they show; leaving for the dashboard turns it back.
  *
  * With no second language in force (none chosen, or the admin portal's switch off) both are plain English.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { I18nProvider } from '@zaptill/ui/i18n';
+import { I18nProvider, usePageLanguage } from '@zaptill/ui/i18n';
 import { defaultLanguageOf, secondLanguageIn, businessNameLines, SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY,
   type BusinessNameLine, type DefaultLanguageMode } from '@zaptill/core/languages';
 import { useAuth } from './AuthContext';
@@ -55,7 +58,7 @@ export function DashboardLanguages({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(LANGUAGES_CHANGED_EVENT, on);
   }, [load]);
 
-  return <I18nProvider second={second} businessDefault={businessDefault} person={user?.id ?? null}>{children}</I18nProvider>;
+  return <I18nProvider surface="office" second={second} businessDefault={businessDefault} person={user?.id ?? null}>{children}</I18nProvider>;
 }
 
 // ── The web POS ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -69,7 +72,13 @@ export function PosLanguages({ children }: { children: ReactNode }) {
     window.addEventListener(POS_LANGUAGES_EVENT, on);
     return () => window.removeEventListener(POS_LANGUAGES_EVENT, on);
   }, []);
-  return <I18nProvider second={state.second} businessDefault={state.defaultLanguage}>{children}</I18nProvider>;
+  return <I18nProvider surface="pos" second={state.second} businessDefault={state.defaultLanguage}><PosPage>{children}</PosPage></I18nProvider>;
+}
+
+/** Every screen under /pos is a POS screen: the page reads in the POS's language while one shows. */
+function PosPage({ children }: { children: ReactNode }) {
+  usePageLanguage();
+  return <>{children}</>;
 }
 
 /**

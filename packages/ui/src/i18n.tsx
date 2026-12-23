@@ -2,7 +2,8 @@
  * i18n.tsx — the screens' side of ZapTill's languages (docs/SCOPE-MULTILINGUAL.md): ONE provider and ONE toggle for the
  * desktop POS, the web dashboard / web POS and the Android Shop POS (which runs the web POS's screens).
  *
- *   <I18nProvider second={second language in force | null} businessDefault="en" | "second" person={…}> … </I18nProvider>
+ *   <I18nProvider surface="pos" | "office" second={second language in force | null} businessDefault="en" | "second" person={…}> … </I18nProvider>
+ *   usePageLanguage(on)                    a POS screen: <html lang dir> in the screen's language while it shows
  *   const { t, lang, dir } = useI18n();   t('lang.toggle.title')
  *   <LanguageToggle className="…" />       one tap: English ⇄ the second language (renders nothing without one)
  *
@@ -13,8 +14,13 @@
  * last tap shows; failing that, the business default. On the dashboard the person is the signed-in user. With no second
  * language in force (none chosen, or the admin portal's switch off) everything is English and the toggle is absent.
  *
- * The provider sets <html lang dir>, so the whole page reads right to left in Arabic. Outside a provider useI18n is
- * plain English (a screen moved to keys still renders in a test or a window without one).
+ * Two surfaces, kept apart (owner, 2026-12-23 — Arabic tapped on the POS turned the back office right to left with its
+ * English words mirrored): the POS (desktop POS, web POS, Android Shop POS) and the back office (the dashboard, the
+ * owner phone). Each keeps its own choices on the device, so a tap on one never changes the other — even for the same
+ * person (the owner selling with Open POS has one id on both). The provider never touches the page: only a translated
+ * screen turns <html lang dir> to its language, with usePageLanguage, and the page goes back to English, left to right,
+ * the moment that screen goes. The back office is not translated yet (phase 4), so it never does. Outside a provider
+ * useI18n is plain English (a screen moved to keys still renders in a test or a window without one).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTranslator, type MessageEntry, type MessageVars, type Translator } from '@zaptill/core/i18n';
@@ -50,16 +56,23 @@ const ENGLISH_ONLY: I18nValue = {
 
 const I18nContext = createContext<I18nValue>(ENGLISH_ONLY);
 
-/** The device's memory of one person's choice. Per person, so a shared till remembers each cashier's own language. */
-export function languageStorageKey(person: string | null | undefined): string {
-  return `zaptill.lang.${person ? String(person) : 'device'}`;
+/** Which screens a provider serves: a POS's, or the back office's. Their choices never mix. */
+export type LanguageSurface = 'pos' | 'office';
+
+/**
+ * The device's memory of one person's choice on one surface. Per person, so a shared POS remembers each cashier's own
+ * language; per surface, so the POS and the back office never read each other's (the same id can sign in to both).
+ */
+export function languageStorageKey(surface: LanguageSurface, person: string | null | undefined): string {
+  return `zaptill.lang.${surface}.${person ? String(person) : 'device'}`;
 }
 
-function readChoice(person: string | null | undefined): string | null {
-  try { return window.localStorage.getItem(languageStorageKey(person)); } catch { return null; }
+function readChoice(surface: LanguageSurface, person: string | null | undefined): string | null {
+  try { return window.localStorage.getItem(languageStorageKey(surface, person)); } catch { return null; }
 }
-/** The person's own last choice; else this device's last tap (the PIN pad, or someone who never tapped). */
-export function choiceFor(person: string | null | undefined, read: (p: string | null) => string | null = readChoice): string | null {
+const readPosChoice = (person: string | null): string | null => readChoice('pos', person);
+/** On a POS: the person's own last choice; else this POS's last tap (the PIN pad, or someone who never tapped). */
+export function choiceFor(person: string | null | undefined, read: (p: string | null) => string | null = readPosChoice): string | null {
   return (person ? read(person) : null) ?? read(null);
 }
 
@@ -78,11 +91,13 @@ export function useLanguagePerson(person: string | null | undefined): void {
     return () => set(null);
   }, [person, set]);
 }
-function writeChoice(person: string | null | undefined, lang: string): void {
-  try { window.localStorage.setItem(languageStorageKey(person), lang); } catch { /* private mode / storage full: this session only */ }
+function writeChoice(surface: LanguageSurface, person: string | null | undefined, lang: string): void {
+  try { window.localStorage.setItem(languageStorageKey(surface, person), lang); } catch { /* private mode / storage full: this session only */ }
 }
 
-export function I18nProvider({ second, businessDefault = 'en', person, children }: {
+export function I18nProvider({ surface, second, businessDefault = 'en', person, children }: {
+  /** 'pos' — a POS's screens (the signed-in cashier's choice, the POS's last tap before anyone signs in). 'office' — the back office (the signed-in user's own choice only). */
+  surface: LanguageSurface;
   /**
    * The business's second language IN FORCE — the admin portal's switch already applied (languages.ts secondLanguageIn).
    * null = English only.
@@ -91,18 +106,18 @@ export function I18nProvider({ second, businessDefault = 'en', person, children 
   /** What a screen shows until it chooses for itself ("the whole system can be in arabic"). */
   businessDefault?: DefaultLanguageMode;
   /**
-   * Whose choice to remember on this device: the dashboard passes the signed-in user's id. A POS passes nothing — its
-   * selling screens name the signed-in cashier with useLanguagePerson.
+   * The back office's signed-in user (null while nobody is: English). A POS passes nothing — its screens name the
+   * signed-in cashier with useLanguagePerson.
    */
   person?: string | null;
   children: ReactNode;
 }) {
   const [signedIn, setSignedIn] = useState<string | null>(null);
-  // A POS (no person given): the signed-in cashier, falling back to the device's last tap. The dashboard: its user only —
-  // a tap on a POS in the same browser never changes someone's dashboard.
-  const onPos = person === undefined || person === null;
-  const who = onPos ? signedIn : person;
-  const read = useCallback(() => (onPos ? choiceFor(who) : readChoice(who)), [onPos, who]);
+  // A POS: the signed-in cashier, falling back to the POS's last tap. The back office: its user only, in its own keys —
+  // a tap on a POS in the same browser never changes anyone's back office.
+  const onPos = surface === 'pos';
+  const who = onPos ? signedIn : (person ?? null);
+  const read = useCallback(() => (onPos ? choiceFor(who) : (who ? readChoice('office', who) : null)), [onPos, who]);
   const [choice, setChoice] = useState<string | null>(read);
   // A different person signs in on the same device: show THEIR language, not the last person's.
   useEffect(() => { setChoice(read()); }, [read]);
@@ -123,19 +138,12 @@ export function I18nProvider({ second, businessDefault = 'en', person, children 
   const lang = catalogues[wanted] ? wanted : BASE_LANGUAGE;
   const translator = useMemo(() => createTranslator(lang, catalogues), [lang, catalogues]);
 
-  // The whole page follows: Arabic mirrors (dir=rtl), and lang lets the browser pick the right fonts and hyphenation.
-  useEffect(() => {
-    const root = document.documentElement;
-    root.lang = lang;
-    root.dir = translator.dir;
-  }, [lang, translator.dir]);
-
   const setLanguage = useCallback((next: string) => {
     const chosen = activeLanguage(next, second, businessDefault);
-    if (who) writeChoice(who, chosen);   // this person's own, for their next sign-in
-    if (onPos) writeChoice(null, chosen);   // and the POS's last tap (the PIN pad, a cashier who never tapped)
+    if (who) writeChoice(surface, who, chosen);   // this person's own, for their next sign-in
+    if (onPos) writeChoice('pos', null, chosen);   // and the POS's last tap (the PIN pad, a cashier who never tapped)
     setChoice(chosen);
-  }, [who, onPos, second, businessDefault]);
+  }, [surface, who, onPos, second, businessDefault]);
 
   const value = useMemo<I18nValue>(() => ({
     lang, dir: translator.dir, second,
@@ -146,6 +154,26 @@ export function I18nProvider({ second, businessDefault = 'en', person, children 
   }), [lang, translator, second, setLanguage]);
 
   return <PersonContext.Provider value={setSignedIn}><I18nContext.Provider value={value}>{children}</I18nContext.Provider></PersonContext.Provider>;
+}
+
+/**
+ * A translated screen's whole page in its language while `on`: <html lang> (the browser's fonts and hyphenation) and
+ * <html dir> (Arabic mirrors). When the screen goes (or `on` turns false) the page is English, left to right, again —
+ * so the back office, which is not translated, is never laid out right to left. Call it inside a provider, from the
+ * POS screens only.
+ */
+export function usePageLanguage(on = true): void {
+  const { lang, dir } = useI18n();
+  useEffect(() => {
+    if (!on) return;
+    const root = document.documentElement;
+    root.lang = lang;
+    root.dir = dir;
+    return () => {
+      root.lang = BASE_LANGUAGE;
+      root.dir = 'ltr';
+    };
+  }, [on, lang, dir]);
 }
 
 /** The screen's language and its words. Plain English outside a provider. */

@@ -273,7 +273,7 @@ ok('the web: the dashboard by user, the web POS / Shop POS by device — sibling
   const lp = read('apps/dashboard/src/context/LanguageProviders.tsx');
   has(lp, /person=\{user\?\.id \?\? null\}/);
   has(lp, /secondLanguageIn\(flags, map\[SECOND_LANGUAGE_KEY\]\)/);
-  has(lp, /<I18nProvider second=\{state\.second\} businessDefault=\{state\.defaultLanguage\}>/);
+  has(lp, /<I18nProvider surface="pos" second=\{state\.second\} businessDefault=\{state\.defaultLanguage\}>/);
   has(read('apps/dashboard/src/context/POSAuthContext.tsx'), /useLanguagePerson\(session\?\.staffId \?\? null\)/);
   has(read('apps/dashboard/src/pages/pos/cashier/usePOSData.ts'), /rememberPosLanguages\(init as any\)/);
   has(read('apps/dashboard/src/pages/pos/CashierScreen.tsx'), /<LanguageToggle testId="webpos-language-toggle"/);
@@ -293,7 +293,7 @@ ok('the toggle: nothing without a second language; names the target in its own l
   const ui = read('packages/ui/src/i18n.tsx');
   has(ui, /if \(!second\) return null;/);
   has(ui, /languageInfo\(target\)\?\.native/);
-  has(ui, /root\.dir = translator\.dir/, 'the page mirrors for Arabic');
+  has(ui, /root\.dir = dir;/, 'a POS screen mirrors the page for Arabic (usePageLanguage; tests/i18n-surfaces.test.mjs)');
   has(read('packages/ui/package.json'), /"\.\/i18n": "\.\/src\/i18n\.tsx"/);
 });
 

@@ -66,8 +66,10 @@ The cloud refuses the three settings while the switch is off.
   `printLanguagesFor` each printout).
 - `packages/core/src/messages/{en,ar,sw}.ts` — the words, bundled inside every app (offline). The compiler and the CI
   test refuse a language missing a key, or a translation using a placeholder English does not fill.
-- `packages/ui/src/i18n.tsx` — `I18nProvider`, `useI18n()` (`t('key')`), `LanguageToggle`. Sets `<html lang dir>`, so the
-  page reads right to left in Arabic.
+- `packages/ui/src/i18n.tsx` — `I18nProvider` (`surface="pos"` | `"office"`: the POS and the back office keep their own
+  choices on the device, never each other's), `useI18n()` (`t('key')`), `LanguageToggle`, `usePageLanguage(on)`: only a
+  translated screen (the POS screens) sets `<html lang dir>`, so the page reads right to left in Arabic while it shows
+  and goes back to English, left to right, when it goes. The back office (not translated until phase 4) never mirrors.
 - Phase 2b (BUILT): the POS screens read **word lists** — `packages/core/src/words/<list>.ts` (`defineWords(ns, en)`), each
   imported only by its screens so the English stays in that screen's chunk (the desktop main chunk keeps its budget).
   Arabic and Kiswahili sit in `messages/screens.{ar,sw}.ts`; `words/index.ts` lists every list (`ALL_WORD_SETS`).
@@ -90,7 +92,8 @@ The cloud refuses the three settings while the switch is off.
   menu (reports, stock, customers). ParkingPOS.tsx is not used anywhere and was left alone.
 
 ### 5.2 Right-to-left (Arabic)
-- DONE: `dir="rtl"` on the page when Arabic is active.
+- DONE: `dir="rtl"` on the page while a POS screen shows in Arabic (`usePageLanguage`); never on the back office (fixed
+  2026-12-23: Arabic tapped on the web POS had turned the owner dashboard right to left, its English mirrored).
 - Phase 2b (BUILT): the moved screens use direction-neutral classes (`ms-`/`me-`/`ps-`/`pe-`/`start-`/`end-`,
   `text-start`, `marginInlineStart`), and amounts sit in `dir="ltr"` so a figure never mirrors inside Arabic text.
 - Amounts, phone numbers, M-Pesa codes and barcodes stay in Western digits (0–9) and never mirror.
@@ -176,7 +179,7 @@ Phases 2 + 3 are what this client needs first. The client's Arabic reviewer chec
 1. Admin portal → the client → POS switches → turn on **"Languages (English + a second language)"**.
 2. Dashboard → Settings → Business → **Languages**: choose Arabic; choose what screens start in; choose each printout.
 3. The sidebar (and the phone's More menu) shows **العربية** / **English** — one tap switches this user's dashboard.
-   The Languages section itself reads in Arabic, and the page turns right to left.
+   The Languages section itself reads in Arabic; the page stays left to right (the back office is not translated yet).
 4. On the desktop till and the web POS the same button sits in the header, after the next sync. It switches that till only.
 5. The POS screens (both POS) read in the chosen language; the dashboard's back office stays English until phase 4.
 

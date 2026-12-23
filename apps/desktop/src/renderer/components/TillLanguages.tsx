@@ -11,6 +11,9 @@ import { posApi } from '../lib/posApi';
  * change reaches an open till without a restart. The choice is the signed-in CASHIER's (App names them with
  * useLanguagePerson): owner, 2026-12-20 — "its the cashier today he might want english tomorrow … or based on the client
  * they are serving". Each cashier's last tap is kept on this PC; the PIN pad shows the POS's last tap.
+ *
+ * The provider wraps the manager and tech screens too (they read `second` for the menu's second names), but only the
+ * PIN pad and the POS turn the page to the language (App: usePageLanguage) — the back office stays English, left to right.
  */
 export default function TillLanguages({ children }: { children: ReactNode }) {
   const [second, setSecond] = useState<string | null>(null);
@@ -26,5 +29,5 @@ export default function TillLanguages({ children }: { children: ReactNode }) {
     return () => { live = false; off?.(); };
   }, []);
 
-  return <I18nProvider second={second} businessDefault={businessDefault}>{children}</I18nProvider>;
+  return <I18nProvider surface="pos" second={second} businessDefault={businessDefault}>{children}</I18nProvider>;
 }

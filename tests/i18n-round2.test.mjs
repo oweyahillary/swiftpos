@@ -133,8 +133,8 @@ await ok('the provider remembers each person\'s own tap, the POS\'s last tap as 
   const u = read('packages/ui/src/i18n.tsx');
   assert.match(u, /export function useLanguagePerson\(person: string \| null \| undefined\): void/);
   assert.match(u, /return \(person \? read\(person\) : null\) \?\? read\(null\);/);
-  assert.match(u, /if \(who\) writeChoice\(who, chosen\);/);
-  assert.match(u, /if \(onPos\) writeChoice\(null, chosen\);/);
+  assert.match(u, /if \(who\) writeChoice\(surface, who, chosen\);/);
+  assert.match(u, /if \(onPos\) writeChoice\('pos', null, chosen\);/);
 });
 
 await ok('both POS (and the Android Shop POS) name the signed-in cashier; nobody sets anything up', () => {
