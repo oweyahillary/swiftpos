@@ -82,7 +82,7 @@ export function kes(n: number): string {
  */
 // PUBLIC SCOPE (owner, 2026-12-17): the public site markets EVERY business type ZapTill is set up for — it runs on the
 // same point of sale, set up in each trade's own words (shared/businessTerms.ts). These are linked from nav/footer/
-// who-it's-for and are in the sitemap. (Pricing stays off the public site — see the NAV note below.)
+// who-it's-for and are in the sitemap. (Pricing is in the nav — see the NAV note below.)
 export const INDUSTRIES = [
   { href: '/for/restaurants/', name: 'Restaurants and cafés', short: 'Restaurants' },
   { href: '/for/bars/', name: 'Bars and lounges', short: 'Bars' },
@@ -105,13 +105,12 @@ export const TRADES = [
 ] as const;
 export type Trade = (typeof TRADES)[number]['id'];
 
-// Pricing is OFF the public nav for now (owner, 2026-11-12): no pricing on public material. The /pricing/ page still
-// exists in the repo but is unlinked here; price numbers that still appear inside other pages are listed in the morning
-// report for us to remove together during the day.
+// Pricing is back in the nav (owner, 2026-12-23): prices by the day per branch, read from src/lib/pricing.ts.
 export const NAV = [
   { href: '/how-it-works/', label: 'How it works' },
   { href: '/features/', label: 'Features' },
   { href: '/who-its-for/', label: "Who it's for" },
   { href: '/analytics/', label: 'Analytics' },
+  { href: '/pricing/', label: 'Pricing' },
   { href: '/try/', label: 'Try it' },
 ];
