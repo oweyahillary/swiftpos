@@ -28,6 +28,7 @@ import { CreditAwaitingNotice } from '../components/CreditSalesTab';   // A545
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { DAILY_DAY_CLOSE_WORDS } from '@zaptill/core/words/office/daily/dayClose';
 import { DAILY_SHIFTS_WORDS } from '@zaptill/core/words/office/daily/shifts';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 interface Props { currency: string }
 
@@ -108,7 +109,7 @@ export default function DayCloseTab({ currency }: Props) {
     try {
       const r = await posApi.day.retryConflict(shiftId);
       if (!r.ok) {
-        setRetryMsg(m => ({ ...m, [shiftId]: r.error ?? w('couldNotRetry') }));
+        setRetryMsg(m => ({ ...m, [shiftId]: sayText(r.error) || w('couldNotRetry') }));
         return;
       }
       // The re-arm triggered a push in main. Give it a moment, then reload: if
@@ -132,7 +133,7 @@ export default function DayCloseTab({ currency }: Props) {
     setBusy(true); setMsg('');
     const res = await posApi.day.close(amount, notes.trim() || undefined);
     setBusy(false);
-    if (!res.ok) { setMsg(res.error ?? w('couldNotClose')); return; }
+    if (!res.ok) { setMsg(sayText(res.error) || w('couldNotClose')); return; }
     setResult(res.summary as Summary);
     setCounted(''); setNotes(''); setShowExpected(false);
     await load();
@@ -221,7 +222,7 @@ export default function DayCloseTab({ currency }: Props) {
                   {/* The server's actual refusal, written to notes by the sync
                       engine. The old hardcoded sentence asserted one cause for
                       every conflict and promised a sync that nothing retried. */}
-                  {c.notes ?? w('serverRefused')}
+                  {c.notes ? sayText(c.notes) : w('serverRefused')}
                 </p>
                 {retryMsg[c.id] && <p className="text-red-200/90 mt-0.5">{retryMsg[c.id]}</p>}
               </div>

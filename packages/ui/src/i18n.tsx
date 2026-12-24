@@ -14,6 +14,10 @@
  * last tap shows; failing that, the business default. On the dashboard the person is the signed-in user. With no second
  * language in force (none chosen, or the admin portal's switch off) everything is English and the toggle is absent.
  *
+ * Multilingual phase 5: on the back office a tap is also told to the cloud (onChoose → PUT /api/me/office-language), which
+ * writes the person's emails and in-app notifications in it; a device the person never tapped on starts in the language
+ * the cloud remembers (remembered). The POS's taps never go there.
+ *
  * Two surfaces, kept apart (owner, 2026-12-23 — Arabic tapped on the POS turned the back office right to left with its
  * English words mirrored): the POS (desktop POS, web POS, Android Shop POS) and the back office (the dashboard, the
  * owner phone). Each keeps its own choices on the device, so a tap on one never changes the other — even for the same
@@ -24,7 +28,7 @@
  * words are moved — never English words mirrored. Outside a provider useI18n is plain English (a screen moved to keys
  * still renders in a test or a window without one).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTranslator, type MessageEntry, type MessageVars, type Translator } from '@zaptill/core/i18n';
 import { sayWith, type Say, type WordEntries, type WordSet } from '@zaptill/core/words/define';
 import { activeLanguage, BASE_LANGUAGE, languageInfo, toggledLanguage, type DefaultLanguageMode, type TextDirection } from '@zaptill/core/languages';
@@ -97,7 +101,7 @@ function writeChoice(surface: LanguageSurface, person: string | null | undefined
   try { window.localStorage.setItem(languageStorageKey(surface, person), lang); } catch { /* private mode / storage full: this session only */ }
 }
 
-export function I18nProvider({ surface, second, businessDefault = 'en', person, children }: {
+export function I18nProvider({ surface, second, businessDefault = 'en', person, remembered = null, onChoose, children }: {
   /** 'pos' — a POS's screens (the signed-in cashier's choice, the POS's last tap before anyone signs in). 'office' — the back office (the signed-in user's own choice only). */
   surface: LanguageSurface;
   /**
@@ -112,6 +116,17 @@ export function I18nProvider({ surface, second, businessDefault = 'en', person, 
    * signed-in cashier with useLanguagePerson.
    */
   person?: string | null;
+  /**
+   * Multilingual phase 5: the person's back-office language as the cloud keeps it (GET /api/me/office-language) — what a
+   * device the person never tapped on starts in. Their own tap on this device still wins.
+   */
+  remembered?: string | null;
+  /**
+   * Multilingual phase 5: told the language the person chose with a tap — the back office passes the call that tells the
+   * cloud (PUT /api/me/office-language), so their emails and in-app notifications are written in it. The POS passes
+   * nothing: a POS's language is the POS's, never the office's.
+   */
+  onChoose?: (lang: string) => void;
   children: ReactNode;
 }) {
   const [signedIn, setSignedIn] = useState<string | null>(null);
@@ -124,7 +139,7 @@ export function I18nProvider({ surface, second, businessDefault = 'en', person, 
   // A different person signs in on the same device: show THEIR language, not the last person's.
   useEffect(() => { setChoice(read()); }, [read]);
 
-  const wanted = activeLanguage(choice, second, businessDefault);
+  const wanted = activeLanguage(choice ?? remembered, second, businessDefault);
   // English is always here; another language's words load the first time it is shown (its own chunk, bundled with the
   // app — offline is fine). Until they arrive the screen reads English, never a key.
   const [catalogues, setCatalogues] = useState<Readonly<Record<string, MessageCatalogue>>>(BASE_CATALOGUES);
@@ -145,7 +160,8 @@ export function I18nProvider({ surface, second, businessDefault = 'en', person, 
     if (who) writeChoice(surface, who, chosen);   // this person's own, for their next sign-in
     if (onPos) writeChoice('pos', null, chosen);   // and the POS's last tap (the PIN pad, a cashier who never tapped)
     setChoice(chosen);
-  }, [surface, who, onPos, second, businessDefault]);
+    if (onChoose) { try { onChoose(chosen); } catch { /* the cloud hears of it next tap; the screen has already switched */ } }
+  }, [surface, who, onPos, second, businessDefault, onChoose]);
 
   const value = useMemo<I18nValue>(() => ({
     lang, dir: translator.dir, second,
@@ -167,10 +183,14 @@ export function I18nProvider({ surface, second, businessDefault = 'en', person, 
  * it inside a provider.
  */
 export function usePageLanguage(on = true): void {
-  const { lang, dir } = useI18n();
+  const { lang, dir, lookup } = useI18n();
+  // Phase 5: the claim also carries the screen's words, for what is said away from a component (pageSpeech) — a ref, so
+  // a new lookup (words loaded) never re-orders the stack.
+  const words = useRef(lookup);
+  words.current = lookup;
   useEffect(() => {
     if (!on) return;
-    const claim = { id: nextClaim++, lang, dir };
+    const claim = { id: nextClaim++, lang, dir, words };
     pageClaims.push(claim);
     applyPage();
     return () => {
@@ -186,13 +206,23 @@ export function usePageLanguage(on = true): void {
  * single owner, so a translated dialog over a translated page, or a page whose tab is translated too, can come and go in
  * any order — the page goes back to English, left to right, only when the LAST translated screen goes.
  */
-const pageClaims: Array<{ id: number; lang: string; dir: TextDirection }> = [];
+const pageClaims: Array<{ id: number; lang: string; dir: TextDirection; words: { readonly current: I18nValue['lookup'] } }> = [];
 let nextClaim = 1;
 function applyPage(): void {
   const top = pageClaims[pageClaims.length - 1];
   const root = document.documentElement;
   root.lang = top ? top.lang : BASE_LANGUAGE;
   root.dir = top ? top.dir : 'ltr';
+}
+
+/**
+ * Multilingual phase 5: the translated screen showing now — its language and its words — for words made away from a
+ * component: a refusal from the cloud said in the screen's language (serverErrors.ts). null with no translated screen
+ * showing (an English page: the words stay English).
+ */
+export function pageSpeech(): { lang: string; lookup: I18nValue['lookup'] } | null {
+  const top = pageClaims[pageClaims.length - 1];
+  return top ? { lang: top.lang, lookup: top.words.current } : null;
 }
 
 /** The screen's language and its words. Plain English outside a provider. */

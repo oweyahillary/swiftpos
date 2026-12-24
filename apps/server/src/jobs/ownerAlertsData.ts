@@ -232,43 +232,52 @@ export interface DailyExtrasInput {
   now: Date;
 }
 
+/** A section said in a language: its rows of HTML ('' = nothing to say). */
+export type InLanguage = (lang: string) => string;
+const NOTHING: InLanguage = () => '';
+
 /** One section, isolated: a failed read drops that section (logged), never the email. */
-async function section(name: string, f: () => Promise<string>): Promise<string> {
-  try { return await f(); } catch (e: any) { console.error(`[dailySummary] ${name} section skipped:`, e?.message); return ''; }
+async function section(name: string, f: () => Promise<InLanguage>): Promise<InLanguage> {
+  try { return await f(); } catch (e: any) { console.error(`[dailySummary] ${name} section skipped:`, e?.message); return NOTHING; }
 }
 
-/** The daily email's A476 sections as HTML rows, each only when switched on and when it has something to say. */
-export async function dailyExtrasHtml(i: DailyExtrasInput): Promise<string> {
+/**
+ * The daily email's A476 sections, each only when switched on and when it has something to say — read ONCE, then said in
+ * each recipient's language (multilingual phase 5: one email per language, the same figures).
+ */
+export async function dailyExtras(i: DailyExtrasInput): Promise<InLanguage> {
   const { businessId, currency, settings: s } = i;
   let branches = new Map<string, string>();
   try { branches = await branchNames(businessId); } catch (e: any) { console.error('[dailySummary] branch names:', e?.message); }
-  let html = '';
+  const parts: InLanguage[] = [];
 
-  if (s.open_tills) html += await section('open points of sale', async () => {
+  if (s.open_tills) parts.push(await section('open points of sale', async () => {
     const rows = selectOpenTills(await loadOpenShifts(businessId), i.reportDate, i.cutoff, 'report');
-    return openTillsSection(await openTillLines(businessId, rows, branches), currency);
-  });
+    const lines = await openTillLines(businessId, rows, branches);
+    return (lang) => openTillsSection(lines, currency, lang);
+  }));
 
-  if (s.variances) html += await section('variances', async () => {
+  if (s.variances) parts.push(await section('variances', async () => {
     const { data, error } = await supabase.from('shifts')
       .select('id, branch_id, cashier_id, device_id, terminal_code, expected_methods, confirmed_methods, cash_variance, confirm_reasons, confirmed_at')
       .eq('business_id', businessId).gte('confirmed_at', i.range.start).lte('confirmed_at', i.range.end)
       .order('confirmed_at', { ascending: true }).limit(500);
     if (error) throw new Error(error.message);
     const withDiff = ((data ?? []) as any[]).map((x) => ({ x, d: cashDifference(x) })).filter((v) => v.d !== null && Math.abs(v.d) >= 0.01);
-    if (!withDiff.length) return '';
+    if (!withDiff.length) return NOTHING;
     const [people, tills] = await Promise.all([userNames(withDiff.map((v) => v.x.cashier_id)), tillNames(businessId, withDiff.map((v) => v.x.device_id))]);
-    return variancesSection(withDiff.map(({ x, d }) => varianceLine(x, d as number, branches, people, tills)), currency);
-  });
+    const lines = withDiff.map(({ x, d }) => varianceLine(x, d as number, branches, people, tills));
+    return (lang) => variancesSection(lines, currency, lang);
+  }));
 
-  if (s.voids_refunds) html += await section('voids and refunds', async () => {
+  if (s.voids_refunds) parts.push(await section('voids and refunds', async () => {
     const voids = await pageAll<any>(() => supabase.from('orders')
       .select('id, order_number, total, void_reason, cashier_id, voided_by, branch_id, created_at, voided_at')
       .eq('business_id', businessId).eq('status', 'voided').gte('created_at', i.range.start).lte('created_at', i.range.end), 5000);
     const refunds = await pageAll<any>(() => supabase.from('orders')
       .select('id, order_number, refunded_amount, refund_reason, cashier_id, refunded_by, branch_id, refunded_at')
       .eq('business_id', businessId).not('refunded_at', 'is', null).gte('refunded_at', i.range.start).lte('refunded_at', i.range.end), 5000);
-    if (!voids.length && !refunds.length) return '';
+    if (!voids.length && !refunds.length) return NOTHING;
     const all = [
       ...voids.map((o) => ({ o, kind: 'void' as const, amount: Number(o.total) || 0, by: o.voided_by || o.cashier_id, reason: o.void_reason, at: o.voided_at || o.created_at })),
       ...refunds.map((o) => ({ o, kind: 'refund' as const, amount: Number(o.refunded_amount) || 0, by: o.refunded_by || o.cashier_id, reason: o.refund_reason, at: o.refunded_at })),
@@ -279,13 +288,14 @@ export async function dailyExtrasHtml(i: DailyExtrasInput): Promise<string> {
       kind: t.kind, orderNumber: String(t.o.order_number ?? t.o.id).slice(0, 40), branch: branches.get(t.o.branch_id) ?? '—',
       cashier: (t.by && people.get(t.by)) || 'Unknown', amount: t.amount, reason: t.reason ?? null, at: t.at ?? null,
     }));
-    return voidsRefundsSection(lines, {
+    const totals = {
       voids: voids.length, voidValue: voids.reduce((x, o) => x + (Number(o.total) || 0), 0),
       refunds: refunds.length, refundValue: refunds.reduce((x, o) => x + (Number(o.refunded_amount) || 0), 0),
-    }, currency);
-  });
+    };
+    return (lang) => voidsRefundsSection(lines, totals, currency, lang);
+  }));
 
-  if (s.tills_not_syncing) html += await section('points of sale not syncing', async () => {
+  if (s.tills_not_syncing) parts.push(await section('points of sale not syncing', async () => {
     const lines: SyncLine[] = [];
     for (const d of await loadDevices(businessId)) {
       const hours = d.last_sync_at ? (i.now.getTime() - Date.parse(d.last_sync_at)) / 3_600_000 : null;
@@ -293,14 +303,15 @@ export async function dailyExtrasHtml(i: DailyExtrasInput): Promise<string> {
       if (!refused && (hours === null || hours < s.not_syncing_hours)) continue;
       lines.push({ branch: (d.branch_id && branches.get(d.branch_id)) || '—', till: deviceName(d), lastSyncAt: d.last_sync_at ?? null, hours, refused });
     }
-    return notSyncingSection(lines.sort((a, b) => Number(b.refused) - Number(a.refused) || (b.hours ?? 0) - (a.hours ?? 0)));
-  });
+    const sorted = lines.sort((a, b) => Number(b.refused) - Number(a.refused) || (b.hours ?? 0) - (a.hours ?? 0));
+    return (lang) => notSyncingSection(sorted, lang);
+  }));
 
-  if (s.expenses) html += await section('expenses', async () => {
+  if (s.expenses) parts.push(await section('expenses', async () => {
     const rows = await pageAll<any>(() => supabase.from('expenses')
       .select('id, branch_id, description, amount, payment_method, expense_categories ( name )')
       .eq('business_id', businessId).eq('expense_date', i.reportDate), 5000);
-    if (!rows.length) return '';
+    if (!rows.length) return NOTHING;
     const total = rows.reduce((x, e) => x + (Number(e.amount) || 0), 0);
     const lines: ExpenseLine[] = [...rows].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0)).slice(0, 15).map((e) => ({
       branch: branches.get(e.branch_id) ?? '—',
@@ -309,10 +320,15 @@ export async function dailyExtrasHtml(i: DailyExtrasInput): Promise<string> {
       method: e.payment_method ?? 'cash',
       amount: Number(e.amount) || 0,
     }));
-    return expensesSection(lines, total, rows.length, currency);
-  });
+    return (lang) => expensesSection(lines, total, rows.length, currency, lang);
+  }));
 
-  return html;
+  return (lang) => parts.map((p) => p(lang)).join('');
+}
+
+/** The sections in English (as before phase 5). */
+export async function dailyExtrasHtml(i: DailyExtrasInput): Promise<string> {
+  return (await dailyExtras(i))('en');
 }
 
 export function varianceLine(x: any, d: number, branches: Map<string, string>, people: Map<string, string>, tills: Map<string, string>): VarianceLine & { confirmedBy?: string | null } {

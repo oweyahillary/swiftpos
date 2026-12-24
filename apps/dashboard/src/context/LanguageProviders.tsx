@@ -15,6 +15,10 @@
  *     page to their language (Arabic: right to left) while they show; leaving for the dashboard turns it back.
  *
  * With no second language in force (none chosen, or the admin portal's switch off) both are plain English.
+ *
+ * Multilingual phase 5: the back office's tap is also told to the cloud (PUT /api/me/office-language, migration 217) —
+ * the person's emails and in-app notifications are written in it — and a device the person never tapped on starts in the
+ * language the cloud remembers. The web POS's taps never go there (a POS's language is the POS's).
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { I18nProvider, usePageLanguage } from '@zaptill/ui/i18n';
@@ -33,9 +37,12 @@ export function DashboardLanguages({ children }: { children: ReactNode }) {
   const { business } = useBusiness();
   const [second, setSecond] = useState<string | null>(null);
   const [businessDefault, setBusinessDefault] = useState<DefaultLanguageMode>('en');
+  // Multilingual phase 5: the person's back-office language as the cloud keeps it — a device they never tapped on starts
+  // in it; their tap here is told to the cloud, which writes their emails and notifications in it.
+  const [remembered, setRemembered] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!user || !business) { setSecond(null); setBusinessDefault('en'); return; }
+    if (!user || !business) { setSecond(null); setBusinessDefault('en'); setRemembered(null); return; }
     try {
       const [flags, rows] = await Promise.all([
         api.get<Record<string, boolean>>('/api/flags'),
@@ -43,8 +50,13 @@ export function DashboardLanguages({ children }: { children: ReactNode }) {
       ]);
       const map: Record<string, string> = {};
       for (const r of rows ?? []) map[r.key] = r.value;
-      setSecond(secondLanguageIn(flags, map[SECOND_LANGUAGE_KEY]));
+      const inForce = secondLanguageIn(flags, map[SECOND_LANGUAGE_KEY]);
+      setSecond(inForce);
       setBusinessDefault(defaultLanguageOf(map[DEFAULT_LANGUAGE_KEY]));
+      // Only with a second language there is a choice to remember; an older cloud (404) or no table yet: none.
+      if (inForce) api.get<{ language: string | null }>('/api/me/office-language')
+        .then((r) => setRemembered(r?.language ?? null)).catch(() => setRemembered(null));
+      else setRemembered(null);
     } catch {
       // A role that may not read the settings, or no network: English, as before.
       setSecond(null);
@@ -59,7 +71,19 @@ export function DashboardLanguages({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(LANGUAGES_CHANGED_EVENT, on);
   }, [load]);
 
-  return <I18nProvider surface="office" second={second} businessDefault={businessDefault} person={user?.id ?? null}>{children}</I18nProvider>;
+  return (
+    <I18nProvider surface="office" second={second} businessDefault={businessDefault} person={user?.id ?? null}
+      remembered={remembered} onChoose={saveOfficeLanguage}>{children}</I18nProvider>
+  );
+}
+
+/**
+ * Multilingual phase 5: tell the cloud the language this person chose for the back office — their emails and in-app
+ * notifications are written in it. Best-effort: offline, or an older cloud, the screen has switched anyway and the next
+ * tap tells it again.
+ */
+function saveOfficeLanguage(language: string): void {
+  void api.put('/api/me/office-language', { language }).catch(() => { /* told on the next tap */ });
 }
 
 // ── The web POS ──────────────────────────────────────────────────────────────────────────────────────────────────

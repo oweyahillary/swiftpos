@@ -32,6 +32,12 @@ import { listPeers, forgetDeviceKey } from './nodeIngest';
 import { computeZReport, expectedMethods, methodsToCount, confirmShift, type Confirmation } from './shiftService';   // A452
 import { addFloatToShift, recordExpense, ownOpenShift } from './shiftService';   // A465
 import { getPosFeatures } from './deviceConfig';   // A452
+// multilingual phase 5 (part C): Close Branch's lines as phrases beside their English (words/server/screen/desktop.ts)
+import { phrasesOf, type Phrase, type PhraseValue } from '@zaptill/core/words/server/screen/phrase';
+import { inEnglish } from '@zaptill/core/words/server/screen/say';
+import { SCREEN_DESKTOP_WORDS } from '@zaptill/core/words/server/screen/desktop';
+
+const dw = phrasesOf(SCREEN_DESKTOP_WORDS);
 
 // ── Shared shapes ────────────────────────────────────────────────────────────
 
@@ -677,10 +683,16 @@ export interface ShiftMoneyView {
 export const PEER_STALE_MS = 120_000;
 
 /** A till as the screens name it: its name and code (A465), else "Till T2", else "Terminal xxxxxxxx" (an older till). */
-export function tillLabel(t: { is_self: boolean; device_id: string; state?: { terminal?: { code?: string | null; name?: string | null } } | null }): string {
-  if (t.is_self) return 'This terminal (branch server)';
+type LabelTill = { is_self: boolean; device_id: string; state?: { terminal?: { code?: string | null; name?: string | null } } | null };
+/** The label as a phrase value: the POS's own name as typed, else the generic words (said on the screen). */
+export function tillLabelPhrase(t: LabelTill): PhraseValue {
+  if (t.is_self) return dw('selfLabel');
   const n = t.state?.terminal?.name?.trim(); const c = t.state?.terminal?.code?.trim();
-  return n && c ? `${n} (${c})` : n || (c ? `POS ${c}` : `Terminal ${t.device_id.slice(0, 8)}`);
+  return n && c ? `${n} (${c})` : n || (c ? dw('posCode', { code: c }) : dw('terminalId', { id: t.device_id.slice(0, 8) }));
+}
+export function tillLabel(t: LabelTill): string {
+  const p = tillLabelPhrase(t);
+  return typeof p === 'string' ? p : inEnglish(p as Phrase);
 }
 
 export interface BranchCloseAssessment {
@@ -698,6 +710,8 @@ export interface BranchCloseAssessment {
   without: Array<{ device_id: string; label: string; connected: boolean; lines: string[]; warning: string }>;
   /** This terminal's own open drawer (the branch server used as a till): its shift closes first. */
   self_drawer: { shift_id: string | null; cashier_name: string | null } | null;
+  /** Multilingual phase 5: every line, warning, note and label above (its English) → its phrase, for the screen to say. */
+  say: Record<string, Phrase>;
 }
 
 /** A521: "18:04" — local time (the branch server's clock is the branch's). */
@@ -716,17 +730,20 @@ export function unresolvedBlockers(a: BranchCloseAssessment, without: Iterable<s
 }
 
 export function assessBranchClose(tills: BranchCloseTillView[], nowMs: number = Date.now()): BranchCloseAssessment {
-  const out: BranchCloseAssessment = { blockers: [], held: [], without: [], self_drawer: null };
+  const out: BranchCloseAssessment = { blockers: [], held: [], without: [], self_drawer: null, say: {} };
+  /** A line's English, remembered with its phrase. */
+  const say = (p: Phrase): string => { const en = inEnglish(p); out.say[en] = p; return en; };
   for (const t of tills) {
     const st = t.state;
-    const label = tillLabel(t);
+    const labelP = tillLabelPhrase(t);
+    const label = typeof labelP === 'string' ? labelP : say(labelP as Phrase);
     const seen = stampMs(t.last_seen);
     const stale = !t.is_self && (!Number.isFinite(seen) || nowMs - seen > PEER_STALE_MS);
     // A521 (#12): "stale and nothing to count → held" FIRST. A till that never reported, or an older build, used to block
     // the branch ("has never reported in", "is on an older version") before the staleness rule was ever reached.
     if (!st) {
       if (!t.is_self) out.held.push({ device_id: t.device_id, label, business_date: null, close: false,
-        note: 'has never reported its day — nothing is sent to it; it shows here once it is on and reaches the server' });
+        note: say(dw('neverReported')) });
       continue;
     }
     // F4 (2026-10-14): a till whose last word was "my day is closed" (and no drawer open) has nothing to close.
@@ -736,55 +753,59 @@ export function assessBranchClose(tills: BranchCloseTillView[], nowMs: number = 
       // otherwise it is held. Nothing is sent to it either way (it would close its day at a count of 0) — its day closes
       // at the till (Close Day), or here once it is updated.
       if (!t.is_self && st.open_drawer) {
-        const line = `${label} is on an older version and last reported a drawer open — update it, or close that drawer on it`;
+        const line = say(dw('olderDrawer', { label: labelP }));
         out.blockers.push(line);
         out.without.push({ device_id: t.device_id, label, connected: !stale, lines: [line],
-          warning: `Close the branch without ${label} — it is on an older version and last reported a drawer open; its cash is not in tonight's totals; its day closes at the POS (Close Day) or here once it is updated` });
+          warning: say(dw('olderDrawerWarning', { label: labelP })) });
       } else if (!t.is_self && st.day_open) {
         out.held.push({ device_id: t.device_id, label, business_date: st.business_date ?? null, close: false,
-          note: 'is on an older version — update it; until then its day closes at the POS (Close Day)' });
-      } else if (t.is_self) out.blockers.push(`${label} is on an older version — update it to close the branch from here`);
+          note: say(dw('olderHeld')) });
+      } else if (t.is_self) out.blockers.push(say(dw('olderSelf', { label: labelP })));
       continue;
     }
     const openShift = st.shifts.find((s) => s.state === 'open');
     const who = st.open_drawer ? (st.open_drawer.cashier_name ?? openShift?.cashier_name ?? null) : null;
     const awaiting = st.shifts.filter((s) => s.state === 'awaiting');
     const waiting = awaiting.length;
-    const shiftsWord = `${waiting} shift${waiting === 1 ? '' : 's'}`;
+    const shifts = { count: waiting };
     if (t.is_self) {
       // This terminal's own money: never gone past — and no other till's state stops it (A521: theirs are `without`).
       if (st.open_drawer) {
         out.self_drawer = { shift_id: openShift?.id ?? null, cashier_name: who };
-        out.blockers.push(`${label}: close its shift first${who ? ` (${who}'s drawer is open)` : ''}`);
+        out.blockers.push(say(who ? dw('selfShiftWho', { label: labelP, who }) : dw('selfShift', { label: labelP })));
       }
-      if (waiting) out.blockers.push(`${label}: ${shiftsWord} not confirmed yet`);
+      if (waiting) out.blockers.push(say(dw('notConfirmed', { label: labelP, ...shifts })));
       continue;
     }
     const lines: string[] = [];
     if (stale) {
       // Money a person must count or confirm: it still holds the close — and the line says exactly what to do.
-      if (st.open_drawer) lines.push(`${label} last reported a drawer open${who ? ` (${who})` : ''} — switch it on so it can close, or close that drawer on it`);
-      if (waiting) lines.push(`${label} last reported ${shiftsWord} not confirmed yet — switch it on so ${waiting === 1 ? 'it' : 'they'} can be confirmed here, or confirm ${waiting === 1 ? 'it' : 'them'} on that POS`);
+      if (st.open_drawer) lines.push(say(who ? dw('staleDrawerWho', { label: labelP, who }) : dw('staleDrawer', { label: labelP })));
+      if (waiting) lines.push(say(dw('staleShifts', { label: labelP, ...shifts })));
       if (!lines.length) {
         if (st.day_open) out.held.push({ device_id: t.device_id, label, business_date: st.business_date ?? null });
         continue;
       }
     } else {
-      if (st.open_drawer) lines.push(`${label} still has a drawer open${who ? ` (${who})` : ''}`);
-      if (waiting) lines.push(`${label}: ${shiftsWord} not confirmed yet`);
+      if (st.open_drawer) lines.push(say(who ? dw('openDrawerWho', { label: labelP, who }) : dw('openDrawer', { label: labelP })));
+      if (waiting) lines.push(say(dw('notConfirmed', { label: labelP, ...shifts })));
       if (!lines.length) continue;
     }
     out.blockers.push(...lines);
-    // A521 (#1): the manager's way past — the warning names whose cash is not in tonight's totals.
+    // A521 (#1): the manager's way past — the warning names whose cash is not in tonight's totals. Two parts at most,
+    // said "a and b" (the list words of words/server/screen/common.ts).
     const at = stale ? hhmm(t.last_seen) : '';
-    const what = [
-      st.open_drawer ? `${who ? `${who}'s` : 'a'} drawer open` : '',
-      waiting ? `${shiftsWord} not confirmed (${awaiting.map((s) => s.cashier_name).join(', ')})` : '',
-    ].filter(Boolean).join(' and ');
-    const until = [st.open_drawer ? 'that drawer is closed and confirmed' : '', waiting ? `${waiting === 1 ? 'that shift is' : 'those shifts are'} confirmed` : '']
-      .filter(Boolean).join(' and ');
+    const what: Phrase[] = [
+      ...(st.open_drawer ? [who ? dw('whoDrawer', { who }) : dw('aDrawer')] : []),
+      ...(waiting ? [dw('shiftsWaiting', { ...shifts, names: awaiting.map((s) => s.cashier_name).join(', ') })] : []),
+    ];
+    const until: Phrase[] = [
+      ...(st.open_drawer ? [dw('untilDrawer')] : []),
+      ...(waiting ? [dw(waiting === 1 ? 'untilShift' : 'untilShifts')] : []),
+    ];
+    const state = stale ? (at ? dw('stateStaleAt', { what, at }) : dw('stateStale', { what })) : dw('stateHas', { what });
     out.without.push({ device_id: t.device_id, label, connected: !stale, lines,
-      warning: `Close the branch without ${label} — ${label} ${stale ? `last reported ${what}${at ? ` at ${at}` : ''}` : `has ${what}`}; its cash is not in tonight's totals; ${label}'s day closes when ${until}` });
+      warning: say(dw('warning', { label: labelP, state, until })) });
   }
   return out;
 }

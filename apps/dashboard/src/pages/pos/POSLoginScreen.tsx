@@ -20,6 +20,7 @@ import { usePosNameLines } from '../../context/LanguageProviders';   // owner 20
 import { readOtpTrust, saveOtpTrust, dropOtpTrust } from '../../lib/otpTrust';   // A391
 import OtpCodeStep, { type OtpPrompt } from '../../components/OtpCodeStep';
 import { useWords } from '@zaptill/ui/i18n';
+import { sayError } from '@zaptill/ui/serverErrors';   // phase 5: the cloud's refusal in the screen's language
 import { SIGNIN_WORDS } from '@zaptill/core/words/signin';
 const BASE_URL = API_URL;
 /** A608: said when the cloud gives no words of its own. */
@@ -122,14 +123,14 @@ export default function POSLoginScreen() {
           return;
         }
         if (otp && ['OTP_INVALID', 'OTP_EXPIRED', 'OTP_EMAIL_FAILED'].includes(data.code)) {
-          setError(data.error ?? w('codeWrong')); setOtpCode('');
+          setError(data.error ? sayError(data.error, data.code) : w('codeWrong')); setOtpCode('');
           return;
         }
         // Server signals device gating via `code` (not `device_status`).
         if (data.code === 'DEVICE_REJECTED')       { setDeviceRejected(true); return; }
         if (data.code === 'DEVICE_NOT_REGISTERED')  { setDevicePending(true);  return; }
-        if (data.code === 'USE_WEB_DASHBOARD')      { setPin(''); setUseDashboard(data.error ?? w('dashboardNote')); return; }   // A608
-        triggerError(data.error ?? w('loginFailed'));
+        if (data.code === 'USE_WEB_DASHBOARD')      { setPin(''); setUseDashboard(data.error ? sayError(data.error, data.code) : w('dashboardNote')); return; }   // A608
+        triggerError(data.error ? sayError(data.error, data.code) : w('loginFailed'));
         return;
       }
 
@@ -225,7 +226,7 @@ export default function POSLoginScreen() {
         // A506: as the first step does (the picker renders before these screens, so leave it).
         if (data.code === 'DEVICE_REJECTED')      { setStep('login'); setDeviceRejected(true); return; }
         if (data.code === 'DEVICE_NOT_REGISTERED') { setStep('login'); setDevicePending(true);  return; }
-        setError(data.error ?? w('failed')); return;
+        setError(data.error ? sayError(data.error, data.code) : w('failed')); return;
       }
       localStorage.setItem('swiftpos_pos_token', data.accessToken ?? data.token);
       if (data.refreshToken) localStorage.setItem('swiftpos_pos_refresh_token', data.refreshToken);

@@ -53,7 +53,7 @@ await ok('renamed: the web, the admin portal and the cloud\'s emails and message
   assert.match(read('apps/dashboard/src/lib/appFlavor.ts'), /prod: \{ label: 'Z', title: 'ZapTill'/);
   assert.match(read('apps/admin/index.html'), /<title>ZapTill Admin<\/title>/);
   assert.match(read('apps/server/src/lib/mailer.ts'), /'ZapTill <noreply@zaptill\.co\.ke>'/);
-  assert.match(read('apps/server/src/jobs/dailySummary.ts'), /Sent by ZapTill/);
+  assert.match(read('packages/core/src/words/server/notices/daily.ts'), /Sent by ZapTill/);   // phase 5: the daily email's words
   assert.match(read('packages/core/src/support.ts'), /DEFAULT_SUPPORT_NAME = 'ZapTill support'/);
 });
 await ok('no "SwiftPOS" left in what a person reads on the web sign-in, POS sign-in, receipts or emails', () => {

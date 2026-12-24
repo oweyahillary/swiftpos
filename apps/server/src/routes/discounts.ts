@@ -228,26 +228,26 @@ router.post('/apply', requirePermission('sales.discount_preset'), async (req, re
   const exact = !code || (!!discount && String(discount.promo_code ?? '').trim().toLowerCase() === String(code).trim().toLowerCase());
   if (error || !discount || !exact) {
     if (code) promoFails.fail(promoKey);   // A505
-    res.status(404).json({ error: 'Discount not found or inactive' });
+    res.status(404).json({ error: 'Discount not found or inactive', code: 'DISCOUNT_INACTIVE' });
     return;
   }
   if (code) promoFails.succeed(promoKey);
   // A494: a code-only discount is applied with its CODE — by its id alone, anyone who learnt the id (or guessed it
   // from an old list) skipped the code.
   if (!code && discount.promo_code) {
-    res.status(404).json({ error: 'Discount not found or inactive' });
+    res.status(404).json({ error: 'Discount not found or inactive', code: 'DISCOUNT_INACTIVE' });
     return;
   }
 
   // Check expiry
   if (discount.expires_at && new Date(discount.expires_at) < new Date()) {
-    res.status(400).json({ error: 'This discount has expired' });
+    res.status(400).json({ error: 'This discount has expired', code: 'DISCOUNT_EXPIRED' });
     return;
   }
 
   // Check usage limit
   if (discount.max_uses !== null && discount.used_count >= discount.max_uses) {
-    res.status(400).json({ error: 'This discount has reached its usage limit' });
+    res.status(400).json({ error: 'This discount has reached its usage limit', code: 'DISCOUNT_USED_UP' });
     return;
   }
 
@@ -261,6 +261,7 @@ router.post('/apply', requirePermission('sales.discount_preset'), async (req, re
   if (Number(order_total) < Number(discount.min_order_value)) {
     res.status(400).json({
       error: `Minimum order value for this discount is ${discount.min_order_value}`,
+      code: 'DISCOUNT_MIN_ORDER',
     });
     return;
   }

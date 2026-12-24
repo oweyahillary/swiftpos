@@ -207,7 +207,7 @@ router.post('/stk-push', requireAuth, async (req, res) => {
     return;
   }
   if (!legs || legs.length === 0) {
-    res.status(404).json({ error: 'No M-Pesa payment leg found for that order' });
+    res.status(404).json({ error: 'No M-Pesa payment leg found for that order', code: 'NO_MPESA_LEG' });
     return;
   }
 
@@ -218,16 +218,16 @@ router.post('/stk-push', requireAuth, async (req, res) => {
   if (!pendingLeg) {
     const completed = (legs as any[]).some(l => l.status === 'completed');
     if (completed) {
-      res.status(409).json({ error: 'This M-Pesa payment has already been completed' });
+      res.status(409).json({ error: 'This M-Pesa payment has already been completed', code: 'ALREADY_PAID' });
       return;
     }
-    res.status(404).json({ error: 'No M-Pesa payment awaiting collection on that order' });
+    res.status(404).json({ error: 'No M-Pesa payment awaiting collection on that order', code: 'NOT_WAITING' });
     return;
   }
 
   const amountInt = Math.ceil(Number((pendingLeg as any).amount)); // Daraja requires whole numbers
   if (amountInt < 1) {
-    res.status(400).json({ error: 'Payment amount must be at least KES 1' });
+    res.status(400).json({ error: 'Payment amount must be at least KES 1', code: 'BAD_AMOUNT' });
     return;
   }
 
@@ -239,7 +239,7 @@ router.post('/stk-push', requireAuth, async (req, res) => {
 
   const formattedPhone = formatPhone(String(phone));
   if (!/^2547\d{8}$|^2541\d{8}$/.test(formattedPhone)) {
-    res.status(400).json({ error: `Invalid Kenyan phone number: ${phone}` });
+    res.status(400).json({ error: `Invalid Kenyan phone number: ${phone}`, code: 'BAD_PHONE' });
     return;
   }
 
@@ -381,7 +381,7 @@ router.post('/stk-push-pos', requireAuth, requirePermission('orders.create'), as
     if (!stkRes.ok || stkData.ResponseCode !== '0') {
       console.error('[mpesa] POS STK push failed:', stkData?.errorMessage ?? stkData?.ResponseDescription ?? stkRes.status);
       await fail(String(stkData?.errorMessage ?? stkData?.ResponseDescription ?? 'The prompt was not sent'));
-      res.status(502).json({ error: 'M-Pesa STK push failed', details: stkData?.errorMessage ?? stkData?.ResponseDescription ?? 'Unknown error' });
+      res.status(502).json({ error: 'M-Pesa STK push failed', code: 'STK_FAILED', details: stkData?.errorMessage ?? stkData?.ResponseDescription ?? 'Unknown error' });
       return;
     }
     const checkoutId = String(stkData.CheckoutRequestID ?? '');

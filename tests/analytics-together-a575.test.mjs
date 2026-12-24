@@ -192,8 +192,12 @@ await ok('Analytics words: Product performance, items you sell, cost of sales fo
   assert.equal(hooks('restaurant').costs.text, 'Food cost 40%');
   assert.equal(hooks(undefined).costs.text, 'Food cost 40%', 'unknown: as before');
   const src = read('apps/server/src/lib/analyticsRules.ts');
-  assert.match(src, /title: `Your \$\{cos\} rose from/);
-  assert.match(src, /a shorter list frees shelf space/);
+  // multilingual phase 5: the cards' words moved to the word list (words/server/screen/recs.ts); the rule picks the type's
+  assert.match(src, /food \? 'foodCost\.titleFood' : 'foodCost\.titleShop'/);
+  assert.match(src, /'rework\.assumptionFood' : 'rework\.assumptionShop'/);
+  const recsWords = read('packages/core/src/words/server/screen/recs.ts');
+  assert.match(recsWords, /'Your cost of sales rose from \{from\} to \{to\}/);
+  assert.match(recsWords, /a shorter list frees shelf space/);
   // shared-components step 2: both files live in packages/core (imported as @zaptill/core/<name>), no copies left.
   for (const c of ['shared/businessTerms.ts', 'apps/dashboard/src/lib/businessTerms.ts', 'apps/desktop/src/shared/businessTerms.ts', 'apps/server/src/lib/businessTerms.ts',
     'shared/analyticsTerms.ts', 'apps/dashboard/src/lib/analyticsTerms.ts', 'apps/server/src/lib/analyticsTerms.ts']) assert.ok(!fs.existsSync(path.join(ROOT, c)), c);

@@ -232,12 +232,13 @@ ok('costs hidden (A490): no menu advice of any kind, and nothing that tells a ma
 });
 
 ok('the value found (A560): the gains and recoveries a month, the credit apart; no price rise and no voids in it', () => {
-  const v = R.valueFound(R.buildRecommendations(base));
+  const { lineSay, ...v } = R.valueFound(R.buildRecommendations(base));
+  assert.equal(lineSay.k, 'server.screen.analytics.foundParts', 'multilingual phase 5: the line as a phrase beside its English');
   assert.deepEqual(v, {
     monthly: 4800 + 1500 + 600 + 450, once: 52000, atRisk: 0, count: 5, actions: 7, stockDays: 0, lowItems: 0, warnings: 1, moves: 0,
     line: 'This period: 7 things to act on — KES 52,000 of old credit to collect, about KES 7,350 a month from the other ideas and 1 warning to look into.',
   });
-  assert.deepEqual(R.valueFound([]), { monthly: 0, once: 0, atRisk: 0, count: 0, actions: 0, stockDays: 0, lowItems: 0, warnings: 0, moves: 0, line: null });
+  assert.deepEqual(R.valueFound([]), { monthly: 0, once: 0, atRisk: 0, count: 0, actions: 0, stockDays: 0, lowItems: 0, warnings: 0, moves: 0, line: null, lineSay: null });
 });
 
 // ── the summary ───────────────────────────────────────────────────────────────

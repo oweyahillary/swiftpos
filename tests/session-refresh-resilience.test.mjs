@@ -65,7 +65,7 @@ ok('api.ts downloadFile() keeps the session on a transient refresh failure', () 
 
 ok('POSAuthContext posRequest() keeps the cashier signed in on a transient refresh failure', () => {
   assert.match(pos, /import \{ refreshSession, RefreshFailed, type RefreshAnswer \}/);
-  assert.match(pos, /if \(e instanceof RefreshFailed && !e\.definitive\) \{\s*throw new Error\('Could not reach the cloud — please try again'\);/);
+  assert.match(pos, /if \(e instanceof RefreshFailed && !e\.definitive\) \{\s*throw new Error\(sayRefusal\('Could not reach the cloud — please try again'\)\);/);   // phase 5: said in the screen's language
 });
 
 console.log(`\n${fail ? '== ' + fail + ' FAILED ==' : 'all green'}  (${pass} passed)`);

@@ -3,7 +3,10 @@ import cron from 'node-cron';
 import { receivesBranchReports } from './ownerAlertsData';   // A490
 import { supabase } from '../lib/supabase';
 import { chunkIn, pageAll } from '../lib/pgQuery';
-import { sendEmail } from '../lib/mailer';
+import { sendInLanguages, businessLanguages, ownerLanguage, wordsIn, noticeDate } from '../lib/noticeLanguage';   // multilingual phase 5
+import { resolveOwnerUserId } from '../lib/ownerBusiness';   // A631: notifications.user_id is a public.users id
+import { NOTICE_DAILY_WORDS } from '@zaptill/core/words/server/notices/daily';
+import { escText, sayHtml, emailSides } from '../lib/noticeWords';
 // P1-7: formatInTimeZone CONVERTS to Nairobi's clock. date-fns-tz's `format(…, { timeZone })` does not (it formats the
 // machine's own time — UTC on Render), so the 21:00 send decision ran at 00:00 Nairobi and reported "No sales recorded today".
 import { toZonedTime, fromZonedTime, formatInTimeZone } from 'date-fns-tz';
@@ -11,11 +14,11 @@ import { decideDailySend } from './reportScheduleDecision';
 import { businessDateEAT, businessRangeEAT } from '@zaptill/core/businessDay';   // 0.6.34
 import { getDayCutoff } from '../lib/dayCutoff';
 import { readAlerts } from './ownerAlertsDecision';     // A476: what the owner chose the email includes
-import { dailyExtrasHtml } from './ownerAlertsData';    // A476: open tills, cash differences, voids, tills, expenses
+import { dailyExtras } from './ownerAlertsData';    // A476: open tills, cash differences, voids, tills, expenses (each language)
 import { esc, emailShell } from './ownerEmails';
 import { emailOptedOut } from '../lib/notificationPrefsStore';   // A627 W3: per-person email opt-outs
 import { creditCounts, creditEmailBlock, listCreditSales, type CreditListRow } from '../lib/creditConfirm';   // A545
-import { lossEmailHtml, loadPeople } from './lossAlerts';   // A576 · A627 W3: voids is its own email
+import { lossEmail, loadPeople } from './lossAlerts';   // A576 · A627 W3: voids is its own email
 
 /**
  * A476: the owner also chooses what it includes (Settings › Report Scheduler › "What the daily email includes"): tills
@@ -295,14 +298,15 @@ async function gatherVoidsRecipients(biz: { id: string; owner_id: string }): Pro
  * content AND a recipient; its failure is caught by the caller so it never breaks the daily summary.
  */
 async function sendVoidsEmail(biz: { id: string; name: string; owner_id: string | null; currency: string }, recipients: string[], now: Date): Promise<void> {
-  const body = await lossEmailHtml(biz, recipients, now);
-  if (!body || !body.trim()) return;
-  const todayLabel = formatInTimeZone(now, 'Africa/Nairobi', 'EEEE, d MMMM');
-  const todayShort = formatInTimeZone(now, 'Africa/Nairobi', 'd MMM');
-  await sendEmail({
-    to: recipients.join(', '),
-    subject: `⚠️ Voids and exceptions — ${biz.name} · ${todayShort}`,
-    html: emailShell({ businessName: biz.name, kind: 'Voids and exceptions', banner: 'Voids and exceptions', bannerSub: todayLabel, body }),
+  const body = await lossEmail(biz, recipients, now);
+  if (!body('en').trim()) return;
+  // Multilingual phase 5: each recipient in their own language — one email per language, the same alerts.
+  await sendInLanguages(biz.id, recipients, (lang) => {
+    const w = wordsIn(NOTICE_DAILY_WORDS, lang);
+    return {
+      subject: w('voidsSubject', { business: biz.name, date: noticeDate(lang, now, 'short') }),
+      html: emailShell({ businessName: biz.name, kind: w('voidsKind'), banner: w('voidsKind'), bannerSub: noticeDate(lang, now, 'day'), body: body(lang), lang }),
+    };
   });
   console.log(`[dailySummary] Voids email sent for ${biz.name} → ${recipients.length} recipient(s)`);
 }
@@ -323,7 +327,7 @@ async function sendSummaryForBusiness(
   // A476: the owner's switches, and the business day being reported (the same cut-off the range came from).
   const settings = readAlerts(await readReportSchedule(biz.id));
   const dayCutoff = await getDayCutoff(biz.id);
-  const extrasHtml = await dailyExtrasHtml({
+  const extras = await dailyExtras({
     businessId: biz.id, currency, settings, reportDate: businessDateEAT(now, dayCutoff), cutoff: dayCutoff,
     range: { start: dateFrom, end: dateTo }, now,
   });
@@ -480,22 +484,29 @@ async function sendSummaryForBusiness(
   }
 
   // ── 5. Write in-app notification ──────────────────────────
-  const EAT = 'Africa/Nairobi';
-  const todayLabel = formatInTimeZone(now, EAT, 'EEEE, d MMMM');
-  const todayShort = formatInTimeZone(now, EAT, 'd MMM');
-  await supabase.from('notifications').insert({
-    business_id: biz.id,
-    user_id: biz.owner_id,
-    type: 'daily_summary',
-    title: `Daily summary — ${todayLabel}`,
-    message: `${totalOrders} orders · ${currency} ${totalRevenue.toLocaleString()} revenue · ${lowStockItems.length} low stock item${lowStockItems.length !== 1 ? 's' : ''}`,
-    link: '/dashboard/reports',
-  });
+  // A631: the owner's public.users row (businesses.owner_id is an auth id — notifications.user_id refuses it); none → no
+  // notice (the email still goes). Multilingual phase 5: in the owner's office language.
+  const langs = await businessLanguages(biz.id);
+  const owner = langs.second ? await ownerLanguage(biz.id, langs) : { userId: await resolveOwnerUserId(biz.id).catch(() => null), lang: 'en' };
+  if (owner.userId) {
+    const n = wordsIn(NOTICE_DAILY_WORDS, owner.lang);
+    const { error: nErr } = await supabase.from('notifications').insert({
+      business_id: biz.id,
+      user_id: owner.userId,
+      type: 'daily_summary',
+      title: n('noticeTitle', { date: noticeDate(owner.lang, now, 'day') }),
+      message: n('noticeMessage', {
+        orders: totalOrders, currency, revenue: totalRevenue.toLocaleString(), lowStock: n('lowStockItems', { count: lowStockItems.length }),
+      }),
+      link: '/dashboard/reports',
+    });
+    if (nErr) console.error(`[dailySummary] ${biz.name}: in-app notice not written:`, nErr.message);
+  }
 
   // ── 6. Send email ─────────────────────────────────────────
-  await sendEmail({
-    to: recipients.join(', '),
-    subject: `📊 Daily summary — ${biz.name} · ${todayShort}`,
+  // Multilingual phase 5: one email per language among the recipients, the same figures in each.
+  await sendInLanguages(biz.id, recipients, (lang) => ({
+    subject: wordsIn(NOTICE_DAILY_WORDS, lang)('subject', { business: biz.name, date: noticeDate(lang, now, 'short') }),
     html: buildSummaryEmail({
       businessName: biz.name,
       currency,
@@ -506,15 +517,16 @@ async function sendSummaryForBusiness(
       topProducts,
       staffRows,
       lowStockItems,
-      dateLabel: todayLabel,
+      dateLabel: noticeDate(lang, now, 'day'),
       showLowStock: settings.low_stock,
       showTopProducts: settings.top_products,
-      extrasHtml: `${extrasHtml ?? ''}${creditHtml}`,   // A545 (voids moved to their own email — A627 W3)
+      extrasHtml: `${extras(lang)}${creditHtml}`,   // A545 (voids moved to their own email — A627 W3)
       priceDiffs,
+      lang,
     }),
     // TODO (Step 19/21): pass fromOverride from business_settings 'notify_from_email'
     // e.g. from: `${biz.name} <reports@${biz.domain}>`
-  });
+  }), langs);
 
   console.log(`[dailySummary] Sent for ${biz.name} → ${recipients.length} recipient(s)`);
 }
@@ -554,16 +566,17 @@ export async function creditSummaryHtml(businessId: string, currency: string): P
 }
 
 /** The email's line for offline sales priced differently; '' when there are none. */
-export function priceDiffLine(d: { count: number; loss: number; suspicious: number } | undefined, currency: string): string {
+export function priceDiffLine(d: { count: number; loss: number; suspicious: number } | undefined, currency: string, lang = 'en'): string {
   if (!d || d.count <= 0) return '';
   const c = esc(currency);
+  const w = wordsIn(NOTICE_DAILY_WORDS, lang);
   return `
   <tr><td style="padding-top:20px;">
     <table width="100%" cellpadding="0" cellspacing="0" style="background:#111;border:1px solid ${d.suspicious ? '#7f1d1d' : '#222'};border-radius:8px;">
       <tr><td style="padding:14px 18px;font-size:13px;color:#fff;">
-        Offline sales priced differently: <strong>${d.count}</strong>, loss <strong style="color:#f97316;">${c} ${fmt(d.loss)}</strong>
-        ${d.suspicious ? `<span style="color:#ef4444;font-weight:700;"> · ${d.suspicious} over half the price — check them</span>` : ''}
-        <p style="margin:6px 0 0;font-size:11px;color:#6b7280;">Sold on a POS while offline at the POS's price; the menu price had changed when they reached the cloud. Reports › Voids &amp; Exceptions lists them.</p>
+        ${sayHtml(w, 'priceDiffs', { count: { html: `<strong>${d.count}</strong>` }, loss: { html: `<strong style="color:#f97316;">${c} ${fmt(d.loss)}</strong>` } })}
+        ${d.suspicious ? `<span style="color:#ef4444;font-weight:700;"> · ${sayHtml(w, 'overHalf', { count: d.suspicious })}</span>` : ''}
+        <p style="margin:6px 0 0;font-size:11px;color:#6b7280;">${sayHtml(w, 'priceDiffsNote')}</p>
       </td></tr>
     </table>
   </td></tr>`;
@@ -572,7 +585,7 @@ export function priceDiffLine(d: { count: number; loss: number; suspicious: numb
 // ── Email template ────────────────────────────────────────────
 function fmt(n: number) { return n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-function buildSummaryEmail(opts: {
+export function buildSummaryEmail(opts: {
   businessName: string;
   currency: string;
   totalOrders: number;
@@ -589,7 +602,13 @@ function buildSummaryEmail(opts: {
   extrasHtml?: string;
   /** P0-2: offline sales priced differently (the line shows only when count > 0). */
   priceDiffs?: { count: number; loss: number; suspicious: number };
+  /** Multilingual phase 5: the recipients' language (default English; Arabic lays the email out right to left). */
+  lang?: string;
 }): string {
+  const lang = opts.lang ?? 'en';
+  const w = wordsIn(NOTICE_DAILY_WORDS, lang);
+  const t = (k: Parameters<typeof w>[0], vars?: Record<string, string | number>) => escText(w(k, vars));
+  const sd = emailSides(lang);
   const showLowStock = opts.showLowStock !== false;
   const showTopProducts = opts.showTopProducts !== false;
   const biz = esc(opts.businessName);
@@ -618,36 +637,36 @@ function buildSummaryEmail(opts: {
           <td style="padding:10px 0;font-size:13px;color:#9ca3af;">${i + 1}</td>
           <td style="padding:10px 8px;font-size:13px;color:#fff;">${esc(p.name)}</td>
           <td style="padding:10px 0;font-size:13px;color:#9ca3af;text-align:center;">${p.qty}</td>
-          <td style="padding:10px 0;font-size:13px;color:#22c55e;text-align:right;font-weight:600;">${c} ${fmt(p.revenue)}</td>
+          <td style="padding:10px 0;font-size:13px;color:#22c55e;text-align:${sd.end};font-weight:600;">${c} ${fmt(p.revenue)}</td>
         </tr>`).join('')
-    : `<tr><td colspan="4" style="padding:16px 0;font-size:13px;color:#6b7280;">No sales recorded today.</td></tr>`;
+    : `<tr><td colspan="4" style="padding:16px 0;font-size:13px;color:#6b7280;">${t('noSalesToday')}</td></tr>`;
 
   const staffRowsHtml = opts.staffRows.length
     ? opts.staffRows.map(s => `
         <tr style="border-bottom:1px solid #1a1a1a;">
           <td style="padding:10px 0;font-size:13px;color:#fff;">${esc(s.name)}</td>
           <td style="padding:10px 0;font-size:13px;color:#9ca3af;text-align:center;">${s.orders}</td>
-          <td style="padding:10px 0;font-size:13px;color:#22c55e;text-align:right;font-weight:600;">${c} ${fmt(s.revenue)}</td>
+          <td style="padding:10px 0;font-size:13px;color:#22c55e;text-align:${sd.end};font-weight:600;">${c} ${fmt(s.revenue)}</td>
         </tr>`).join('')
-    : `<tr><td colspan="3" style="padding:16px 0;font-size:13px;color:#6b7280;">No staff data available.</td></tr>`;
+    : `<tr><td colspan="3" style="padding:16px 0;font-size:13px;color:#6b7280;">${t('noStaff')}</td></tr>`;
 
   const lowStockRowsHtml = opts.lowStockItems.length
     ? opts.lowStockItems.map(item => `
         <tr style="border-bottom:1px solid #1a1a1a;">
           <td style="padding:10px 0;font-size:13px;color:#fff;">${esc(item.name)}</td>
           <td style="padding:10px 0;font-size:13px;font-weight:700;color:#f97316;text-align:center;">${item.quantity}</td>
-          <td style="padding:10px 0;font-size:13px;color:#6b7280;text-align:right;">${item.threshold}</td>
+          <td style="padding:10px 0;font-size:13px;color:#6b7280;text-align:${sd.end};">${item.threshold}</td>
         </tr>`).join('')
-    : `<tr><td colspan="3" style="padding:16px 0;font-size:13px;color:#22c55e;">✓ All products are well stocked.</td></tr>`;
+    : `<tr><td colspan="3" style="padding:16px 0;font-size:13px;color:#22c55e;">${t('wellStocked')}</td></tr>`;
 
   return `
 <!DOCTYPE html>
-<html>
+<html${sd.attrs}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
 </head>
-<body style="margin:0;padding:0;background:#0a0a0a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<body${sd.attrs} style="margin:0;padding:0;background:#0a0a0a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a;padding:40px 20px;">
 <tr><td align="center">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
@@ -655,68 +674,68 @@ function buildSummaryEmail(opts: {
   <!-- Header -->
   <tr><td style="padding-bottom:32px;">
     <p style="margin:0;font-size:22px;font-weight:700;color:#22c55e;">ZapTill</p>
-    <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">${biz} · Daily Report</p>
+    <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">${biz} · ${t('kind')}</p>
   </td></tr>
 
   <!-- Date banner -->
   <tr><td style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:20px 24px;margin-bottom:24px;">
     <p style="margin:0;font-size:16px;font-weight:600;color:#fff;">📊 ${date}</p>
-    <p style="margin:4px 0 0;font-size:13px;color:#6b7280;">Here's how ${biz} performed today.</p>
+    <p style="margin:4px 0 0;font-size:13px;color:#6b7280;">${sayHtml(w, 'performed', { business: opts.businessName })}</p>
   </td></tr>
 
   <!-- Stat cards -->
   <tr><td style="padding-top:24px;">
     <table width="100%" cellpadding="0" cellspacing="0">
       <tr>
-        ${statCard('Orders', String(opts.totalOrders), opts.voidedCount ? `${opts.voidedCount} voided` : undefined)}
-        ${statCard('Revenue', `${c} ${fmt(opts.totalRevenue)}`)}
-        ${statCard('VAT Collected', `${c} ${fmt(opts.totalVat)}`)}
-        ${showLowStock ? statCard('Low Stock', String(opts.lowStockItems.length), opts.lowStockItems.length ? 'needs attention' : 'all good') : ''}
+        ${statCard(t('statOrders'), String(opts.totalOrders), opts.voidedCount ? t('voided', { count: opts.voidedCount }) : undefined)}
+        ${statCard(t('statRevenue'), `${c} ${fmt(opts.totalRevenue)}`)}
+        ${statCard(t('statVat'), `${c} ${fmt(opts.totalVat)}`)}
+        ${showLowStock ? statCard(t('statLowStock'), String(opts.lowStockItems.length), opts.lowStockItems.length ? t('needsAttention') : t('allGood')) : ''}
       </tr>
     </table>
   </td></tr>
 
   <!-- P0-2: offline sales priced differently (only when there are any) -->
-  ${priceDiffLine(opts.priceDiffs, c)}
+  ${priceDiffLine(opts.priceDiffs, c, lang)}
 
   <!-- A476: points of sale not closed or confirmed, cash differences, voids and refunds, points of sale not syncing, expenses -->
   ${opts.extrasHtml ?? ''}
 
   <!-- Top products -->
-  ${showTopProducts ? `${sectionHeader('Top Products')}
+  ${showTopProducts ? `${sectionHeader(t('topProducts'))}
   <tr><td style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:4px 20px;">
     <table width="100%" cellpadding="0" cellspacing="0">
       <tr style="border-bottom:1px solid #222;">
         <td style="padding:10px 0;font-size:11px;color:#4b5563;">#</td>
-        <td style="padding:10px 8px;font-size:11px;color:#4b5563;">PRODUCT</td>
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:center;">QTY</td>
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:right;">REVENUE</td>
+        <td style="padding:10px 8px;font-size:11px;color:#4b5563;">${t('headProduct')}</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:center;">${t('headQty')}</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:${sd.end};">${t('headRevenue')}</td>
       </tr>
       ${topProductsRows}
     </table>
   </td></tr>` : ''}
 
   <!-- Staff -->
-  ${sectionHeader('Staff Performance')}
+  ${sectionHeader(t('staffPerformance'))}
   <tr><td style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:4px 20px;">
     <table width="100%" cellpadding="0" cellspacing="0">
       <tr style="border-bottom:1px solid #222;">
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;">STAFF MEMBER</td>
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:center;">ORDERS</td>
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:right;">REVENUE</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;">${t('headStaff')}</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:center;">${t('headOrders')}</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:${sd.end};">${t('headRevenue')}</td>
       </tr>
       ${staffRowsHtml}
     </table>
   </td></tr>
 
   <!-- Low stock -->
-  ${showLowStock ? `${sectionHeader('Inventory Alert')}
+  ${showLowStock ? `${sectionHeader(t('inventoryAlert'))}
   <tr><td style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:4px 20px;">
     <table width="100%" cellpadding="0" cellspacing="0">
       <tr style="border-bottom:1px solid #222;">
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;">PRODUCT</td>
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:center;">IN STOCK</td>
-        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:right;">THRESHOLD</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;">${t('headProduct')}</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:center;">${t('headInStock')}</td>
+        <td style="padding:10px 0;font-size:11px;color:#4b5563;text-align:${sd.end};">${t('headThreshold')}</td>
       </tr>
       ${lowStockRowsHtml}
     </table>
@@ -726,14 +745,14 @@ function buildSummaryEmail(opts: {
   <tr><td style="padding-top:28px;text-align:center;">
     <a href="${process.env.DASHBOARD_URL ?? 'https://app.zaptill.co.ke'}/dashboard/reports"
        style="display:inline-block;background:#22c55e;color:#000;font-weight:700;font-size:14px;padding:14px 32px;border-radius:8px;text-decoration:none;">
-      View full reports →
+      ${t('viewReports')}
     </a>
   </td></tr>
 
   <!-- Footer -->
   <tr><td style="padding-top:32px;text-align:center;">
     <p style="margin:0;font-size:11px;color:#374151;">
-      Sent by ZapTill · ${biz} · Choose what this email includes in Settings › Report Scheduler.
+      ${sayHtml(w, 'footer', { business: opts.businessName })}
       <!-- TODO (Step 19/21): Replace with per-business domain sender -->
     </p>
   </td></tr>

@@ -153,7 +153,7 @@ peer('dev-T1', state({ terminal: { code: 'T1', name: 'Front' } }), 5_000);
   if (own) await H['branchClose:confirmShift'](null, { device_id: 'dev-S', shift_id: own.id, counts: { cash: 100 } });
   const tab = read('src/renderer/pages/BranchCloseTab.tsx');
   ok('#1 the screen: one tick per till with money, its warning as the label; the server applies the same rule',
-    /data-testid="close-without"/.test(tab) && /\{x\.warning\}/.test(tab) && /closeBranch\(undefined, totalsOk, ticked\.map/.test(tab));
+    /data-testid="close-without"/.test(tab) && /\{line\(x\.warning\)\}/.test(tab) && /closeBranch\(undefined, totalsOk, ticked\.map/.test(tab));
   peer('dev-T2', state({ terminal: { code: 'T2', name: 'Center' }, day_open: false, business_date: null }), 3 * HOUR);
 }
 

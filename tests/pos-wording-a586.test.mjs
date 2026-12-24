@@ -129,8 +129,10 @@ await ok('admin portal and web dashboard: Branches & POS, Enrol POS, POS & days'
 });
 await ok('the cloud: refusals and the owner\'s email say POS', () => {
   assert.match(read('apps/server/src/routes/auth.ts'), /This POS is no longer joined to the business\. A technician can rejoin it\./);
-  const mail = read('apps/server/src/jobs/ownerEmails.ts');
-  assert.match(mail, /POS not syncing/); assert.match(mail, /Rejoin this POS/); assert.ok(!/Branches &amp; tills/.test(mail));
+  // Multilingual phase 5: the owner's email words moved to their word list (ownerEmails.ts reads them from it).
+  const mail = read('packages/core/src/words/server/notices/alerts.ts');
+  assert.match(mail, /POS not syncing/); assert.match(mail, /Rejoin this POS/); assert.ok(!/Branches & tills/.test(mail));
+  assert.match(read('apps/server/src/jobs/ownerEmails.ts'), /NOTICE_ALERT_WORDS/);
 });
 await ok('a branch server on 1.0.20 says POS, and a till on 1.0.20 still reads an older server\'s "till" refusal', () => {
   const gw = read('apps/desktop/src/main/cloudGateway.ts');

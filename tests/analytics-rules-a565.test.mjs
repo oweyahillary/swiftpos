@@ -147,7 +147,7 @@ ok('no numbers: no quantity, stock count or KES in a movement title or reason (a
     for (const it of r.move.items) assert.deepEqual(Object.keys(it).sort(), ['itemId', 'kind', 'name']);
     assert.ok(!JSON.stringify(r.move).match(/qty|quantity|onHand|cover/));
   }
-  for (const s of R.moveSuggestions(moves)) assert.deepEqual(Object.keys(s).sort(), ['id', 'move', 'score', 'title', 'why'], 'the route drops score before sending');
+  for (const s of R.moveSuggestions(moves)) assert.deepEqual(Object.keys(s).sort(), ['id', 'move', 'say', 'score', 'title', 'why'], 'the route drops score before sending');   // say: multilingual phase 5
   assert.match(recs[0].assumption, /how much to move is your call/);
 });
 

@@ -10,6 +10,7 @@
 import type { MessageCatalogue, MessageEntry } from '../i18n';
 import type { ScreenKey } from '../words/index';
 import type { OfficeKey } from '../words/office/index';
+import type { ServerKey } from '../words/server/index';
 import { en } from './en';
 
 /** A key ZapTill translates — the keys of the English catalogue. */
@@ -17,9 +18,11 @@ export type MessageKey = keyof typeof en;
 
 /**
  * A translation: EVERY English key, every POS screen word list's key (words/index.ts) and every back-office word list's
- * key (words/office/index.ts, phase 4), each plain words or plural forms. The compiler refuses a missing key.
+ * key (words/office/index.ts, phase 4) and every server word list's key (words/server/index.ts, phase 5: the refusals a
+ * screen says by code, the client's emails and notifications), each plain words or plural forms. The compiler refuses a
+ * missing key.
  */
-export type Catalogue = Readonly<Record<MessageKey | ScreenKey | OfficeKey, MessageEntry>>;
+export type Catalogue = Readonly<Record<MessageKey | ScreenKey | OfficeKey | ServerKey, MessageEntry>>;
 
 /** What a screen has before it loads anything: English. */
 export const BASE_CATALOGUES: Readonly<Record<string, MessageCatalogue>> = { en };

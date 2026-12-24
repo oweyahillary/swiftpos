@@ -6,6 +6,7 @@
 import type { Catalogue } from './index';
 import { AR_SCREENS } from './screens.ar';
 import { AR_OFFICE } from './office/ar';   // multilingual phase 4: the back office
+import { AR_SERVER } from './server/ar';   // multilingual phase 5: text the cloud writes for a client
 
 export const ar: Catalogue = {
   'lang.name.en': 'الإنجليزية',
@@ -116,6 +117,7 @@ export const ar: Catalogue = {
   // ── POS screens (phase 2b) ──
   ...AR_SCREENS,
   ...AR_OFFICE,
+  ...AR_SERVER,
   // ── end POS screens ──
 
   // ── Product names (phase 3) ──

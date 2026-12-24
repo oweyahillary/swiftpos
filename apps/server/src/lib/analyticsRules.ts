@@ -36,8 +36,18 @@
  *     more often than chance they go together, the top 10; one or two "Do this next" cards in the business's own way of
  *     selling (lib/analyticsTerms.ts togetherAdvice: a combo, the same shelf, at the pumps) — never a price, no KES. And
  *     the business type's words on the cards (a shop's "cost of sales", never its "food cost").
+ *   Multilingual phase 5 (part C) — every sentence a client reads is made from a word list (packages/core/src/words/
+ *     server/screen/: recs.ts, analytics.ts, common.ts, together.ts) as a phrase, and its English made FROM that phrase
+ *     (inEnglish): the cards carry `say` (title, why, assumption), the summary, the tiles, a branch's reason, a pair of
+ *     what sells together the same — the dashboard says them in the screen's language, an older one shows the English.
  */
-import { togetherAdvice, analyticsWords, type TogetherAdvice } from '@zaptill/core/analyticsTerms';
+import { togetherAdvice, togetherAdvicePhrases, analyticsWords, type TogetherAdvice } from '@zaptill/core/analyticsTerms';
+import { lowered, phrasesOf, type Phrase, type PhraseValue } from '@zaptill/core/words/server/screen/phrase';
+import { inEnglish } from '@zaptill/core/words/server/screen/say';
+import { SCREEN_COMMON_WORDS } from '@zaptill/core/words/server/screen/common';
+import { SCREEN_RECS_WORDS } from '@zaptill/core/words/server/screen/recs';
+import { SCREEN_ANALYTICS_WORDS } from '@zaptill/core/words/server/screen/analytics';
+import type { TogetherAdvicePhrases } from '@zaptill/core/words/server/screen/together';
 
 export const ANALYTICS_FLAG = 'analytics';
 export const ANALYTICS_OFF_MESSAGE = 'Analytics is part of ZapTill Premium — contact ZapTill to enable it.';
@@ -759,7 +769,7 @@ export interface Recommendation {
    */
   impact: number | null; impactPer: 'month' | 'once' | null; impactKind: 'gain' | 'recover' | 'collect' | 'at_risk' | null;
   /** A560: a stock card's estimate in units — what to have in by `by` (and, running low, what is on hand and to order) */
-  stock: { by: string; items: StockLine[] } | null;
+  stock: (StockBy & { items: StockLine[] }) | null;
   /** A560: a warning to look into (a cashier's voids or discounts) — no estimate, drawn as a warning */
   warning: boolean;
   /** the assumption the estimate rests on, said plainly */
@@ -773,8 +783,12 @@ export interface Recommendation {
   branchId?: string;
   /** A565: internal only — orders cards with no estimate inside their group; the route never sends it */
   score?: number;
+  /** Multilingual phase 5: the three sentences as phrases (the English above is made from them) — said on the screen */
+  say?: { title: Phrase; why: Phrase; assumption: Phrase };
 }
 export interface StockLine { name: string; qty: number; onHand?: number; order?: number }
+/** A stock card's `by` as a phrase (a weekday, "tomorrow", "a week") — multilingual phase 5. */
+export type StockBy = { by: string; bySay?: Phrase };
 /** A560: an item's stock level now at the branch in view (stock_levels, tracked products only). */
 export interface StockLevel { productId: string; onHand: number }
 export interface RecInput {
@@ -808,8 +822,26 @@ export interface RecInput {
 const perMonth = (x: number, days: number) => (days > 0 ? (x * MONTH_DAYS) / days : 0);
 const pctText = (x: number) => { const p = x * 100; return `${p < 10 && p > 0 ? p.toFixed(1) : Math.round(p)}%`; };
 const qtyText = (n: number) => (Number.isInteger(n) ? n.toLocaleString('en-US') : (Math.round(n * 10) / 10).toLocaleString('en-US'));
-const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+// ── multilingual phase 5: the phrases the sentences are made of ──
+const cw = phrasesOf(SCREEN_COMMON_WORDS);
+const rw = phrasesOf(SCREEN_RECS_WORDS);
+const aw = phrasesOf(SCREEN_ANALYTICS_WORDS);
+/** A counted word ("30 days", "1 order"): the number as written, and the count that picks the plural form. */
+const counted = (key: 'nDays' | 'nOrders' | 'nItems' | 'nWeeks', n: number) => cw(key, { count: n });
+const daysP = (n: number) => counted('nDays', n);
+/** A plural word's count (say.ts writes it "1,234"). */
+const nOf = (n: number) => ({ count: n });
+/** "3 more" */
+const moreP = (n: number) => cw('more', nOf(n));
+const weekdayP = (d: number) => cw(`day_${d}` as `day_${0 | 1 | 2 | 3 | 4 | 5 | 6}`);
+const slotP = (dow: number, start: number, end: number) => cw('slot', { day: weekdayP(dow), from: hh(start), to: hh(end) });
+const partP = (k: DaypartKey) => cw(`part_${k}`);
+/** A list said "a, b and c" — with "N more" at the end when some are left out. */
+const listP = (xs: PhraseValue[], more = 0): PhraseValue[] => (more > 0 ? [...xs, moreP(more)] : xs);
+/** A card's three sentences: the English made from the phrases, the phrases beside it (`say`). */
+function said(title: Phrase, why: Phrase, assumption: Phrase): Pick<Recommendation, 'title' | 'why' | 'assumption' | 'say'> {
+  return { title: inEnglish(title), why: inEnglish(why), assumption: inEnglish(assumption), say: { title, why, assumption } };
+}
 /** The menu, when menu advice may be given: costs shown, a margin line, enough sold over enough days. */
 function menuReady(i: RecInput): MenuResult | null {
   const m = i.menu;
@@ -817,7 +849,6 @@ function menuReady(i: RecInput): MenuResult | null {
   if (m.totals.qty < MENU_MIN_QTY || i.days < MENU_MIN_DAYS) return null;
   return m;
 }
-const daypartLabel = (k: DaypartKey) => (DAYPARTS.find((d) => d.key === k) as Daypart).label;
 const timesFor = (t: ItemTimesResult | null, it: { productId: string | null; name: string }) =>
   t?.items.find((x) => (it.productId ? x.productId === it.productId : !x.productId && x.name === it.name)) ?? null;
 
@@ -834,13 +865,13 @@ export function recPromote(i: RecInput): Recommendation[] {
   const t = timesFor(i.times, it);
   const part = t?.bestDaypart ?? null;
   const extra = monthly * PROMOTE_UPLIFT;
+  const why = { each: moneyText(it.unitMargin as number, cur), more: moneyText((it.unitMargin as number) - avg, cur), qty: qtyText(it.qty), days: daysP(i.days) };
   return [{
     id: `promote.${it.productId ?? it.name}`, kind: 'promote',
-    title: part ? `Feature ${it.name} at ${daypartLabel(part).toLowerCase()}` : `Have staff suggest ${it.name}`,
-    why: `It leaves ${moneyText(it.unitMargin as number, cur)} each — ${moneyText((it.unitMargin as number) - avg, cur)} more than your average — but only ${qtyText(it.qty)} sold in ${i.days} days`
-      + (part && t?.bestDaypartShare ? `, ${pctText(t.bestDaypartShare)} of them at ${daypartLabel(part).toLowerCase()}.` : '.'),
+    ...said(part ? rw('promote.titlePart', { name: it.name, part: partP(part) }) : rw('promote.title', { name: it.name }),
+      part && t?.bestDaypartShare ? rw('promote.whyPart', { ...why, share: pctText(t.bestDaypartShare), part: partP(part) }) : rw('promote.why', why),
+      rw('promote.assumption', { pct: String(Math.round(PROMOTE_UPLIFT * 100)), from: qtyText(Math.round(monthly)), to: qtyText(Math.round(monthly + extra)) })),
     impact: Math.round((it.unitMargin as number) * extra), impactPer: 'month', impactKind: 'gain', stock: null, warning: false,
-    assumption: `If featuring it lifts its sales by ${Math.round(PROMOTE_UPLIFT * 100)}% (about ${qtyText(Math.round(monthly))} → ${qtyText(Math.round(monthly + extra))} a month) at today's margin.`,
     confidence: 'low', evidence: 'menu',
   }];
 }
@@ -853,14 +884,14 @@ export function recRework(i: RecInput): Recommendation[] {
   if (!dogs.length) return [];
   const margin = perMonth(dogs.reduce((s, d) => s + (d.totalMargin ?? 0), 0), i.days);
   const sold = dogs.reduce((s, d) => s + d.qty, 0);
+  const one = dogs.length === 1;
+  const why = { names: dogs.map((d) => d.name), qty: qtyText(sold), days: daysP(i.days), money: moneyText(margin, cur) };
   return [{
     id: 'rework.dogs', kind: 'rework',
-    title: dogs.length === 1 ? `Rework or drop ${dogs[0].name}` : `Rework or drop ${dogs.length} slow items`,
-    why: `${andList(dogs.map((d) => d.name))} sell little and earn little: ${qtyText(sold)} sold in ${i.days} days, about ${moneyText(margin, cur)} a month left after cost${dogs.length === 1 ? '' : ' between them'}.`,
+    ...said(one ? rw('rework.titleOne', { name: dogs[0].name }) : rw('rework.title', { count: dogs.length }),
+      rw(one ? 'rework.whyOne' : 'rework.why', why),
+      rw(analyticsWords(i.businessType).costOfSales === 'Food cost' ? 'rework.assumptionFood' : 'rework.assumptionShop')),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: analyticsWords(i.businessType).costOfSales === 'Food cost'
-      ? 'No KES estimate: a shorter menu saves prep, stock and waste, and points customers to your best items.'
-      : 'No KES estimate: a shorter list frees shelf space and money tied up in stock, and points customers to your best items.',
     confidence: 'medium', evidence: 'menu',
   }];
 }
@@ -903,13 +934,13 @@ export function recStaffing(i: RecInput): Recommendation[] {
   const even = STAFF_BLOCK_HOURS / (7 * span);
   if (share < STAFF_MIN_MULTIPLE * even) return [];
   const items = topItemsIn(i.times, block.dow, block.startHour, block.endHour);
+  const why = { share: pctText(share), money: moneyText(block.revenue, cur), orders: counted('nOrders', block.orders), days: daysP(i.days) };
   return [{
     id: `staffing.${block.dow}.${block.startHour}`, kind: 'staffing',
-    title: `Put an extra cashier on ${block.label}`,
-    why: `You take ${pctText(share)} of all your sales in those three hours (${moneyText(block.revenue, cur)}, ${qtyText(block.orders)} orders in ${i.days} days)`
-      + (items.length ? ` — most bought then: ${andList(items)}; have them ready.` : '.'),
+    ...said(rw('staffing.title', { slot: slotP(block.dow, block.startHour, block.endHour) }),
+      items.length ? rw('staffing.whyItems', { ...why, items }) : rw('staffing.why', why),
+      rw('staffing.assumption', { pct: String(Math.round(STAFF_UPLIFT * 100)) })),
     impact: Math.round(perMonth(block.revenue, i.days) * STAFF_UPLIFT), impactPer: 'month', impactKind: 'gain', stock: null, warning: false,
-    assumption: `If quicker service there adds ${Math.round(STAFF_UPLIFT * 100)}% to those hours' sales.`,
     confidence: 'low', evidence: 'heatmap',
   }];
 }
@@ -923,10 +954,10 @@ export function recQuietSlot(i: RecInput): Recommendation[] {
   if (typical === null || typical <= 0 || q.revenue > QUIET_MAX_RATIO * typical) return [];
   return [{
     id: `quiet.${q.dow}.${q.startHour}`, kind: 'quiet',
-    title: `Try a happy-hour offer on ${q.label}`,
-    why: `It is your quietest time: ${moneyText(q.revenue, cur)} in ${i.days} days, against ${moneyText(typical, cur)} for a typical two hours.`,
+    ...said(rw('quiet.title', { slot: slotP(q.dow, q.startHour, q.endHour) }),
+      rw('quiet.why', { money: moneyText(q.revenue, cur), days: daysP(i.days), typical: moneyText(typical, cur) }),
+      rw('quiet.assumption')),
     impact: Math.round(perMonth(typical - q.revenue, i.days) * QUIET_FILL), impactPer: 'month', impactKind: 'gain', stock: null, warning: false,
-    assumption: `If an offer fills a quarter of the gap to a typical two hours (sales, before the offer's cost).`,
     confidence: 'low', evidence: 'heatmap',
   }];
 }
@@ -943,17 +974,16 @@ export function recLeaks(i: RecInput): Recommendation[] {
     for (const f of c.flags) {
       const isVoid = f.kind === 'void';
       const value = isVoid ? c.voidValue + c.itemVoidValue : c.discountValue;
-      const what = isVoid ? 'voids' : 'discounts';
-      const count = `${qtyText(f.events)} ${f.events === 1 ? what.slice(0, -1) : what} (${moneyText(value, cur)}) in ${i.days} days`;
+      const events = rw(isVoid ? 'leak.voids' : 'leak.discounts', { ...nOf(f.events), money: moneyText(value, cur), days: daysP(i.days) });
+      const why = f.multiple !== null
+        ? rw(isVoid ? 'leak.whyVoids' : 'leak.whyDiscounts', { events, times: times(f.multiple) })
+        : rw(isVoid ? 'leak.whyVoidsNone' : 'leak.whyDiscountsNone', { events });
       out.push({
         value,
         rec: {
           id: `leak.${f.kind}.${c.cashierId ?? c.name}`, kind: 'leak',
-          title: `Check ${c.name}'s ${what}`,
-          why: (f.multiple !== null ? `${count} — ${times(f.multiple)} the branch median rate.` : `${count}, while the typical cashier had none.`)
-            + (isVoid ? ' Worth a look; a void before payment is not always a loss.' : ' Worth a look; some discounts are offers you approved.'),
+          ...said(rw(isVoid ? 'leak.titleVoids' : 'leak.titleDiscounts', { name: c.name }), why, rw('leak.assumption')),
           impact: null, impactPer: null, impactKind: null, stock: null, warning: true,
-          assumption: 'A warning to look into, not money lost — no KES estimate.',
           confidence: isVoid ? 'high' : 'medium', evidence: 'leaks',
         },
       });
@@ -970,10 +1000,8 @@ export function recDayClose(i: RecInput): Recommendation[] {
   const daysShort = l.days.filter((d) => d.dayCloseVariance < 0).length;
   return [{
     id: 'day_close.short', kind: 'day_close',
-    title: 'Check why the day closes came up short',
-    why: `The cash counted at day close was ${moneyText(short, cur)} short in all, on ${daysShort} ${daysShort === 1 ? 'day' : 'days'} of ${i.days}.`,
+    ...said(rw('dayClose.title'), rw('dayClose.why', { money: moneyText(short, cur), days: daysP(daysShort), total: String(i.days) }), rw('dayClose.assumption')),
     impact: Math.round(perMonth(short, i.days)), impactPer: 'month', impactKind: 'recover', stock: null, warning: false,
-    assumption: 'If the shortfall stops (part of it may be counting mistakes rather than loss).',
     confidence: 'medium', evidence: 'leaks',
   }];
 }
@@ -984,14 +1012,12 @@ export function recCredit(i: RecInput): Recommendation[] {
   const cur = i.currency || 'KES';
   const old = c.customers.filter((x) => x.d61_90 + x.d90_plus > 0)
     .sort((a, b) => (b.d61_90 + b.d90_plus) - (a.d61_90 + a.d90_plus) || a.name.localeCompare(b.name));
-  const names = old.slice(0, 3).map((x) => `${x.name} ${moneyText(x.d61_90 + x.d90_plus, cur)}`);
+  const names = old.slice(0, 3).map((x) => rw('nameMoney', { name: x.name, money: moneyText(x.d61_90 + x.d90_plus, cur) }));
   const more = old.length - names.length;
   return [{
     id: 'credit.over60', kind: 'credit',
-    title: `Chase ${moneyText(c.over60.amount, cur)} owed for over 60 days`,
-    why: `${andList(more > 0 ? [...names, `${more} more`] : names)} — owed for more than two months.`,
+    ...said(rw('credit.title', { money: moneyText(c.over60.amount, cur) }), rw('credit.why', { names: listP(names, more) }), rw('credit.assumption')),
     impact: Math.round(c.over60.amount), impactPer: 'once', impactKind: 'collect', stock: null, warning: false,
-    assumption: 'Money already owed to you — counted once, if it is paid.',
     confidence: 'high', evidence: 'credit',
   }];
 }
@@ -1006,10 +1032,10 @@ export function recCostData(i: RecInput): Recommendation[] {
   const revenue = missing.reduce((s, x) => s + x.revenue, 0);
   return [{
     id: 'cost.missing', kind: 'cost',
-    title: missing.length === 1 ? `Set a cost for ${missing[0].name}` : `Set a cost for ${missing[0].name} and ${missing.length - 1} more`,
-    why: `${andList(missing.length > shown.length ? [...shown, `${missing.length - shown.length} more`] : shown)} sold ${moneyText(revenue, cur)} in ${i.days} days with no cost or recipe set, so the margin is unknown.`,
+    ...said(missing.length === 1 ? rw('cost.titleOne', { name: missing[0].name }) : rw('cost.title', { name: missing[0].name, count: missing.length - 1 }),
+      rw('cost.why', { names: listP(shown, missing.length - shown.length), money: moneyText(revenue, cur), days: daysP(i.days) }),
+      rw('cost.assumption')),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: 'No KES estimate: with a cost set, every margin on this page is complete.',
     confidence: 'medium', evidence: 'costs',
   }];
 }
@@ -1088,15 +1114,17 @@ export function recStockUp(i: RecInput): Recommendation[] {
     const day = WEEKDAYS[d];
     const shown = items.slice(0, STOCK_UP_ITEMS);
     const more = items.length - shown.length;
-    const lines = shown.map((x, k) => `${k === 0 ? 'you sell about ' : ''}${qtyText(round0(x.typical))} ${x.p.name} (vs ${qtyText(round0(x.p.avgDay))}${k === 0 ? ' on an average day' : ''})`);
+    const lines = shown.map((x, k) => rw(k === 0 ? 'stockUp.lineFirst' : 'stockUp.line',
+      { qty: qtyText(round0(x.typical)), name: x.p.name, avg: qtyText(round0(x.p.avgDay)) }));
+    const dayP = weekdayP(d);
     return {
       id: `stock_up.${d}`, kind: 'stock_up',
-      title: shown.length === 1 ? `Stock up for ${day}: ${qtyText(stockQty(shown[0].typical))} ${shown[0].p.name}`
-        : `Stock up for ${day}: ${shown[0].p.name} and ${items.length - 1} more`,
-      why: `${day}s: ${andList(more > 0 ? [...lines, `${more} more`] : lines)}.`,
+      ...said(shown.length === 1 ? rw('stockUp.titleOne', { day: dayP, qty: qtyText(stockQty(shown[0].typical)), name: shown[0].p.name })
+        : rw('stockUp.title', { day: dayP, name: shown[0].p.name, count: items.length - 1 }),
+      rw('stockUp.why', { days: cw(`days_${d}` as `days_${0 | 1 | 2 | 3 | 4 | 5 | 6}`), lines: listP(lines, more) }),
+      rw('stockUp.assumption', { day: dayP, count: counts[d] })),
       impact: null, impactPer: null, impactKind: null, warning: false,
-      stock: { by: day, items: shown.map((x) => ({ name: x.p.name, qty: stockQty(x.typical) })) },
-      assumption: `The average ${day} in this period (${counts[d]} of them), plus 10% so a busier one does not run you out, rounded up.`,
+      stock: { by: day, bySay: dayP, items: shown.map((x) => ({ name: x.p.name, qty: stockQty(x.typical) })) },
       confidence: counts[d] >= 4 ? 'high' : 'medium', evidence: 'times',
     };
   });
@@ -1128,18 +1156,19 @@ export function recRunningLow(i: RecInput): Recommendation[] {
     const order = Math.ceil(need - onHand - 1e-9);
     if (order < STOCK_LOW_MIN_SHORT) continue;
     const busy = k >= 0 ? WEEKDAYS[(d0 + k) % 7] : null;
+    const busyP = k >= 0 ? weekdayP((d0 + k) % 7) : null;
     const typicalBusy = k >= 0 ? round0(p.perDay[(d0 + k) % 7] ?? 0) : 0;
-    const have = `You have ${qtyText(Math.round(onHand * 100) / 100)} ${p.name}`;
+    const have = rw('low.have', { qty: qtyText(Math.round(onHand * 100) / 100), name: p.name });
+    const t = { qty: qtyText(order), name: p.name };
     out.push({
       id: `stock_low.${p.productId}`, kind: 'stock_low',
-      title: busy === null ? `Order about ${qtyText(order)} more ${p.name}`
-        : k === 0 ? `Order about ${qtyText(order)} more ${p.name} today` : `Order about ${qtyText(order)} more ${p.name} before ${busy}`,
-      why: busy === null ? `${have}; you usually sell about ${qtyText(round0(expected))} today and tomorrow.`
-        : k === 0 ? `${have}; a normal ${busy} (today) sells about ${qtyText(typicalBusy)}.`
-        : `${have}; a normal ${busy} sells about ${qtyText(typicalBusy)}, and from today to the end of ${busy} about ${qtyText(round0(expected))}.`,
+      ...said(busyP === null ? rw('low.title', t) : k === 0 ? rw('low.titleToday', t) : rw('low.titleBefore', { ...t, day: busyP }),
+        busyP === null ? rw('low.why', { have, qty: qtyText(round0(expected)) })
+          : k === 0 ? rw('low.whyToday', { have, day: busyP, qty: qtyText(typicalBusy) })
+          : rw('low.whyBefore', { have, day: busyP, qty: qtyText(typicalBusy), total: qtyText(round0(expected)) }),
+        rw('low.assumption', { cur })),
       impact: Math.round((expected - onHand) * p.avgPrice), impactPer: 'once', impactKind: 'at_risk', warning: false,
-      stock: { by: busy ?? 'tomorrow', items: [{ name: p.name, qty: need, onHand, order }] },
-      assumption: `Your stock level as the cloud has it now, against the average of each weekday in this period, plus 10%. ${cur} = the units you would be short × what it sells for on average (sales at risk, not profit).`,
+      stock: { by: busy ?? 'tomorrow', ...(busyP ? { bySay: busyP } : {}), items: [{ name: p.name, qty: need, onHand, order }] },
       confidence: 'medium', evidence: 'times',
     });
   }
@@ -1172,14 +1201,14 @@ export function recSlowMovers(i: RecInput): Recommendation[] {
   if (!slow.length) return [];
   const shown = slow.slice(0, SLOW_TOP);
   const more = slow.length - shown.length;
-  const parts = shown.map((x) => `${x.name} (${qtyText(x.qty)})`);
+  const parts = shown.map((x) => rw('nameQty', { name: x.name, qty: qtyText(x.qty) }));
   const one = slow.length === 1;
   return [{
     id: 'slow.items', kind: 'slow',
-    title: one ? `Stock less of ${slow[0].name}` : `Stock less of ${slow.length} slow sellers`,
-    why: `${andList(more > 0 ? [...parts, `${more} more`] : parts)} sold in ${i.days} days — under ${SLOW_MAX_PER_WEEK} a week${one ? '' : ' each'}. Consider stocking less, or dropping ${one ? 'it' : 'them'}.`,
+    ...said(one ? rw('slow.titleOne', { name: slow[0].name }) : rw('slow.title', { count: slow.length }),
+      rw(one ? 'slow.whyOne' : 'slow.why', { items: listP(parts, more), days: daysP(i.days), max: String(SLOW_MAX_PER_WEEK) }),
+      rw('slow.assumption')),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: 'No KES estimate: less of a slow item on the shelf ties up less money and leaves less to spoil or expire.',
     confidence: i.days >= 56 ? 'high' : 'medium', evidence: fromMenu ? 'menu' : 'times',
   }];
 }
@@ -1240,8 +1269,11 @@ export function allRecommendations(i: RecInput): Recommendation[] {
   const keep = (r: Recommendation, k: string) => {
     const m = into.get(k);
     if (!m || !m.move) return true;
-    const note = ` If ${m.move.from} cannot spare enough, order the rest.`;
-    if (!m.why.endsWith(note)) m.why += note;
+    // once per move, however many of its items replace a card
+    if (m.say && !m.say.why.k.endsWith('.moveNote')) {
+      const why = rw('moveNote', { why: m.say.why, from: m.move.from });
+      m.why = inEnglish(why); m.say = { ...m.say, why };
+    }
     return false;
   };
   return [
@@ -1268,6 +1300,8 @@ export interface Found {
   moves: number;
   /** the line above the cards: "This period: 6 things to act on — …" (null with no card) */
   line: string | null;
+  /** Multilingual phase 5: the line as a phrase */
+  lineSay: Phrase | null;
 }
 /**
  * A560: the value line counts what to do rather than one big KES total — the monthly figure is only the gains and
@@ -1283,22 +1317,29 @@ export function valueFound(recs: Recommendation[], currency = 'KES'): Found {
   const lowItems = recs.filter((r) => r.kind === 'stock_low' || r.kind === 'stock_out').length;   // A561: running out too
   const warnings = recs.filter((r) => r.warning).length;
   const moves = recs.filter((r) => r.kind === 'stock_move').length;
-  const parts: string[] = [];
-  if (stockDays) parts.push(`stock up for ${plural(stockDays, 'busy day', 'busy days')}`);
-  if (lowItems) parts.push(`${plural(lowItems, 'item', 'items')} running low${atRisk > 0 ? ` (about ${moneyText(atRisk, currency)} of sales at risk if ${lowItems === 1 ? 'it runs' : 'they run'} out)` : ''}`);
-  if (moves) parts.push(`${plural(moves, 'stock move', 'stock moves')} between branches to consider`);
-  if (once > 0) parts.push(`${moneyText(once, currency)} of old credit to collect`);
-  if (monthly > 0) parts.push(`about ${moneyText(monthly, currency)} a month from the other ideas`);
-  if (warnings) parts.push(`${plural(warnings, 'warning', 'warnings')} to look into`);
-  const line = recs.length ? `This period: ${plural(recs.length, 'thing', 'things')} to act on${parts.length ? ` — ${andList(parts)}` : ''}.` : null;
-  return { monthly, once, atRisk, count: recs.filter((r) => r.impact !== null).length, actions: recs.length, stockDays, lowItems, warnings, moves, line };
+  const parts: Phrase[] = [];
+  if (stockDays) parts.push(aw('partStockDays', nOf(stockDays)));
+  if (lowItems) parts.push(atRisk > 0 ? aw('partLowRisk', { ...nOf(lowItems), money: moneyText(atRisk, currency) }) : aw('partLow', nOf(lowItems)));
+  if (moves) parts.push(aw('partMoves', nOf(moves)));
+  if (once > 0) parts.push(aw('partCredit', { money: moneyText(once, currency) }));
+  if (monthly > 0) parts.push(aw('partMonthly', { money: moneyText(monthly, currency) }));
+  if (warnings) parts.push(aw('partWarnings', nOf(warnings)));
+  const lineSay = recs.length ? (parts.length ? aw('foundParts', { ...nOf(recs.length), parts }) : aw('found', nOf(recs.length))) : null;
+  return {
+    monthly, once, atRisk, count: recs.filter((r) => r.impact !== null).length, actions: recs.length, stockDays, lowItems, warnings, moves,
+    line: lineSay ? inEnglish(lineSay) : null, lineSay,
+  };
 }
 
 // ── A558: "How was this period?" ──────────────────────────────────────────────
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const dayText = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTH_NAMES[m - 1] ?? ''}`; };
-export interface Summary { good: string; worry: string | null; tone: 'up' | 'down' | 'flat' }
+/** "4 Dec" */
+const dateP = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return cw('date', { day: String(d), month: cw(`month_${m}` as `month_${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12}`) }); };
+export interface Summary {
+  good: string; worry: string | null; tone: 'up' | 'down' | 'flat';
+  /** Multilingual phase 5: the two sentences as phrases */
+  say: { good: Phrase; worry: Phrase | null };
+}
 
 /**
  * One or two plain sentences from the overview: the good news first (sales up, or else the best other good figure), then
@@ -1309,31 +1350,32 @@ export function buildSummary(input: { from: string; to: string; today: string; o
   const cur = input.currency || 'KES';
   const k = input.overview.kpis;
   const days = rangeDays(input.from, input.to) ?? 1;
-  const span = input.to === input.today ? (days === 1 ? 'today' : `in the last ${days} days`)
-    : (days === 1 ? `on ${dayText(input.from)}` : `from ${dayText(input.from)} to ${dayText(input.to)}`);
-  const before = days === 1 ? 'the day before' : `the ${days} days before`;
+  const span = input.to === input.today ? (days === 1 ? aw('spanToday') : aw('spanLast', { days: daysP(days) }))
+    : (days === 1 ? aw('spanOn', { date: dateP(input.from) }) : aw('spanFromTo', { from: dateP(input.from), to: dateP(input.to) }));
+  const before = days === 1 ? aw('beforeDay') : aw('beforeDays', { days: daysP(days) });
   const sales = k.revenue.value ?? 0;
   const ch = k.revenue.change;
-  const risk = input.overview.wastageHidden ? 'voids, refunds and discounts' : 'voids, refunds, discounts and wastage';
-  const goods: string[] = [];
-  const worries: string[] = [];
+  const risk = aw(input.overview.wastageHidden ? 'riskNoWaste' : 'riskAll');
+  const money = moneyText(sales, cur);
+  const goods: Phrase[] = [];
+  const worries: Phrase[] = [];
   let tone: Summary['tone'] = 'flat';
-  let salesLine: string;
-  if (sales <= 0) { salesLine = `No sales were recorded ${span}.`; tone = 'down'; }
-  else if (ch === null) salesLine = `You sold ${moneyText(sales, cur)} ${span}.`;
-  else if (ch >= 0.005) { salesLine = `You sold ${moneyText(sales, cur)} ${span} — ${pctText(ch)} more than ${before}.`; goods.push(salesLine); tone = 'up'; }
-  else if (ch <= -0.005) { salesLine = `You sold ${moneyText(sales, cur)} ${span}, ${pctText(-ch)} less than ${before}.`; worries.push(salesLine); tone = 'down'; }
-  else salesLine = `You sold ${moneyText(sales, cur)} ${span}, about the same as ${before}.`;
-  if (k.avgBill.change !== null && k.avgBill.value !== null && k.avgBill.change >= 0.05) goods.push(`The average bill rose ${pctText(k.avgBill.change)} to ${moneyText(k.avgBill.value, cur)}.`);
-  if (k.margin && k.margin.change !== null && k.margin.change >= 0.01) goods.push(`Your margin rose ${(k.margin.change * 100).toFixed(1)} points.`);
-  if (k.atRisk.change !== null && k.atRisk.change <= -0.1) goods.push(`Money lost to ${risk} fell ${pctText(-k.atRisk.change)}.`);
-  if (k.atRisk.change !== null && k.atRisk.change >= 0.1 && (k.atRisk.value ?? 0) > 0) worries.push(`Money lost to ${risk} rose ${pctText(k.atRisk.change)} to ${moneyText(k.atRisk.value ?? 0, cur)}.`);
+  let salesLine: Phrase;
+  if (sales <= 0) { salesLine = aw('noSales', { span }); tone = 'down'; }
+  else if (ch === null) salesLine = aw('sold', { money, span });
+  else if (ch >= 0.005) { salesLine = aw('soldMore', { money, span, pct: pctText(ch), before }); goods.push(salesLine); tone = 'up'; }
+  else if (ch <= -0.005) { salesLine = aw('soldLess', { money, span, pct: pctText(-ch), before }); worries.push(salesLine); tone = 'down'; }
+  else salesLine = aw('soldSame', { money, span, before });
+  if (k.avgBill.change !== null && k.avgBill.value !== null && k.avgBill.change >= 0.05) goods.push(aw('billRose', { pct: pctText(k.avgBill.change), money: moneyText(k.avgBill.value, cur) }));
+  if (k.margin && k.margin.change !== null && k.margin.change >= 0.01) goods.push(aw('marginRose', { points: (k.margin.change * 100).toFixed(1) }));
+  if (k.atRisk.change !== null && k.atRisk.change <= -0.1) goods.push(aw('riskFell', { risk, pct: pctText(-k.atRisk.change) }));
+  if (k.atRisk.change !== null && k.atRisk.change >= 0.1 && (k.atRisk.value ?? 0) > 0) worries.push(aw('riskRose', { risk, pct: pctText(k.atRisk.change), money: moneyText(k.atRisk.value ?? 0, cur) }));
   const top = input.recommendations[0];
-  if (top) worries.push(`The biggest thing to act on: ${lowerFirst(top.title)}.`);
+  if (top) worries.push(aw('biggest', { what: top.say ? lowered(top.say.title) : top.title.charAt(0).toLowerCase() + top.title.slice(1) }));
   // good news first: the sales line when it is good, else the best other good figure, else the sales line as it is
-  const good = goods[0] ?? salesLine;
-  const worry = worries.find((w) => w !== good) ?? null;
-  return { good, worry, tone };
+  const goodSay = goods[0] ?? salesLine;
+  const worrySay = worries.find((w) => w !== goodSay) ?? null;
+  return { good: inEnglish(goodSay), worry: worrySay ? inEnglish(worrySay) : null, tone, say: { good: goodSay, worry: worrySay } };
 }
 
 // ── A561: how fast your stock goes ────────────────────────────────────────────
@@ -1346,9 +1388,9 @@ export const STOCK_WEEK_DAYS = 7;        // what to order: a week's worth (+10%,
 export const WASTE_MIN_SHARE = 0.15;     // a wastage card when 15% or more of what was used was thrown away
 export const WASTE_MIN_QTY = 5;          // …and at least 5 thrown away
 export const TABLE_TOP = 10;             // every table: the top 10
-export const STOCK_NOTE_ALL = 'Pick a branch to see how many days your stock lasts — stock is counted per branch.';
+export const STOCK_NOTE_ALL = inEnglish(aw('stockNoteAll'));
 /** What the stock tab covers and what it does not, said once. */
-export const STOCK_COVERS = 'Covers items that track stock (what the sales took off, less voided or refunded sales put back, plus wastage written off) and ingredients taken off through recipes, variant links and takeaway packaging when a sale reaches the cloud. Not covered: items that do not track stock, fuel (the tanks have their own page), and the ingredients of a voided sale (the cloud does not put them back).';
+export const STOCK_COVERS = inEnglish(aw('stockCovers'));
 
 export interface StockUseRow {
   kind: string; item_id: string | null; item_name: string | null; unit: string | null; by_piece: boolean | null;
@@ -1412,9 +1454,11 @@ export function summariseStockUse(rows: StockUseRow[], days: number, onHandKnown
 
 const unitText = (it: { unit: string | null }) => (it.unit ? ` ${it.unit}` : '');
 /** "about 2 days" — never "0 days" for an item still on the shelf. */
+export function daysLeftPhrase(daysLeft: number): Phrase {
+  return rw('out.left', nOf(Math.max(1, Math.round(daysLeft))));
+}
 export function daysLeftText(daysLeft: number): string {
-  const n = Math.max(1, Math.round(daysLeft));
-  return `about ${n} ${n === 1 ? 'day' : 'days'}`;
+  return inEnglish(daysLeftPhrase(daysLeft));
 }
 
 /**
@@ -1431,14 +1475,14 @@ export function recRunOut(i: RecInput): Recommendation[] {
       const onHand = x.onHand as number;
       const need = stockQty(x.perDay * STOCK_WEEK_DAYS);
       const order = Math.max(0, Math.ceil(need - onHand - 1e-9));
-      const title = onHand <= 0 ? `${x.name} has run out — order now`
-        : `${x.name} runs out in ${daysLeftText(x.daysLeft as number)} at your current rate — order now`;
+      const title = onHand <= 0 ? rw('out.titleGone', { name: x.name })
+        : rw('out.title', { name: x.name, left: daysLeftPhrase(x.daysLeft as number) });
+      const why = { qty: qtyText(onHand), unit: unitText(x), perDay: qtyText(r1(x.perDay)), used: qtyText(r1(x.used)), days: daysP(i.days) };
       return {
-        id: `stock_out.${x.kind}.${x.id ?? x.name}`, kind: 'stock_out', title,
-        why: `You have ${qtyText(onHand)}${unitText(x)} left and use about ${qtyText(r1(x.perDay))} a day (${qtyText(r1(x.used))} in ${i.days} days${x.wasted > 0 ? `, ${qtyText(r1(x.wasted))} of it thrown away` : ''}).`,
+        id: `stock_out.${x.kind}.${x.id ?? x.name}`, kind: 'stock_out',
+        ...said(title, x.wasted > 0 ? rw('out.whyWasted', { ...why, wasted: qtyText(r1(x.wasted)) }) : rw('out.why', why), rw('out.assumption')),
         impact: null, impactPer: null, impactKind: null, warning: false,
         stock: { by: 'a week', items: [{ name: x.name, qty: need, onHand, order }] },
-        assumption: 'At this period\'s average use a day (sales and wastage), with the stock level as the cloud has it now; a week\'s worth is 7 days of use plus 10%, rounded up.',
         confidence: i.days >= 14 ? 'high' : 'medium', evidence: 'stock',
       };
     });
@@ -1452,15 +1496,15 @@ export function recWastage(i: RecInput): Recommendation[] {
     .sort((a, b) => (b.wasteShare ?? 0) - (a.wasteShare ?? 0) || b.wasted - a.wasted || a.name.localeCompare(b.name));
   if (!bad.length) return [];
   const top = bad[0];
-  const others = bad.slice(1, 3).map((x) => `${x.name} (${pctText(x.wasteShare ?? 0)})`);
+  const others = bad.slice(1, 3).map((x) => rw('namePct', { name: x.name, pct: pctText(x.wasteShare ?? 0) }));
   const more = bad.length - 1 - others.length;
+  const why = { wasted: qtyText(r1(top.wasted)), unit: unitText(top), used: qtyText(r1(top.used)), days: daysP(i.days) };
   return [{
     id: `wastage.${top.kind}.${top.id ?? top.name}`, kind: 'wastage',
-    title: `You throw away ${pctText(top.wasteShare ?? 0)} of your ${top.name} — order less at a time or check how it is stored`,
-    why: `${qtyText(r1(top.wasted))}${unitText(top)} of the ${qtyText(r1(top.used))} used in ${i.days} days went to wastage.`
-      + (others.length ? ` Also high: ${andList(more > 0 ? [...others, `${more} more`] : others)}.` : ''),
+    ...said(rw('waste.title', { pct: pctText(top.wasteShare ?? 0), name: top.name }),
+      others.length ? rw('waste.whyAlso', { ...why, others: listP(others, more) }) : rw('waste.why', why),
+      rw('waste.assumption')),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: 'From the wastage your staff wrote off; no KES estimate — less waste means less to buy.',
     confidence: top.used >= 20 ? 'high' : 'medium', evidence: 'stock',
   }];
 }
@@ -1533,7 +1577,7 @@ export function summariseCustomers(rows: CustomerAggRow[], from: string, to: str
   const share = pe.now.orders > 0 ? r4(pe.now.linkedOrders / pe.now.orders) : null;
   const low = share !== null && share < CUSTOMER_COVERAGE_LOW;
   const note = share !== null && low
-    ? `Only ${pctText(share)} of your sales are linked to a customer, so these trends cover your account and loyalty customers only.` : null;
+    ? inEnglish(aw('coverageLow', { pct: pctText(share) })) : null;
 
   const lines: CustomerLine[] = (rows ?? []).filter((x) => x.kind === 'customer' && x.customer_id).map((r): CustomerLine => {
     const v90 = n0(r.visits_90);
@@ -1612,15 +1656,15 @@ export function recLapsed(i: RecInput): Recommendation[] {
   const n = c.lapsed.length;
   const minSince = Math.min(...c.lapsed.map((x) => x.daysSince ?? 0));
   const weeks = Math.floor(minSince / 7);
-  const named = c.lapsed.slice(0, LAPSED_NAMED).map((x) => `${x.name} (usually every ${qtyText(Math.round(x.gap ?? 0))} days, last came ${x.daysSince} days ago)`);
+  const named = c.lapsed.slice(0, LAPSED_NAMED).map((x) => rw('lapsed.name', { name: x.name, gap: qtyText(Math.round(x.gap ?? 0)), since: String(x.daysSince) }));
   const more = n - named.length;
   return [{
     id: 'lapsed.regulars', kind: 'lapsed',
-    title: n === 1 ? `${c.lapsed[0].name}, a regular, has not been back in ${c.lapsed[0].daysSince} days — call or message them`
-      : `${n} regulars have not been back in over ${weeks} weeks — call or message them`,
-    why: `${andList(more > 0 ? [...named, `${more} more`] : named)}.`,
+    ...said(n === 1 ? rw('lapsed.titleOne', { name: c.lapsed[0].name, days: daysP(c.lapsed[0].daysSince ?? 0) })
+      : rw('lapsed.title', { count: n, weeks: counted('nWeeks', weeks) }),
+      rw('lapsed.why', { names: listP(named, more) }),
+      rw('lapsed.assumption', { visits: String(REGULAR_MIN_VISITS) })),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: `A regular: at least ${REGULAR_MIN_VISITS} visits in the last 90 days, about every two weeks or more often; gone quiet: no visit for twice their usual gap and at least two weeks. No KES estimate.`,
     confidence: 'medium', evidence: 'customers',
   }];
 }
@@ -1709,7 +1753,7 @@ export function buildCosts(input: { menu: MenuResult; menuPrev: MenuResult | nul
     foodCost: { now, prev, change: now === null || prev === null ? null : r4(now - prev), costedShare: m.totals.revenue > 0 ? r4(costedRev / m.totals.revenue) : null, movers },
     thin: thinAll.slice(0, TABLE_TOP), thinTotal: thinAll.length,
     rises: risesAll.slice(0, TABLE_TOP), risesTotal: risesAll.length,
-    historyNote: 'Cost changes come from ingredient cost edits and delivery notes. An item\'s own cost keeps no history, so a change to it is not seen here.',
+    historyNote: inEnglish(aw('costHistory')),
     noCost: {
       items: none.slice(0, TABLE_TOP).map((x) => ({ productId: x.productId, name: x.name, category: x.category, qty: x.qty, revenue: x.revenue })),
       total: none.length, revenue: nc.revenue, share: nc.share,
@@ -1726,16 +1770,13 @@ export function recFoodCost(i: RecInput): Recommendation[] {
   if (f.now === null || f.prev === null || f.change === null || f.change < FOOD_COST_RISE - 1e-9) return [];
   const costedRev = m.items.filter((x) => x.unitCost !== null).reduce((s, x) => s + x.revenue, 0);
   const names = f.movers.map((x) => x.name);
-  const w = analyticsWords(i.businessType); const food = w.costOfSales === 'Food cost';   // A575: a shop's own words
-  const cos = w.costOfSales.toLowerCase();
+  const food = analyticsWords(i.businessType).costOfSales === 'Food cost';   // A575: a shop's own words
   return [{
     id: 'food_cost.rise', kind: 'food_cost',
-    title: `Your ${cos} rose from ${pctText(f.prev)} to ${pctText(f.now)} — check the biggest movers`,
-    why: names.length ? (food ? `The biggest movers are ${andList(names)}: they took a bigger share of what you spend on food. Check their portions and what you pay for them.`
-      : `The biggest movers are ${andList(names)}: they took a bigger share of what your stock costs. Check what you pay for them.`)
-      : food ? 'Check the portions of your best sellers and what you pay for them.' : 'Check what you pay for your best sellers.',
+    ...said(rw(food ? 'foodCost.titleFood' : 'foodCost.titleShop', { from: pctText(f.prev), to: pctText(f.now) }),
+      names.length ? rw(food ? 'foodCost.whyFood' : 'foodCost.whyShop', { names }) : rw(food ? 'foodCost.whyFoodNone' : 'foodCost.whyShopNone'),
+      rw(food ? 'foodCost.assumptionFood' : 'foodCost.assumptionShop', { pct: pctText(f.prev) })),
     impact: Math.round(perMonth(f.change * costedRev, i.days)), impactPer: 'month', impactKind: 'recover', stock: null, warning: false,
-    assumption: `If your ${cos} goes back to ${pctText(f.prev)} of what these items sell for. Both periods use today's costs, so the change comes from what sold and what it sold for; cost rises show on the Costs tab.`,
     confidence: 'low', evidence: 'costs',
   }];
 }
@@ -1748,14 +1789,15 @@ export function recThinMargin(i: RecInput): Recommendation[] {
   const thin = c.thin.filter((x) => x.marginPct < THIN_MAX && x.qty >= THIN_CARD_MIN_QTY).sort((a, b) => b.qty - a.qty || a.marginPct - b.marginPct);
   if (!thin.length) return [];
   const t = thin[0];
-  const others = thin.slice(1, 3).map((x) => `${x.name} (${pctText(Math.max(0, x.marginPct))})`);
+  const others = thin.slice(1, 3).map((x) => rw('namePct', { name: x.name, pct: pctText(Math.max(0, x.marginPct)) }));
+  const head = { name: t.name, pct: pctText(Math.max(0, t.marginPct)) };
+  const why = { price: moneyText(t.avgPrice, cur), left: moneyText(Math.max(0, t.unitMargin), cur), qty: qtyText(t.qty), days: daysP(i.days) };
   return [{
     id: `thin.${t.productId ?? t.name}`, kind: 'thin_margin',
-    title: `${t.name} earns ${pctText(Math.max(0, t.marginPct))} — check the portion or ${t.topIngredient ? `the ${t.topIngredient.toLowerCase()} cost` : 'what goes into it'}`,
-    why: `Of every ${moneyText(t.avgPrice, cur)} it sells for, ${moneyText(Math.max(0, t.unitMargin), cur)} is left after its cost (${qtyText(t.qty)} sold in ${i.days} days).`
-      + (others.length ? ` Also thin: ${andList(others)}.` : ''),
+    ...said(t.topIngredient ? rw('thin.titleIngredient', { ...head, ingredient: t.topIngredient.toLowerCase() }) : rw('thin.title', head),
+      others.length ? rw('thin.whyAlso', { ...why, others }) : rw('thin.why', why),
+      rw('thin.assumption')),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: 'No KES estimate: what it earns = what it sells for less the cost of one serving (its own cost, else the recipe).',
     confidence: 'medium', evidence: 'costs',
   }];
 }
@@ -1769,12 +1811,14 @@ export function recCostRise(i: RecInput): Recommendation[] {
   if (!r) return [];
   const names = r.products.map((p) => p.name);
   const shown = names.slice(0, 2);
+  const one = names.length === 1;
+  const why = { name: r.name, from: costText(r.from, cur), to: costText(r.to, cur), names: listP(shown, names.length - shown.length) };
   return [{
     id: `cost_rise.${r.ingredientId ?? r.name}`, kind: 'cost_rise',
-    title: `Compare suppliers for ${r.name}: its cost rose ${pctText(r.change)}`,
-    why: `${r.name} went from ${costText(r.from, cur)} to ${costText(r.to, cur)}${r.unit ? ` a ${r.unit}` : ''} this period; ${andList(names.length > 2 ? [...shown, `${names.length - 2} more`] : shown)} now ${names.length === 1 ? 'costs' : 'cost'} more to make.`,
+    ...said(rw('rise.title', { name: r.name, pct: pctText(r.change) }),
+      r.unit ? rw(one ? 'rise.whyUnitOne' : 'rise.whyUnit', { ...why, unit: r.unit }) : rw(one ? 'rise.whyOne' : 'rise.why', why),
+      rw('rise.assumption')),
     impact: r.extraMonth, impactPer: 'month', impactKind: 'recover', stock: null, warning: false,
-    assumption: 'If you find it at the old cost again: the extra cost of one serving × what you sell a month.',
     confidence: 'medium', evidence: 'costs',
   }];
 }
@@ -1782,13 +1826,16 @@ export function recCostRise(i: RecInput): Recommendation[] {
 // ── A561: the tiles' hooks ────────────────────────────────────────────────────
 
 export type TileKey = 'menu' | 'heatmap' | 'leaks' | 'credit' | 'stock' | 'branches' | 'customers' | 'costs';
-export interface TileHook { text: string; alert: boolean; hidden: boolean }
+export interface TileHook {
+  text: string; alert: boolean; hidden: boolean;
+  /** Multilingual phase 5: the text as a phrase */
+  say: Phrase;
+}
 const TILE_OF: Partial<Record<RecKind, TileKey>> = {
   promote: 'menu', rework: 'menu', slow: 'menu', staffing: 'heatmap', quiet: 'heatmap', leak: 'leaks', day_close: 'leaks', credit: 'credit',
   stock_low: 'stock', stock_out: 'stock', stock_up: 'stock', wastage: 'stock', lapsed: 'customers',
   cost: 'costs', food_cost: 'costs', thin_margin: 'costs', cost_rise: 'costs', stock_move: 'branches', branch_drop: 'branches',
 };
-const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /**
  * One live figure per area for its tile ("4 stars · 2 dogs", "Busiest: Sat 19:00", "1 cashier to check", …) and whether
  * a card or a warning points there (`recommendations`: every card the rules give, allRecommendations — not only the 7
@@ -1807,30 +1854,31 @@ export function tileHooks(input: {
 }): Record<TileKey, TileHook> {
   const cur = input.currency || 'KES';
   const alert = new Set(input.recommendations.map((r) => TILE_OF[r.kind]).filter(Boolean) as TileKey[]);
-  const hook = (k: TileKey, text: string, hidden = false): TileHook => ({ text, alert: !hidden && alert.has(k), hidden });
+  const hook = (k: TileKey, say: Phrase, hidden = false): TileHook => ({ text: inEnglish(say), alert: !hidden && alert.has(k), hidden, say });
   const m = input.menu;
   const sold = m ? m.totals.items : input.itemsSold ?? 0;
-  const menuText = !sold ? 'No items sold yet'
-    : m && input.costs && !m.costsHidden && m.avgUnitMargin !== null ? `${plural(m.counts.star, 'star', 'stars')} · ${plural(m.counts.dog, 'dog', 'dogs')}`
-    : `${plural(sold, 'item', 'items')} sold`;
+  const menuText = !sold ? aw('hookNoItems')
+    : m && input.costs && !m.costsHidden && m.avgUnitMargin !== null ? aw('hookStars', { stars: aw('nStars', nOf(m.counts.star)), dogs: aw('nDogs', nOf(m.counts.dog)) })
+    : aw('hookItemsSold', nOf(sold));
   const h = input.heatmap;
-  const heatText = h?.busiest ? `Busiest: ${DAY3[h.busiest.dow]} ${hh(h.busiest.startHour)}` : 'No sales yet';
+  const heatText = h?.busiest ? aw('hookBusiest', { day: cw(`dayShort_${h.busiest.dow}` as `dayShort_${0 | 1 | 2 | 3 | 4 | 5 | 6}`), time: hh(h.busiest.startHour) }) : aw('hookNoSales');
   const flagged = input.leaks ? input.leaks.cashiers.filter((c) => c.flags.length).length : 0;
-  const leakText = flagged ? `${plural(flagged, 'cashier', 'cashiers')} to check` : 'Nobody flagged';
+  const leakText = flagged ? aw('hookCashiers', nOf(flagged)) : aw('hookNobodyFlagged');
   const c = input.credit;
-  const creditText = !c ? 'Who owes you' : c.over60.amount > 0 ? `${moneyText(c.over60.amount, cur)} over 60 days`
-    : c.totals.owed > 0 ? `${moneyText(c.totals.owed, cur)} owed` : 'Nobody owes you';
+  const creditText = !c ? aw('hookWhoOwes') : c.over60.amount > 0 ? aw('hookOver60', { money: moneyText(c.over60.amount, cur) })
+    : c.totals.owed > 0 ? aw('hookOwed', { money: moneyText(c.totals.owed, cur) }) : aw('hookNobodyOwes');
   const s = input.stockUse;
   const soon = s ? s.items.filter((x) => x.daysLeft !== null && x.daysLeft < 7 && x.perDay > 0).length : 0;
-  const stockText = !s ? 'How fast stock goes' : !s.onHandKnown ? (s.items.length ? `${plural(s.items.length, 'item', 'items')} used` : 'No stock tracked')
-    : soon ? `${plural(soon, 'item runs', 'items run')} out this week` : s.items.length ? 'Nothing runs out this week' : 'No stock tracked';
+  const stockText = !s ? aw('hookStock') : !s.onHandKnown ? (s.items.length ? aw('hookItemsUsed', nOf(s.items.length)) : aw('hookNoStock'))
+    : soon ? aw('hookRunOut', nOf(soon)) : s.items.length ? aw('hookNothingOut') : aw('hookNoStock');
   const cu = input.customers;
-  const custText = !cu ? 'Who comes back' : cu.customersHidden ? 'Order types and average bill'
-    : cu.lapsed.length ? `${plural(cu.lapsed.length, 'regular', 'regulars')} gone quiet`
-    : `${plural(cu.now.returning, 'customer', 'customers')} came back`;
-  const cw = input.costWatch;
-  const costText = !cw ? 'What each sale earns' : cw.noCost.total ? `${plural(cw.noCost.total, 'item has', 'items have')} no cost`
-    : cw.foodCost.now !== null ? `${analyticsWords(input.businessType).costOfSales} ${pctText(cw.foodCost.now)}` : 'What each sale earns';
+  const custText = !cu ? aw('hookWhoBack') : cu.customersHidden ? aw('hookOrderTypes')
+    : cu.lapsed.length ? aw('hookQuiet', nOf(cu.lapsed.length))
+    : aw('hookCameBack', nOf(cu.now.returning));
+  const cwatch = input.costWatch;
+  const costText = !cwatch ? aw('hookEarns') : cwatch.noCost.total ? aw('hookNoCost', nOf(cwatch.noCost.total))
+    : cwatch.foodCost.now !== null ? aw(analyticsWords(input.businessType).costOfSales === 'Food cost' ? 'hookFoodCost' : 'hookCostOfSales', { pct: pctText(cwatch.foodCost.now) })
+    : aw('hookEarns');
   return {
     menu: hook('menu', menuText), heatmap: hook('heatmap', heatText), leaks: hook('leaks', leakText),
     credit: hook('credit', creditText, !input.seesCredit), stock: hook('stock', stockText),
@@ -1866,8 +1914,9 @@ export const BRANCH_DROP = 0.2;           // underperforming: sales down 20% or 
 export const BRANCH_GAP = 0.1;            // … and at least 10 points worse than the other branches together
 export const BRANCH_MIN_PREV_ORDERS = 30; // a previous period with at least 30 bills to compare against
 export const BRANCH_DROP_TOP = 2;
-export const BRANCH_BASIS = 'Each branch is compared with its own previous period: it is flagged when its sales fall 20% or more and at least 10 points more than the other branches together. So a small branch is never flagged for being small, and a quiet month for everyone flags no branch.';
-export const MOVE_BASIS = 'A suggestion, not an order: how much to move is your call or your manager\'s. From this period\'s sales and wastage and the stock levels now. Running low means under about 3 days of its own sales (or under a week while it sells at least twice what the other branches do); plenty means over a month of its own sales, keeping at least two weeks after a move.';
+// multilingual phase 5: the words in server.screen.analytics (the screen finds them by their words)
+export const BRANCH_BASIS = inEnglish(aw('branchBasis'));
+export const MOVE_BASIS = inEnglish(aw('moveBasis'));
 
 export interface BranchInfo { id: string; name: string }
 /** A stock level at a branch from a plain read — an item a branch did not use in either period is not in its use rows. */
@@ -1883,7 +1932,7 @@ export interface StockMove {
 /** What the page sees of a move: the items and the two branches — no quantity. */
 export interface MoveLine { fromId: string; from: string; toId: string; to: string; items: { kind: 'product' | 'ingredient'; itemId: string; name: string }[] }
 /** A grouped suggestion (one card, one row of the Branches area): 1–3 items moving the same way between two branches. */
-export interface MoveSuggestion { id: string; move: MoveLine; title: string; why: string; score: number }
+export interface MoveSuggestion { id: string; move: MoveLine; title: string; why: string; score: number; say: { title: Phrase; why: Phrase } }
 
 interface ItemAtBranch { branchId: string; branch: string; onHand: number | null; used: number }
 interface ItemAcross { kind: 'product' | 'ingredient'; itemId: string; name: string; at: Map<string, ItemAtBranch> }
@@ -1992,7 +2041,7 @@ export function stockMoves(input: {
 }
 
 /** "about 18 a day" — a daily rate only when it is at least one a day (the owner's own example uses one). */
-const dayRate = (perDay: number) => (perDay >= 1 ? ` (about ${Math.round(perDay)} a day)` : '');
+const dayRate = (perDay: number): PhraseValue => (perDay >= 1 ? aw('moveRate', { n: String(Math.round(perDay)) }) : '');
 
 /**
  * The moves grouped into plain suggestions: the same two branches the same way → one suggestion naming up to 3 items (the
@@ -2015,13 +2064,14 @@ export function moveSuggestions(moves: StockMove[] | null | undefined, branchInV
     const urgent = g.some((x) => x.target.cover < 1);
     const idle = g.every((x) => x.source.perDay <= 0);
     const why = one
-      ? `${m.name} sells well at ${to}${dayRate(m.target.perDay)} and is ${m.target.cover < 1 ? 'about to run out' : 'running low'} there, but ${m.source.perDay > 0 ? `sells slowly at ${from}, where you hold plenty` : `is not selling at ${from}, where you hold some`} — consider moving some to ${to}.`
-      : `${andList(g.map((x) => x.name))} are ${idle ? `not selling at ${from}` : `moving slowly at ${from}`} but sell fast at ${to}, where ${urgent ? 'some are about to run out' : 'they are running low'} — consider moving some across.`;
+      ? aw('moveWhyOne', { name: m.name, to, rate: dayRate(m.target.perDay), state: aw(m.target.cover < 1 ? 'moveSoon' : 'moveLow'),
+        source: m.source.perDay > 0 ? aw('moveSlowAt', { from }) : aw('moveIdleAt', { from }) })
+      : aw('moveWhy', { names: g.map((x) => x.name), state: aw(idle ? 'moveIdle' : 'moveSlow', { from }), to, urgent: aw(urgent ? 'moveSomeSoon' : 'moveTheyLow') });
+    const title = one ? aw('moveTitleOne', { name: m.name, from, to }) : aw('moveTitle', { from, to });
     out.push({
       id: `stock_move.${k}`,
       move: { fromId, from, toId, to, items: g.map((x) => ({ kind: x.kind, itemId: x.itemId, name: x.name })) },
-      title: one ? `Consider moving some ${m.name} from ${from} to ${to}` : `Consider moving some stock from ${from} to ${to}`,
-      why, score: r2(g.reduce((s, x) => s + x.score, 0)),
+      title: inEnglish(title), why: inEnglish(why), say: { title, why }, score: r2(g.reduce((s, x) => s + x.score, 0)),
     });
   }
   return out.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
@@ -2031,9 +2081,9 @@ export function moveSuggestions(moves: StockMove[] | null | undefined, branchInV
 export function recStockMoves(i: RecInput): Recommendation[] {
   if (!i.moves?.length || i.days < BRANCH_MIN_DAYS) return [];
   return moveSuggestions(i.moves, i.branchInView ?? null).slice(0, MOVE_TOP).map((s): Recommendation => ({
-    id: s.id, kind: 'stock_move', title: s.title, why: s.why,
+    id: s.id, kind: 'stock_move', ...said(s.say.title, s.say.why, aw('moveBasis')),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: MOVE_BASIS, confidence: i.days >= 28 ? 'high' : 'medium', evidence: 'branches', move: s.move, score: s.score,
+    confidence: i.days >= 28 ? 'high' : 'medium', evidence: 'branches', move: s.move, score: s.score,
   }));
 }
 
@@ -2041,6 +2091,8 @@ export interface BranchRow {
   id: string; name: string; sales: number; prevSales: number; change: number | null; orders: number; prevOrders: number;
   tradingDays: number; perDay: number | null; avgBill: number | null; margin: number | null; share: number | null;
   flagged: boolean; reason: string | null;
+  /** Multilingual phase 5: the reason as a phrase */
+  reasonSay?: Phrase | null;
   /** items whose stock moves slowly here and would sell faster at another branch (a count of items, not of stock) */
   slowOut: number;
 }
@@ -2077,14 +2129,15 @@ export function compareBranches(input: {
     const change = pctChange(x.sales, x.prevSales);
     const flagged = days >= BRANCH_MIN_DAYS && x.prevOrders >= BRANCH_MIN_PREV_ORDERS && change !== null
       && change <= -BRANCH_DROP + 1e-9 && (rest === null || change <= rest - BRANCH_GAP + 1e-9);
-    const restWords = rest === null ? '' : rest >= 0.005 ? `, while the other branches together sold ${pctText(rest)} more`
-      : rest <= -0.005 ? `, while the other branches together sold ${pctText(-rest)} less` : ', while the other branches together held steady';
+    const why = change === null ? null : { pct: pctText(-change), days: daysP(days) };
+    const reasonSay = !flagged || !why ? null : rest === null ? aw('reason', why) : rest >= 0.005 ? aw('reasonMore', { ...why, rest: pctText(rest) })
+      : rest <= -0.005 ? aw('reasonLess', { ...why, rest: pctText(-rest) }) : aw('reasonSteady', why);
     return {
       id: x.b.id, name: x.b.name, sales: r2(x.sales), prevSales: r2(x.prevSales), change, orders: x.orders, prevOrders: x.prevOrders,
       tradingDays: x.tradingDays, perDay: x.tradingDays > 0 ? r2(x.sales / x.tradingDays) : null,
       avgBill: x.orders > 0 ? r2(x.sales / x.orders) : null, margin: input.margins ? input.margins[x.b.id] ?? null : null,
       share: total > 0 ? r4(x.sales / total) : null,
-      flagged, reason: flagged && change !== null ? `Sales fell ${pctText(-change)} against the previous ${days} days${restWords}.` : null,
+      flagged, reason: reasonSay ? inEnglish(reasonSay) : null, reasonSay,
       slowOut: new Set((input.moves ?? []).filter((m) => m.fromId === x.b.id).map((m) => `${m.kind}.${m.itemId}`)).size,
     };
   }).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
@@ -2104,23 +2157,25 @@ export function recBranchDrop(i: RecInput): Recommendation[] {
   if (!bc || i.days < BRANCH_MIN_DAYS) return [];
   return bc.underperforming.filter((r) => !i.branchInView || r.id === i.branchInView).slice(0, BRANCH_DROP_TOP).map((r): Recommendation => {
     const toward = [...new Set((i.moves ?? []).filter((m) => m.fromId === r.id).map((m) => m.to))];
+    const reason: PhraseValue = r.reasonSay ?? r.reason ?? '';
     return {
       id: `branch_drop.${r.id}`, kind: 'branch_drop', branchId: r.id,
-      title: `Sales at ${r.name} fell ${pctText(-(r.change as number))} against the previous ${bc.days} days`,
-      why: `${r.reason ?? ''}${toward.length ? ` Its stock is moving slowly — some of it may sell faster at ${andList(toward.slice(0, 2))}.` : ''} Look at what sells when at ${r.name} to see which hours and items dropped.`.trim(),
+      ...said(aw('dropTitle', { name: r.name, pct: pctText(-(r.change as number)), days: daysP(bc.days) }),
+        toward.length ? aw('dropWhyToward', { reason, toward: toward.slice(0, 2), name: r.name }) : aw('dropWhy', { reason, name: r.name }),
+        aw('dropAssumption')),
       impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-      assumption: `No KES estimate. ${BRANCH_BASIS}`, confidence: bc.days >= 28 ? 'high' : 'medium', evidence: 'branches',
+      confidence: bc.days >= 28 ? 'high' : 'medium', evidence: 'branches',
     };
   });
 }
 
 /** The Branches tile's hook: the moves to consider first, else the branch that fell, else how many are compared. */
-function branchText(b: { count: number; moves: number; underperforming: { name: string; change: number | null }[] } | null): string {
-  if (!b) return 'Compare your branches';
-  if (b.moves) return `${plural(b.moves, 'stock move', 'stock moves')} to consider`;
+function branchText(b: { count: number; moves: number; underperforming: { name: string; change: number | null }[] } | null): Phrase {
+  if (!b) return aw('hookBranches');
+  if (b.moves) return aw('hookMoves', nOf(b.moves));
   const u = b.underperforming[0];
-  if (u && u.change !== null) return `${u.name} down ${pctText(-u.change)}`;
-  return `${b.count} branches compared`;
+  if (u && u.change !== null) return aw('hookBranchDown', { name: u.name, pct: pctText(-u.change) });
+  return aw('hookBranchesCompared', { count: b.count });
 }
 
 // ── A575: what sells together ─────────────────────────────────────────────────
@@ -2158,6 +2213,8 @@ export interface TogetherPair {
   sentence: string;
   /** what to do, in the business's own way of selling */
   advice: TogetherAdvice;
+  /** Multilingual phase 5: the sentence and the advice as phrases */
+  say: { sentence: Phrase } & TogetherAdvicePhrases;
 }
 export interface TogetherResult {
   orders: number; multiOrders: number;
@@ -2176,8 +2233,12 @@ export interface TogetherResult {
 export function togetherWord(share: number): string {
   return share >= 0.5 ? 'usually' : share >= 0.25 ? 'often' : 'sometimes';
 }
+export function togetherPhrase(p: { aName: string; bName: string; together: number; aOrders: number; share: number }): Phrase {
+  const how = p.share >= 0.5 ? 'togUsually' : p.share >= 0.25 ? 'togOften' : 'togSometimes';
+  return aw(how, { a: p.aName, b: p.bName, together: qtyText(p.together), orders: qtyText(p.aOrders) });
+}
 export function togetherSentence(p: { aName: string; bName: string; together: number; aOrders: number; share: number }): string {
-  return `People who buy ${p.aName} ${togetherWord(p.share)} add ${p.bName} (${qtyText(p.together)} of ${qtyText(p.aOrders)} orders with ${p.aName})`;
+  return inEnglish(togetherPhrase(p));
 }
 
 /**
@@ -2193,7 +2254,7 @@ export function summariseTogether(rows: TogetherRow[], businessType?: string | n
   if (multiOrders < TOGETHER_MIN_BASKETS) {
     return {
       orders, multiOrders, enough: false, pairs: [], total: 0, strong: [],
-      note: `Not enough orders with two or more items yet (${qtyText(multiOrders)} of the ${TOGETHER_MIN_BASKETS} needed) — try a longer period.`,
+      note: inEnglish(aw('togTooFew', { have: qtyText(multiOrders), need: String(TOGETHER_MIN_BASKETS) })),
     };
   }
   const all: (TogetherPair & { score: number })[] = [];
@@ -2210,8 +2271,11 @@ export function summariseTogether(rows: TogetherRow[], businessType?: string | n
     const B = flip ? { id: r.a_id, name: aName, fuel: !!r.a_fuel, orders: ao } : { id: r.b_id, name: bName, fuel: !!r.b_fuel, orders: bo };
     const share = together / A.orders;
     const p = { aId: A.id, aName: A.name, aFuel: A.fuel, aOrders: A.orders, bId: B.id, bName: B.name, bFuel: B.fuel, bOrders: B.orders, together, share, lift };
+    const sentence = togetherPhrase(p);
+    const a = { name: A.name, fuel: A.fuel }, b = { name: B.name, fuel: B.fuel };
     all.push({
-      ...p, sentence: togetherSentence(p), advice: togetherAdvice(businessType, { name: A.name, fuel: A.fuel }, { name: B.name, fuel: B.fuel }),
+      ...p, sentence: inEnglish(sentence), advice: togetherAdvice(businessType, a, b),
+      say: { sentence, ...togetherAdvicePhrases(businessType, a, b) },
       score: together * Math.min(lift, 5),
     });
   }
@@ -2227,7 +2291,7 @@ export function summariseTogether(rows: TogetherRow[], businessType?: string | n
   }
   return {
     orders, multiOrders, enough: true,
-    note: all.length ? null : 'Nothing is bought together more often than chance would put it in the same order — your customers buy each item for itself.',
+    note: all.length ? null : inEnglish(aw('togNothing')),
     pairs: all.slice(0, TABLE_TOP).map(strip), total: all.length, strong,
   };
 }
@@ -2238,10 +2302,8 @@ export function recTogether(i: RecInput): Recommendation[] {
   if (!t || !t.enough) return [];
   return t.strong.slice(0, TOGETHER_CARDS).map((p): Recommendation => ({
     id: `together.${p.aId}.${p.bId}`, kind: 'together',
-    title: p.advice.title,
-    why: `${p.sentence}. ${p.advice.action}`,
+    ...said(p.say.title, rw('together.why', { sentence: p.say.sentence, action: p.say.action }), rw('together.assumption', nOf(p.together))),
     impact: null, impactPer: null, impactKind: null, stock: null, warning: false,
-    assumption: `Based on what customers already bought together in the period (${qtyText(p.together)} orders); nothing here is an estimate.`,
     confidence: p.together >= 30 && i.days >= 14 ? 'high' : 'medium',
     evidence: 'together',
   }));

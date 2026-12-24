@@ -43,6 +43,8 @@ import { generateDeviceSecret, hashDeviceSecret, verifyDeviceSecret, buildDevice
 import { sendError } from '../lib/sendError';
 import { safeRouter } from '../middleware/asyncHandler';
 import { supabase, authClient } from '../lib/supabase';
+import { businessLanguages, businessLanguage, wordsIn } from '../lib/noticeLanguage';   // multilingual phase 5
+import { NOTICE_IN_APP_WORDS } from '@zaptill/core/words/server/notices/inApp';
 import { requireAuth, isOwnerPasswordSession } from '../middleware/auth';
 import { findTenant, ownedTenantBusiness } from '../lib/tenant';   // A378: a client's own sign-in address
 import { getWebAccess, webAccessRefusal } from '../lib/webAccess';
@@ -576,12 +578,13 @@ async function checkDeviceRegistration(
       .select('id')
       .single();
 
-    // Notify the owner
+    // Notify the owner (business-wide — in the business's language, multilingual phase 5)
+    const dw = wordsIn(NOTICE_IN_APP_WORDS, businessLanguage(await businessLanguages(businessId)));
     await supabase.from('notifications').insert({
       business_id: businessId,
       type:        'device_pending',
-      title:       'New device login request',
-      message:     `A cashier is trying to log in from a new device (${deviceLabel}). Go to Settings → Devices to approve or reject.`,
+      title:       dw('devicePendingTitle'),
+      message:     dw('devicePendingMessage', { device: String(deviceLabel) }),
       link:        '/dashboard/settings?tab=devices',
     });
 
@@ -1606,7 +1609,7 @@ router.post('/pos-login', async (req, res) => {
   let resolvedBranchId: string | null = branch_id ?? null;
   if (branch_id) {
     if (!accessibleBranches.find((b: any) => b.id === branch_id)) {
-      res.status(403).json({ error: 'You are not assigned to this branch' });
+      res.status(403).json({ error: 'You are not assigned to this branch', code: 'NOT_YOUR_BRANCH' });
       return;
     }
   } else if (accessibleBranches.length === 1) {
@@ -1879,7 +1882,7 @@ router.post('/verify-pin', requireAuth, async (req, res) => {
   }
 
   if (!/^\d{4,6}$/.test(String(pin))) {
-    res.status(400).json({ error: 'PIN must be 4–6 digits' });
+    res.status(400).json({ error: 'PIN must be 4–6 digits', code: 'BAD_PIN' });
     return;
   }
 
@@ -1973,13 +1976,13 @@ router.post('/verify-pin', requireAuth, async (req, res) => {
 
   if (!matchedUser) {
     notePinFailure(pk);   // A494
-    res.status(401).json({ error: 'Invalid PIN' });
+    res.status(401).json({ error: 'Invalid PIN', code: 'INVALID_PIN' });
     return;
   }
   notePinSuccess(pk);
 
   if (!worksAtBranch(matchedUser.user_branches, branch_id)) {   // A426: one rule with the branch server's roster
-    res.status(403).json({ error: 'You do not have access to this branch' });
+    res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' });
     return;
   }
 
@@ -2109,13 +2112,13 @@ router.post('/set-pin', requireAuth, async (req, res) => {
   const { user_id, pin } = req.body;
 
   if (!pin || !/^\d{4,6}$/.test(String(pin))) {
-    res.status(400).json({ error: 'PIN must be 4–6 digits' });
+    res.status(400).json({ error: 'PIN must be 4–6 digits', code: 'BAD_PIN' });
     return;
   }
 
   const targetId = user_id ?? req.userId;
   if (!req.isOwner && targetId !== req.userId) {
-    res.status(403).json({ error: 'You can only change your own PIN' });
+    res.status(403).json({ error: 'You can only change your own PIN', code: 'OWN_PIN_ONLY' });
     return;
   }
   // A494: the PIN limiter (lib/pinAttempts.ts). The uniqueness check below is an answer about OTHER people's PINs
@@ -2213,7 +2216,7 @@ router.post('/password/change', requireAuth, async (req, res) => {
     if (c.ok === false) { res.status(403).json({ error: 'Your web dashboard access has ended — ask the owner.', code: 'PARTNER_ENDED' }); return; }
     authId = c.record.auth_user_id;
   } else {
-  if (!req.isOwner) { res.status(403).json({ error: 'Only the owner signs in with a password. Managers use their PIN — the owner can change it in Staff.' }); return; }
+  if (!req.isOwner) { res.status(403).json({ error: 'Only the owner signs in with a password. Managers use their PIN — the owner can change it in Staff.', code: 'OWNER_ONLY' }); return; }
   const { data: biz } = await supabase.from('businesses').select('owner_id').eq('id', req.businessId).maybeSingle();
   authId = (biz as { owner_id?: string | null } | null)?.owner_id;
   }
@@ -2225,7 +2228,7 @@ router.post('/password/change', requireAuth, async (req, res) => {
   if (!email) { res.status(400).json({ error: 'This business has no owner sign-in account.' }); return; }
   const { error: wrong } = await authClient.auth.signInWithPassword({ email, password: String(req.body?.current_password ?? '') });
   if (wrong) { res.status(400).json({ error: 'Your current password is not right.', code: 'WRONG_PASSWORD' }); return; }
-  if (String(req.body.new_password) === String(req.body.current_password)) { res.status(400).json({ error: 'The new password is the same as the old one.' }); return; }
+  if (String(req.body.new_password) === String(req.body.current_password)) { res.status(400).json({ error: 'The new password is the same as the old one.', code: 'SAME_PASSWORD' }); return; }
   // Every other signed-in browser is signed out; this one stays.
   const err = await setOwnerPassword(authId, String(req.body.new_password), req.sessionId ?? null);
   if (err) { res.status(500).json({ error: 'Could not change the password. Try again.' }); return; }

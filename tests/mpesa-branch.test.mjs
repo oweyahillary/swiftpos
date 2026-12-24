@@ -46,7 +46,9 @@ const reset = () => {
   mem.db = {
     businesses: [{ id: B, owner_id: OWNER, name: 'Pollo' }],
     branches: [{ id: BR, business_id: B, name: 'Westlands' }, { id: BR2, business_id: B, name: 'Kilimani' }],
-    users: [person(OWNER, 'Owner'), person(MGR, 'Mary'), person(CASH, 'Joe'), person(MGR2, 'Kim', BR2)],
+    // A631: the owner is addressed by their public.users row (resolveOwnerUserId), so they carry the owner role — as in
+    // prod, where businesses.owner_id is an auth.users id and the owner's users row is found by role/sign-in email.
+    users: [{ ...person(OWNER, 'Owner'), roles: { name: 'Owner' } }, person(MGR, 'Mary'), person(CASH, 'Joe'), person(MGR2, 'Kim', BR2)],
     branch_settings: [], business_settings: [], notifications: [],
     user_devices: [{ business_id: B, device_id: 'dev-T1', status: 'approved', retired_at: null }],   // the till itself, joined
   };

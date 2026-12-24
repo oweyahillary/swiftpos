@@ -849,7 +849,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
   // Item 5: a staff member locked to one branch must not create orders (and
   // deduct stock) against another branch by passing a different branch_id.
   if (!assertBranchAccess(req, branch_id)) {
-    res.status(403).json({ error: 'You do not have access to this branch' });
+    res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' });
     return;
   }
 
@@ -921,7 +921,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
         .single();
 
       if (!customer || customer.loyalty_points < points_redeemed) {
-        res.status(400).json({ error: 'Insufficient loyalty points' });
+        res.status(400).json({ error: 'Insufficient loyalty points', code: 'NOT_ENOUGH_POINTS' });
         return;
       }
     }
@@ -1006,7 +1006,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
         .eq('id', discount_id)
         .eq('business_id', req.businessId)
         .maybeSingle();
-      if (!disc) { res.status(400).json({ error: 'Invalid discount' }); return; }
+      if (!disc) { res.status(400).json({ error: 'Invalid discount', code: 'DISCOUNT_INVALID' }); return; }
     }
 
     // ── Credit sale pre-check (item 15) ──────────────────────────────────────
@@ -1020,7 +1020,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
     let creditBranchLimit: number | null = null;   // A595 D4: the customer's limit at this branch, when one is set
     if (creditLeg) {
       if (!customer_id) {
-        res.status(400).json({ error: 'A customer is required for a credit sale' });
+        res.status(400).json({ error: 'A customer is required for a credit sale', code: 'CUSTOMER_REQUIRED' });
         return;
       }
       const ca = await creditApproval(req, req.body, branch_id ?? null);   // A511
@@ -1048,6 +1048,7 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
       else if (creditAmount > available) {
         res.status(400).json({
           error: `Credit limit exceeded. Available: ${available.toFixed(2)}, required: ${creditAmount.toFixed(2)}`,
+          code: 'CREDIT_LIMIT_EXCEEDED',
         });
         return;
       }
@@ -1608,7 +1609,7 @@ router.get('/:id', async (req, res, next) => {
   query = byBranch(query, bf);
 
   const { data, error } = await query.single();
-  if (error) { res.status(404).json({ error: 'Order not found' }); return; }
+  if (error) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
 
   // For voided orders, resolve the cashier who voided and the supervisor who
   // authorized it (if any) to names, so the order detail can show attribution.
@@ -1628,7 +1629,7 @@ router.get('/:id', async (req, res, next) => {
   // rule: lib/historyScope.ts), and a cashier's payment methods (A387) narrow it. It answered any sale of the branch by id.
   const features = await businessPosFeatures(req.businessId);
   if (ownHistoryOnly(req, features) && (data as any).cashier_id !== (req.userId ?? '__none__')) {
-    res.status(404).json({ error: 'Order not found' }); return;
+    res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return;
   }
   let shown: any = data;
   if (!callerMayConfirm(req)) {
@@ -1636,7 +1637,7 @@ router.get('/:id', async (req, res, next) => {
     const methods = can(req, 'sales.history_all_payments') ? [] : ['cash'];
     if (methods.length) {
       const view = cashierHistoryView([data as any], methods);
-      if (!view.length) { res.status(404).json({ error: 'Order not found' }); return; }
+      if (!view.length) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
       shown = view[0];
     }
   }
@@ -1758,7 +1759,7 @@ router.post('/:id/refund', reversalGate('refund'), async (req, res) => {
   const orderId = await cloudOrderId(req.params.id, req.businessId!);
 
   if (!reason || !String(reason).trim()) {
-    res.status(400).json({ error: 'A reason is required to refund an order' });
+    res.status(400).json({ error: 'A reason is required to refund an order', code: 'REASON_REQUIRED' });
     return;
   }
 
@@ -1773,14 +1774,14 @@ router.post('/:id/refund', reversalGate('refund'), async (req, res) => {
     .eq('business_id', req.businessId)
     .single();
 
-  if (oErr || !order) { res.status(404).json({ error: 'Order not found' }); return; }
-  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }   // A494
+  if (oErr || !order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
+  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }   // A494
   if (order.status === 'voided') {
-    res.status(400).json({ error: 'That order was voided — there is nothing to refund' });
+    res.status(400).json({ error: 'That order was voided — there is nothing to refund', code: 'ALREADY_VOIDED' });
     return;
   }
   if (order.status !== 'completed') {
-    res.status(400).json({ error: 'Only a completed sale can be refunded' });
+    res.status(400).json({ error: 'Only a completed sale can be refunded', code: 'NOT_COMPLETED' });
     return;
   }
   if (order.refunded_at) {
@@ -1808,7 +1809,7 @@ router.post('/:id/refund', reversalGate('refund'), async (req, res) => {
   );
 
   if (takenTotal <= 0) {
-    res.status(400).json({ error: 'No completed payment on that order — nothing was taken' });
+    res.status(400).json({ error: 'No completed payment on that order — nothing was taken', code: 'NOTHING_PAID' });
     return;
   }
 
@@ -1973,7 +1974,7 @@ router.post('/:id/void', reversalGate('void'), async (req, res) => {
   const orderId = await cloudOrderId(req.params.id, req.businessId!);
 
   if (!reason) {
-    res.status(400).json({ error: 'A reason is required to void an order' });
+    res.status(400).json({ error: 'A reason is required to void an order', code: 'REASON_REQUIRED' });
     return;
   }
 
@@ -1988,8 +1989,8 @@ router.post('/:id/void', reversalGate('void'), async (req, res) => {
     .eq('business_id', req.businessId)
     .single();
 
-  if (oErr || !order) { res.status(404).json({ error: 'Order not found' }); return; }
-  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }   // A494
+  if (oErr || !order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
+  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }   // A494
   if (order.status === 'voided') { res.status(400).json({ error: 'Order is already voided', code: 'ALREADY_VOIDED' }); return; }
 
   let replay: TillReplay | null = null;
@@ -2276,7 +2277,7 @@ router.post('/open', sells, async (req, res) => {
 
   // Item 5: branch access guard
   if (!assertBranchAccess(req, branch_id)) {
-    res.status(403).json({ error: 'You do not have access to this branch' });
+    res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' });
     return;
   }
 
@@ -2399,8 +2400,8 @@ router.post('/open', sells, async (req, res) => {
 router.post('/:id/kitchen-void', async (req, res) => {
   const orderId = req.params.id;
   const reason = cleanVoidReason(req.body?.reason);
-  if (!reason) { res.status(400).json({ error: 'Choose why these items are being taken back.' }); return; }
-  if (typeof req.body?.cooked !== 'boolean') { res.status(400).json({ error: 'Say whether the kitchen had already made them.' }); return; }
+  if (!reason) { res.status(400).json({ error: 'Choose why these items are being taken back.', code: 'REASON_REQUIRED' }); return; }
+  if (typeof req.body?.cooked !== 'boolean') { res.status(400).json({ error: 'Say whether the kitchen had already made them.', code: 'COOKED_REQUIRED' }); return; }
   const cooked = req.body.cooked === true;
   const note = cleanVoidNote(req.body?.note);
   const wanted = new Map<string, number>();
@@ -2408,7 +2409,7 @@ router.post('/:id/kitchen-void', async (req, res) => {
     const id = String(l?.order_item_id ?? ''); const q = Number(l?.qty);
     if (id && q > 0) wanted.set(id, (wanted.get(id) ?? 0) + q);
   }
-  if (!wanted.size) { res.status(400).json({ error: 'Nothing to void.' }); return; }
+  if (!wanted.size) { res.status(400).json({ error: 'Nothing to void.', code: 'NOTHING_TO_VOID' }); return; }
 
   try {
     const { data: order, error: oErr } = await supabase
@@ -2416,8 +2417,8 @@ router.post('/:id/kitchen-void', async (req, res) => {
       .select('id, business_id, branch_id, shift_id, order_number, status, subtotal, order_items ( id, product_id, product_name, unit_price, quantity, subtotal )')
       .eq('id', orderId).eq('business_id', req.businessId).maybeSingle();
     if (oErr) { sendError(res, oErr); return; }
-    if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
-    if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+    if (!order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
+    if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
     if (order.status !== 'open') {
       res.status(409).json({ error: `This order is ${order.status} — a paid sale is voided or refunded instead.`, code: 'ORDER_NOT_OPEN' });
       return;
@@ -2454,9 +2455,9 @@ router.post('/:id/kitchen-void', async (req, res) => {
     const plan: Array<{ item: Item; qty: number; unit: number; amount: number; left: number }> = [];
     for (const [id, qty] of wanted) {
       const item = items.find((i) => i.id === id);
-      if (!item) { res.status(400).json({ error: 'That item is not on this order.' }); return; }
+      if (!item) { res.status(400).json({ error: 'That item is not on this order.', code: 'NOT_ON_ORDER' }); return; }
       const have = Number(item.quantity) || 0;
-      if (qty > have + 1e-9) { res.status(400).json({ error: `Only ${have} × ${item.product_name} on this order.` }); return; }
+      if (qty > have + 1e-9) { res.status(400).json({ error: `Only ${have} × ${item.product_name} on this order.`, code: 'MORE_THAN_ON_ORDER' }); return; }
       const unit = have > 0 ? (Number(item.subtotal) || 0) / have : Number(item.unit_price) || 0;
       plan.push({ item, qty, unit, amount: round2(unit * qty), left: Math.round((have - qty) * 1000) / 1000 });
     }
@@ -2528,7 +2529,7 @@ router.post('/:id/pay', sells, async (req, res) => {
     : payment ? [payment] : [];
 
   if (!paymentLegs.length) {
-    res.status(400).json({ error: 'At least one payment leg is required' });
+    res.status(400).json({ error: 'At least one payment leg is required', code: 'PAYMENT_REQUIRED' });
     return;
   }
   // A607: the buyer's KRA PIN, given at payment of an order already open (a restaurant's bill) — as POST /orders.
@@ -2552,11 +2553,11 @@ router.post('/:id/pay', sells, async (req, res) => {
       .eq('business_id', req.businessId)
       .single();
 
-    if (oErr || !order) { res.status(404).json({ error: 'Order not found' }); return; }
+    if (oErr || !order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
     // A494: a person paying a bill of another branch is refused (the owner may).
-    if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+    if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
     if (order.status !== 'open') {
-      res.status(400).json({ error: `Order is already ${order.status}` });
+      res.status(400).json({ error: `Order is already ${order.status}`, code: 'ORDER_NOT_OPEN' });
       return;
     }
     // A563: an open bill charged on the web — a line that has sold out since it was opened is refused now (only the lines
@@ -2576,10 +2577,10 @@ router.post('/:id/pay', sells, async (req, res) => {
         if (cErr) { sendError(res, cErr); return; }
         if (!cust) { res.status(400).json({ error: 'Invalid customer' }); return; }
         if (redeem > (Number((cust as { loyalty_points?: number }).loyalty_points) || 0)) {
-          res.status(400).json({ error: 'Insufficient loyalty points' }); return;
+          res.status(400).json({ error: 'Insufficient loyalty points', code: 'NOT_ENOUGH_POINTS' }); return;
         }
       } else if (redeem > 0) {
-        res.status(400).json({ error: 'Points can be redeemed only for a customer' }); return;
+        res.status(400).json({ error: 'Points can be redeemed only for a customer', code: 'CUSTOMER_REQUIRED' }); return;
       }
     }
 
@@ -2591,7 +2592,7 @@ router.post('/:id/pay', sells, async (req, res) => {
         .eq('id', discount_id)
         .eq('business_id', req.businessId)
         .maybeSingle();
-      if (!disc) { res.status(400).json({ error: 'Invalid discount' }); return; }
+      if (!disc) { res.status(400).json({ error: 'Invalid discount', code: 'DISCOUNT_INVALID' }); return; }
     }
 
     // ── Credit sale pre-check (audit C5) ──────────────────────────────────────
@@ -2605,7 +2606,7 @@ router.post('/:id/pay', sells, async (req, res) => {
     if (creditLeg) {
       creditCustomerId = customer_id ?? order.customer_id ?? null;
       if (!creditCustomerId) {
-        res.status(400).json({ error: 'A customer is required for a credit sale' });
+        res.status(400).json({ error: 'A customer is required for a credit sale', code: 'CUSTOMER_REQUIRED' });
         return;
       }
       const ca = await creditApproval(req, req.body, order.branch_id ?? null);   // A511
@@ -2622,6 +2623,7 @@ router.post('/:id/pay', sells, async (req, res) => {
       if (creditAmount > available) {
         res.status(400).json({
           error: `Credit limit exceeded. Available: ${available.toFixed(2)}, required: ${creditAmount.toFixed(2)}`,
+          code: 'CREDIT_LIMIT_EXCEEDED',
         });
         return;
       }
@@ -3026,8 +3028,8 @@ router.post('/:id/fire-course', sells, async (req, res) => {
   // Order must belong to this business.
   const { data: order } = await supabase
     .from('orders').select('id, branch_id').eq('id', id).eq('business_id', req.businessId).single();
-  if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
-  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }   // A494
+  if (!order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
+  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }   // A494
 
   const { data: fired, error } = await supabase
     .from('order_items')
@@ -3052,14 +3054,14 @@ router.post('/:id/fire-course', sells, async (req, res) => {
 // POS prints the kitchen's MOVED ticket itself, as it prints every ticket.
 router.post('/:id/move-table', sells, async (req, res) => {
   const table = typeof req.body?.table_number === 'string' ? req.body.table_number.trim().slice(0, 50) : '';
-  if (!table) { res.status(400).json({ error: 'Choose the table to move to.' }); return; }
+  if (!table) { res.status(400).json({ error: 'Choose the table to move to.', code: 'TABLE_REQUIRED' }); return; }
   // A335: resolve the till's own order id (idempotency_key) so a table moved OFFLINE replays here, not just the web's id.
   const orderId = await cloudOrderId(req.params.id, req.businessId!);
   const { data: order, error } = await supabase
     .from('orders').select('id, branch_id, status, order_type').eq('id', orderId).eq('business_id', req.businessId).maybeSingle();
   if (error) { sendError(res, error); return; }
-  if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
-  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+  if (!order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
+  if (!assertBranchAccess(req, order.branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
   if (order.status !== 'open' || order.order_type !== 'dine_in') {
     res.status(409).json({ error: 'Only an open table order can be moved.', code: 'ORDER_NOT_OPEN' }); return;
   }
@@ -3165,22 +3167,22 @@ router.post('/:id/whatsapp-receipt', async (req, res) => {
     .from('orders')
     .select('id, business_id, branch_id, cashier_id, order_number, total, tip_amount, customer_phone, customer_name')
     .eq('id', id).eq('business_id', req.businessId).single();
-  if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
-  if (!assertBranchAccess(req, (order as any).branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+  if (!order) { res.status(404).json({ error: 'Order not found', code: 'ORDER_NOT_FOUND' }); return; }
+  if (!assertBranchAccess(req, (order as any).branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
   const ownSale = !req.isTill && !!req.userId && (order as any).cashier_id === req.userId;
   if (!ownSale && !can(req, 'sales.reprint')) {
-    res.status(403).json({ error: 'Sending another person’s receipt again needs the reprint permission.', detail: 'Missing permission: sales.reprint' });
+    res.status(403).json({ error: 'Sending another person’s receipt again needs the reprint permission.', code: 'NO_REPRINT_RIGHT', detail: 'Missing permission: sales.reprint' });
     return;
   }
 
   // A595: a masked number (what the screen was shown) means the order's own number.
   const asked = typeof req.body?.phone === 'string' && !isMasked(req.body.phone) ? req.body.phone.trim() : '';
   if (asked && asked !== order.customer_phone && !can(req, 'customers.edit')) {
-    res.status(403).json({ error: 'Only someone who may edit customers sends a receipt to another number.', detail: 'Missing permission: customers.edit' });
+    res.status(403).json({ error: 'Only someone who may edit customers sends a receipt to another number.', code: 'NO_CUSTOMER_EDIT_RIGHT', detail: 'Missing permission: customers.edit' });
     return;
   }
   const phone = asked || order.customer_phone;
-  if (!phone) { res.status(400).json({ error: 'No phone number for this customer' }); return; }
+  if (!phone) { res.status(400).json({ error: 'No phone number for this customer', code: 'NO_PHONE' }); return; }
 
   const { data: biz } = await supabase
     .from('businesses').select('name, currency').eq('id', req.businessId).single();

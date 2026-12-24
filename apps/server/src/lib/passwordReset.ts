@@ -16,6 +16,8 @@
 import crypto from 'crypto';
 import { supabase } from './supabase';
 import { sendEmailChecked } from './mailer';
+import { accountCodeEmail } from './accountEmails';   // multilingual phase 5: in the account's language
+import { languageOfEmailAnywhere } from './noticeLanguage';
 import { hashCode, newEmailCode, maskEmail } from './loginOtp';
 import { revokeBrowserSessions } from './tillSessions';   // A407
 import { readPartners, partnerLive, metaLinks } from './webPartners';   // A550
@@ -82,15 +84,6 @@ export async function signInAccountForEmail(email: string): Promise<{ authId: st
   return (await ownerAccountForEmail(email)) ?? (await partnerAccountForEmail(email));
 }
 
-function resetEmailHtml(code: string, name: string | null): string {
-  return `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#0f172a">
-  <p>${name ? `Hi ${String(name).replace(/[<>&]/g, '')},` : 'Hi,'}</p>
-  <p>Someone asked to reset the password of your ZapTill account. Your reset code is:</p>
-  <p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:12px 0">${code}</p>
-  <p>It works for ${RESET.CODE_TTL_MIN} minutes. If you did not ask for this, ignore this email — your password stays as it is.</p>
-</div>`;
-}
-
 /** Email a reset code — unless one went out in the last minute (a double click never sends two). */
 export async function sendResetCode(acct: { authId: string; email: string; name: string | null }): Promise<'sent' | 'recent' | 'failed'> {
   const since = new Date(Date.now() - RESET.RESEND_SEC * 1000).toISOString();
@@ -103,7 +96,8 @@ export async function sendResetCode(acct: { authId: string; email: string; name:
     expires_at: new Date(Date.now() + RESET.CODE_TTL_MIN * 60_000).toISOString(),
   });
   if (error) { console.error('[password-reset] could not store a code — is migration 124 applied?', error.message); return 'failed'; }
-  const sent = await sendEmailChecked({ to: acct.email, subject: `ZapTill password reset code: ${code}`, html: resetEmailHtml(code, acct.name) });
+  const mail = accountCodeEmail('reset', code, acct.name, RESET.CODE_TTL_MIN, await languageOfEmailAnywhere(acct.email));
+  const sent = await sendEmailChecked({ to: acct.email, subject: mail.subject, html: mail.html });
   if (!sent.ok) { console.error(`[password-reset] email to ${maskEmail(acct.email)} not sent:`, sent.error); return 'failed'; }
   return 'sent';
 }

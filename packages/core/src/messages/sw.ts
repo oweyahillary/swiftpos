@@ -4,6 +4,7 @@
 import type { Catalogue } from './index';
 import { SW_SCREENS } from './screens.sw';
 import { SW_OFFICE } from './office/sw';   // multilingual phase 4: the back office
+import { SW_SERVER } from './server/sw';   // multilingual phase 5: text the cloud writes for a client
 
 export const sw: Catalogue = {
   'lang.name.en': 'Kiingereza',
@@ -107,6 +108,7 @@ export const sw: Catalogue = {
   // ── POS screens (phase 2b) ──
   ...SW_SCREENS,
   ...SW_OFFICE,
+  ...SW_SERVER,
   // ── end POS screens ──
 
   // ── Product names (phase 3) ──

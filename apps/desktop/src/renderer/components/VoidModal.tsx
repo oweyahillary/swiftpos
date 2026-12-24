@@ -121,14 +121,15 @@ export default function VoidModal({ order, currency, windowMin = VOID_WINDOW_MIN
       onSuccess();
     } catch (e: any) {
       const msg = e?.message ?? (isRefund ? w('refundFailed') : w('voidFailed'));
-      if (!isRefund && isWindowClosed(msg) && rights.refund) {
+      const english = e?.english ?? msg;   // phase 5: `message` is in the screen's language, the English decides
+      if (!isRefund && isWindowClosed(english) && rights.refund) {
         // Don't leave them stuck — switch to the thing that will work.
         setMode('refund');
         setError(w('pastWindow', { age: ageMin, window: windowText }));
       } else {
         // A355: the cloud's own words (a wrong PIN, a missing permission, an already-refunded sale) — this used to
         // turn anything mentioning "PIN" into "Invalid supervisor PIN", hiding the real reason.
-        const shown = reverseErrorMessage(msg, isRefund ? w('refundFailed') : w('voidFailed'));
+        const shown = reverseErrorMessage(msg, isRefund ? w('refundFailed') : w('voidFailed'), english);
         setError(shown.message);
         if (shown.clearPin) setPin('');
       }

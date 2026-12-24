@@ -50,6 +50,7 @@ import {
 import { invoiceEmailHtml, adminNoticeText, branchInvoiceEmailHtml, invoiceItems, type BranchBill } from '../lib/cloudPlanEmail';
 import { readBillingDetails, branchBill, periodMonths } from '../lib/branchBilling';   // A612
 import { ownerEmailOf } from '../lib/ownerEmail';
+import { ownerLanguageOf } from '../lib/noticeLanguage';   // multilingual phase 5: the client's invoice in the owner's language
 import { drainCredits } from '../lib/cloudBillingAllocate';   // A626 Phase 2b: apply held credit after invoices are raised
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -189,7 +190,8 @@ async function sendOne(businessId: string, f: CloudFactsRow, s: CloudStanding, m
     if (!paidAlready) {
       if (ownerEmail) {
         const mail = invoiceEmailHtml({ businessName: f.name ?? 'your business', invoiceNumber: invoiceNumber ?? '', periodStart: ip.start, periodEnd: ip.end,
-          amount: ip.amount, currency: f.plan?.currency ?? 'KES', period: ip.period, trialEnded: s.trial && key === s.dueAt ? s.dueAt : null });
+          amount: ip.amount, currency: f.plan?.currency ?? 'KES', period: ip.period, trialEnded: s.trial && key === s.dueAt ? s.dueAt : null },
+          await ownerLanguageOf(businessId));
         try {
           const r = await sendEmailChecked({ to: ownerEmail, subject: mail.subject, html: mail.html });
           ownerSent = r.ok;
@@ -364,7 +366,7 @@ async function sendBranchGroup(businessId: string, f: CloudFactsRow, pause: Bran
           invoiceNumber: invoiceNumber ?? '', issuedAt: now.toISOString(), currency,
           business: { name: f.name ?? 'your business', ownerName: null, phone: null, email: ownerEmail },
           periodStart: key, periodEnd, period: rows[0]?.period ?? 'monthly', branches: bills, seller: details.seller,
-        });
+        }, await ownerLanguageOf(businessId));
         try {
           const r = await sendEmailChecked({ to: ownerEmail, subject: mail.subject, html: mail.html });
           ownerSent = r.ok;

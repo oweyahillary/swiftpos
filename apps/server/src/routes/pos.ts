@@ -67,7 +67,7 @@ router.use(requireAuth);
 // log, the stock view): another branch of the business was answered as asked. Tills and everyone else as before.
 router.use((req, res, next) => {
   const asked = typeof req.query.branch_id === 'string' ? req.query.branch_id : '';
-  if (req.webPartner && asked && !assertBranchAccess(req, asked)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+  if (req.webPartner && asked && !assertBranchAccess(req, asked)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
   next();
 });
 
@@ -865,7 +865,7 @@ setInitBuilder(buildInit);   // A531: lib/posInit.ts keeps what this builds
 router.get('/stock-view', async (req, res) => {
   const branchId = String(req.query.branch_id ?? '');
   if (!branchId) { res.status(400).json({ error: 'branch_id is required' }); return; }
-  if (!assertBranchAccess(req, branchId)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+  if (!assertBranchAccess(req, branchId)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
   try {
     const { data: br } = await supabase.from('branches').select('id').eq('id', branchId).eq('business_id', req.businessId).maybeSingle();
     if (!br) { res.status(404).json({ error: 'Branch not found' }); return; }

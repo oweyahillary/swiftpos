@@ -5,6 +5,15 @@ import '@fontsource-variable/source-sans-3';   // the body font's files (index.c
 import './index.css';
 import { stopWheelOnNumberInputs } from '@zaptill/ui/numberInputs';
 import { startActivityPings } from './lib/activity';   // A508
+import { loadErrorWords, sayError } from '@zaptill/ui/serverErrors';   // multilingual phase 5
+import { loadScreenWords } from '@zaptill/ui/serverWords';   // phase 5 part C: main's notes and lines
+import { speakErrorsWith } from './lib/posApi';
+
+// Multilingual phase 5: every refused call (posApi) is said in the language of the screen showing; the refusal word lists
+// load in their own chunk, once (the start-up chunk stays small).
+speakErrorsWith(sayError);
+void loadErrorWords();
+void loadScreenWords();
 
 stopWheelOnNumberInputs(document);
 // A606: the customer screen's window (the second monitor) loads this same page at #/customer-display — its own chunk,

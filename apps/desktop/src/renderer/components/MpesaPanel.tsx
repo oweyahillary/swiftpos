@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { posApi, type MpesaReceiveLite } from '../lib/posApi';
 import { MPESA_KINDS, cleanMpesaReceive, mpesaDescribe, type MpesaKind } from '@zaptill/core/mpesaReceive';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 // A492 — Manager → Settings → M-Pesa: the number this branch's customers pay to, printed on every receipt.
 // Owner, 2026-10-15: "each branch has a till number or paybill number … that should be set on the desktop app not web,
@@ -37,7 +38,7 @@ export default function MpesaPanel() {
   const save = async () => {
     if (!canEdit || busy) return;
     const c = cleanMpesaReceive({ kind, number, account });
-    if ('error' in c) { setError(c.error); return; }
+    if ('error' in c) { setError(sayText(c.error)); return; }
     setBusy(true); setError(''); setSaved(false);
     try {
       await posApi.manage.setMpesa({ kind: c.value.kind, number: c.value.number, account: c.value.account ?? undefined });

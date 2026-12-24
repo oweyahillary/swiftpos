@@ -3,6 +3,7 @@ import { api } from '../../lib/api';
 import { usePermissions } from '../../context/PermissionsContext';
 import { WatchListLocked, LOSS_OFF_CODE } from '../WatchListPage';   // A580: premium only
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { useServerSay } from '@zaptill/ui/serverWords';   // multilingual phase 5: the cloud's kind names, hints, what is not watched
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { SETUP_LOSS_ALERTS_WORDS } from '@zaptill/core/words/office/setup/lossAlerts';
 import type { WordOf } from '@zaptill/core/words/define';
@@ -60,6 +61,7 @@ export function LossAlertsSettingsView({ view, value, onChange, onSave, saving, 
 }) {
   const w = useWords(SETUP_LOSS_ALERTS_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
+  const say = useServerSay();
   const s = value;
   const set = (patch: Partial<LossSettings>) => onChange({ ...s, ...patch });
   const num = (k: NumKey) => (s[k] as number | undefined) ?? (view.defaults[k] as number);
@@ -102,10 +104,10 @@ export function LossAlertsSettingsView({ view, value, onChange, onSave, saving, 
                   <div key={k.kind} className="bg-gray-800/50 border border-gray-700 rounded-xl px-4 py-3" data-testid={`loss-kind-${k.kind}`}>
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-white text-sm font-medium">{k.label}</p>
-                        <p className="text-gray-500 text-xs">{k.hint}</p>
+                        <p className="text-white text-sm font-medium">{say(k.label)}</p>
+                        <p className="text-gray-500 text-xs">{say(k.hint)}</p>
                       </div>
-                      <Toggle on={on} onClick={() => set({ kinds: { ...s.kinds, [k.kind]: !on } })} testId={`loss-toggle-${k.kind}`} label={k.label} />
+                      <Toggle on={on} onClick={() => set({ kinds: { ...s.kinds, [k.kind]: !on } })} testId={`loss-toggle-${k.kind}`} label={say(k.label)} />
                     </div>
                     {on && (KIND_FIELDS[k.kind] ?? []).map((f) => (
                       <label key={f.key} className="flex flex-wrap items-center gap-2 mt-3 text-xs text-gray-400">
@@ -159,7 +161,7 @@ export function LossAlertsSettingsView({ view, value, onChange, onSave, saving, 
         <div className="bg-gray-800/30 border border-gray-700 rounded-xl px-4 py-3" data-testid="loss-needs-data">
           <p className="text-gray-300 text-sm font-medium">{w('notWatched')}</p>
           <ul className="list-disc ps-5 mt-1 space-y-0.5">
-            {view.needs_data.map((t) => <li key={t} className="text-gray-500 text-xs">{t}</li>)}
+            {view.needs_data.map((t) => <li key={t} className="text-gray-500 text-xs">{say(t)}</li>)}
           </ul>
         </div>
       )}

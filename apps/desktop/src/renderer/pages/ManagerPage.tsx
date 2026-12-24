@@ -89,6 +89,7 @@ import { DAILY_MGR_OVERVIEW_WORDS } from '@zaptill/core/words/office/daily/mgrOv
 import { DAILY_MGR_SALES_WORDS } from '@zaptill/core/words/office/daily/mgrSales';
 import { DAILY_EXPENSES_WORDS } from '@zaptill/core/words/office/daily/expenses';
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 // ── SVG icons (zero dependency) ───────────────────────────────────────────────
 function Icon({ d, size = 18, cls = '' }: { d: string; size?: number; cls?: string }) {
@@ -1460,7 +1461,7 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
     // ESC/POS, like every other document. The HTML route printed roughly a third
     // of this report and stopped — see lib/printShiftReport.ts.
     const r = await printShiftReport(which);
-    if (!r.ok) setPrintMsg(r.error ?? w('couldNotPrint'));
+    if (!r.ok) setPrintMsg(sayText(r.error) || w('couldNotPrint'));
   };
 
   const when = (iso: string | null) =>

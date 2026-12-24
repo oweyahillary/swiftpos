@@ -18,6 +18,7 @@ import { useWords } from '@zaptill/ui/i18n';
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { ORDER_WORDS } from '@zaptill/core/words/orders';
 import { SALE_WORDS } from '@zaptill/core/words/sale';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 interface Props {
   orderId: string;
@@ -51,7 +52,7 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
     setError('');
     posApi.order.detail(orderId)
       .then((r) => {
-        if (!r.ok || !r.detail) { setError(r.error ?? w('cantRead')); return; }
+        if (!r.ok || !r.detail) { setError(sayText(r.error) || w('cantRead')); return; }
         setDetail(r.detail); setCanReprint(!!r.canReprint);
       })
       .catch((e) => setError(e?.message ?? w('cantRead')));
@@ -63,7 +64,7 @@ export default function OrderDetailPanel({ orderId, currency, rights, windowMin 
     setPrinting(true); setNote('');
     try {
       const r = await posApi.escpos.reprintReceiptForOrder(detail.id);
-      setNote(r.ok ? w('reprintSent', { number: detail.order_number }) : (r.error ?? w('cantReprint')));
+      setNote(r.ok ? w('reprintSent', { number: detail.order_number }) : (sayText(r.error) || w('cantReprint')));
     } finally { setPrinting(false); }
   };
 

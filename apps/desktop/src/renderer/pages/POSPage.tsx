@@ -83,6 +83,7 @@ const WeightModal = lazy(() => import('../components/WeightModal'));
 const SaleCustomer = lazy(() => import('../components/SaleCustomer'));   // A607: the customer for this sale (A595's + Customer inside)
 const MpesaArrivedNotice = lazy(() => import('../components/MpesaArrivedNotice'));   // A621: "KES 1,080 received — JOHN — …"
 import { parseScaleBarcode, findScaleProduct, scaleLine, isSoldByWeight, weightUnitOf, formatWeight, type ScaleSettings, type WeighedLine } from '@zaptill/core/scaleBarcode';   // A577
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 interface Props {
   business: { id: string; name: string; currency: string };
@@ -404,7 +405,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
     const p = frozenFor;
     if (!p || !frozenPin.trim()) return;
     const r = await posApi.pos.approveFrozenSale(frozenPin.trim(), p.id).catch((e: any) => ({ ok: false, error: e?.message ?? w('pinCheckFailed') }));
-    if (!r.ok) { setFrozenErr(r.error ?? w('pinUnknown')); setFrozenPin(''); return; }
+    if (!r.ok) { setFrozenErr(sayText(r.error) || w('pinUnknown')); setFrozenPin(''); return; }
     frozenReleased.current.add(p.id);
     closeFrozen();
     // Released: the tap goes through now (the next taps too, until the count's list changes).
@@ -1443,7 +1444,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
       offers: offerResult.applied.map((o) => ({ name: o.name, amount: o.amount })),
       notes: orderNote.trim() || null,
     }).catch((e: any) => ({ ok: false, error: e?.message ?? w('billNotPrinted') }));
-    setBillMsg(r.ok ? w('billPrinting') : (r.error ?? w('billNotPrinted')));
+    setBillMsg(r.ok ? w('billPrinting') : (sayText(r.error) || w('billNotPrinted')));
   };
 
   const handleCharge = async (payment: PaymentResult) => {
@@ -2778,7 +2779,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
                                   onClick={async (e) => {
                                     e.stopPropagation();
                                     const r = await window.swiftpos.escpos.reprintReceiptForOrder(o.id);
-                                    setReprintNote(r.ok ? w('reprintSent', { number: o.order_number }) : (r.error ?? w('cantReprint')));
+                                    setReprintNote(r.ok ? w('reprintSent', { number: o.order_number }) : (sayText(r.error) || w('cantReprint')));
                                   }}
                                   className="text-xs text-gray-300 hover:text-white border border-gray-600 hover:border-gray-400 rounded-lg px-2.5 py-1 transition-colors"
                                   title={w('reprintTitle')}

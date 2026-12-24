@@ -29,6 +29,8 @@ import { isOwnerRoleName } from '../lib/ownerRole';
 import { readPartners } from '../lib/webPartners';
 import { cashDifference } from './ownerAlertsDecision';
 import { lossAlertsSection } from './ownerEmails';
+import { resolveOwnerUserId } from '../lib/ownerBusiness';   // A631: owner's users row, not the auth id
+import type { InLanguage } from './ownerAlertsData';
 import { payingBranchesFor } from '../lib/branchBilling';   // A624: the paying branches (one read, for the job)
 import {
   readLossSettings, detectLossAlerts, toNotify, teamRecipients, ownerTold, notificationTitle, lossPrevDate, kindsFor,
@@ -250,11 +252,16 @@ export async function runLossAlertsForBusiness(biz: Biz, now: Date = new Date())
   const pending = fresh.length;   // A591: something to tell this run — the next run is not skipped
   const told: LossAlert[] = [];
   const ownerIds = [...new Set([biz.owner_id, ...ownerRoleIds].filter(Boolean) as string[])];
+  // A631: the owner's bell copy must carry the owner's public.users.id (FK → public.users); biz.owner_id is an auth.users
+  // id, so it violated the FK and the whole insert was dropped — the owner saw no loss alerts (the managers' team copies
+  // below carry real users ids and were unaffected). Resolved once per business; the owner copy is skipped only if their
+  // users row can't be identified (never leak a loss alert to staff via a null-addressed, business-wide row).
+  const ownerUid = biz.owner_id && fresh.length ? await resolveOwnerUserId(biz.id) : null;
   for (const a of fresh) {
     const notes: any[] = [];
     const title = notificationTitle(a.kind, biz.type);
-    if (biz.owner_id && ownerTold(a, ownerIds, settings)) {
-      notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: biz.owner_id, type: LOSS_NOTIFY_TYPE, title, message: a.message, link: a.link });
+    if (ownerUid && ownerTold(a, ownerIds, settings)) {
+      notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: ownerUid, type: LOSS_NOTIFY_TYPE, title, message: a.message, link: a.link });
     }
     for (const uid of teamRecipients(a, people, settings)) {
       notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: uid, type: LOSS_TEAM_NOTIFY_TYPE, title, message: a.message, link: a.link });
@@ -280,24 +287,34 @@ export async function runLossAlertsForBusiness(biz: Biz, now: Date = new Date())
  * 166 has not run. Never throws: the daily email goes regardless.
  */
 export async function lossEmailHtml(biz: { id: string; name: string; owner_id: string | null; currency: string | null }, recipients: string[], now: Date): Promise<string> {
+  return (await lossEmail(biz, recipients, now))('en');
+}
+
+/**
+ * lossEmailHtml read once, said in each recipient's language (multilingual phase 5 — the block's heading and columns;
+ * an alert's own sentence is worked out by lib/lossAlertRules.ts and stays as it was stored).
+ */
+export async function lossEmail(biz: { id: string; name: string; owner_id: string | null; currency: string | null }, recipients: string[], now: Date): Promise<InLanguage> {
+  const none: InLanguage = () => '';
   try {
-    if (!(await payingBranchesFor(biz.id, 'analytics')).length) return '';   // A580/A624: premium per branch
+    if (!(await payingBranchesFor(biz.id, 'analytics')).length) return none;   // A580/A624: premium per branch
     const settings = await readLossSettingsFor(biz.id);
-    if (!settings.enabled || !settings.daily_email) return '';
+    if (!settings.enabled || !settings.daily_email) return none;
     const { data: b } = await supabase.from('businesses').select('type').eq('id', biz.id).maybeSingle();
     await runLossAlertsForBusiness({ ...biz, type: (b as any)?.type ?? null }, now);
     const today = businessDateEAT(now, await getDayCutoff(biz.id));
     const { data, error } = await supabase.from('loss_alerts')
       .select('id, staff_id, score, business_date, count, message, link')
       .eq('business_id', biz.id).eq('business_date', today).is('dismissed_at', null).limit(500);
-    if (error || !data?.length) return '';
+    if (error || !data?.length) return none;
     const rows = (data as any[]).map((r) => ({ ...r, score: Number(r.score) || 0, count: Number(r.count) || 0, business_date: String(r.business_date).slice(0, 10) }));
     const ids = [...new Set(rows.map((r) => r.staff_id).filter(Boolean))] as string[];
     const emails = new Map<string, string>();
     if (ids.length) for (const u of await chunkIn<any>('users', 'id', ids, (q) => q.select('id, email'))) if (u.email) emails.set(u.id, String(u.email));
-    return lossAlertsSection(emailLines(rows, emails, recipients));
+    const lines = emailLines(rows, emails, recipients);
+    return (lang) => lossAlertsSection(lines, lang);
   } catch (e: any) {
     console.error(`[lossAlerts] daily email block failed for ${biz.name}:`, e?.message);
-    return '';
+    return none;
   }
 }

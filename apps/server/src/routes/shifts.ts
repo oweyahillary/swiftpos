@@ -45,7 +45,7 @@ router.use(requireAuth);
 /** A494: a drawer of another branch is refused to a non-owner (the business was checked by the read). */
 function notThisBranch(req: Request, res: Response, shift: { branch_id?: string | null } | null | undefined): boolean {
   if (assertBranchAccess(req, shift?.branch_id ?? null)) return false;
-  res.status(403).json({ error: 'You do not have access to this branch' });
+  res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' });
   return true;
 }
 
@@ -73,7 +73,7 @@ const partnerOutside = (req: Request, branchId: string | null | undefined): bool
 // branches only; everyone else as before.
 router.use(['/terminals', '/web-till'], (req, res, next) => {
   const asked = typeof req.query.branch_id === 'string' ? req.query.branch_id.trim() : '';
-  if (asked && partnerOutside(req, asked)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+  if (asked && partnerOutside(req, asked)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
   next();
 });
 const ownDrawer = (req: Request, s: { cashier_id?: string | null; opened_by?: string | null }): boolean =>
@@ -261,7 +261,7 @@ router.post('/open', validate(OpenShiftSchema), async (req, res) => {
     return;
   }
   // A494: a branch of this business, and one the caller works at (the owner: any of theirs).
-  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'You do not have access to this branch' }); return; }
+  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'You do not have access to this branch', code: 'BRANCH_SCOPE' }); return; }
   {
     const { data: br, error: bErr } = await supabase.from('branches').select('id').eq('id', branch_id).eq('business_id', req.businessId).maybeSingle();
     if (bErr) { sendError(res, bErr); return; }
@@ -300,6 +300,7 @@ router.post('/open', validate(OpenShiftSchema), async (req, res) => {
     const oldest = onThisTerminal[0];
     res.status(409).json({
       error: 'This terminal already has an open drawer session. Close it before opening a new one.',
+      code: 'DRAWER_ALREADY_OPEN',
       shiftId: oldest.id,
       terminal: oldest.terminal_code ?? oldest.device_id ?? null,
       openedAt: oldest.opened_at,
@@ -348,6 +349,7 @@ router.post('/open', validate(OpenShiftSchema), async (req, res) => {
     if ((error as { code?: string }).code === '23505') {
       res.status(409).json({
         error: 'This terminal already has an open drawer session. Close it before opening a new one.',
+      code: 'DRAWER_ALREADY_OPEN',
       });
       return;
     }
@@ -386,7 +388,7 @@ router.post('/:id/foreign-cash', async (req, res) => {
   const openedByRequester = !!req.userId && (shift.opened_by === req.userId || shift.cashier_id === req.userId);
   // A490: a manager is shifts.confirm (what shifts.manage stood for); checked last, so the till's own drawer is not logged.
   if (!openedByRequester && !sameTerminal && !can(req, 'shifts.confirm')) {
-    res.status(403).json({ error: 'Not your drawer' });
+    res.status(403).json({ error: 'Not your drawer', code: 'SHIFT_NOT_YOURS' });
     return;
   }
 
@@ -440,7 +442,7 @@ router.post('/:id/foreign-orders', async (req, res) => {
   const openedByRequester = !!req.userId && (shift.opened_by === req.userId || shift.cashier_id === req.userId);
   // A490: a manager is shifts.confirm (what shifts.manage stood for); checked last, so the till's own drawer is not logged.
   if (!openedByRequester && !sameTerminal && !can(req, 'shifts.confirm')) {
-    res.status(403).json({ error: 'Not your drawer' });
+    res.status(403).json({ error: 'Not your drawer', code: 'SHIFT_NOT_YOURS' });
     return;
   }
 
@@ -473,6 +475,7 @@ router.post('/:id/close', validate(CloseShiftSchema), async (req, res) => {
     if (Math.round(summed * 100) !== Math.round(Number(closing_float) * 100)) {
       res.status(400).json({
         error: `Denomination count (${summed.toFixed(2)}) does not match closing float (${Number(closing_float).toFixed(2)})`,
+        code: 'COUNT_MISMATCH',
       });
       return;
     }
@@ -613,6 +616,7 @@ router.post('/:id/close', validate(CloseShiftSchema), async (req, res) => {
              && !(!callerMayConfirm(req) && (await businessPosFeatures(req.businessId)).blind_shift_close)) {
     res.status(400).json({
       error: 'A note is required to close a shift with a cash variance',
+      code: 'NOTE_REQUIRED',
       variance: cashVariance,
       expected_cash: expectedCash,
     });
@@ -708,7 +712,7 @@ async function expectedByMethod(shift: { id: string; expected_cash?: number | st
 // POST /api/shifts/confirmer — the till asks who a manager's PIN belongs to (the till then confirms locally and syncs).
 router.post('/confirmer', async (req, res) => {
   const pin = String(req.body?.pin ?? '').trim();
-  if (!pin) { res.status(400).json({ error: 'Enter the manager\'s PIN.' }); return; }
+  if (!pin) { res.status(400).json({ error: 'Enter the manager\'s PIN.', code: 'PIN_REQUIRED' }); return; }
   const key = pinKey(req);   // A494: it names whose PIN it is — behind the one PIN limiter
   if (pinLocked(key)) { res.status(429).json(PIN_LOCKED_BODY); return; }
   // A494: someone at the caller's branch, never the caller themselves.
@@ -728,7 +732,7 @@ router.post('/confirmer', async (req, res) => {
 async function confirmShiftRoute(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
   const counts = methodMap(req.body?.confirmed_methods);
-  if (!counts) { res.status(400).json({ error: 'Enter the counted amount for every payment method.' }); return; }
+  if (!counts) { res.status(400).json({ error: 'Enter the counted amount for every payment method.', code: 'COUNTS_REQUIRED' }); return; }
 
   const { data: shift, error } = await supabase
     .from('shifts').select('*').eq('id', id).eq('business_id', req.businessId).maybeSingle();
@@ -752,7 +756,7 @@ async function confirmShiftRoute(req: Request, res: Response): Promise<void> {
 
   if (req.surface === 'desktop' && typeof req.body?.confirmed_by === 'string') {
     // The till's replay: its manager was verified by PIN on the till.
-    if (!sameTill) { res.status(403).json({ error: 'Only the POS that holds this shift can send its confirmation.' }); return; }
+    if (!sameTill) { res.status(403).json({ error: 'Only the POS that holds this shift can send its confirmation.', code: 'NOT_THIS_TILL' }); return; }
     const { rows, ownerId } = await confirmerRows(req.businessId!);
     const row = rows.find((r) => r.id === req.body.confirmed_by);
     if (!row || !mayConfirm(row, ownerId)) {
@@ -942,10 +946,16 @@ async function recordTillCount(req: Request, shift: Record<string, any>): Promis
     ({ error } = await supabase.from('shifts').update({ notes }).eq('id', shift.id).eq('business_id', req.businessId));
   }
   if (error) { console.error('[shifts] A522 the till\'s count was not kept:', error.message); return false; }
-  await notifyOwner(req.businessId!, shift.branch_id ?? null, 'till_count_after_close',
-    `${till} counted ${kes(count)} after the web closed the drawer`,
-    `${till} counted ${kes(count)} for shift ${String(shift.id).slice(0, 8)}, which was ${recorded === null ? 'force-closed uncounted' : `closed on the web with ${kes(recorded)}`}` +
-    `${expected === null ? '' : `; it expected ${kes(expected)} (a difference of ${kes(count - expected)} by the POS's count)`}. Check the drawer and confirm it.`);
+  await notifyOwner(req.businessId!, shift.branch_id ?? null, 'till_count_after_close', (w) => {
+    const v = { pos: till, count: kes(count), shift: String(shift.id).slice(0, 8) };
+    const e = expected === null ? null : { expected: kes(expected), difference: kes(count - expected) };
+    return {
+      title: w('countAfterTitle', v),
+      message: recorded === null
+        ? (e ? w('countAfterUncountedExpected', { ...v, ...e }) : w('countAfterUncounted', v))
+        : (e ? w('countAfterRecordedExpected', { ...v, recorded: kes(recorded), ...e }) : w('countAfterRecorded', { ...v, recorded: kes(recorded) })),
+    };
+  });
   return true;
 }
 
@@ -965,9 +975,10 @@ async function recordTillConfirmation(req: Request, shift: Record<string, any>, 
   if (error) { console.error('[shifts] A522 the till\'s confirmation was not kept:', error.message); return false; }
   const till = shift.terminal_code || 'The POS';
   const line = Object.entries(counts).map(([m, v]) => `${m} ${kes(v)}`).join(', ');
-  await notifyOwner(req.businessId!, shift.branch_id ?? null, 'till_confirm_after_close',
-    `${till}: a manager confirmed different counts after the web did`,
-    `For shift ${String(shift.id).slice(0, 8)}, a manager on ${till} counted ${line}; the web confirmation stands. Check which is right.`);
+  await notifyOwner(req.businessId!, shift.branch_id ?? null, 'till_confirm_after_close', (w) => ({
+    title: w('confirmAfterTitle', { pos: till }),
+    message: w('confirmAfterMessage', { shift: String(shift.id).slice(0, 8), pos: till, counts: line }),
+  }));
   return true;
 }
 
@@ -1152,7 +1163,7 @@ router.post('/:id/force-close', requirePermission('shifts.force_close'), async (
   // A forced close with no stated reason is an unexplained hole in the cash
   // record, which is worse than the open shift it replaces.
   if (!reason) {
-    res.status(400).json({ error: 'A reason is required to force-close a shift' });
+    res.status(400).json({ error: 'A reason is required to force-close a shift', code: 'REASON_REQUIRED' });
     return;
   }
 
@@ -1240,7 +1251,7 @@ router.post('/:id/float', async (req, res) => {
     return;
   }
   if (!(Number(amount) > 0)) {
-    res.status(400).json({ error: 'amount must be greater than zero' });
+    res.status(400).json({ error: 'amount must be greater than zero', code: 'BAD_AMOUNT' });
     return;
   }
 
@@ -1254,7 +1265,7 @@ router.post('/:id/float', async (req, res) => {
     .single();
 
   if (shiftErr || !shift) {
-    res.status(404).json({ error: 'Open shift not found' });
+    res.status(404).json({ error: 'Open shift not found', code: 'NO_OPEN_SHIFT' });
     return;
   }
   if (notThisBranch(req, res, shift)) return;   // A494
@@ -1315,9 +1326,9 @@ router.post('/:id/expense', async (req, res) => {
     ? req.body.expense_category_id : null;
   const paymentMethod = cleanExpenseMethod(req.body?.payment_method);   // 0.6.27: only cash leaves the drawer
 
-  if (!description) { res.status(400).json({ error: 'Say what the money was for (description).' }); return; }
+  if (!description) { res.status(400).json({ error: 'Say what the money was for (description).', code: 'DESCRIPTION_REQUIRED' }); return; }
   if (description.length > 255) { res.status(400).json({ error: 'Description is too long (255 characters at most).' }); return; }
-  if (!Number.isFinite(amount) || amount <= 0) { res.status(400).json({ error: 'Enter an amount greater than zero.' }); return; }
+  if (!Number.isFinite(amount) || amount <= 0) { res.status(400).json({ error: 'Enter an amount greater than zero.', code: 'BAD_AMOUNT' }); return; }
   // A594: no refusal by key any more — every drawer expense is approved by a manager below (A388), key or not.
 
   const { data: shift, error: shiftErr } = await supabase
@@ -1328,7 +1339,7 @@ router.post('/:id/expense', async (req, res) => {
     .eq('status', 'open')
     .maybeSingle();
   if (shiftErr) { sendError(res, shiftErr); return; }
-  if (!shift) { res.status(404).json({ error: 'Open shift not found' }); return; }
+  if (!shift) { res.status(404).json({ error: 'Open shift not found', code: 'NO_OPEN_SHIFT' }); return; }
   if (notThisBranch(req, res, shift)) return;   // A494
 
   // 0.6.37 (A388): every expense from the POS needs a manager — signed in, or `pin` (a manager's).
@@ -1338,7 +1349,7 @@ router.post('/:id/expense', async (req, res) => {
   if (categoryId) {
     const { data: cat } = await supabase.from('expense_categories').select('id')
       .eq('id', categoryId).eq('business_id', req.businessId).maybeSingle();
-    if (!cat) { res.status(400).json({ error: 'That expense type no longer exists — pick another.' }); return; }
+    if (!cat) { res.status(400).json({ error: 'That expense type no longer exists — pick another.', code: 'EXPENSE_TYPE_GONE' }); return; }
   }
 
   const who = await recorderId(req);

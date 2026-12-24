@@ -112,7 +112,7 @@ ok('App passes the void / refund rights from the signed-in staff\'s permissions'
 const vm = read('src/renderer/components/VoidModal.tsx');
 ok('VoidModal: "Manager PIN", the cloud\'s message, no "Invalid supervisor PIN" rewrite', () => {
   assert.match(vm, />\{w\('managerPin'\)\}</);   // multilingual 2b: 'Manager PIN' (words/orders.ts)
-  assert.match(vm, /const shown = reverseErrorMessage\(msg, isRefund \? w\('refundFailed'\) : w\('voidFailed'\)\);/);
+  assert.match(vm, /const shown = reverseErrorMessage\(msg, isRefund \? w\('refundFailed'\) : w\('voidFailed'\), english\);/);
   const code = vm.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   assert.ok(!/Invalid supervisor PIN/.test(code) && !/Supervisor PIN/.test(code));
   assert.match(vm, /const isExpired = ageMin > windowMin \|\| !rights\.void;/);   // A490: no sales.void → as if the window had closed   // 0.6.30: the owner's window (default VOID_WINDOW_MIN)

@@ -63,6 +63,7 @@ import {
 import { receiptEmailHtml, invoiceItems, type BranchBill } from '../lib/cloudPlanEmail';
 import { readBillingDetails, branchBill, periodMonths, premiumOf, isPremiumKey, PREMIUM_KEYS, ownPricesOf, mergeOwnPrices, newBranchPremium, themesFreeFor } from '../lib/branchBilling';   // A612, A617
 import { ownerEmailOf } from '../lib/ownerEmail';
+import { ownerLanguageOf } from '../lib/noticeLanguage';   // multilingual phase 5: the client's receipt in the owner's language
 import { ensureBillingCode, walletOf } from '../lib/cloudBillingStore';   // A626: the client's Paybill account code + credit
 
 const router = safeRouter();
@@ -332,7 +333,7 @@ router.post('/:businessId/cloud-plan/payments', requireAdmin, requireSuperAdmin,
     const { data: bz } = await supabase.from('businesses').select('owner_id, email').eq('id', client.id).maybeSingle();
     const to = await ownerEmailOf((bz as any)?.owner_id, (bz as any)?.email);
     if (to) {
-      const m = receiptEmailHtml({ businessName: client.name ?? 'your business', amount, currency: 'KES', method, reference, paidAt, paidUntil: ext.until, invoiceNumber });
+      const m = receiptEmailHtml({ businessName: client.name ?? 'your business', amount, currency: 'KES', method, reference, paidAt, paidUntil: ext.until, invoiceNumber }, await ownerLanguageOf(client.id));
       receiptSent = (await sendEmailChecked({ to, subject: m.subject, html: m.html })).ok;
     }
   } catch (e) { console.warn('[cloud-plan] receipt not sent:', (e as Error)?.message); }
@@ -622,7 +623,7 @@ router.post('/:businessId/cloud-plan/branch-payments', requireAdmin, requireSupe
     const { data: bz } = await supabase.from('businesses').select('owner_id, email').eq('id', client.id).maybeSingle();
     const to = await ownerEmailOf((bz as any)?.owner_id, (bz as any)?.email);
     if (to) {
-      const m = receiptEmailHtml({ businessName: client.name ?? 'your business', amount, currency: 'KES', method, reference, paidAt, paidUntil: latest, invoiceNumber: settled[0] ?? null });
+      const m = receiptEmailHtml({ businessName: client.name ?? 'your business', amount, currency: 'KES', method, reference, paidAt, paidUntil: latest, invoiceNumber: settled[0] ?? null }, await ownerLanguageOf(client.id));
       receiptSent = (await sendEmailChecked({ to, subject: m.subject, html: m.html })).ok;
     }
   } catch (e) { console.warn('[cloud-plan] receipt not sent:', (e as Error)?.message); }

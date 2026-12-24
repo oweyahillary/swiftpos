@@ -17,6 +17,7 @@ import { useWords } from '@zaptill/ui/i18n';   // multilingual (phase 2b)
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { SHIFT_WORDS } from '@zaptill/core/words/shift';
 import { can, mayMoveMoney, type SessionLike } from '../lib/access';   // A490 / A594: the main process's rules
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 /** 0.6.27: what an expense can be paid with — cash, M-Pesa, card and the business's own methods. */
 function expenseMethodChoices(options: MethodOption[]): string[] {
@@ -212,7 +213,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
       setReport(r); onShiftChange(r); setFloatAmount(''); setFloatReason(''); setFloatPin(''); setFloatStep('form');
     } catch (e: any) {
       const msg = String(e?.message ?? '');
-      if (msg.includes(DRAWER_COUNT_WARNING)) { setFloatStep('count'); return; }   // A594: asked again, nothing written
+      if (String(e?.english ?? msg).includes(DRAWER_COUNT_WARNING)) { setFloatStep('count'); return; }   // A594: asked again, nothing written
       setFloatStep('form'); setError(msg || w('couldNotRecordFloat'));
     }
     finally { setBusy(false); }
@@ -288,14 +289,14 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
         const declared = { ...(declaredRead.ok ? declaredRead.map : {}), cash: counted };
         const p = await printShiftReport(r, { cashierCopy: { declared } })
           .catch((e: any) => ({ ok: false, error: e?.message ?? w('printerSilent') }));
-        onSignOut(p.ok ? w('closedSlip') : w('closedNoSlip', { error: p.error ?? w('printerSilent') }));
+        onSignOut(p.ok ? w('closedSlip') : w('closedNoSlip', { error: sayText(p.error) || w('printerSilent') }));
         return;
       }
       setFinalReport(r);
       onShiftChange(null);
       // Owner, 2026-10-10: "the close and print Z report button only closes but never prints" — it prints now (a manager's
       // close; a cashier's is blind and has no paper). A failed print says so on the closed panel, with Print Z-report.
-      printShiftReport(r).then((p) => { if (!p.ok) setPrintMsg(p.error ?? w('zFailed')); })
+      printShiftReport(r).then((p) => { if (!p.ok) setPrintMsg(sayText(p.error) || w('zFailed')); })
         .catch(() => setPrintMsg(w('zFailed')));
     } catch (e: any) { setError(e?.message ?? w('couldNotClose')); }
     finally { setBusy(false); }
@@ -311,7 +312,7 @@ export default function ShiftPanel({ business, canForceClose = false, canAddExpe
     // spools through the driver and rasterises. Slow on a thermal roll and it
     // wrapped unpredictably. Same ESC/POS renderer as every other ticket now.
     const res = await printShiftReport(r);
-    if (!res.ok) setPrintMsg(res.error ?? w('zFailed'));
+    if (!res.ok) setPrintMsg(sayText(res.error) || w('zFailed'));
   };
 
   // A421: once the shift is closed, leaving the panel (Done or ✕) signs out — the next person signs in and opens their own.

@@ -78,7 +78,7 @@ router.post('/', requirePermission('menu.offers'), async (req, res) => {
   if (!c.ok) { res.status(400).json({ error: (c as { error: string }).error }); return; }
   const offer = (c as { offer: Offer }).offer;
   if (!allBranchAccess(req)) {
-    if (!req.branchId) { res.status(403).json({ error: 'Only the owner creates an offer for more than one branch.' }); return; }
+    if (!req.branchId) { res.status(403).json({ error: 'Only the owner creates an offer for more than one branch.', code: 'OWNER_ONLY' }); return; }
     offer.branch_ids = [req.branchId];
   }
   const bad = await foreignIds(req.businessId!, offer);
@@ -97,7 +97,7 @@ router.patch('/:id', requirePermission('menu.offers'), async (req, res) => {
   const { data: row } = await supabase.from('offers').select(COLS)
     .eq('id', req.params.id).eq('business_id', req.businessId).is('deleted_at', null).maybeSingle();
   if (!row) { res.status(404).json({ error: 'Offer not found' }); return; }
-  if (!mayEdit(req, row as Row)) { res.status(403).json({ error: 'Only the owner changes an offer that runs at more than your branch.' }); return; }
+  if (!mayEdit(req, row as Row)) { res.status(403).json({ error: 'Only the owner changes an offer that runs at more than your branch.', code: 'OWNER_ONLY' }); return; }
   const c = cleanOffer({ ...(row as Row), ...req.body, id: req.params.id });
   if (!c.ok) { res.status(400).json({ error: (c as { error: string }).error }); return; }
   const offer = (c as { offer: Offer }).offer;
@@ -114,7 +114,7 @@ router.delete('/:id', requirePermission('menu.offers'), async (req, res) => {
   const { data: row } = await supabase.from('offers').select('id, branch_ids')
     .eq('id', req.params.id).eq('business_id', req.businessId).is('deleted_at', null).maybeSingle();
   if (!row) { res.status(404).json({ error: 'Offer not found' }); return; }
-  if (!mayEdit(req, row as Row)) { res.status(403).json({ error: 'Only the owner deletes an offer that runs at more than your branch.' }); return; }
+  if (!mayEdit(req, row as Row)) { res.status(403).json({ error: 'Only the owner deletes an offer that runs at more than your branch.', code: 'OWNER_ONLY' }); return; }
   const now = new Date().toISOString();
   const { error } = await supabase.from('offers').update({ deleted_at: now, updated_at: now, active: false })
     .eq('id', req.params.id).eq('business_id', req.businessId);

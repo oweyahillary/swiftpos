@@ -16,14 +16,17 @@
  * numbers) and the stock moves to consider (recommendations in words: no quantity, no KES — the owner decides how much).
  * A575: each business type's words (lib/analyticsTerms.ts analyticsWords) — a shop's tile reads "Product performance" and
  * its Costs area "Cost of sales", "items you sell"; a restaurant or café keeps "Menu engineering" and "Food cost".
- * Multilingual phase 4: the words come from REPORTS_AREAS_WORDS (useWords) in the page's language; the cloud's own
- * sentences (notes, reasons, the why of a move) are shown as they came.
+ * Multilingual phase 4: the words come from REPORTS_AREAS_WORDS (useWords) in the page's language. Phase 5 (part C): the
+ * cloud's own sentences (the tiles' figures, notes, reasons, the why of a move) are said in it too (@zaptill/ui/serverWords
+ * useServerSay — the phrase the cloud sends beside its English, else the words found in the lists, else the English).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as fmt from '../../lib/format';
 import { DESK } from '../../components/RowMore';
 import { useWords } from '@zaptill/ui/i18n';
+import { useServerSay } from '@zaptill/ui/serverWords';   // multilingual phase 5
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';
 import { REPORTS_AREAS_WORDS } from '@zaptill/core/words/office/reports/areas';
 import { REPORTS_CHARTS_WORDS } from '@zaptill/core/words/office/reports/charts';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
@@ -72,6 +75,7 @@ export function AreaTiles({ areas, hooks, active, onPick, stickyTop, children, l
   /** the sticky bar's top: below the dashboard's own sticky header on a phone */
   stickyTop: string; children: ReactNode;
 }) {
+  const say = useServerSay();   // multilingual phase 5: each tile's figure
   const w = useWords(REPORTS_AREAS_WORDS);
   const name = (a: AreaKey) => labels?.[a] ?? w(`a_${a}` as AK);
   const refs = useRef<Partial<Record<AreaKey, HTMLButtonElement | null>>>({});
@@ -120,7 +124,7 @@ export function AreaTiles({ areas, hooks, active, onPick, stickyTop, children, l
                   {h?.alert && <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-500/15 text-amber-400" data-testid="area-alert">{w('toDo')}</span>}
                 </span>
                 <span className={`text-sm font-semibold leading-tight ${on ? 'text-white' : 'text-gray-200'}`}>{name(a)}</span>
-                <span className="text-xs text-gray-400 leading-snug min-h-[2rem]" data-testid="area-hook">{h?.text ?? ' '}</span>
+                <span className="text-xs text-gray-400 leading-snug min-h-[2rem]" data-testid="area-hook">{h ? say(h.text, h.say as Phrase | undefined) : ' '}</span>
               </button>
             );
           })}
@@ -196,11 +200,12 @@ const daysTone = (d: number | null) => (d === null ? 'text-gray-500' : d < 3 ? '
 export function StockSection({ s }: { s: StockAnswer }) {
   const w = useWords(REPORTS_AREAS_WORDS);
   const cw = useChartTr();
+  const say = useServerSay();
   if (!s.items.length) return <p className="text-sm text-gray-500">{w('stockNone')}</p>;
   const most = capRows(s.items, TOP);
   return (
     <div className="space-y-4" data-testid="analytics-stock">
-      {s.note && <p className="text-sm text-amber-400" data-testid="analytics-stock-branch-note">{s.note}</p>}
+      {s.note && <p className="text-sm text-amber-400" data-testid="analytics-stock-branch-note">{say(s.note)}</p>}
       <div className="grid gap-4 xl:grid-cols-2">
         {s.onHandKnown ? (
           <Table title={w('runOutTitle')} sub={w('runOutSub')} testId="analytics-run-out">
@@ -266,7 +271,7 @@ export function StockSection({ s }: { s: StockAnswer }) {
           <CapNote shown={s.wasted.length} total={s.wastedTotal} by={w('byWasteShare')} />
         </Table>
       </div>
-      <p className="text-xs text-gray-500">{w('stockFoot', { days: s.days })} {s.covers}</p>
+      <p className="text-xs text-gray-500">{w('stockFoot', { days: s.days })} {say(s.covers)}</p>
     </div>
   );
 }
@@ -287,6 +292,7 @@ export interface CustomersAnswer {
 
 export function CustomersSection({ c, p, currency }: { c: CustomersAnswer; p: ChartPalette; currency: string }) {
   const w = useWords(REPORTS_AREAS_WORDS);
+  const say = useServerSay();
   const ch = useWords(REPORTS_CHARTS_WORDS);
   const cw = ch as unknown as Tr;
   const m0 = (n: number | null) => fmt.money(n, currency, { decimals: 0, blank: '—' });
@@ -300,7 +306,7 @@ export function CustomersSection({ c, p, currency }: { c: CustomersAnswer; p: Ch
         <p className="text-sm text-gray-400">{w('namesHidden')}</p>
       ) : (
         <>
-          {c.coverage.note && <p className="text-sm text-amber-400" data-testid="analytics-coverage-note">{c.coverage.note}</p>}
+          {c.coverage.note && <p className="text-sm text-amber-400" data-testid="analytics-coverage-note">{say(c.coverage.note)}</p>}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <Stat label={w('custCame')} value={fmt.num(c.now.customers)} sub={vsBefore(c.now.customers, c.prev.customers, c.change.customers)} ltr />
             <Stat label={w('newThis')} value={fmt.num(c.now.newCustomers)} sub={w('firstVisit')} ltr />
@@ -434,6 +440,7 @@ function NoCostList({ n, ownerView, currency, words, food }: { n: CostsAnswer['n
  */
 export function CostsSection({ c, ownerView, currency, words, food: foodIn }: { c: CostsAnswer; ownerView: boolean; currency: string; words?: AnalyticsWords; food?: boolean }) {
   const t = useWords(REPORTS_AREAS_WORDS);
+  const say = useServerSay();
   const co = useWords(OFFICE_COMMON_WORDS);
   const f = c.foodCost;
   const w = words ?? analyticsWords(null);   // A575: a shop's "Cost of sales"; a restaurant's "Food cost"
@@ -495,7 +502,7 @@ export function CostsSection({ c, ownerView, currency, words, food: foodIn }: { 
           <CapNote shown={c.rises.length} total={c.risesTotal} by={t('byRise')} />
         </Table>
       </div>
-      <p className="text-xs text-gray-500">{t('costsFoot', { cost: w.costOfSales })} {c.historyNote}</p>
+      <p className="text-xs text-gray-500">{t('costsFoot', { cost: w.costOfSales })} {say(c.historyNote)}</p>
     </div>
   );
 }
@@ -518,9 +525,11 @@ export function NoCostBanner({ share, items, onOpen }: { share: number; items: n
 export interface BranchRow {
   id: string; name: string; sales: number; prevSales: number; change: number | null; orders: number; tradingDays: number;
   perDay: number | null; avgBill: number | null; margin: number | null; share: number | null; flagged: boolean; reason: string | null; slowOut: number;
+  /** multilingual phase 5 */
+  reasonSay?: Phrase | null;
 }
 export interface MoveLine { fromId: string; from: string; toId: string; to: string; items: { kind: 'product' | 'ingredient'; itemId: string; name: string }[] }
-export interface MoveSuggestion { id: string; move: MoveLine; title: string; why: string }
+export interface MoveSuggestion { id: string; move: MoveLine; title: string; why: string; say?: { title: Phrase; why: Phrase } }
 export interface BranchesAnswer {
   available: boolean; branchCount: number; limited: boolean; note: string | null;
   compare: { days: number; rows: BranchRow[]; total: number; underperforming: BranchRow[]; basis: string; marginHidden: boolean } | null;
@@ -543,7 +552,8 @@ export function BranchesSection({ b, currency, ownerView, inView, onBranchTimes 
   const w = useWords(REPORTS_AREAS_WORDS);
   const co = useWords(OFFICE_COMMON_WORDS);
   const cw = useChartTr();
-  if (!b.available || !b.compare) return <p className="text-sm text-gray-500">{b.note ?? w('branchesNeed')}</p>;
+  const say = useServerSay();
+  if (!b.available || !b.compare) return <p className="text-sm text-gray-500">{b.note ? say(b.note) : w('branchesNeed')}</p>;
   const c = b.compare;
   const m0 = (n: number | null) => fmt.money(n, currency, { decimals: 0, blank: '—' });
   const moves = b.moves ?? [];
@@ -551,7 +561,7 @@ export function BranchesSection({ b, currency, ownerView, inView, onBranchTimes 
     <div className="space-y-4" data-testid="analytics-branches">
       {c.underperforming.map((u) => (
         <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10" data-testid="analytics-branch-flag">
-          <p className="text-sm text-gray-200"><span className="font-semibold text-white">{u.name}</span> — {u.reason}</p>
+          <p className="text-sm text-gray-200"><span className="font-semibold text-white">{u.name}</span> — {say(u.reason ?? '', u.reasonSay)}</p>
           {ownerView && <button onClick={() => onBranchTimes(u.id)} className="text-sm font-semibold text-swift-text hover:underline print:hidden">{w('whatSellsAt', { name: u.name })}</button>}
         </div>
       ))}
@@ -580,13 +590,13 @@ export function BranchesSection({ b, currency, ownerView, inView, onBranchTimes 
           <CapNote shown={c.rows.length} total={c.total} by={w('bySales')} />
         </Table>
         <Table title={w('movesTitle')} sub={w('movesSub')} testId="analytics-moves">
-          {b.movesNote ? <p className="p-3 text-sm text-gray-500">{b.movesNote}</p>
+          {b.movesNote ? <p className="p-3 text-sm text-gray-500">{say(b.movesNote)}</p>
             : moves.length === 0 ? <p className="p-3 text-sm text-gray-500">{w('movesNone')}</p> : (
             <ul className="divide-y divide-gray-800">
               {moves.map((x) => (
                 <li key={x.id} className="p-3 flex flex-col gap-1 min-w-0" data-testid="analytics-move">
                   <p className="text-xs text-gray-400"><span className="text-white font-semibold">{x.move.items.map((i) => i.name).join(', ')}</span> · {x.move.from} → {x.move.to}</p>
-                  <p className="text-sm text-gray-300 leading-snug">{x.why}</p>
+                  <p className="text-sm text-gray-300 leading-snug">{say(x.why, x.say?.why)}</p>
                   {ownerView && x.move.items.some((i) => i.kind === 'product') && (
                     <Link to={transferLink(x.move)} className="self-start text-xs text-swift-text hover:underline print:hidden" data-testid="analytics-move-transfer">{w('startTransfer')}</Link>
                   )}
@@ -598,7 +608,7 @@ export function BranchesSection({ b, currency, ownerView, inView, onBranchTimes 
         </Table>
       </div>
       <p className="text-xs text-gray-500">
-        {w('branchFoot1')} {c.basis} {w('branchFoot2')}
+        {w('branchFoot1')} {say(c.basis)} {w('branchFoot2')}
         {b.limited ? ` ${w('firstN', { n: c.rows.length })}` : ''}
       </p>
     </div>

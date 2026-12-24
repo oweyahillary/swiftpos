@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo, R
 import { API_URL } from '../lib/config';
 import { expandMap, hasPermission as holds } from '@zaptill/core/permissions';   // A490
 import { getCoveredTerminal } from '../lib/posTerminal';
-import { posError } from '../lib/posError';   // A506
+import { posError, sayRefusal } from '../lib/posError';   // A506; phase 5: said in the screen's language
 import { refreshSession, RefreshFailed, type RefreshAnswer } from '../lib/api';   // A506: one renewal
 import { useLanguagePerson } from '@zaptill/ui/i18n';   // multilingual round 2: the screens follow the signed-in cashier's language
 
@@ -250,7 +250,7 @@ export function POSAuthProvider({ children }: { children: ReactNode }) {
             // error; the next tap renews once the cloud is back. Only a definitive 401 (the token is genuinely dead)
             // falls through to the PIN lock. Before this, a blip dropped the cashier to the PIN pad mid-shift.
             if (e instanceof RefreshFailed && !e.definitive) {
-              throw new Error('Could not reach the cloud — please try again');
+              throw new Error(sayRefusal('Could not reach the cloud — please try again'));
             }
             // definitive refusal — fall through to clean expiry
           }
@@ -259,7 +259,7 @@ export function POSAuthProvider({ children }: { children: ReactNode }) {
         // Couldn't refresh — return to the PIN lock with an explanation.
         sessionStorage.setItem('swiftpos_pos_expired', '1');
         await clearCashierSession(false);
-        throw new Error('Session expired — please log in again');
+        throw new Error(sayRefusal('Session expired — please log in again'));
       }
 
       if (res.status === 204) return undefined as T;

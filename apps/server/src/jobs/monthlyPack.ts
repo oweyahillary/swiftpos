@@ -14,7 +14,10 @@ import ExcelJS from 'exceljs';
 import { formatInTimeZone } from 'date-fns-tz';
 const tzFormat = (d: Date, fmt: string, o: { timeZone: string }) => formatInTimeZone(d, o.timeZone, fmt);
 import { supabase } from '../lib/supabase';
-import { sendEmail, type MailAttachment } from '../lib/mailer';
+import { type MailAttachment } from '../lib/mailer';
+import { sendInLanguages, wordsIn } from '../lib/noticeLanguage';   // multilingual phase 5: each recipient's language
+import { escText, sayHtml, emailSides } from '../lib/noticeWords';
+import { NOTICE_PACK_WORDS } from '@zaptill/core/words/server/notices/pack';
 import { loadPack } from '../lib/monthlyPackData';
 import { writePackWorkbook, type Pack } from '../lib/monthlyPack';
 import { readReportSchedule, gatherRecipients } from './dailySummary';
@@ -46,22 +49,29 @@ async function writeLastSent(businessId: string, month: string): Promise<void> {
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The email body: one line per branch — the month's sales, what the managers counted, the variance, the expenses. */
-export function monthlyPackHtml(businessName: string, month: string, currency: string, packs: { branch: string; pack: Pack }[]): string {
+/**
+ * The email body: one line per branch — the month's sales, what the managers counted, the variance, the expenses. In the
+ * recipients' language (multilingual phase 5; Arabic right to left); the attached workbooks stay English.
+ */
+export function monthlyPackHtml(businessName: string, month: string, currency: string, packs: { branch: string; pack: Pack }[], lang = 'en'): string {
+  const w = wordsIn(NOTICE_PACK_WORDS, lang);
+  const sd = emailSides(lang);
+  const end = sd.end;
   const rows = packs.map(({ branch, pack }) => `<tr>
     <td style="padding:6px 10px;border-bottom:1px solid #eee">${escHtml(branch)}</td>
-    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${fmt(pack.summary.total)}</td>
-    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${fmt(pack.summary.counted)}</td>
-    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;color:${pack.summary.variance < 0 ? '#c0392b' : '#333'}">${fmt(pack.summary.variance)}</td>
-    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${fmt(pack.expenses.total)}</td></tr>`).join('');
-  return `<div style="font-family:Arial,sans-serif;color:#222">
-  <h2 style="color:#1e3a5f;margin-bottom:4px">${escHtml(businessName)} — monthly pack, ${month}</h2>
-  <p style="margin-top:0;color:#555">One Excel file per branch is attached: daily sales by payment method, expenses, the cash and M-Pesa books. Amounts in ${escHtml(currency)}.</p>
+    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:${end}">${fmt(pack.summary.total)}</td>
+    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:${end}">${fmt(pack.summary.counted)}</td>
+    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:${end};color:${pack.summary.variance < 0 ? '#c0392b' : '#333'}">${fmt(pack.summary.variance)}</td>
+    <td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:${end}">${fmt(pack.expenses.total)}</td></tr>`).join('');
+  const th = (k: 'headSales' | 'headCounted' | 'headVariance' | 'headExpenses') => `<th style="padding:6px 10px">${escText(w(k))}</th>`;
+  return `<div${sd.attrs} style="font-family:Arial,sans-serif;color:#222">
+  <h2 style="color:#1e3a5f;margin-bottom:4px">${sayHtml(w, 'heading', { business: businessName, month })}</h2>
+  <p style="margin-top:0;color:#555">${sayHtml(w, 'intro', { currency })}</p>
   <table style="border-collapse:collapse;font-size:14px">
-    <tr style="background:#1e3a5f;color:#fff"><th style="padding:6px 10px;text-align:left">Branch</th><th style="padding:6px 10px">Sales</th><th style="padding:6px 10px">Counted</th><th style="padding:6px 10px">Variance</th><th style="padding:6px 10px">Expenses</th></tr>
+    <tr style="background:#1e3a5f;color:#fff"><th style="padding:6px 10px;text-align:${sd.start}">${escText(w('headBranch'))}</th>${th('headSales')}${th('headCounted')}${th('headVariance')}${th('headExpenses')}</tr>
     ${rows}
   </table>
-  <p style="color:#777;font-size:12px">Sent by ZapTill on the 1st of the month. Turn it off in Reports › Monthly pack.</p></div>`;
+  <p style="color:#777;font-size:12px">${escText(w('footer'))}</p></div>`;
 }
 
 async function runMonthlyPack(): Promise<void> {
@@ -94,12 +104,11 @@ async function runMonthlyPack(): Promise<void> {
         });
       }
       if (!packs.length) continue;
-      await sendEmail({
-        to: recipients.join(', '),
-        subject: `${biz.name} — monthly pack ${month}`,
-        html: monthlyPackHtml(biz.name, month, biz.currency ?? 'KES', packs),
+      await sendInLanguages(biz.id, recipients, (lang) => ({
+        subject: wordsIn(NOTICE_PACK_WORDS, lang)('subject', { business: biz.name, month }),
+        html: monthlyPackHtml(biz.name, month, biz.currency ?? 'KES', packs, lang),
         attachments,
-      });
+      }));
       await writeLastSent(biz.id, month);   // after a successful send, so a failure retries next hour
       console.log(`[monthlyPack] Sent ${month} for ${biz.name} → ${recipients.length} recipient(s), ${packs.length} branch(es)`);
     } catch (err: any) {

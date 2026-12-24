@@ -273,7 +273,7 @@ try {
     assert.match(a, /router\.post\('\/team\/:id\/reset-otp', requireAdmin, requireSuperAdmin,/);
     assert.match(a, /router\.post\('\/clients\/:id\/reset-owner-otp', requireAdmin,/);
     const s = read('apps/server/src/routes/staff.ts');
-    assert.match(s, /if \(!req\.isOwner\) \{ res\.status\(403\)\.json\(\{ error: 'Only the owner can reset a sign-in code\.' \}\); return; \}/);
+    assert.match(s, /if \(!req\.isOwner\) \{ res\.status\(403\)\.json\(\{ error: 'Only the owner can reset a sign-in code\.', code: 'OWNER_ONLY' \}\); return; \}/);   // phase 5: with its code
   });
   await ok('the three sign-in screens ask for the code and can remember the browser', () => {
     const ad = read('apps/admin/src/AdminPortal.tsx');

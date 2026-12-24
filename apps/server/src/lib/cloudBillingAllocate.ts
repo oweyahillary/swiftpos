@@ -12,7 +12,8 @@ import { supabase } from './supabase';
 import { openCloudInvoices } from './cloudPlan';
 import { convertTrialIfAny } from './cloudTrial';
 import { walletOf, addCredit, businessesWithCredit, setReceiptStatus, type ReceiptLite } from './cloudBillingStore';
-import { receiptEmailHtml } from './cloudPlanEmail';
+import { receiptEmailHtml, creditReceiptEmailHtml } from './cloudPlanEmail';
+import { ownerLanguageOf } from './noticeLanguage';   // multilingual phase 5: the client's receipt in the owner's language
 import { sendEmailChecked } from './mailer';
 import { ownerEmailOf } from './ownerEmail';
 
@@ -89,12 +90,11 @@ export async function emailBillingReceipt(businessId: string, amount: number, re
     const to = await ownerEmailOf(b?.owner_id ?? null, b?.email ?? null);
     if (!to) return false;
     const name = b?.name ?? 'your business';
-    if (result.settled.length) {
-      const m = receiptEmailHtml({ businessName: name, amount, currency: 'KES', method: 'mpesa', reference, paidAt: new Date().toISOString(), paidUntil: result.latestPaidUntil, invoiceNumber: result.settled[0] });
-      return (await sendEmailChecked({ to, subject: m.subject, html: m.html })).ok;
-    }
-    const html = `<p>Hi ${name},</p><p>We have received your payment of KES ${amount.toLocaleString('en-KE')} (M-Pesa ${reference}). It is held as ZapTill account credit (KES ${result.wallet.toLocaleString('en-KE')}) and applies to your next invoice automatically.</p><p>— ZapTill</p>`;
-    return (await sendEmailChecked({ to, subject: 'ZapTill — payment received (credit)', html })).ok;
+    const lang = await ownerLanguageOf(businessId);
+    const m = result.settled.length
+      ? receiptEmailHtml({ businessName: name, amount, currency: 'KES', method: 'mpesa', reference, paidAt: new Date().toISOString(), paidUntil: result.latestPaidUntil, invoiceNumber: result.settled[0] }, lang)
+      : creditReceiptEmailHtml({ businessName: name, amount, reference, credit: result.wallet }, lang);
+    return (await sendEmailChecked({ to, subject: m.subject, html: m.html })).ok;
   } catch (e) { console.warn('[cloud-billing] receipt email not sent:', (e as Error)?.message); return false; }
 }
 

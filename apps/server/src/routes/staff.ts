@@ -499,7 +499,7 @@ router.post('/', requirePermission('staff.edit'), validate(CreateStaffSchema), a
     if (!giver) { res.status(403).json(OWNER_ONLY_ACCESS); return; }
     if (giver === 'staff') {
       const { data: r } = role_id ? await supabase.from('roles').select('name').eq('id', role_id).maybeSingle() : { data: null };
-      if (!r) { res.status(403).json({ error: 'You are not allowed to assign this role' }); return; }
+      if (!r) { res.status(403).json({ error: 'You are not allowed to assign this role', code: 'NOT_ALLOWED' }); return; }
       if (isPartnerRoleName((r as { name?: string }).name)) { res.status(403).json(PARTNER_OWNER_ONLY); return; }
     }
     if (!String(email ?? '').includes('@')) {
@@ -529,7 +529,7 @@ router.post('/', requirePermission('staff.edit'), validate(CreateStaffSchema), a
     : [req.branchId!];
 
   if (!allBranchAccess(req) && branch_ids?.length && !(branch_ids.length === 1 && branch_ids[0] === req.branchId)) {
-    res.status(403).json({ error: 'You can only assign staff to your own branch' });
+    res.status(403).json({ error: 'You can only assign staff to your own branch', code: 'BRANCH_SCOPE' });
     return;
   }
   const brRefusal = partnerBranchRefusal(req, branch_ids);
@@ -555,7 +555,7 @@ router.post('/', requirePermission('staff.edit'), validate(CreateStaffSchema), a
   if (!willHold) { res.status(403).json({ error: 'Could not check this role — please try again' }); return; }
   if (!req.isOwner) {
     const missing = keysBeyond(callerHeld(req), willHold);
-    if (missing.length) { res.status(403).json({ error: 'You cannot give someone permissions you do not hold', missing }); return; }
+    if (missing.length) { res.status(403).json({ error: 'You cannot give someone permissions you do not hold', code: 'NOT_ALLOWED', missing }); return; }
   }
 
   const pin_hash = pin ? await hashPin(pin) : null;   // A603: a partner may be added without a POS PIN
@@ -658,7 +658,7 @@ router.post('/invite', requirePermission('staff.edit'), async (req, res) => {
     const roleRefusal = await roleAssignRefusal(req, role_id);
     if (roleRefusal) { res.status(403).json({ error: roleRefusal }); return; }
     if (!allBranchAccess(req) && branch_ids?.length && !(branch_ids.length === 1 && branch_ids[0] === req.branchId)) {
-      res.status(403).json({ error: 'You can only assign staff to your own branch' });
+      res.status(403).json({ error: 'You can only assign staff to your own branch', code: 'BRANCH_SCOPE' });
       return;
     }
     const brRefusal = partnerBranchRefusal(req, branch_ids);
@@ -763,13 +763,13 @@ router.patch('/:id', requireAnyPermission('staff.edit', 'staff.pay'), validate(U
       .eq('branch_id', req.branchId!)
       .single();
     if (!branchCheck) {
-      res.status(403).json({ error: 'You can only manage staff in your own branch' });
+      res.status(403).json({ error: 'You can only manage staff in your own branch', code: 'BRANCH_SCOPE' });
       return;
     }
     // Non-owners cannot assign staff to branches outside their own. A494: exactly [their branch] — [] meant "no branch"
     // = every branch of the business.
     if (branch_ids !== undefined && !(Array.isArray(branch_ids) && branch_ids.length === 1 && branch_ids[0] === req.branchId)) {
-      res.status(403).json({ error: 'You can only assign staff to your own branch' });
+      res.status(403).json({ error: 'You can only assign staff to your own branch', code: 'BRANCH_SCOPE' });
       return;
     }
     }
@@ -816,7 +816,7 @@ router.patch('/:id', requireAnyPermission('staff.edit', 'staff.pay'), validate(U
   if (!willHold) { res.status(403).json({ error: 'Could not check this staff member\'s permissions — please try again' }); return; }
   if (!req.isOwner) {
     const missing = keysBeyond(callerHeld(req), willHold);
-    if (missing.length) { res.status(403).json({ error: 'You cannot give someone permissions you do not hold', missing }); return; }
+    if (missing.length) { res.status(403).json({ error: 'You cannot give someone permissions you do not hold', code: 'NOT_ALLOWED', missing }); return; }
   }
 
   const updates: any = { updated_at: new Date().toISOString() };
@@ -898,7 +898,7 @@ router.patch('/:id', requireAnyPermission('staff.edit', 'staff.pay'), validate(U
 // DELETE /api/staff/:id — soft deactivate
 // A391: a manager lost the phone with their authenticator app → back to emailed sign-in codes. The owner only.
 router.post('/:id/reset-otp', requirePermission('staff.edit'), requirePermission('staff.pins'), async (req, res) => {   // A595
-  if (!req.isOwner) { res.status(403).json({ error: 'Only the owner can reset a sign-in code.' }); return; }
+  if (!req.isOwner) { res.status(403).json({ error: 'Only the owner can reset a sign-in code.', code: 'OWNER_ONLY' }); return; }
   const { data: target } = await supabase
     .from('users').select('id').eq('id', req.params.id).eq('business_id', req.businessId).maybeSingle();
   if (!target) { res.status(404).json({ error: 'Staff member not found' }); return; }
@@ -933,7 +933,7 @@ router.delete('/:id', requirePermission('staff.edit'), async (req, res) => {
       .eq('branch_id', req.branchId!)
       .single();
     if (!branchCheck) {
-      res.status(403).json({ error: 'You can only manage staff in your own branch' });
+      res.status(403).json({ error: 'You can only manage staff in your own branch', code: 'BRANCH_SCOPE' });
       return;
     }
   }
@@ -1412,7 +1412,7 @@ router.post('/clock', async (req, res) => {
 
   const pk = pinKey(req);
   if (pinLocked(pk)) { res.status(429).json(PIN_LOCKED_BODY); return; }
-  const invalid = () => { notePinFailure(pk); res.status(401).json({ error: 'Invalid PIN' }); };
+  const invalid = () => { notePinFailure(pk); res.status(401).json({ error: 'Invalid PIN', code: 'INVALID_PIN' }); };
 
   const who = typeof staff_id === 'string' && staff_id ? staff_id : req.userId;
   if (!who) { res.status(400).json({ error: 'staff_id is required on a POS\'s own session' }); return; }
@@ -1421,11 +1421,11 @@ router.post('/clock', async (req, res) => {
   // Where: a non-owner clocks at their own branch only. A550: a partner of every branch at any of theirs.
   const branch = allBranchAccess(req) ? (branch_id ?? req.branchId ?? null) : req.branchId;
   if (!allBranchAccess(req) && branch_id && branch_id !== req.branchId) {
-    res.status(403).json({ error: 'You can only clock in at your own branch' });
+    res.status(403).json({ error: 'You can only clock in at your own branch', code: 'BRANCH_SCOPE' });
     return;
   }
   if (partnerBranchRefusal(req, branch_id ? [branch_id] : undefined)) {
-    res.status(403).json({ error: 'You can only clock in at your own branch' });
+    res.status(403).json({ error: 'You can only clock in at your own branch', code: 'BRANCH_SCOPE' });
     return;
   }
 

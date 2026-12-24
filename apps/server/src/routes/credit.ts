@@ -64,7 +64,7 @@ router.get('/customer/:id', canReadCredit, async (req, res) => {
     .eq('business_id', req.businessId)
     .single();
 
-  if (error || !customer) { res.status(404).json({ error: 'Customer not found' }); return; }
+  if (error || !customer) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
 
   const { data: ledger } = await supabase
     .from('customer_credit_transactions')
@@ -173,7 +173,7 @@ router.patch('/customer/:id/limit', limitSetterGate(), async (req, res) => {
   if (bErr && /credit_limit_locked/.test(String(bErr.message ?? ''))) {
     ({ data: before } = await supabase.from('customers').select('id, credit_limit').eq('id', req.params.id).eq('business_id', req.businessId).maybeSingle() as any);
   }
-  if (!before) { res.status(404).json({ error: 'Customer not found' }); return; }
+  if (!before) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
   const from = Number((before as { credit_limit?: number }).credit_limit) || 0;
   const wasLocked = (before as { credit_limit_locked?: boolean }).credit_limit_locked === true;
 
@@ -197,7 +197,7 @@ router.patch('/customer/:id/limit', limitSetterGate(), async (req, res) => {
     .select('id, credit_limit, credit_balance')
     .single();
 
-  if (error || !data) { res.status(404).json({ error: 'Customer not found' }); return; }
+  if (error || !data) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
   await auditLimit(req, req.params.id, from, limit);
   if (lockAsked !== undefined && lockAsked !== wasLocked) {
     await auditCredit(req, lockAsked ? 'customer.credit_limit.locked' : 'customer.credit_limit.unlocked', req.params.id,
@@ -235,7 +235,7 @@ router.get('/customer/:id/history', canReadCredit, async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) { res.status(400).json({ error: 'Which customer?' }); return; }
   const { data: c, error } = await supabase.from('customers').select('id').eq('id', id).eq('business_id', req.businessId).maybeSingle();
   if (error) { sendError(res, error); return; }
-  if (!c) { res.status(404).json({ error: 'Customer not found' }); return; }
+  if (!c) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
   res.json(await creditHistory(req.businessId!, id, Number(req.query.limit) || 50));
 });
 
@@ -325,7 +325,7 @@ router.put('/customer/:id/branch-limit', async (req, res) => {
     supabase.from('customers').select('id, credit_limit_locked').eq('id', req.params.id).eq('business_id', req.businessId).maybeSingle(),
   ]);
   if (!br) { res.status(404).json({ error: 'Branch not found' }); return; }
-  if (!cust) { res.status(404).json({ error: 'Customer not found' }); return; }
+  if (!cust) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
   const owner = await isTheOwner(req);
   const settings = await loadCreditSettings(req.businessId!);
   if (!owner) {
@@ -404,7 +404,7 @@ router.post('/customer/:id/payment', requirePermission('customers.credit_payment
   const amount = Number(req.body?.amount);
   const { method, reference, notes } = req.body ?? {};
   if (!Number.isFinite(amount) || amount <= 0) {
-    res.status(400).json({ error: 'amount must be a positive number' });
+    res.status(400).json({ error: 'amount must be a positive number', code: 'BAD_AMOUNT' });
     return;
   }
 
@@ -423,7 +423,7 @@ router.post('/customer/:id/payment', requirePermission('customers.credit_payment
   });
 
   if (error) {
-    if (error.message?.includes('CUSTOMER_NOT_FOUND')) { res.status(404).json({ error: 'Customer not found' }); return; }
+    if (error.message?.includes('CUSTOMER_NOT_FOUND')) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
     sendError(res, error); return;
   }
   res.json({ credit_balance: balance });
@@ -439,7 +439,7 @@ router.post('/customer/:id/adjustment', requirePermission('customers.credit_adju
     res.status(400).json({ error: 'amount must be a non-zero number' });
     return;
   }
-  if (!notes) { res.status(400).json({ error: 'A reason (notes) is required for an adjustment' }); return; }
+  if (!notes) { res.status(400).json({ error: 'A reason (notes) is required for an adjustment', code: 'REASON_REQUIRED' }); return; }
 
   const { data: balance, error } = await supabase.rpc('apply_credit_transaction', {
     p_business_id:   req.businessId,
@@ -456,7 +456,7 @@ router.post('/customer/:id/adjustment', requirePermission('customers.credit_adju
   });
 
   if (error) {
-    if (error.message?.includes('CUSTOMER_NOT_FOUND')) { res.status(404).json({ error: 'Customer not found' }); return; }
+    if (error.message?.includes('CUSTOMER_NOT_FOUND')) { res.status(404).json({ error: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' }); return; }
     sendError(res, error); return;
   }
   res.json({ credit_balance: balance });

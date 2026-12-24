@@ -144,7 +144,9 @@ ok('engine: plurals by Intl.PluralRules — Arabic uses its six forms', () => {
 // Phase 4: the back office's lists (core/words/office/**) are English the same way.
 const { ALL_WORD_SETS } = require('@zaptill/core/words/index');
 const { OFFICE_WORD_SETS } = require('@zaptill/core/words/office/index');
-const SCREEN_EN = Object.fromEntries([...ALL_WORD_SETS, ...OFFICE_WORD_SETS].flatMap((set) => Object.entries(set.en).map(([k, v]) => [`${set.ns}.${k}`, v])));
+// Phase 5: the words the cloud writes for a client (core/words/server/**: refusals by code, emails, notifications).
+const { SERVER_WORD_SETS } = require('@zaptill/core/words/server/index');
+const SCREEN_EN = Object.fromEntries([...ALL_WORD_SETS, ...OFFICE_WORD_SETS, ...SERVER_WORD_SETS].flatMap((set) => Object.entries(set.en).map(([k, v]) => [`${set.ns}.${k}`, v])));
 const ENGLISH = { ...CATALOGUES.en, ...SCREEN_EN };
 const enKeys = Object.keys(ENGLISH).sort();
 
@@ -263,7 +265,7 @@ ok('the till\'s screens get the settings over IPC and keep the TILL\'s own choic
   // Phase 4: the POS provider names no person; OfficeLanguages (the manager screens) does — its own surface.
   const posProvider = tl.match(/<I18nProvider surface="pos"[^>]*>/)?.[0] ?? '';
   assert.ok(posProvider && !/person=/.test(posProvider), 'TillLanguages names no person: the signed-in cashier does (useLanguagePerson)');
-  assert.match(tl, /<I18nProvider surface="office" second=\{second\} businessDefault=\{businessDefault\} person=\{person\}>/, 'the manager screens keep the person\'s own back-office choice');
+  assert.match(tl, /<I18nProvider surface="office" second=\{second\} businessDefault=\{businessDefault\} person=\{person\}[^>]*>/, 'the manager screens keep the person\'s own back-office choice');   // phase 5 A: + remembered / onChoose
   has(read('apps/desktop/src/renderer/App.tsx'), /useLanguagePerson\(staff\?\.staff\?\.id \?\? null\)/);
   has(tl, /onCatalogueChanged\(load\)/, 'follows the owner\'s change without a restart');
   has(read('apps/desktop/src/renderer/App.tsx'), /<TillLanguages><AppScreens \/>/);

@@ -340,6 +340,8 @@ export const IPC_SCHEMAS: Record<string, ChannelSpec> = {
                                        account: { t: 'string', optional: true }, clear: { t: 'boolean', optional: true } },   // A492
   'pos:categoryLayout':             NO_PAYLOAD,                                            // 8n
   'pos:languages':                  NO_PAYLOAD,                                            // multilingual
+  'manage:getOfficeLanguage':       NO_PAYLOAD,                                            // multilingual phase 5
+  'manage:setOfficeLanguage':       { kind: 'string', min: 2 },                            // multilingual phase 5: 'en' or the second language
   'manage:setCategoryLayout':       { kind: 'enum', values: CATEGORY_LAYOUTS },              // 8n: 'panel' | 'top'
   'pos:onscreenKeyboard':           NO_PAYLOAD,                                            // owner 2026-11-09
   'manage:setOnscreenKeyboard':     { kind: 'enum', values: ONSCREEN_KEYBOARD_VALUES },      // owner 2026-11-09: 'on' | 'off'

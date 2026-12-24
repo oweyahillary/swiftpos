@@ -136,6 +136,11 @@ export function registerBranchSettingsHandlers(ctx: IpcShared) {
   // too); the owner sets them on the web (Settings › Business › Languages). This till's OWN choice (English or the second)
   // is the renderer's, kept on this PC (owner, 2026-12-20: "a single till can operate in english or vice versa").
   handle('pos:languages', async () => getLanguageSettings());
+  // Multilingual phase 5: the signed-in person's BACK-OFFICE language (the manager screens' toggle, never the POS's) — the
+  // cloud keeps it (PUT /api/me/office-language, migration 217) and writes their emails and in-app notifications in it.
+  // Anyone signed in, for themselves only; online (the cloud checks the language against the business's).
+  handle('manage:getOfficeLanguage', async () => manageFetch('/api/me/office-language', 'GET'));
+  handle('manage:setOfficeLanguage', async (_e, language: string) => manageFetch('/api/me/office-language', 'PUT', { language: String(language) }));
   handle('manage:setCategoryLayout', async (_e, raw) => {
     requireKey([...CATEGORY_LAYOUT_PERMISSIONS], "Your role does not change how this branch's POS shows its categories.");
     const layout = categoryLayoutSettingValue(raw);

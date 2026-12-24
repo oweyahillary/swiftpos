@@ -68,10 +68,13 @@ export async function settleLateRows(businessId: string, shiftIds: Array<string 
       const oldVariance = s.cash_variance === null || s.cash_variance === undefined ? null : r2(Number(s.cash_variance));
       if (variance !== null && variance !== oldVariance) {
         const till = s.terminal_code || 'A POS';
-        await notifyOwner(businessId, s.branch_id ?? null, 'late_rows_after_close',
-          `${till}: a closed drawer's difference changed`,
-          `${till} sent ${what} after its drawer (shift ${id.slice(0, 8)}) was closed. Expected cash is now ${kes(after)} (was ${before === null ? 'not set' : kes(before)}); ` +
-          `the difference is now ${kes(variance)} (was ${oldVariance === null ? 'not set' : kes(oldVariance)}).`);
+        await notifyOwner(businessId, s.branch_id ?? null, 'late_rows_after_close', (w) => ({
+          title: w('lateTitle', { pos: till }),
+          message: w('lateMessage', {
+            pos: till, what, shift: id.slice(0, 8), expected: kes(after), wasExpected: before === null ? w('notSet') : kes(before),
+            difference: kes(variance), wasDifference: oldVariance === null ? w('notSet') : kes(oldVariance),
+          }),
+        }));
       }
     } catch (e) {
       console.error('[lateRows] could not settle', id, (e as Error)?.message ?? e);

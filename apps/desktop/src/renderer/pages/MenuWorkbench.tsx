@@ -38,6 +38,7 @@ import { dirOf } from '@zaptill/core/languages';
 import type { MessageKey } from '@zaptill/core/messages/index';
 import { paginate } from '@zaptill/core/paginate';
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573: "Set Meals" (food) / "Combos" (shop)
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 interface Category { id: string; name: string }
 interface Product {
@@ -255,7 +256,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
       {offline && (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 flex items-start gap-3">
           <div className="flex-1">
-            <p className="text-sm text-amber-300">{offline.message}</p>
+            <p className="text-sm text-amber-300">{sayText(offline.message)}</p>
             <p className="text-xs text-gray-300 mt-1">
               {w('offlineSaved')}
             </p>

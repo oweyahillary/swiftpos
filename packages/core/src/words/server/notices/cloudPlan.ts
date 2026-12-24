@@ -1,0 +1,95 @@
+/**
+ * server.notices.cloudPlan — what the CLIENT reads of the cloud plan (lib/cloudPlanEmail.ts, A584 / A612): the invoice
+ * email, the invoice per business (a line per branch), the receipt when a payment is recorded. ZapTill's own billing
+ * notices (adminNoticeText — the admin alert email and Telegram) stay English.
+ */
+import { defineWords } from '../../define';
+
+export const NOTICE_CLOUD_PLAN_WORDS = defineWords('server.notices.cloudPlan', {
+  // ── the plan's length ──
+  periodMonthly: 'Monthly (month on month)',
+  period3: '3 months',
+  period6: '6 months',
+  period12: '12 months',
+  periodCustom: 'Custom end date',
+  agreedPeriod: 'Agreed period',
+  priceFor: '{currency} {amount} for {what}',
+  whatMonthly: 'one month (month on month)',
+  whatAgreed: 'the agreed period',
+  spanFrom: 'from {date}',
+
+  // ── the invoice email ──
+  subject: 'ZapTill invoice {number} — {business}',
+  headline: 'Invoice {number} for your ZapTill cloud',
+  factBusiness: 'Business',
+  factInvoice: 'Invoice',
+  factPeriod: 'Period',
+  factPlan: 'Plan',
+  factAmount: 'Amount',
+  factDue: 'Due',
+  dueNow: 'Now',
+  trialEnded: 'Your one-month ZapTill cloud trial ended on {date} — thank you for trying it.',
+  invoiceThanks: 'Thank you for using ZapTill. This is your invoice for the ZapTill cloud — the web dashboard, the online features and syncing — for {span}: {price}.',
+  howToPay: 'How to pay: M-Pesa, or WhatsApp or call ZapTill on {phone} and we will confirm your payment and send you a receipt.',
+  payAhead: 'You may also pay ahead for 3, 6 or 12 months.',
+  kindInvoice: 'Invoice',
+  bannerDue: '{currency} {amount} · due now',
+  whatsApp: 'WhatsApp ZapTill · {phone}',
+
+  // ── the invoice per business ──
+  pageTitle: 'Invoice {number}',
+  sampleNote: 'Sample details — ZapTill\'s company and payment details are set in the admin portal.',
+  kraPin: 'KRA PIN {pin}',
+  invoiceCaps: 'INVOICE',
+  invoiceNo: 'No. {number}',
+  issued: 'Issued {date}',
+  periodIs: 'Period {period}',
+  dueOnReceipt: 'Due on receipt',
+  billedTo: 'Billed to',
+  headItem: 'Item',
+  headQty: 'Qty',
+  headUnitPrice: 'Unit price',
+  headAmount: 'Amount',
+  total: 'Total',
+  branchesNote: 'Note — branches billed (quantities are branches)',
+  howToPayTitle: 'How to pay',
+  paybill: 'M-Pesa Paybill',
+  account: 'Account',
+  buyGoods: 'M-Pesa Buy Goods Till number',
+  callOrWhatsApp: 'Call or WhatsApp {phone}',
+  thenWhatsApp: 'Then WhatsApp or call {phone} — we confirm and send your receipt. You may also pay ahead for 3, 6 or 12 months.',
+  thanks: 'Thank you for using ZapTill.',
+  subjectTotal: 'ZapTill invoice {number} — {business} — {currency} {amount}',
+  itemCloud: 'Cloud',
+  itemPackage: 'Premium package',
+  itemAnalytics: 'Analytics',
+  itemAttendance: 'Attendance',
+  itemThemes: 'Themes',
+  includesCloud: 'Web dashboard · Backup · Remote POS management',
+  includesPackage: 'Cloud · Analytics · Attendance · Themes',
+  detailAnalytics: 'Sales insights, best sellers, items bought together',
+  detailAttendance: 'Fingerprint device, worked-hours report',
+  detailThemes: 'Brand colours and logo on the dashboard and the POS',
+  itemFor: '{item} ({period})',
+  agreedPeriodShort: 'agreed period',
+
+  // ── the receipt ──
+  receiptSubject: 'ZapTill receipt — {business} — {currency} {amount}',
+  receiptThanks: 'Thank you — we received {currency} {amount} ({how}) on {date}.',
+  paidUntilLine: 'Your ZapTill cloud is paid until {date}.',
+  factReference: 'Reference',
+  factPaidUntil: 'Paid until',
+  invoicePaid: '{number} (paid)',
+  kindReceipt: 'Receipt',
+  receiptBanner: 'Payment received — thank you',
+  methodMpesa: 'M-Pesa',
+  methodBank: 'Bank',
+  methodCash: 'Cash',
+  methodOther: 'Payment',
+
+  // ── a payment that settled no invoice (held as credit) ──
+  creditSubject: 'ZapTill — payment received (credit)',
+  creditHi: 'Hi {business},',
+  creditBody: 'We have received your payment of KES {amount} (M-Pesa {reference}). It is held as ZapTill account credit (KES {credit}) and applies to your next invoice automatically.',
+  creditSign: '— ZapTill',
+});

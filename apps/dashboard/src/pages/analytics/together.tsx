@@ -13,6 +13,8 @@
  */
 import * as fmt from '../../lib/format';
 import { useWords } from '@zaptill/ui/i18n';
+import { useServerSay } from '@zaptill/ui/serverWords';   // multilingual phase 5: the cloud's sentence and advice
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';
 import { REPORTS_AREAS_WORDS } from '@zaptill/core/words/office/reports/areas';
 import type { ChartPalette } from './chartPalette';
 
@@ -21,6 +23,8 @@ export interface TogetherPairLine {
   aId: string; aName: string; aFuel: boolean; aOrders: number;
   bId: string; bName: string; bFuel: boolean; bOrders: number;
   together: number; share: number; lift: number; sentence: string; advice: TogetherAdviceLine;
+  /** multilingual phase 5: the sentence and the advice as phrases */
+  say?: { sentence: Phrase; title: Phrase; action: Phrase; short: Phrase };
 }
 export interface TogetherAnswer {
   orders: number; multiOrders: number; enough: boolean; note: string | null;
@@ -31,7 +35,8 @@ export interface TogetherAnswer {
 export const sharePct = (x: number) => `${Math.max(1, Math.round(x * 100))}%`;
 
 export function TogetherSection({ t, p }: { t: TogetherAnswer; p: ChartPalette }) {
-  const w = useWords(REPORTS_AREAS_WORDS);   // multilingual phase 4: the cloud's sentence and advice are shown as they came
+  const w = useWords(REPORTS_AREAS_WORDS);
+  const say = useServerSay();   // multilingual phase 5: the cloud's sentence and advice in the page's language
   return (
     <div className="space-y-3" data-testid="analytics-together">
       <div>
@@ -40,7 +45,7 @@ export function TogetherSection({ t, p }: { t: TogetherAnswer; p: ChartPalette }
       </div>
       {!t.enough || t.pairs.length === 0 ? (
         <p className="text-sm text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-4" data-testid="analytics-together-empty">
-          {t.note ?? w('togNone')}
+          {t.note ? say(t.note) : w('togNone')}
         </p>
       ) : (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
@@ -54,7 +59,7 @@ export function TogetherSection({ t, p }: { t: TogetherAnswer; p: ChartPalette }
                     <span className="text-gray-400"> + </span>
                     <span className="font-semibold">{x.bName}</span>
                   </p>
-                  <p className="text-xs text-gray-400 leading-snug mt-0.5">{x.sentence}.</p>
+                  <p className="text-xs text-gray-400 leading-snug mt-0.5">{say(x.sentence, x.say?.sentence)}.</p>
                 </div>
                 <div className="sm:w-44 flex-shrink-0" title={w('togTip', { n: fmt.num(x.together), of: fmt.num(x.aOrders), name: x.aName })}>
                   <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -65,7 +70,7 @@ export function TogetherSection({ t, p }: { t: TogetherAnswer; p: ChartPalette }
                     <div className="h-1.5 rounded-full" style={{ width: `${Math.min(100, Math.max(3, x.share * 100))}%`, background: p.accent }} />
                   </div>
                 </div>
-                <p className="text-xs font-semibold text-swift-text sm:w-48 flex-shrink-0" data-testid="analytics-together-do">{x.advice.short}</p>
+                <p className="text-xs font-semibold text-swift-text sm:w-48 flex-shrink-0" data-testid="analytics-together-do">{say(x.advice.short, x.say?.short)}</p>
               </li>
             ))}
           </ol>

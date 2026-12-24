@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { usePermissions } from '../context/PermissionsContext';
 import { useBranch } from '../context/BranchContext';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { useServerSay } from '@zaptill/ui/serverWords';   // multilingual phase 5
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { inEnglish, type Say } from '@zaptill/core/words/define';
 import { REPORTS_WATCH_WORDS } from '@zaptill/core/words/office/reports/watch';
@@ -37,6 +38,7 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
   portal?: boolean;
 }) {
   const w = useWords(REPORTS_WATCH_WORDS);
+  const say = useServerSay();   // multilingual phase 5: the cloud's kind names
   const shown = data.alerts.slice(0, data.top || 10);
   return (
     <div className="p-4 sm:p-6 w-full max-w-4xl" data-testid="watch-list">
@@ -66,7 +68,7 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
               <span className="flex-shrink-0 w-7 h-7 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 text-sm font-semibold flex items-center justify-center">{i + 1}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400 mb-1">
-                  <span className="font-medium text-gray-700 dark:text-gray-200">{a.label}</span>
+                  <span className="font-medium text-gray-700 dark:text-gray-200">{say(a.label)}</span>
                   <span aria-hidden="true">·</span><span>{dayLabel(a, w)}</span>
                   {a.branch_name && <><span aria-hidden="true">·</span><span>{a.branch_name}</span></>}
                 </div>

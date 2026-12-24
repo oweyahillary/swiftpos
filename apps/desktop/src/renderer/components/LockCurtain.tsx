@@ -100,7 +100,7 @@ export default function LockCurtain({
       // and sign in again" — a wrong PIN included — on a screen with no Lock till button, so the app had to be closed.
       // Now the real reason (posApi words it: a wrong PIN, no connection and no saved sign-in, …), and a way out below.
       const msg = String(e?.message ?? '');
-      setError(/not recognised|invalid pin/i.test(msg) ? w('notTheirPin', { name: staffName }) : (msg || w('cantCheckPin')));
+      setError(/not recognised|invalid pin/i.test(String(e?.english ?? msg)) ? w('notTheirPin', { name: staffName }) : (msg || w('cantCheckPin')));
       setPin('');
     } finally {
       setBusy(false);

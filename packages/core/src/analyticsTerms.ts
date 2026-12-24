@@ -3,10 +3,13 @@
  * together ("What sells together") in the business's own way of selling. Built on businessTerms.ts (A573), beside it.
  *
  * Kept apart from businessTerms.ts so the till (which has no Analytics) does not carry these words in its first screen.
- * Imports businessTerms.ts only. One module in packages/core (@zaptill/core/analyticsTerms), used by the web dashboard
+ * Imports businessTerms.ts and the advice's own small word list (words/server/screen/together.ts). One module in packages/core (@zaptill/core/analyticsTerms), used by the web dashboard
  * (the Analytics page) and the cloud (the cards).
  */
 import { businessTypeOf, isFoodService } from './businessTerms';
+import { inEnglish, type WordOf } from './words/define';
+import type { Phrase } from './words/server/screen/phrase';
+import { SCREEN_TOGETHER_WORDS, togetherPhrases, type TogetherAdvicePhrases } from './words/server/screen/together';
 
 // ── Analytics in each business's own words ──────────────────────────────────────────────────────────────────────────
 //
@@ -85,40 +88,29 @@ export interface TogetherAdvice {
   short: string;
 }
 
-export function togetherAdvice(raw: string | null | undefined, a: { name: string; fuel?: boolean }, b: { name: string; fuel?: boolean }): TogetherAdvice {
+/**
+ * Which way of selling, and the two names as its sentences take them (multilingual phase 5: the words in
+ * words/server/screen/together.ts; the cloud sends these phrases beside its English, the dashboard says them).
+ */
+export function togetherAdvicePhrases(raw: string | null | undefined, a: { name: string; fuel?: boolean }, b: { name: string; fuel?: boolean }): TogetherAdvicePhrases {
   const t = businessTypeOf(raw);
-  if (isFoodService(raw)) {
-    return {
-      title: `Offer ${b.name} with ${a.name}`,
-      action: `Make them a combo, or remind cashiers and waiters to offer ${b.name} with every ${a.name}.`,
-      short: 'Offer together or as a combo',
-    };
-  }
+  if (isFoodService(raw)) return togetherPhrases('food', { a: a.name, b: b.name });
   if (t === 'petrol_station') {
     if (a.fuel || b.fuel) {
       const shop = a.fuel ? b : a; const fuel = a.fuel ? a : b;
-      return {
-        title: `Offer ${shop.name} at the pumps`,
-        action: `Customers who buy ${fuel.name} often take ${shop.name}: keep some at the pump island and have attendants offer it with every fill-up.`,
-        short: 'Offer at the pumps',
-      };
+      return togetherPhrases('pumps', { a: a.name, b: b.name, fuel: fuel.name, shop: shop.name });
     }
-    return {
-      title: `Put ${b.name} next to ${a.name}`,
-      action: `Place them together in the forecourt shop or near the POS, and remind cashiers to offer ${b.name} with ${a.name}.`,
-      short: 'Side by side in the shop',
-    };
+    return togetherPhrases('forecourt', { a: a.name, b: b.name });
   }
-  if (t === 'retail' || t === 'minimart') {
-    return {
-      title: `Put ${b.name} next to ${a.name}`,
-      action: `Place them on the same shelf or near the POS, keep both in stock together, and remind cashiers to offer ${b.name} with ${a.name}.`,
-      short: 'Same shelf or near the POS',
-    };
-  }
-  return {
-    title: `Offer ${b.name} with ${a.name}`,
-    action: `Show them together, keep both in stock, and remind cashiers to offer ${b.name} to whoever takes ${a.name}.`,
-    short: 'Offer together',
-  };
+  if (t === 'retail' || t === 'minimart') return togetherPhrases('shelf', { a: a.name, b: b.name });
+  return togetherPhrases('other', { a: a.name, b: b.name });
+}
+
+const togetherEnglish = inEnglish(SCREEN_TOGETHER_WORDS);
+const english = (x: Phrase) => togetherEnglish(x.k.slice(SCREEN_TOGETHER_WORDS.ns.length + 1) as WordOf<typeof SCREEN_TOGETHER_WORDS>,
+  x.v as Record<string, string> | undefined);
+
+export function togetherAdvice(raw: string | null | undefined, a: { name: string; fuel?: boolean }, b: { name: string; fuel?: boolean }): TogetherAdvice {
+  const p = togetherAdvicePhrases(raw, a, b);
+  return { title: english(p.title), action: english(p.action), short: english(p.short) };
 }

@@ -31,6 +31,7 @@ import MethodDot from '@zaptill/ui/MethodDot';
 import { CreditAwaitingNotice } from '../components/CreditSalesTab';   // A545
 import ShiftPanel from './ShiftPanel';   // A520: the server's own drawer closes here, with the shift close everyone knows
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { useServerSay, sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: main's lines and refusals, said
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { DAILY_BRANCH_CLOSE_WORDS } from '@zaptill/core/words/office/daily/branchClose';
 import { DAILY_SHIFTS_WORDS } from '@zaptill/core/words/office/daily/shifts';
@@ -51,6 +52,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
   const b = useWords(DAILY_BRANCH_CLOSE_WORDS);
   const w = useWords(DAILY_SHIFTS_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
+  const say = useServerSay();
   // A465: a POS that reports its name / code is named by it; an older one keeps "Terminal xxxxxxxx" (the same names as
   // main/branchClose.ts tillLabel, which writes the blockers in English — A520).
   const tillLabel = (t: LabelTill) => {
@@ -78,7 +80,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
   const load = useCallback(async () => {
     const r = await posApi.branchClose.overview().catch(() => ({ error: b('couldNotRead') }));
     if (!alive.current) return;
-    if ('error' in r) { setErr(r.error); return; }
+    if ('error' in r) { setErr(sayText(r.error)); return; }
     setErr('');
     setOv(r);
   }, [b]);
@@ -128,6 +130,8 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
   const ticked = without.filter(w => withoutOk.has(w.device_id));
   const tickedLines = new Set(ticked.flatMap(w => w.lines));
   const blockers = allBlockers.filter(b => !tickedLines.has(b));
+  // main writes each line in English and, beside it, the same line as a phrase (main/branchClose.ts out.say)
+  const line = (s: string) => say(s, ov.close?.say?.[s]);
   // A close left for a till that is off waits for it (no 24-h expiry) — it never holds tonight's close either.
   // A521: nor one left for a till the branch closed without (its money waits there): pending, wait_for_till.
   const waitsForTill = (t: TillView) => t.instruction?.status === 'pending' && t.instruction.payload?.wait_for_till === true
@@ -147,7 +151,11 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
     setClosing(true); setCloseMsg(null);
     try {
       const r = await posApi.branchClose.closeBranch(undefined, totalsOk, ticked.map(w => w.device_id));   // A458, A521
-      if (!r.ok) setCloseMsg({ ok: false, text: r.error ?? (r.results ?? []).filter(x => !x.ok).map(x => `${x.device_id.slice(0, 8)}: ${x.error}`).join('; ') ?? b('couldNotClose') });
+      if (!r.ok) setCloseMsg({ ok: false, text: r.blockers?.length
+        ? say(String(r.error), { k: 'server.screen.desktop.cannotCloseYet',
+            v: { blockers: r.blockers.map(line).join(say('; ', { k: 'server.screen.desktop.blockerSep' })) } })
+        : r.error ? sayText(r.error, r.code)
+        : (r.results ?? []).filter(x => !x.ok).map(x => `${x.device_id.slice(0, 8)}: ${sayText(x.error)}`).join('; ') || b('couldNotClose') });
       else {
         const later = (r.results ?? []).filter(x => x.held && !x.without).length;   // A520
         const wo = (r.results ?? []).filter(x => x.without).length;                  // A521
@@ -169,18 +177,18 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
   // refused until it joins this server again (Find my server on the till, allowed here).
   const hide = async (t: TillView) => {
     const r = await posApi.branchClose.hideTill(t.device_id).catch(() => ({ ok: false, error: b('couldNotHide') }));
-    setCloseMsg(r.ok ? { ok: true, text: b('hidden', { name: tillLabel(t) }) } : { ok: false, text: r.error ?? b('couldNotHide') });
+    setCloseMsg(r.ok ? { ok: true, text: b('hidden', { name: tillLabel(t) }) } : { ok: false, text: sayText(r.error) || b('couldNotHide') });
     await load();
   };
   const revoke = async (t: TillView) => {
     if (!window.confirm(b('revokeConfirm', { name: tillLabel(t) }))) return;
     const r = await posApi.branchClose.forgetTill(t.device_id).catch(() => ({ ok: false, error: b('couldNotRevoke') }));
-    setCloseMsg(r.ok ? { ok: true, text: b('revoked', { name: tillLabel(t) }) } : { ok: false, text: r.error ?? b('couldNotRevoke') });
+    setCloseMsg(r.ok ? { ok: true, text: b('revoked', { name: tillLabel(t) }) } : { ok: false, text: sayText(r.error) || b('couldNotRevoke') });
     await load();
   };
   const cancelMoney = async (id: number) => {
     const r = await posApi.branchClose.cancelShiftMoney(id).catch(() => ({ ok: false, error: b('couldNotWithdraw') }));
-    setMoneyMsg(r.ok ? b('withdrawn') : (r.error ?? b('couldNotWithdraw')));
+    setMoneyMsg(r.ok ? b('withdrawn') : (sayText(r.error) || b('couldNotWithdraw')));
     await load();
   };
 
@@ -331,7 +339,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
                   <span dir="ltr" className="ms-auto text-gray-100 font-medium tabular-nums">{money(s.sales)}</span>
                   <span className="text-xs text-gray-400">{open === s.id ? b('hide') : b('details')}</span>
                 </div>
-                {cf?.status === 'failed' && cf.error && <p className="text-xs text-red-300">{b('notTaken', { error: cf.error })}</p>}
+                {cf?.status === 'failed' && cf.error && <p className="text-xs text-red-300">{b('notTaken', { error: sayText(cf.error) })}</p>}
                 {open === s.id && (
                   <div className="pt-2">
                     <ShiftDetails s={s} money={money} options={options} />
@@ -401,7 +409,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
               {st && !st.shifts && (
                 <p className="text-xs text-amber-300">{b('olderVersion')}</p>
               )}
-              {ins?.status === 'failed' && ins.ack?.error && <p className="text-xs text-red-300">{ins.ack.error}</p>}
+              {ins?.status === 'failed' && ins.ack?.error && <p className="text-xs text-red-300">{sayText(ins.ack.error)}</p>}
 
               {st?.shifts && st.shifts.length === 0 && st.day_open && <p className="text-xs text-gray-400">{b('noShiftsToday')}</p>}
               {st?.shifts && st.shifts.length > 0 && (
@@ -427,7 +435,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
                             <td className="py-2 text-end text-xs text-gray-400 ps-2">{open === s.id ? b('hide') : b('details')}</td>
                           </tr>
                           {cf?.status === 'failed' && cf.error && (
-                            <tr><td colSpan={6} className="pb-2 text-xs text-red-300">{b('notTaken', { error: cf.error })}</td></tr>
+                            <tr><td colSpan={6} className="pb-2 text-xs text-red-300">{b('notTaken', { error: sayText(cf.error) })}</td></tr>
                           )}
                           {open === s.id && (
                             <tr><td colSpan={6} className="pb-3">
@@ -470,7 +478,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
         {blockers.length > 0 ? (
           <div className="text-xs text-amber-300 space-y-0.5" data-testid="close-blockers">
             <p className="text-gray-300">{b('beforeClose')}</p>
-            {blockers.map(b => <p key={b}>· {b}</p>)}
+            {blockers.map(b => <p key={b}>· {line(b)}</p>)}
           </div>
         ) : dayOpen.length === 0 ? (
           <p className="text-xs text-gray-400">{b(ov.business_date === '' ? 'allClosedNext' : 'allClosedNextTrading')}</p>
@@ -485,7 +493,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
               <label key={x.device_id} className="flex items-start gap-2 text-amber-200" data-testid={`without-${x.device_id}`}>
                 <input type="checkbox" className="mt-0.5" checked={withoutOk.has(x.device_id)}
                   onChange={(e) => setWithoutOk(prev => { const n = new Set(prev); if (e.target.checked) n.add(x.device_id); else n.delete(x.device_id); return n; })} />
-                <span>{x.warning}.</span>
+                <span>{line(x.warning)}.</span>
               </label>
             ))}
           </div>
@@ -493,7 +501,7 @@ export default function BranchCloseTab({ currency, businessName }: Props) {
         {/* A520: tills that are off and need nobody — they no longer hold the close */}
         {(held.length > 0 || waitingConnect.length > 0) && (
           <div className="text-xs text-gray-300 space-y-0.5" data-testid="held-tills">
-            {held.map(h => <p key={h.device_id}>· {h.label} — {h.note ?? (h.business_date ? b('heldNoteDate', { date: h.business_date }) : b('heldNote'))}</p>)}
+            {held.map(h => <p key={h.device_id}>· {line(h.label)} — {h.note ? line(h.note) : (h.business_date ? b('heldNoteDate', { date: h.business_date }) : b('heldNote'))}</p>)}
             {waitingConnect.map(t => <p key={t.device_id}>· {tillLabel(t)} — {b(t.instruction?.ack?.wait ? 'waitNoteMoney' : 'heldNote')}</p>)}
           </div>
         )}
@@ -590,7 +598,7 @@ function ConfirmHere({ till, s, money, options, currency, onDone, onCancel }: {
     try {
       const clean = Object.fromEntries(Object.entries(reasons).filter(([, v]) => v.trim()));
       const r = await posApi.branchClose.confirmShift(till.device_id, s.id, counts, Object.keys(clean).length ? clean : undefined);
-      if (!r.ok) { setError(r.error ?? w('couldNotConfirm')); return; }
+      if (!r.ok) { setError(sayText(r.error) || w('couldNotConfirm')); return; }
       onDone(r.queued_offline ? b('confirmationSaved', { message: r.message ?? '' }).trim() : undefined);
     } finally { setBusy(false); }
   };
@@ -679,7 +687,7 @@ function MoneyLine({ m, money, onCancel }: { m: ShiftMoneyView; money: (n: numbe
         {!m.delivered_at && <button onClick={onCancel} className="text-gray-400 hover:text-gray-200 underline">{cm('cancel')}</button>}
       </>}
       {m.status === 'acked' && <span className="text-gray-400">{b('recorded')}</span>}
-      {m.status === 'failed' && <span className="text-red-300">{b('refusedWhy', { error: m.error ?? b('noReason') })}</span>}
+      {m.status === 'failed' && <span className="text-red-300">{b('refusedWhy', { error: m.error ? sayText(m.error) : b('noReason') })}</span>}
     </div>
   );
 }
@@ -722,7 +730,7 @@ function ShiftMoneyModal({ till, s, mode, label, money, currency, options, time,
         : { device_id: till.device_id, shift_id: s.id, kind: 'expense', amount: Number(amount), description: desc.trim(),
             expense_category_id: catId || undefined, category_name: categories.find(c => c.id === catId)?.name, payment_method: method });
       if (!r.ok && r.code === DRAWER_COUNT_CODE) { setStep('count'); return; }   // A594: nothing sent to the till yet
-      if (!r.ok) { setStep('form'); setError(r.error ?? b('couldNotRecord')); return; }
+      if (!r.ok) { setStep('form'); setError(sayText(r.error) || b('couldNotRecord')); return; }
       // A521: to a till that is off it waits for it — said so (r.message: "the till is not connected — this applies when it reconnects").
       onDone(r.direct ? b('recordedHere') : r.queued_offline ? b('saved', { message: r.message ?? '' }).trim() : b('sent'));
     } catch (e: any) { setError(e?.message ?? b('couldNotRecord')); }

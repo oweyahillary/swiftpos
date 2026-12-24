@@ -466,6 +466,8 @@ contextBridge.exposeInMainWorld('swiftpos', {
     setReversalRule: (key: string, value: unknown)       => ipcRenderer.invoke('manage:setReversalRule', { key, value }),   // 0.6.30
     setPaymentMethodsEnabled: (codes: string[])          => ipcRenderer.invoke('manage:setPaymentMethodsEnabled', codes),   // A429
     setCategoryLayout: (layout: string)                  => ipcRenderer.invoke('manage:setCategoryLayout', layout),   // 8n
+    getOfficeLanguage: ()                                => ipcRenderer.invoke('manage:getOfficeLanguage'),   // multilingual phase 5
+    setOfficeLanguage: (language: string)                => ipcRenderer.invoke('manage:setOfficeLanguage', language),   // multilingual phase 5
     setOnscreenKeyboard: (value: string)                 => ipcRenderer.invoke('manage:setOnscreenKeyboard', value),   // owner 2026-11-09
     getMpesa:                 ()                         => ipcRenderer.invoke('manage:getMpesa'),                          // A492
     setMpesa:                 (v: { kind?: string; number?: string; account?: string; clear?: boolean }) => ipcRenderer.invoke('manage:setMpesa', v),   // A492

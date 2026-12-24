@@ -244,7 +244,7 @@ ok('a timer retries the upgrade every 30 s while a PIN is held, and never keeps 
   /setInterval\(\(\) => \{ if \(heldOfflinePin\(\)\) void tryUpgradeOfflineSession\(\); \}, 30_000\)/.test(ipc) && /offlineUpgradeTimer as any\)\.unref/.test(ipc));
 const menuPage = src('renderer/pages/MenuWorkbench.tsx');
 ok('Menu page: falls back ONLY when the till says it is offline, and says why', /if \(cached\?\.offline\) \{/.test(menuPage)
-  && /\{offline\.message\}/.test(menuPage) && /\{w\('offlineSaved'\)\}/.test(menuPage)
+  && /\{sayText\(offline\.message\)\}/.test(menuPage)   // multilingual phase 5: the refusal said && /\{w\('offlineSaved'\)\}/.test(menuPage)
   // multilingual phase 4: the words are the catalogue word list's
   && /offlineSaved: 'Showing the menu saved on this POS — read-only/.test(fs.readFileSync(path.join(here, '../../../packages/core/src/words/office/catalogue/workbench.ts'), 'utf8')));
 ok('Menu page: offline, prices cannot be edited, import is hidden, the detail is the read-only one',

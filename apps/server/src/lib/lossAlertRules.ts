@@ -27,6 +27,7 @@
  * the park.
  */
 import { businessTypeOf, isFoodService, type BusinessTypeKey } from '@zaptill/core/businessTerms';
+import { lossEnglish, lossKindKeys, lossNeedsKeys } from '@zaptill/core/words/server/screen/loss';   // multilingual phase 5
 
 // ── kinds and settings ───────────────────────────────────────────────────────
 
@@ -183,41 +184,21 @@ export function lossWords(rawType: string | null | undefined): LossWords {
   return { type: t, order: 'sale', orders: 'sales', staff: 'cashier', staffs: 'cashiers', free: 'sales at no charge' };
 }
 
-/** The settings page's words for one kind at this business. */
+/**
+ * The settings page's words for one kind at this business — from the Watch list's word list (multilingual phase 5,
+ * packages/core/src/words/server/screen/loss.ts): the screens find these words and say them in their own language.
+ */
 export function kindLabel(kind: LossKind, rawType: string | null | undefined): { label: string; hint: string } {
-  const w = lossWords(rawType);
-  switch (kind) {
-    case 'paid_voids': return { label: `${cap(w.orders)} voided after payment`, hint: `A ${w.staff} voids ${w.orders} that were already paid.` };
-    case 'many_voids': return { label: 'Many voids by one person', hint: `More voids than the other ${w.staffs} at the branch.` };
-    case 'many_refunds': return { label: 'Many refunds by one person', hint: `More refunds than the other ${w.staffs} at the branch.` };
-    case 'big_discounts': return { label: 'Big discounts', hint: 'Discounts typed in at the POS above the percentage or the amount.' };
-    case 'frequent_discounts': return { label: 'Frequent discounts', hint: `More discounts typed in than the other ${w.staffs}.` };
-    case 'free_sales': return { label: cap(w.free), hint: `A ${w.order} discounted to nothing.` };
-    case 'cash_short': return { label: 'Cash short or over', hint: 'A drawer counted short or over at the manager\'s confirm, a drawer short again and again, or a day closed short or over.' };
-    case 'price_below_list': return { label: 'Priced below the list', hint: `${cap(w.orders)} rung up below the price list — often an old price on the POS.` };
-    case 'kitchen_removed': return { label: 'Items taken back from the kitchen', hint: 'Items removed after they were sent to the kitchen.' };
-    case 'parking_no_charge': return { label: 'Vehicles let out with no charge', hint: 'Parking sessions voided — the vehicle left without paying.' };
-  }
+  const k = lossKindKeys(kind, rawType);
+  if (!k) return { label: kind, hint: '' };
+  return { label: lossEnglish(k.label), hint: lossEnglish(k.hint) };
 }
 
 /** What the data does not record, so no alert can be built yet — shown to the owner on the settings page. */
 export function lossNeedsData(rawType: string | null | undefined): string[] {
-  const t = businessTypeOf(rawType);
-  const food = isFoodService(rawType);
-  const out = [
-    'A drawer opened with no sale — the POS does not record a "no sale" opening.',
-    'Sales outside opening hours — no opening hours are stored.',
-    'A void after the receipt printed — receipt prints are not recorded.',
-  ];
-  if (food) out.push('A table closed with no payment — the POS does not record it apart from a credit or room-charge sale.');
-  if (!food && t !== 'parking') out.push('An item removed from the basket before payment — only whole voided sales are recorded.');
-  if (t === 'petrol_station') out.push('Fuel sold against the pump meters — no meter readings are recorded.');
-  if (t === 'parking') out.push('Who let a vehicle out with no charge — a parking session does not record who closed it.');
-  out.push('A refund with no original sale — not possible: every refund is recorded on its sale.');
-  return out;
+  return lossNeedsKeys(rawType).map((k) => lossEnglish(k));
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ── the rows the detectors read (the job builds them; tests give them directly) ──
 

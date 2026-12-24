@@ -42,6 +42,8 @@ import { useBusiness } from '../../context/BusinessContext';
 import type { AnalyticsWords } from '@zaptill/core/analyticsTerms';
 import { useAnalyticsWords } from './analyticsSaid';   // multilingual phase 4: A575's words in the page's language
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { useServerSay } from '@zaptill/ui/serverWords';   // multilingual phase 5: the cloud's sentences in the page's language
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';
 import { inEnglish, type Say } from '@zaptill/core/words/define';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { REPORTS_ANALYTICS_WORDS } from '@zaptill/core/words/office/reports/analytics';
@@ -123,16 +125,18 @@ interface Recommendation {
   impact: number | null; impactPer: 'month' | 'once' | null; impactKind: 'gain' | 'recover' | 'collect' | 'at_risk' | null;
   assumption: string; confidence: 'high' | 'medium' | 'low'; evidence: Evidence;
   /** A560: a stock card's estimate in units; a warning (a cashier's voids) has no estimate */
-  stock?: { by: string; items: { name: string; qty: number; onHand?: number; order?: number }[] } | null;
+  stock?: { by: string; bySay?: Phrase; items: { name: string; qty: number; onHand?: number; order?: number }[] } | null;
   warning?: boolean;
+  /** multilingual phase 5: the three sentences as phrases (an older cloud sends none: the English shows) */
+  say?: { title: Phrase; why: Phrase; assumption: Phrase };
   /** A565: a stock move to consider (the items and the two branches — no quantity); the branch a card is about */
   move?: MoveLine;
   branchId?: string;
 }
 interface RecAnswer {
-  summary: { good: string; worry: string | null; tone: 'up' | 'down' | 'flat' };
+  summary: { good: string; worry: string | null; tone: 'up' | 'down' | 'flat'; say?: { good: Phrase; worry: Phrase | null } };
   recommendations: Recommendation[]; costsHidden: boolean;
-  found: { monthly: number; once: number; count: number; atRisk?: number; line?: string | null };
+  found: { monthly: number; once: number; count: number; atRisk?: number; line?: string | null; lineSay?: Phrase | null };
   /** A560: why no "running low" card can be worked out (every branch in view) */
   stockNote?: string | null;
   /** A561: one live figure per area tile, and whether a card points there */
@@ -543,6 +547,7 @@ function Glyph({ d, colour, size = 18 }: { d: string; colour: string; size?: num
 
 function SummarySection({ r, p }: { r: RecAnswer; p: ChartPalette }) {
   const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const say = useServerSay();
   const s = r.summary;
   const tone = s.tone === 'up' ? p.deltaGood : s.tone === 'down' ? p.deltaBad : p.muted;
   return (
@@ -550,12 +555,12 @@ function SummarySection({ r, p }: { r: RecAnswer; p: ChartPalette }) {
       <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{w('howWas')}</p>
       <div className="flex gap-3 mt-2">
         <Glyph d={ICON[s.tone]} colour={tone} />
-        <p className="text-base sm:text-lg font-semibold text-white leading-snug" data-testid="analytics-summary-good">{s.good}</p>
+        <p className="text-base sm:text-lg font-semibold text-white leading-snug" data-testid="analytics-summary-good">{say(s.good, s.say?.good)}</p>
       </div>
       {s.worry && (
         <div className="flex gap-3 mt-3">
           <Glyph d={ICON.warn} colour={p.severity.medium} size={16} />
-          <p className="text-sm sm:text-base text-gray-300 leading-snug self-center" data-testid="analytics-summary-worry">{s.worry}</p>
+          <p className="text-sm sm:text-base text-gray-300 leading-snug self-center" data-testid="analytics-summary-worry">{say(s.worry, s.say?.worry)}</p>
         </div>
       )}
     </section>
@@ -573,6 +578,7 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
 }) {
   const w = useWords(REPORTS_ANALYTICS_WORDS);
   const money0 = (n: number) => fmt.money(n, currency, { decimals: 0 });
+  const say = useServerSay();
   const f = r.found;
   return (
     <section aria-label={w('doNext')} data-testid="analytics-do-next">
@@ -580,11 +586,11 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
         <h2 className="text-lg font-bold text-white">{w('doNext')}</h2>
         {f.line && (
           <p className="text-sm text-gray-300" data-testid="analytics-found">
-            {f.line}<span className="text-gray-500"> {w('estimatesNote')}</span>
+            {say(f.line, f.lineSay)}<span className="text-gray-500"> {w('estimatesNote')}</span>
           </p>
         )}
       </div>
-      {r.stockNote && <p className="text-xs text-gray-500 mb-2" data-testid="analytics-stock-note">{r.stockNote}</p>}
+      {r.stockNote && <p className="text-xs text-gray-500 mb-2" data-testid="analytics-stock-note">{say(r.stockNote)}</p>}
       {r.recommendations.length === 0 ? (
         <p className="text-sm text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-4">
           {w('nothingToAct')}
@@ -594,6 +600,7 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
           {r.recommendations.map((x, i) => {
             const c = { ...CONFIDENCE[x.confidence], label: w(`conf_${x.confidence}` as AK) };
             const st = x.stock;
+            const by = st ? say(st.by, st.bySay) : '';
             const low = (x.kind === 'stock_low' || x.kind === 'stock_out') && st ? st.items[0] : null;
             return (
               <li key={x.id} className={`bg-gray-900 border rounded-xl p-4 flex flex-col gap-2 min-w-0 ${x.warning ? 'border-amber-500/40' : 'border-gray-800'}`}
@@ -604,20 +611,20 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
                     : <span className="w-7 h-7 rounded-full bg-gray-800 text-white text-sm font-bold flex items-center justify-center flex-shrink-0" aria-label={w('numberN', { n: i + 1 })}>{i + 1}</span>}
                   <div className="min-w-0">
                     {x.warning && <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">{w('warningLook')}</p>}
-                    <h3 className="text-base font-semibold text-white leading-snug">{x.title}</h3>
+                    <h3 className="text-base font-semibold text-white leading-snug">{say(x.title, x.say?.title)}</h3>
                   </div>
                 </div>
-                <p className="text-sm text-gray-300 leading-snug">{x.why}</p>
+                <p className="text-sm text-gray-300 leading-snug">{say(x.why, x.say?.why)}</p>
                 <div className="mt-auto pt-1">
                   {low && st ? (
                     <p className="text-sm" data-testid="analytics-stock-plan">
                       <span className="text-gray-500">{w('orderLabel')} </span>
                       <span className="text-lg font-bold text-white tabular-nums">{w('orderMore', { qty: fmt.qty(low.order ?? 0) })}</span>
-                      <span className="text-gray-400"> {w('toHave', { qty: fmt.qty(low.qty), when: st.by === 'tomorrow' ? w('forTodayTomorrow') : st.by === 'a week' ? w('forAWeek') : w('byWhen', { by: st.by }) })}</span>
+                      <span className="text-gray-400"> {w('toHave', { qty: fmt.qty(low.qty), when: st.by === 'tomorrow' ? w('forTodayTomorrow') : st.by === 'a week' ? w('forAWeek') : w('byWhen', { by }) })}</span>
                     </p>
                   ) : st && st.items.length > 0 ? (
                     <p className="text-sm" data-testid="analytics-stock-plan">
-                      <span className="text-gray-500">{w('haveInFor', { by: st.by })} </span>
+                      <span className="text-gray-500">{w('haveInFor', { by })} </span>
                       {st.items.map((s, k) => (
                         <span key={s.name} className="text-white"><span className="font-bold tabular-nums">{fmt.qty(s.qty)}</span> {s.name}{k < st.items.length - 1 ? ' · ' : ''}</span>
                       ))}
@@ -644,7 +651,7 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
                       </button>
                     )
                     : st ? null : <p className="text-sm text-gray-500">{w('noKes')}</p>}
-                  <p className="text-[11px] text-gray-500 leading-snug mt-0.5">{x.assumption}</p>
+                  <p className="text-[11px] text-gray-500 leading-snug mt-0.5">{say(x.assumption, x.say?.assumption)}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-800">
                   <span className="flex items-center gap-1.5 text-xs text-gray-400" title={w('confidenceTip', { label: c.label })}>

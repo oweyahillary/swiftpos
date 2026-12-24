@@ -14,6 +14,7 @@ import type { AttendanceReport } from '../lib/posApi';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_ATTENDANCE_WORDS } from '@zaptill/core/words/office/people/attendance';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 type PresetKey = 'this_week' | 'last_week' | 'this_month' | 'last_month';
 // The English labels stay for the printout (printables stay English); the screen says them in the page language.
@@ -63,7 +64,7 @@ export default function AttendanceReportPage({ currency }: { currency: string })
     const r = await posApi.attendance.report(range.from, range.to).catch(() => null);
     if (!r) { setReport(null); setError(w('couldNotRead')); }
     else if (r.ok) { setReport(r.data); }
-    else { setReport(null); setError(r.error); }
+    else { setReport(null); setError(sayText(r.error)); }
     setLoading(false);
   }, [range.from, range.to, w]);
   useEffect(() => { void load(); }, [load]);

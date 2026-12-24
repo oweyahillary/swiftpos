@@ -115,7 +115,7 @@ router.delete('/categories/:id', requirePermission('expenses.types'), async (req
     .eq('business_id', req.businessId);
 
   if (count && count > 0) {
-    res.status(409).json({ error: `Cannot delete — ${count} expense(s) use this category. Re-categorise them first.` });
+    res.status(409).json({ error: `Cannot delete — ${count} expense(s) use this category. Re-categorise them first.`, code: 'CATEGORY_IN_USE' });
     return;
   }
 

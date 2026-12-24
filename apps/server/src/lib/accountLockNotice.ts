@@ -18,6 +18,9 @@
 import { supabase } from './supabase';
 import { sendEmailChecked } from './mailer';
 import { ACCOUNT_LOCK_MS } from './pinAttempts';
+import { NOTICE_ACCOUNT_WORDS } from '@zaptill/core/words/server/notices/account';
+import { wordsIn, emailSides, escText, sayHtml, noticeDate } from './noticeWords';
+import { languageOfUser } from './noticeLanguage';   // multilingual phase 5: the notice in the account's language
 
 /**
  * A514: currency (ISO 4217) → the IANA time zone the e-mail's time is shown in. One zone per currency; where a country spans
@@ -41,17 +44,38 @@ export function zoneForCurrency(currency: unknown): string {
 const EAT_ZONES = new Set(['Africa/Nairobi', 'Africa/Kampala', 'Africa/Dar_es_Salaam', 'Africa/Addis_Ababa', 'Africa/Mogadishu',
   'Africa/Djibouti', 'Africa/Asmara']);
 /** A514: how the e-mail names the zone — "East Africa time", "UTC", or the zone's city ("Kigali time"). */
-export function zoneLabel(zone: string): string {
-  if (EAT_ZONES.has(zone)) return 'East Africa time';
+export function zoneLabel(zone: string, lang = 'en'): string {
+  const w = wordsIn(NOTICE_ACCOUNT_WORDS, lang);
+  if (EAT_ZONES.has(zone)) return w('zoneEastAfrica');
   if (zone === 'UTC') return 'UTC';
-  return `${(zone.split('/').pop() ?? zone).replace(/_/g, ' ')} time`;
+  return w('zoneCity', { city: (zone.split('/').pop() ?? zone).replace(/_/g, ' ') });
 }
-/** A514: the moment, in the zone, as the e-mail prints it ("16 Oct 2026, 14:05"). */
-export function localTime(at: Date, zone: string): string {
+/** A514: the moment, in the zone, as the e-mail prints it ("16 Oct 2026, 14:05"; another language: its month names). */
+export function localTime(at: Date, zone: string, lang = 'en'): string {
+  if (lang !== 'en') return noticeDate(lang, at, 'stamp', zone);
   return at.toLocaleString('en-GB', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
 }
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+/** Where the sign-ins were refused, as the callers name it — in the account's language. */
+const WHERE: Record<string, 'whereDashboard' | 'wherePos'> = { 'the web dashboard': 'whereDashboard', 'the web POS': 'wherePos' };
+
+/** The pause notice itself (pure — a test reads exactly what is sent). */
+export function lockNoticeEmail(o: { name: string | null | undefined; where: string; minutes: number; when: string; zone: string; ip: string | null | undefined; lang?: string }): { subject: string; html: string } {
+  const lang = o.lang ?? 'en';
+  const w = wordsIn(NOTICE_ACCOUNT_WORDS, lang);
+  const sd = emailSides(lang);
+  const where = WHERE[o.where] ? w(WHERE[o.where]) : o.where;
+  const vars = { where, minutes: o.minutes, when: o.when, zone: zoneLabel(o.zone, lang), ...(o.ip ? { ip: o.ip } : {}) };
+  return {
+    subject: w('lockSubject'),
+    html: `<div${sd.attrs} style="font-family:system-ui,sans-serif;font-size:15px;color:#0f172a">
+  <p>${o.name ? sayHtml(w, 'hiName', { name: o.name }) : escText(w('hi'))}</p>
+  <p>${sayHtml(w, o.ip ? 'lockBodyFrom' : 'lockBody', vars)}</p>
+  <p>${sayHtml(w, 'lockWait', { minutes: o.minutes })}</p>
+  <p><b>${escText(w('notYouLead'))}</b>${escText(w('notYouRest'))}</p></div>`,
+  };
+}
+
 
 /** Fire-and-forget: tell the account its sign-in was paused. `where`: 'the web dashboard' / 'the web POS'. */
 export function notifyAccountLocked(email: unknown, ip: string | null | undefined, where: string): void {
@@ -62,7 +86,7 @@ export function notifyAccountLocked(email: unknown, ip: string | null | undefine
       const at = new Date();
       const { data, error } = await supabase.from('users').select('id, name, business_id').ilike('email', to).limit(1);
       if (error || !data?.length) return;   // not a ZapTill account — never write to a stranger
-      const { name, business_id: businessId } = data[0] as { name?: string | null; business_id?: string | null };
+      const { id, name, business_id: businessId } = data[0] as { id?: string | null; name?: string | null; business_id?: string | null };
       const minutes = Math.round(ACCOUNT_LOCK_MS / 60_000);
       // A514: the business's own time — its currency says where it trades. Unknown → Nairobi (as before), never a failure.
       let currency: string | null = null;
@@ -71,18 +95,10 @@ export function notifyAccountLocked(email: unknown, ip: string | null | undefine
         currency = ((biz ?? [])[0] as { currency?: string | null } | undefined)?.currency ?? null;
       }
       const zone = zoneForCurrency(currency);
-      const when = localTime(at, zone);
-      const sent = await sendEmailChecked({
-        to,
-        subject: 'ZapTill: sign-in paused after wrong attempts',
-        html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#0f172a">
-  <p>Hi${name ? ` ${esc(name)}` : ''},</p>
-  <p>There were too many wrong sign-in attempts for this account on ${esc(where)}, so signing in with it is paused for
-  ${minutes} minutes (${esc(when)}, ${esc(zoneLabel(zone))}${ip ? `, from address ${esc(ip)}` : ''}).</p>
-  <p>If this was you, wait ${minutes} minutes and try again.</p>
-  <p><b>If it was not you</b>, someone may be trying to get into your account: change your password (or PIN) as soon as you
-  can, and call ZapTill support.</p></div>`,
-      });
+      const lang = businessId ? await languageOfUser(businessId, id ?? null).catch(() => 'en') : 'en';
+      const when = localTime(at, zone, lang);
+      const mail = lockNoticeEmail({ name, where, minutes, when, zone, ip, lang });
+      const sent = await sendEmailChecked({ to, subject: mail.subject, html: mail.html });
       if (!sent.ok) console.error(`[auth] A507: could not send the sign-in pause notice: ${sent.error}`);
       else console.warn(`[auth] A507: sign-in paused after wrong attempts — the account was told by e-mail`);
     } catch (e: any) {

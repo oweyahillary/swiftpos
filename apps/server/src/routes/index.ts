@@ -26,6 +26,7 @@ import lossAlertsRoutes    from './lossAlerts';  // A576
 import loyaltyRoutes       from './loyalty';
 import creditRoutes        from './credit';
 import notificationsRoutes from './notifications';
+import officeLanguageRoutes  from './officeLanguage';   // multilingual phase 5: each person's back-office language
 import branchesRoutes      from './branches';
 import discountsRoutes     from './discounts';
 import paymentMethodsRoutes from './payment-methods';
@@ -155,6 +156,7 @@ router.use('/staff',          staffRoutes);
 router.use('/loyalty',        loyaltyRoutes);
 router.use('/credit',         creditRoutes);
 router.use('/notifications',  notificationsRoutes);
+router.use('/me/office-language', officeLanguageRoutes);   // multilingual phase 5 (migration 217)
 router.use('/webhooks',       webhooksRoutes);
 router.use('/mpesa/settings', mpesaSettingsRoutes);   // A618: the STK push details per branch — before /mpesa
 router.use('/mpesa/c2b-settings', c2bSettingsRoutes);   // A621: before /mpesa

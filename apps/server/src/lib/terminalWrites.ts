@@ -101,6 +101,7 @@ export const MANAGER_WRITES: RegExp[] = [
   // Owner, 2026-11-04: a cashier starting a fuel sale marks the pump dispensing — the person signed in, never the till's
   // own token (the route: orders.create or fuel.manage, the pump's branch, the online licence). Only this one pump write.
   /^\/api\/pumps\/[^/]+\/activate$/,
+  /^\/api\/me\/office-language$/,                         // multilingual phase 5: the person's own back-office language (themselves only)
 ];
 
 /**

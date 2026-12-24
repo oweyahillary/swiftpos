@@ -67,9 +67,10 @@ export function reverseActionFor(order: HistoryOrder, rights: ReverseRights, now
  * replaced by "Invalid supervisor PIN", which hid "No override PIN configured" and the permission message alike.
  * Returns the message and whether the PIN box should be cleared.
  */
-export function reverseErrorMessage(raw: string | null | undefined, fallback: string): { message: string; clearPin: boolean } {
+export function reverseErrorMessage(raw: string | null | undefined, fallback: string, english?: string | null): { message: string; clearPin: boolean } {
   const msg = String(raw ?? '').trim() || fallback;
-  const clearPin = /INVALID_APPROVER_PIN|PIN was not recognised|invalid .*pin|pin .*invalid/i.test(msg);
+  // Multilingual phase 5: `raw` may be in the screen's language — its English (posApi spokenError) decides.
+  const clearPin = /INVALID_APPROVER_PIN|PIN was not recognised|invalid .*pin|pin .*invalid/i.test(String(english ?? msg));
   return { message: msg, clearPin };
 }
 

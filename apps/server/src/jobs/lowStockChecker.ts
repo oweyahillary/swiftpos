@@ -1,5 +1,7 @@
 import { supabase } from '../lib/supabase';
-import { sendEmail } from '../lib/mailer';
+import { sendInLanguages, businessLanguages, businessLanguage, wordsIn } from '../lib/noticeLanguage';   // multilingual phase 5
+import { esc, escText, sayHtml, emailSides } from '../lib/noticeWords';
+import { NOTICE_STOCK_WORDS } from '@zaptill/core/words/server/notices/stock';
 import { ownerAndExtras } from './ownerAlertsData';   // A595 (owner decision D3)
 import { readReportSchedule } from './dailySummary';
 import { emailOptedOut } from '../lib/notificationPrefsStore';   // A627 W3: per-person email opt-outs
@@ -90,17 +92,20 @@ export async function checkLowStock(
 
     const { data: branch } = await supabase
       .from('branches').select('name').eq('id', branchId).maybeSingle();
-    const branchName = branch?.name ?? 'branch';
+    const branchName = branch?.name ?? wordsIn(NOTICE_STOCK_WORDS, 'en')('branch');
 
     // A595 (D3): the owner and the Report Scheduler's recipients. A627 W3: minus whoever opted out of low-stock alerts.
     const bizForDrop = business as { id: string; owner_id: string | null } | null;
     const dropped = bizForDrop?.id ? await emailOptedOut(bizForDrop.id, bizForDrop.owner_id ?? null, 'low_stock') : new Set<string>();
     const alertTo = (await stockAlertRecipients(bizForDrop)).filter((e) => !dropped.has(e.toLowerCase()));
-    const ownerEmail: string | null = alertTo.length ? alertTo.join(', ') : null;
+    // Multilingual phase 5: the in-app notice is branch-wide (A631), so it is in the business's language; each email
+    // recipient reads theirs in their own (one email per language).
+    const langs = await businessLanguages(businessId);
+    const w = wordsIn(NOTICE_STOCK_WORDS, businessLanguage(langs));
 
     // 5. For each affected item: dedupe + notify
     for (const item of alerts) {
-      const productName = productMap.get(item.product_id) ?? 'Unknown product';
+      const productName = productMap.get(item.product_id) ?? w('unknownProduct');
       const isNegative  = item.alertType === 'negative_stock';
       const marker      = stockAlertMarker(item.product_id, branchId);
 
@@ -119,13 +124,18 @@ export async function checkLowStock(
 
       if (existing) continue;
 
-      const title = isNegative
-        ? `Sold beyond stock: ${productName} (${branchName})`
-        : `Low stock: ${productName} (${branchName})`;
+      // {marker} stays in every language: the dedup above and resolveStockNotifications find the notice by it.
+      const names = { product: productName, branch: branchName };
+      const title = isNegative ? w('soldBeyondTitle', names) : w('lowTitle', names);
       const message = isNegative
-        ? `${productName} ${marker} at ${branchName} shows ${item.quantity} — sold past recorded stock. If a transfer arrived, receive it to clear this.`
-        : `${productName} ${marker} is down to ${item.quantity} unit${Number(item.quantity) !== 1 ? 's' : ''} at ${branchName} (threshold: ${item.low_stock_threshold}).`;
+        ? w('soldBeyondMessage', { ...names, marker, quantity: String(item.quantity) })
+        : w('lowMessage', { ...names, marker, count: Number(item.quantity), threshold: String(item.low_stock_threshold) });
 
+      // A631: branch-wide, not owner-addressed. user_id is a public.users.id (FK → public.users); the old
+      // business.owner_id is an auth.users id, so this insert violated the FK and no stock alert was ever stored —
+      // the owner's bell and the branch manager's both stayed empty while the email went out. null addresses the
+      // whole branch (register A74: a branch-scoped manager dashboard reads its own stock alerts), and the owner
+      // reads every branch, so both see it.
       // 5a. Write in-app notification. branch_id is set (the column existed and
       // was previously left null on the product path — register A74) so a
       // branch-scoped manager view can filter to its own branch.
@@ -134,28 +144,29 @@ export async function checkLowStock(
         .insert({
           business_id: businessId,
           branch_id:   branchId,
-          user_id:     business?.owner_id ?? null,
+          user_id:     null,   // A631 — branch-wide (see above)
           type:        item.alertType,
           title,
           message,
           link:        '/dashboard/inventory',
         });
 
-      // 5b. Send email alert to the owner if an address is available
-      if (ownerEmail) {
-        await sendEmail({
-          to: ownerEmail,
-          subject: isNegative
-            ? `🚨 Sold beyond stock — ${productName} (${branchName})`
-            : `⚠️ Low stock alert — ${productName} (${branchName})`,
-          html: buildLowStockEmail({
-            businessName: business?.name ?? 'Your business',
-            productName:  `${productName} — ${branchName}`,
-            quantity:     item.quantity,
-            threshold:    item.low_stock_threshold,
-            negative:     isNegative,
-          }),
-        }).catch(err => {
+      // 5b. Send email alert to the owner (and the scheduler's addresses), each in their own language
+      if (alertTo.length) {
+        await sendInLanguages(businessId, alertTo, (lang) => {
+          const e = wordsIn(NOTICE_STOCK_WORDS, lang);
+          return {
+            subject: isNegative ? e('soldBeyondSubject', names) : e('lowSubject', names),
+            html: buildLowStockEmail({
+              businessName: business?.name ?? e('yourBusiness'),
+              productName:  `${productName} — ${branchName}`,
+              quantity:     item.quantity,
+              threshold:    item.low_stock_threshold,
+              negative:     isNegative,
+              lang,
+            }),
+          };
+        }, langs).catch(err => {
           // Non-blocking — log but don't fail the order
           console.error('[lowStockChecker] Email failed:', err.message);
         });
@@ -255,16 +266,17 @@ export async function checkLowIngredients(
 
     const { data: branch } = await supabase
       .from('branches').select('name').eq('id', branchId).maybeSingle();
-    const branchName = branch?.name ?? 'branch';
+    const branchName = branch?.name ?? wordsIn(NOTICE_STOCK_WORDS, 'en')('branch');
 
     // A595 (D3): the owner and the Report Scheduler's recipients. A627 W3: minus whoever opted out of low-stock alerts.
     const bizForDrop = business as { id: string; owner_id: string | null } | null;
     const dropped = bizForDrop?.id ? await emailOptedOut(bizForDrop.id, bizForDrop.owner_id ?? null, 'low_stock') : new Set<string>();
     const alertTo = (await stockAlertRecipients(bizForDrop)).filter((e) => !dropped.has(e.toLowerCase()));
-    const ownerEmail: string | null = alertTo.length ? alertTo.join(', ') : null;
+    const langs = await businessLanguages(businessId);
+    const w = wordsIn(NOTICE_STOCK_WORDS, businessLanguage(langs));   // the branch-wide notice: the business's language
 
     for (const item of lowItems as any[]) {
-      const name    = item.ingredients?.name ?? 'Unknown ingredient';
+      const name    = item.ingredients?.name ?? w('unknownIngredient');
       const current = Number(item.current_stock);
       const reorder = Number(item.reorder_level);
 
@@ -281,34 +293,39 @@ export async function checkLowIngredients(
       if (existing) continue;
 
       const isOut = current <= 0;
-      const title = isOut
-        ? `Out of stock: ${name} (${branchName})`
-        : `Low ingredient: ${name} (${branchName})`;
+      const names = { name, branch: branchName };
+      const marker = `[${item.ingredient_id}|${branchId}]`;   // the dedup above finds the notice by it — in every language
+      const title = isOut ? w('outTitle', names) : w('lowIngredientTitle', names);
       const message = isOut
-        ? `${name} [${item.ingredient_id}|${branchId}] is out of stock at ${branchName}. Reorder level: ${reorder}.`
-        : `${name} [${item.ingredient_id}|${branchId}] is at ${current} at ${branchName} (reorder level: ${reorder}).`;
+        ? w('outMessage', { ...names, marker, reorder: String(reorder) })
+        : w('lowIngredientMessage', { ...names, marker, current: String(current), reorder: String(reorder) });
 
+      // A631: branch-wide, not owner-addressed — owner_id is an auth.users id and broke the notifications.user_id → public.users
+      // FK, so the ingredient alert was never stored for anyone.
       await supabase.from('notifications').insert({
         business_id: businessId,
         branch_id:   branchId,
-        user_id:     business?.owner_id ?? null,
+        user_id:     null,   // A631 — branch-wide, see the product path above
         type:        'low_stock',
         title,
         message,
         link:        '/dashboard/stock/ingredients',
       });
 
-      if (ownerEmail) {
-        await sendEmail({
-          to:      ownerEmail,
-          subject: `⚠️ ${isOut ? 'Out of stock' : 'Low ingredient'} — ${name} (${branchName})`,
-          html:    buildLowIngredientEmail({
-            businessName:   business?.name ?? 'Your business',
-            ingredientName: `${name} — ${branchName}`,
-            currentStock:   current,
-            reorderLevel:   reorder,
-          }),
-        }).catch(err => console.error('[lowStockChecker] Ingredient email failed:', err.message));
+      if (alertTo.length) {
+        await sendInLanguages(businessId, alertTo, (lang) => {
+          const e = wordsIn(NOTICE_STOCK_WORDS, lang);
+          return {
+            subject: isOut ? e('outSubject', names) : e('lowIngredientSubject', names),
+            html:    buildLowIngredientEmail({
+              businessName:   business?.name ?? e('yourBusiness'),
+              ingredientName: `${name} — ${branchName}`,
+              currentStock:   current,
+              reorderLevel:   reorder,
+              lang,
+            }),
+          };
+        }, langs).catch(err => console.error('[lowStockChecker] Ingredient email failed:', err.message));
       }
     }
   } catch (err: any) {
@@ -316,49 +333,49 @@ export async function checkLowIngredients(
   }
 }
 
-// ── Email template ────────────────────────────────────────────
-function buildLowIngredientEmail(opts: {
-  businessName: string;
-  ingredientName: string;
-  currentStock: number;
-  reorderLevel: number;
+// ── Email templates ───────────────────────────────────────────
+// Names a person typed are escaped (an email client renders HTML). English reads as before; Arabic lays out right to left.
+
+function stockEmail(o: {
+  lang: string; businessName: string; emoji: string; heading: string; sub: string; itemName: string;
+  figure: number; figureColor: string; figureNote: string; link: string; linkLabel: string; footer: string;
 }): string {
-  const isOut = opts.currentStock <= 0;
+  const sd = emailSides(o.lang);
   return `
 <!DOCTYPE html>
-<html>
+<html${sd.attrs}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#0f0f0f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+<body${sd.attrs} style="margin:0;padding:0;background:#0f0f0f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f0f;padding:40px 20px;">
     <tr><td align="center">
       <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
         <tr><td style="padding-bottom:24px;">
           <p style="margin:0;font-size:20px;font-weight:700;color:#22c55e;">ZapTill</p>
-          <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">${opts.businessName}</p>
+          <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">${esc(o.businessName)}</p>
         </td></tr>
         <tr><td style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;padding:32px;">
-          <p style="margin:0 0 8px;font-size:28px;">${isOut ? '🚫' : '⚠️'}</p>
-          <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#ffffff;">${isOut ? 'Ingredient out of stock' : 'Low ingredient alert'}</h1>
-          <p style="margin:0 0 24px;font-size:14px;color:#9ca3af;">Place a purchase order to restock.</p>
+          <p style="margin:0 0 8px;font-size:28px;">${o.emoji}</p>
+          <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#ffffff;">${o.heading}</h1>
+          <p style="margin:0 0 24px;font-size:14px;color:#9ca3af;">${o.sub}</p>
           <table width="100%" cellpadding="0" cellspacing="0" style="background:#111;border:1px solid #222;border-radius:8px;padding:16px;margin-bottom:24px;">
             <tr>
               <td>
-                <p style="margin:0 0 4px;font-size:16px;font-weight:600;color:#ffffff;">${opts.ingredientName}</p>
-                <p style="margin:0;font-size:13px;color:#6b7280;">Current stock</p>
+                <p style="margin:0 0 4px;font-size:16px;font-weight:600;color:#ffffff;">${esc(o.itemName)}</p>
+                <p style="margin:0;font-size:13px;color:#6b7280;">${escText(wordsIn(NOTICE_STOCK_WORDS, o.lang)('currentStock'))}</p>
               </td>
-              <td align="right">
-                <p style="margin:0;font-size:24px;font-weight:700;color:${isOut ? '#ef4444' : '#f97316'};">${opts.currentStock}</p>
-                <p style="margin:0;font-size:12px;color:#6b7280;">reorder at: ${opts.reorderLevel}</p>
+              <td align="${sd.end}">
+                <p style="margin:0;font-size:24px;font-weight:700;color:${o.figureColor};">${o.figure}</p>
+                <p style="margin:0;font-size:12px;color:#6b7280;">${o.figureNote}</p>
               </td>
             </tr>
           </table>
-          <a href="${process.env.DASHBOARD_URL ?? 'https://app.zaptill.co.ke'}/dashboard/stock/ingredients"
+          <a href="${process.env.DASHBOARD_URL ?? 'https://app.zaptill.co.ke'}${o.link}"
              style="display:inline-block;background:#22c55e;color:#000;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">
-            View ingredients →
+            ${o.linkLabel}
           </a>
         </td></tr>
         <tr><td style="padding-top:24px;">
-          <p style="margin:0;font-size:11px;color:#374151;text-align:center;">Sent by ZapTill · ${opts.businessName}</p>
+          <p style="margin:0;font-size:11px;color:#374151;text-align:center;">${o.footer}</p>
         </td></tr>
       </table>
     </td></tr>
@@ -367,83 +384,45 @@ function buildLowIngredientEmail(opts: {
 </html>`;
 }
 
-// ── Product low-stock email template ─────────────────────────
-function buildLowStockEmail(opts: {
+/** An ingredient low or out (checkLowIngredients). */
+export function buildLowIngredientEmail(opts: {
+  businessName: string;
+  ingredientName: string;
+  currentStock: number;
+  reorderLevel: number;
+  lang?: string;
+}): string {
+  const lang = opts.lang ?? 'en';
+  const w = wordsIn(NOTICE_STOCK_WORDS, lang);
+  const isOut = opts.currentStock <= 0;
+  return stockEmail({
+    lang, businessName: opts.businessName, emoji: isOut ? '🚫' : '⚠️',
+    heading: escText(w(isOut ? 'outHeading' : 'lowIngredientHeading')), sub: escText(w('restock')),
+    itemName: opts.ingredientName, figure: opts.currentStock, figureColor: isOut ? '#ef4444' : '#f97316',
+    figureNote: sayHtml(w, 'reorderAt', { reorder: String(opts.reorderLevel) }),
+    link: '/dashboard/stock/ingredients', linkLabel: escText(w('viewIngredients')),
+    footer: sayHtml(w, 'footer', { business: opts.businessName }),
+  });
+}
+
+/** A product low, or sold past its recorded stock (checkLowStock). */
+export function buildLowStockEmail(opts: {
   businessName: string;
   productName: string;
   quantity: number;
   threshold: number;
   negative?: boolean;
+  lang?: string;
 }): string {
+  const lang = opts.lang ?? 'en';
+  const w = wordsIn(NOTICE_STOCK_WORDS, lang);
   const neg = opts.negative === true;
-  const heading  = neg ? 'Sold beyond stock' : 'Low stock alert';
-  const subhead  = neg
-    ? 'This item sold past its recorded stock. If a transfer arrived, receive it to clear this.'
-    : 'Action may be needed to avoid running out.';
-  const emoji    = neg ? '🚨' : '⚠️';
-  const numColor = neg ? '#ef4444' : '#f97316';
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin:0;padding:0;background:#0f0f0f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f0f;padding:40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-
-          <!-- Header -->
-          <tr>
-            <td style="padding-bottom:24px;">
-              <p style="margin:0;font-size:20px;font-weight:700;color:#22c55e;">ZapTill</p>
-              <p style="margin:4px 0 0;font-size:12px;color:#6b7280;">${opts.businessName}</p>
-            </td>
-          </tr>
-
-          <!-- Alert card -->
-          <tr>
-            <td style="background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;padding:32px;">
-              <p style="margin:0 0 8px;font-size:28px;">${emoji}</p>
-              <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#ffffff;">${heading}</h1>
-              <p style="margin:0 0 24px;font-size:14px;color:#9ca3af;">${subhead}</p>
-
-              <table width="100%" cellpadding="0" cellspacing="0" style="background:#111;border:1px solid #222;border-radius:8px;padding:16px;margin-bottom:24px;">
-                <tr>
-                  <td>
-                    <p style="margin:0 0 4px;font-size:16px;font-weight:600;color:#ffffff;">${opts.productName}</p>
-                    <p style="margin:0;font-size:13px;color:#6b7280;">Current stock</p>
-                  </td>
-                  <td align="right">
-                    <p style="margin:0;font-size:24px;font-weight:700;color:${numColor};">${opts.quantity}</p>
-                    <p style="margin:0;font-size:12px;color:#6b7280;">threshold: ${opts.threshold}</p>
-                  </td>
-                </tr>
-              </table>
-
-              <a href="${process.env.DASHBOARD_URL ?? 'https://app.zaptill.co.ke'}/dashboard/inventory"
-                 style="display:inline-block;background:#22c55e;color:#000;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">
-                View inventory →
-              </a>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="padding-top:24px;">
-              <p style="margin:0;font-size:11px;color:#374151;text-align:center;">
-                Sent by ZapTill · You're receiving this because you own ${opts.businessName}
-                <!-- TODO (Step 19/21): Replace sender with business domain email -->
-              </p>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  return stockEmail({
+    lang, businessName: opts.businessName, emoji: neg ? '🚨' : '⚠️',
+    heading: escText(w(neg ? 'soldBeyondHeading' : 'lowHeading')), sub: escText(w(neg ? 'soldBeyondSub' : 'lowSub')),
+    itemName: opts.productName, figure: opts.quantity, figureColor: neg ? '#ef4444' : '#f97316',
+    figureNote: sayHtml(w, 'thresholdIs', { threshold: String(opts.threshold) }),
+    link: '/dashboard/inventory', linkLabel: escText(w('viewInventory')),
+    footer: sayHtml(w, 'footerOwner', { business: opts.businessName }),
+  });
 }

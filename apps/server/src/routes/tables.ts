@@ -91,7 +91,7 @@ router.post('/', requireAuth, requirePermission('tables.manage'), async (req, re
 
   if (error) {
     if (error.code === '23505') {
-      res.status(409).json({ error: `A table named "${name}" already exists in this branch` });
+      res.status(409).json({ error: `A table named "${name}" already exists in this branch`, code: 'NAME_TAKEN' });
       return;
     }
     sendError(res, error);

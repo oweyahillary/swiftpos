@@ -156,7 +156,7 @@ export function itemGrid(cells: [number, number, number, number][]): { qty: numb
 export type AreaKey = 'menu' | 'heatmap' | 'leaks' | 'credit' | 'stock' | 'branches' | 'customers' | 'costs';
 /** The tiles' order: the four A549 areas, then stock, branches (A565), customers and costs. */
 export const AREA_ORDER: AreaKey[] = ['menu', 'heatmap', 'leaks', 'credit', 'stock', 'branches', 'customers', 'costs'];
-export interface AreaHook { text: string; alert: boolean; hidden: boolean }
+export interface AreaHook { text: string; alert: boolean; hidden: boolean; /** multilingual phase 5: the text as a phrase (@zaptill/core/words/server/screen/phrase — no import here) */ say?: { k: string; v?: Readonly<Record<string, unknown>> } }
 
 /**
  * The tiles a person sees: a tile the cloud marks hidden goes (credit, costs); costs also go when costs are hidden. A565:

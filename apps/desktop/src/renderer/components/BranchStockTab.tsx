@@ -16,6 +16,7 @@ import { quantityProblem, askedSent } from '../lib/branchStock';   // its quanti
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_BRANCHES_WORDS } from '@zaptill/core/words/office/catalogue/branches';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 type Found = BranchStockFind['products'][number];
 type Spot = Found['branches'][number];
@@ -43,7 +44,7 @@ export function FindInBranches({ onRequest, initial = '', autoSearch = false }: 
     setBusy(true); setErr(''); setOffline(false);
     try {
       const r = await posApi.branchStock.find(q.trim());
-      if (!r.ok || !r.data) { setRows(null); setOffline(r.offline === true); setErr(r.error ?? w('couldNotSearch')); return; }
+      if (!r.ok || !r.data) { setRows(null); setOffline(r.offline === true); setErr(sayText(r.error) || w('couldNotSearch')); return; }
       setRows(r.data.products); setTruncated(r.data.truncated);
     } catch (e: any) { setErr(e?.message ?? w('couldNotSearch')); }
     finally { setBusy(false); }
@@ -104,7 +105,7 @@ export default function BranchStockTab({ canRequest, onCount }: { canRequest: bo
   const load = useCallback(async () => {
     if (!canRequest) return;
     const r = await posApi.branchStock.requests().catch((e: any) => ({ ok: false, offline: true, error: e?.message ?? w('couldNotLoad'), code: null }) as Awaited<ReturnType<typeof posApi.branchStock.requests>>);
-    if (!r.ok || !r.data) { setReqErr(r.error ?? w('couldNotLoad')); return; }
+    if (!r.ok || !r.data) { setReqErr(sayText(r.error) || w('couldNotLoad')); return; }
     setReqErr(''); setRequests(r.data.requests ?? []); setBranch(r.data.branch_id);
     onCount?.(Number(r.data.incoming_open) || 0);
   }, [canRequest, onCount]);   // eslint-disable-line react-hooks/exhaustive-deps -- w only reads words
@@ -114,7 +115,7 @@ export default function BranchStockTab({ canRequest, onCount }: { canRequest: bo
     setBusy(r.id); setReqErr(''); setMsg('');
     try {
       const a = await posApi.branchStock.decide(r.id, step, extra);
-      if (!a.ok || !a.data) { setReqErr(a.error ?? w('couldNotSave')); return; }
+      if (!a.ok || !a.data) { setReqErr(sayText(a.error) || w('couldNotSave')); return; }
       setDeclining(null); setAccepting(null);
       setMsg(step === 'accept'
         ? (a.data.warning ?? w('sentTill', { number: a.data.transfer?.transfer_number ?? '', branch: r.to_branch_name }))
@@ -266,7 +267,7 @@ function RequestForm({ p, s, onCancel, onSent }: { p: Found; s: Spot; onCancel: 
     setBusy(true); setErr('');
     try {
       const r = await posApi.branchStock.request(s.branch_id, p.product_id, v, note.trim() || undefined);
-      if (!r.ok) { setErr(r.error ?? w('couldNotSend')); return; }
+      if (!r.ok) { setErr(sayText(r.error) || w('couldNotSend')); return; }
       onSent(w('askedSentNow', { branch: s.branch_name, count: v, item: p.name }));
     } finally { setBusy(false); }
   };

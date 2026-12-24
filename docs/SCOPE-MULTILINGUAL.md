@@ -1,7 +1,7 @@
 # SCOPE — Multilingual ZapTill (English + a second language; Arabic first)
 
 Status: **Phase 1 (foundation) BUILT** on branch `feature/multilingual` (2026-12-20), not committed, not released.
-Phase 2a (printouts), 2b (POS screens) and 3 (product names) BUILT 2026-12-20, same branch; phase 4 (back office) BUILT 2026-12-24; phase 5 not started.
+Phase 2a (printouts), 2b (POS screens) and 3 (product names) BUILT 2026-12-20, same branch; phase 4 (back office) BUILT 2026-12-24; phase 5 (client-facing server text) BUILT 2026-12-24 — apply migration 217.
 Before release: apply migration 215, the owner tests on their own printer, the client's reviewer checks the Arabic.
 
 Requested by a client (Kenya) on 2026-12-19, who wants Arabic + English. Owner direction 2026-12-19/20 (below).
@@ -210,7 +210,7 @@ How it is built:
 | 2b | **POS screens** (desktop + web/Android POS): sale, payment, shifts, orders, tables, sign-in, M-Pesa in word lists + RTL classes | **BUILT** |
 | 3 | **Product names** in the second language: migration 215, editors (dashboard + desktop), sync (local schema 80), printouts | **BUILT** — apply migration 215 |
 | 4 | **Back office** (web dashboard + owner phone + desktop manager screens), in six parts (§5.4b) | **BUILT** (all six parts, 2026-12-24) |
-| 5 | Emails, SMS, alerts; more languages | |
+| 5 | Client-facing server text (owner 2026-12-24): each person's language on the server (migration 217), owner emails + in-app notifications, client-facing errors by code (~280 sentences, technical errors stay English), server text on screens (analytics, sells-together, loss alerts, stock moves, desktop close-branch). Brief: `docs/multilingual/PHASE5-AGENT-BRIEF.md`. Not yet: partner invite + sign-in-email-changed emails, stored loss-alert messages, SMS, more languages | **BUILT** 2026-12-24 — apply migration 217 |
 
 Phases 2 + 3 are what this client needs first. The client's Arabic reviewer checks phase 2's words before release.
 

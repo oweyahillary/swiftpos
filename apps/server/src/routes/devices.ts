@@ -19,6 +19,8 @@ import { worksAtBranch } from '../lib/branchAccess';   // A494
 import { isNodeRole } from '../lib/deviceRegistry';
 import { ROLE_HANDOVER_WINDOW_MINUTES, readServingStatus, readBranchServerFingerprint, claimBranchNodeSecret } from '../lib/deviceRole';
 import { supabase }    from '../lib/supabase';
+import { businessLanguages, businessLanguage, wordsIn } from '../lib/noticeLanguage';   // multilingual phase 5
+import { NOTICE_IN_APP_WORDS } from '@zaptill/core/words/server/notices/inApp';
 import { REQUIRED_DESKTOP_SCHEMA } from '../lib/desktopSchema';
 
 const router = safeRouter();
@@ -373,11 +375,13 @@ router.patch('/:id/approve', requirePermission('devices.approve'), async (req, r
   if (error) { sendError(res, error); return; }
 
   // Write a notification for the cashier so they know to retry
+  // Business-wide — in the business's language (multilingual phase 5).
+  const dw = wordsIn(NOTICE_IN_APP_WORDS, businessLanguage(await businessLanguages(req.businessId)));
   await supabase.from('notifications').insert({
     business_id: req.businessId,
     type:        'device_approved',
-    title:       'Device approved',
-    message:     'Your device has been approved. You can now log in.',
+    title:       dw('deviceApprovedTitle'),
+    message:     dw('deviceApprovedMessage'),
     link:        '/pos',
   });
 

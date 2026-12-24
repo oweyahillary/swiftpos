@@ -24,7 +24,7 @@
  */
 import { supabase } from './supabase';
 import { computeExpectedCash } from '../routes/shifts';
-import { notifyOwner, kes } from './ownerNotice';
+import { notifyOwner, kes, type InAppSay, type OwnerNoticeText } from './ownerNotice';
 import { mayAbandon, silentHours, ABANDON_SILENT_HOURS } from './dayCloseRules';
 import { abandonTillDays } from './abandonTill';
 import { sendEmailChecked } from './mailer';
@@ -228,15 +228,15 @@ async function audit(actor: Actor, action: string, table: string, recordId: stri
   } catch (e) { console.error('[tills-days] audit not written:', (e as Error)?.message ?? e); }
 }
 
-/** The owner hears of it in the notifications list — not of their own action. */
-async function tellOwner(actor: Actor, branchId: string | null, type: string, title: string, message: string): Promise<void> {
+/** The owner hears of it in the notifications list (in their language) — not of their own action. */
+async function tellOwner(actor: Actor, branchId: string | null, type: string, say: (w: InAppSay) => OwnerNoticeText): Promise<void> {
   try {
     if (actor.userId) {
       const { data: biz } = await supabase.from('businesses').select('owner_id').eq('id', actor.businessId).maybeSingle();
       if ((biz as any)?.owner_id && (biz as any).owner_id === actor.userId) return;
     }
   } catch { /* told anyway */ }
-  await notifyOwner(actor.businessId, branchId, type, title, message, '/dashboard/tills-days');
+  await notifyOwner(actor.businessId, branchId, type, say, '/dashboard/tills-days', actor.userId);
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -379,9 +379,13 @@ export async function cloudCloseDay(actor: Actor, input: CloseDayInput): Promise
     cash_variance: variance, counted_from: counted === null ? 'confirmed_shifts' : 'count_entered', drawers_force_closed: forced,
     last_sync_at: dev?.last_sync_at ?? null, silent: isSilent(dev?.last_sync_at),
   });
-  await tellOwner(actor, branchId, 'day_closed_on_web', `${till}: trading day ${day.business_date} closed on the web`,
-    `${who} closed ${till}'s day for ${day.business_date} (${reason}). Counted ${kes(dayCounted)}, expected ${kes(expected)}, difference ${kes(variance)}.` +
-    (forced.length ? ` ${forced.length} drawer${forced.length === 1 ? '' : 's'} force-closed uncounted.` : '') + ' The POS adopts it when it next connects.');
+  await tellOwner(actor, branchId, 'day_closed_on_web', (w) => {
+    const v = { who, pos: till, date: String(day.business_date), reason, counted: kes(dayCounted), expected: kes(expected), difference: kes(variance) };
+    return {
+      title: w('dayClosedWebTitle', { pos: till, date: String(day.business_date) }),
+      message: forced.length ? w('dayClosedWebMessageForced', { ...v, count: forced.length }) : w('dayClosedWebMessage', v),
+    };
+  });
   return {
     ok: true, till, day: { id: day.id, business_date: day.business_date, closed_at: now, counted_cash: dayCounted, expected_cash: expected, cash_variance: variance },
     instruction_id: (queued as any)?.id ?? null, drawers_force_closed: forced, counted_from: counted === null ? 'confirmed_shifts' : 'count_entered',
@@ -429,9 +433,12 @@ export async function closeDrawer(actor: Actor, input: { shiftId: string; reason
     device_id: s.device_id ?? null, till, cashier, reason, expected_cash: expected, counted_cash: counted,
     cash_variance: counted === null ? null : r2(counted - expected), last_sync_at: dev?.last_sync_at ?? null,
   });
-  await tellOwner(actor, s.branch_id ?? null, 'drawer_closed_on_web', `${till}: ${cashier}'s drawer ${counted === null ? 'force-closed' : 'closed with a count'} on the web`,
-    `${who} ${counted === null ? 'force-closed (uncounted)' : `closed with a count of ${kes(counted)}`} ${cashier}'s drawer on ${till} (${reason}). Expected ${kes(expected)}.` +
-    ' The POS closes it too when it next connects.');
+  await tellOwner(actor, s.branch_id ?? null, 'drawer_closed_on_web', (w) => ({
+    title: w(counted === null ? 'drawerForcedTitle' : 'drawerCountedTitle', { pos: till, cashier }),
+    message: counted === null
+      ? w('drawerForcedMessage', { who, cashier, pos: till, reason, expected: kes(expected) })
+      : w('drawerCountedMessage', { who, counted: kes(counted), cashier, pos: till, reason, expected: kes(expected) }),
+  }));
   return { ok: true, till, cashier, shift: closed, counted: counted !== null };
 }
 
@@ -460,9 +467,11 @@ export async function cancelClose(actor: Actor, input: { instructionId: string; 
   const till = tillName(dev, String(i.device_id));
   await audit(actor, 'tills_days.cancel_close', 'day_close_instructions', id, i.branch_id ?? null,
     { device_id: i.device_id, till, business_date: i.business_date, delivered: !!i.delivered_at, reason });
-  await tellOwner(actor, i.branch_id ?? null, 'day_close_withdrawn', `${till}: a waiting day close was withdrawn`,
-    `${actor.name ?? 'A manager'} withdrew the close of ${till}'s day ${String(i.business_date).slice(0, 10)} (${reason}).` +
-    (i.delivered_at ? ' The POS had already collected it and may still carry it out.' : ''));
+  await tellOwner(actor, i.branch_id ?? null, 'day_close_withdrawn', (w) => ({
+    title: w('withdrawnTitle', { pos: till }),
+    message: w(i.delivered_at ? 'withdrawnMessageDelivered' : 'withdrawnMessage',
+      { who: actor.name ?? w('aManagerCap'), pos: till, date: String(i.business_date).slice(0, 10), reason }),
+  }));
   return { ok: true, id, status: 'cancelled', delivered: !!i.delivered_at, till };
 }
 
@@ -495,9 +504,10 @@ export async function abandonDay(actor: Actor, input: { deviceId: string; busine
   if (!result.days.length) throw new TillsDaysError(409, 'That POS has no open trading day on the cloud now.', 'NOTHING_OPEN');
   await audit(actor, 'tills_days.abandon', 'business_days', result.days[0]?.id ?? null, branchId,
     { device_id: deviceId, till, days: result.days.map((d) => d.business_date), shifts_force_closed: result.shifts.length, reason, last_sync_at: dev?.last_sync_at ?? null });
-  await tellOwner(actor, branchId, 'day_closed_abandoned', `${till}: trading day closed without the POS`,
-    `${actor.name ?? 'A manager'} closed ${result.days.map((d) => d.business_date).join(', ')} on ${till} as abandoned (${reason}). ` +
-    `${result.shifts.length} drawer${result.shifts.length === 1 ? '' : 's'} force-closed uncounted; sales the POS made after it last synced are not in it.`);
+  await tellOwner(actor, branchId, 'day_closed_abandoned', (w) => ({
+    title: w('abandonedTitle', { pos: till }),
+    message: w('abandonedMessage', { who: actor.name ?? w('aManagerCap'), days: result.days.map((d) => d.business_date).join(', '), pos: till, reason, count: result.shifts.length }),
+  }));
   return { ok: true, till, ...result };
 }
 

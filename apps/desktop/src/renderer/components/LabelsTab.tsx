@@ -31,6 +31,7 @@ import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual 
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_LABELS_WORDS } from '@zaptill/core/words/office/catalogue/labels';
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 type LabelWord = keyof typeof CATALOGUE_LABELS_WORDS.en;
 const FORMAT_LABEL = {
@@ -124,7 +125,7 @@ export default function LabelsTab() {
       }
       const made = gen.length ? ' ' + w('barcodesGenerated', { count: gen.length }) : '';
       setMsg(r.ok ? { ok: !r.skipped?.length, text: w('sentToPrinter', { count: r.labels }) + made + (r.warnings?.length ? ' ' + r.warnings.join('. ') + '.' : '') + (r.notice ? ' ' + r.notice : '') }
-        : { ok: false, text: r.error ?? w('didNotPrint') });
+        : { ok: false, text: sayText(r.error) || w('didNotPrint') });
     } catch (e: any) { setMsg({ ok: false, text: e?.message ?? w('didNotPrint') }); }
     finally { setBusy(false); }
   };
@@ -134,7 +135,7 @@ export default function LabelsTab() {
     try {
       const r = await posApi.labels.numbering(numbering);
       setNumbering(cleanBarcodeNumbering(r.numbering));
-      setNumMsg(r.ok ? w('numberingSavedDesk') : (r.error ?? w('notSaved')));
+      setNumMsg(r.ok ? w('numberingSavedDesk') : (sayText(r.error) || w('notSaved')));
     } catch (e: any) { setNumMsg(e?.message ?? w('notSaved')); }
     finally { setBusy(false); }
   };

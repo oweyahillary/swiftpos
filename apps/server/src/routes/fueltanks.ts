@@ -69,7 +69,7 @@ async function idsOk(req: Request, res: Response, b: { branch_id?: unknown; fuel
   } else if (b.branch_id !== undefined && !allBranchAccess(req)) {
     // Business-wide equipment serves every branch — only the owner (A550: or a partner of every branch) sets one up or
     // moves one there.
-    res.status(403).json({ error: 'Only the owner sets up a tank or pump for every branch.' }); return false;
+    res.status(403).json({ error: 'Only the owner sets up a tank or pump for every branch.', code: 'OWNER_ONLY' }); return false;
   }
   if (b.fuel_product_id && !(await idsOfBusiness('products', req.businessId, [String(b.fuel_product_id)]))) {
     res.status(400).json({ error: 'That fuel grade is not in this business\'s catalogue.' }); return false;

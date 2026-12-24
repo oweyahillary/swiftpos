@@ -12,6 +12,7 @@ import { posApi, type StockTransfer } from '../lib/posApi';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_TRANSFERS_WORDS } from '@zaptill/core/words/office/catalogue/transfers';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 type Row = StockTransfer;
 type Line = { product_id: string; quantity: string };
@@ -41,7 +42,7 @@ export default function TransfersTab() {
   const load = useCallback(async () => {
     const r = await posApi.transfers.list().catch((e: any) => ({ ok: false, error: e?.message ?? w('couldNotLoad') } as const));
     setLoading(false);
-    if (!r.ok) { setErr(r.error ?? w('couldNotLoad')); return; }
+    if (!r.ok) { setErr(sayText(r.error) || w('couldNotLoad')); return; }
     setErr(''); setRows(r.data ?? []); setBranch((r as any).branch_id ?? null);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- w only reads words
   useEffect(() => { void load(); }, [load]);
@@ -54,7 +55,7 @@ export default function TransfersTab() {
         && window.confirm(w('sameUserConfirm'))) {
         r = await posApi.transfers.status({ ...body, allow_same_user: true });
       }
-      if (!r.ok) { setErr(r.error ?? w('couldNotSaveStep')); return; }
+      if (!r.ok) { setErr(sayText(r.error) || w('couldNotSaveStep')); return; }
       setMsg(done); setReceiving(null); setCancelling(null);
       await load();
     } finally { setBusy(null); }
@@ -238,7 +239,7 @@ function NewTransfer({ onCancel, onSent }: { onCancel: () => void; onSent: (msg:
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    posApi.transfers.branches().then((r) => { if (r.ok) setBranches(r.data ?? []); else setErr(r.error ?? w('couldNotLoadBranches')); }).catch(() => {});
+    posApi.transfers.branches().then((r) => { if (r.ok) setBranches(r.data ?? []); else setErr(sayText(r.error) || w('couldNotLoadBranches')); }).catch(() => {});
     posApi.manager.stockLevels().then((r) => setStock(Array.isArray(r) ? r : [])).catch(() => {});
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- w only reads words
   const send = async () => {
@@ -250,7 +251,7 @@ function NewTransfer({ onCancel, onSent }: { onCancel: () => void; onSent: (msg:
     setBusy(true); setErr('');
     try {
       const r = await posApi.transfers.create(to, items, notes);
-      if (!r.ok) { setErr(r.error ?? w('couldNotCreate')); return; }
+      if (!r.ok) { setErr(sayText(r.error) || w('couldNotCreate')); return; }
       onSent(w('created', { number: r.data?.transfer_number ?? '' }));
     } finally { setBusy(false); }
   };

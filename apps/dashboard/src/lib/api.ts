@@ -18,8 +18,13 @@
 import { supabase } from './supabase';
 
 import { API_URL } from './config';
-import { posError } from './posError';   // A506
+import { posError, sayRefusal, speakErrorsWith } from './posError';   // A506
+import { loadErrorWords, sayError } from '@zaptill/ui/serverErrors';   // multilingual phase 5: refusals in the screen's language
 import { ownTerminal } from './posTerminal';   // Till stage 1: the Android Shop POS (lib/shopPos.ts)
+// One speaker for every refusal this app shows (this client, the POS's posApi through posError): the translated screen's
+// language, the cloud's English otherwise. The word lists load on their own, once.
+speakErrorsWith(sayError);
+void loadErrorWords();
 const BASE_URL = API_URL;
 
 // ── Storage keys (single source of truth) ────────────────────────────────────
@@ -274,7 +279,7 @@ async function request<T>(
         // good. Surface a retryable error and keep the session; the next request renews once the cloud is reachable.
         // Only a definitive refusal (the token is genuinely dead — a 401) signs the user out to the login/PIN screen.
         if (e instanceof RefreshFailed && !e.definitive) {
-          const err = new Error('Could not reach the cloud — please try again') as Error & { code?: string; status?: number };
+          const err = new Error(sayRefusal('Could not reach the cloud — please try again')) as Error & { code?: string; status?: number };
           err.code   = 'REFRESH_UNAVAILABLE';
           err.status = 503;
           throw err;
@@ -287,7 +292,8 @@ async function request<T>(
     // since the sign-in code (A391/A494) — the dashboard stayed open with every page empty. Sign out to the login page.
     if (errBody.code === 'SIGN_IN_AGAIN') signalSessionExpired();
     // No stored token — let 401 propagate (login page, unauthenticated call)
-    const err = new Error(errBody.error ?? `Request failed: 401`) as Error & { code?: string; status?: number };
+    const err = new Error(sayRefusal(errBody.error ?? `Request failed: 401`, errBody.code)) as Error & { code?: string; status?: number; english?: string };
+    err.english = errBody.error;
     err.code   = errBody.code;
     err.status = 401;
     throw err;
@@ -316,10 +322,14 @@ async function request<T>(
           .map(e => (e.field ? `${e.field}: ${e.message}` : e.message))
           .filter(Boolean).join('; ')
       : '';
-    const err = new Error(fieldErrors || json.error || `Request failed: ${res.status}`) as Error & {
+    // Phase 5: the cloud's refusal in the screen's language (its English kept on `english`); the validator's field
+    // messages and a bare failure stay as they came (technical).
+    const err = new Error(fieldErrors || sayRefusal(json.error || `Request failed: ${res.status}`, json.code)) as Error & {
       code?: string;
       status?: number;
+      english?: string;
     };
+    err.english = fieldErrors || json.error;
     err.code   = json.code;
     err.status = res.status;
     // A506: a permission refusal ('Forbidden' + detail 'Missing permission: …') reads as such, not the bare word.
@@ -330,7 +340,7 @@ async function request<T>(
     // the one thing that made it actionable. Everything except the fields
     // already mapped above is copied verbatim.
     for (const [k, v] of Object.entries(json)) {
-      if (k === 'error' || k === 'code' || k === 'status') continue;
+      if (k === 'error' || k === 'code' || k === 'status' || k === 'english') continue;
       (err as unknown as Record<string, unknown>)[k] = v;
     }
     throw err;
@@ -362,7 +372,7 @@ export async function downloadFile(path: string, filename: string, isRetry = fal
       } catch (e) {
         // Keep the session on a transient renewal failure (no connection, 503) — only a definitive 401 signs out.
         if (e instanceof RefreshFailed && !e.definitive) {
-          throw new Error('Could not reach the cloud — please try again');
+          throw new Error(sayRefusal('Could not reach the cloud — please try again'));
         }
         signalSessionExpired();
         return new Promise(() => {}); // halt — sign-out is in flight
@@ -372,7 +382,7 @@ export async function downloadFile(path: string, filename: string, isRetry = fal
 
   if (!res.ok) {
     let msg = `Download failed (${res.status})`;
-    try { const b = await res.json(); if (b?.error) msg = b.error; } catch { /* file/non-JSON body */ }
+    try { const b = await res.json(); if (b?.error) msg = sayRefusal(b.error, b.code); } catch { /* file/non-JSON body */ }
     throw new Error(msg);
   }
   const blob = await res.blob();

@@ -28,7 +28,7 @@ import cron from 'node-cron';
 import { formatInTimeZone } from 'date-fns-tz';
 const tzFormat = (d: Date, fmt: string, o: { timeZone: string }) => formatInTimeZone(d, o.timeZone, fmt);
 import { supabase } from '../lib/supabase';
-import { sendEmail } from '../lib/mailer';
+import { sendInLanguages } from '../lib/noticeLanguage';   // multilingual phase 5: each recipient in their own language
 import { standingFor, primeStandings } from '../lib/cloudPlan';   // A581 (A593: primeStandings)
 import { getDayCutoff, primeDayCutoffs } from '../lib/dayCutoff';   // A593: primeDayCutoffs
 import { pageAll } from '../lib/pgQuery';   // A593
@@ -286,8 +286,7 @@ export async function branchOpenTillsForBusiness(biz: Biz, schedule: { send_time
         const to = managersOf(managers, branchId).filter((e) => !dropped.has(e.toLowerCase()));
         if (to.length) {
           const lines = await openTillLines(biz.id, rows, branches);
-          const mail = branchOpenTillsEmail({ businessName: biz.name, branchName, slot: due.slot, lines, currency: biz.currency ?? 'KES' });
-          await sendEmail({ to: to.join(', '), subject: mail.subject, html: mail.html });
+          await sendInLanguages(biz.id, to, (lang) => branchOpenTillsEmail({ businessName: biz.name, branchName, slot: due.slot, lines, currency: biz.currency ?? 'KES', lang }));
           sent++;
           console.log(`[ownerAlerts] ${biz.name} · ${branchName}: ${rows.length} till(s) not done → ${to.length} manager(s) (${due.slot})`);
         } else {
@@ -376,9 +375,8 @@ export async function alertsForBusiness(biz: Biz, schedule: any, now: Date): Pro
           try {
             const to = await owner();
             if (to.length) {
-              const mail = tillSecurityAlertEmail({ businessName: biz.name, branchName: (d.branch_id && branches.get(d.branch_id)) || '',
-                till: deviceName(d), reason: d.security_alert_reason ?? null, at: d.security_alert_at ?? null });
-              await sendEmail({ to: to.join(', '), subject: mail.subject, html: mail.html });
+              await sendInLanguages(biz.id, to, (lang) => tillSecurityAlertEmail({ businessName: biz.name, branchName: (d.branch_id && branches.get(d.branch_id)) || '',
+                till: deviceName(d), reason: d.security_alert_reason ?? null, at: d.security_alert_at ?? null, lang }));
               sent++;
             }
             state.sent[sec.key] = nowIso;
@@ -397,11 +395,11 @@ export async function alertsForBusiness(biz: Biz, schedule: any, now: Date): Pro
         const to = [...new Set([...(await owner()), ...(d.branch_id ? managersOf(managers, d.branch_id).filter((e) => !dropped.has(e.toLowerCase())) : [])])];
         if (to.length) {
           const branchName = (d.branch_id && branches.get(d.branch_id)) || '';
-          const mail = notSyncingAlertEmail({
-            businessName: biz.name, branchName, till: deviceName(d), kind: dec.kind, hours: dec.hours,
-            lastSyncAt: d.last_sync_at ?? null, reason: (d as any).session_lost_reason ?? null,
-          });
-          await sendEmail({ to: to.join(', '), subject: mail.subject, html: mail.html });
+          const kind = dec.kind, hours = dec.hours;
+          await sendInLanguages(biz.id, to, (lang) => notSyncingAlertEmail({
+            businessName: biz.name, branchName, till: deviceName(d), kind, hours,
+            lastSyncAt: d.last_sync_at ?? null, reason: (d as any).session_lost_reason ?? null, lang,
+          }));
           sent++;
         }
       } catch (e: any) {
@@ -441,15 +439,15 @@ export async function alertsForBusiness(biz: Biz, schedule: any, now: Date): Pro
         const to = await owner();
         if (to.length) {
           const people = await userNames(fresh.flatMap((x) => [x.by, x.ok]));
-          const mail = bigReversalAlertEmail({
-            businessName: biz.name, currency, threshold: s.big_void_amount,
-            lines: fresh.map((x) => ({
-              kind: x.kind, orderNumber: String(x.o.order_number ?? x.id).slice(0, 40), branch: branches.get(x.o.branch_id) ?? '',
-              cashier: (x.by && people.get(x.by)) || 'Unknown', approvedBy: x.ok ? (people.get(x.ok) ?? null) : null,
-              amount: x.amount, reason: x.reason ?? null, at: x.at ?? null,
-            })),
-          });
-          try { await sendEmail({ to: to.join(', '), subject: mail.subject, html: mail.html }); delivered = true; sent++; }
+          const lines = fresh.map((x) => ({
+            kind: x.kind, orderNumber: String(x.o.order_number ?? x.id).slice(0, 40), branch: branches.get(x.o.branch_id) ?? '',
+            cashier: (x.by && people.get(x.by)) || 'Unknown', approvedBy: x.ok ? (people.get(x.ok) ?? null) : null,
+            amount: x.amount, reason: x.reason ?? null, at: x.at ?? null,
+          }));
+          try {
+            await sendInLanguages(biz.id, to, (lang) => bigReversalAlertEmail({ businessName: biz.name, currency, threshold: s.big_void_amount, lines, lang }));
+            delivered = true; sent++;
+          }
           catch (e: any) { console.error(`[ownerAlerts] big-void alert failed for ${biz.name}:`, e?.message); }
         } else delivered = true;   // nobody to tell: do not pile them up
       }
@@ -474,11 +472,11 @@ export async function alertsForBusiness(biz: Biz, schedule: any, now: Date): Pro
           const people = await userNames(fresh.flatMap((x: any) => [x.cashier_id, x.confirmed_by]));
           const tills = new Map<string, string>();
           try { for (const d of await loadDevices(biz.id)) if (d.device_id) tills.set(d.device_id, deviceName(d)); } catch { /* names only */ }
-          const mail = varianceAlertEmail({
-            businessName: biz.name, currency, threshold: s.variance_amount,
-            lines: fresh.map((x: any) => varianceLine(x, x.difference, branches, people, tills)),
-          });
-          try { await sendEmail({ to: to.join(', '), subject: mail.subject, html: mail.html }); delivered = true; sent++; }
+          const lines = fresh.map((x: any) => varianceLine(x, x.difference, branches, people, tills));
+          try {
+            await sendInLanguages(biz.id, to, (lang) => varianceAlertEmail({ businessName: biz.name, currency, threshold: s.variance_amount, lines, lang }));
+            delivered = true; sent++;
+          }
           catch (e: any) { console.error(`[ownerAlerts] variance alert failed for ${biz.name}:`, e?.message); }
         } else delivered = true;
       }
@@ -515,8 +513,7 @@ export async function weeklyForBusiness(biz: Biz, schedule: any, now: Date): Pro
   const cutoff = await getDayCutoff(biz.id);
   const cur = await weekFigures(biz.id, businessRangeEAT(plan.thisFrom, plan.thisTo, cutoff), plan.thisFrom, plan.thisTo);
   const prev = await weekFigures(biz.id, businessRangeEAT(plan.prevFrom, plan.prevTo, cutoff), plan.prevFrom, plan.prevTo);
-  const mail = weeklySummaryEmail({ businessName: biz.name, currency: biz.currency ?? 'KES', thisFrom: plan.thisFrom, thisTo: plan.thisTo, cur, prev });
-  await sendEmail({ to: recipients.join(', '), subject: mail.subject, html: mail.html });
+  await sendInLanguages(biz.id, recipients, (lang) => weeklySummaryEmail({ businessName: biz.name, currency: biz.currency ?? 'KES', thisFrom: plan.thisFrom, thisTo: plan.thisTo, cur, prev, lang }));
   await writeSetting(biz.id, WEEKLY_KEY, plan.stamp);   // after a successful send: a failure retries next run
   console.log(`[ownerAlerts] Weekly summary ${plan.thisFrom}..${plan.thisTo} for ${biz.name} → ${recipients.length} recipient(s)`);
   return true;

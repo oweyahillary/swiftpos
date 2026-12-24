@@ -30,6 +30,7 @@ import { CATALOGUE_MANAGE_WORDS } from '@zaptill/core/words/office/catalogue/man
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
 import { dirOf } from '@zaptill/core/languages';
 import type { MessageKey } from '@zaptill/core/messages/index';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 const input =
   'w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white ' +
@@ -575,7 +576,7 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
       {offline ? (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 mb-4 flex items-start gap-3">
           <div className="flex-1">
-            <p className="text-sm text-amber-300">{offline.message}</p>
+            <p className="text-sm text-amber-300">{sayText(offline.message)}</p>
             <p className="text-xs text-gray-300 mt-1">
               {offline.source === 'branch'
                 ? w('offlineBranch')

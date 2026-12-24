@@ -242,7 +242,7 @@ router.post('/ingredients/bulk', requirePermission('ingredients.manage'), async 
   // Opening stock and reorder levels are per-branch, so a branch is required and
   // scope-checked even when a row carries no opening quantity.
   if (!branch_id) { res.status(400).json({ error: 'branch_id is required (opening stock is per-branch)' }); return; }
-  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch' }); return; }
+  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch', code: 'BRANCH_SCOPE' }); return; }
 
   // Existing ingredients by lower-cased name → re-import updates, never duplicates.
   const { data: existing } = await supabase
@@ -377,7 +377,7 @@ router.post('/ingredients/:id/adjust', requirePermission('inventory.adjust'), as
     { branch_id: string; type: 'add' | 'remove' | 'set'; quantity: number; notes?: string; expiry_date?: string; batch_no?: string };
 
   if (!branch_id) { res.status(400).json({ error: 'branch_id is required' }); return; }
-  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch' }); return; }
+  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch', code: 'BRANCH_SCOPE' }); return; }
   if (!['add', 'remove', 'set'].includes(type)) { res.status(400).json({ error: 'type must be add, remove, or set' }); return; }
   if (quantity == null || quantity < 0) { res.status(400).json({ error: 'quantity must be >= 0' }); return; }
   // A494: the ingredient and the branch must both be this business's (the owner passes assertBranchAccess for any id).
@@ -425,7 +425,7 @@ router.post('/ingredients/:id/adjust', requirePermission('inventory.adjust'), as
 router.patch('/ingredients/:id/reorder', requirePermission('inventory.reorder'), requirePermission('inventory.adjust'), async (req, res) => {
   const { branch_id, reorder_level } = req.body as { branch_id: string; reorder_level: number };
   if (!branch_id) { res.status(400).json({ error: 'branch_id is required' }); return; }
-  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch' }); return; }
+  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch', code: 'BRANCH_SCOPE' }); return; }
   if (reorder_level == null || Number(reorder_level) < 0) { res.status(400).json({ error: 'reorder_level must be >= 0' }); return; }
   if (!(await guardBranch(req, res, branch_id))) return;   // A494
   if (!(await idsOfBusiness('ingredients', req.businessId, [req.params.id]))) { res.status(404).json({ error: 'Ingredient not found' }); return; }
@@ -551,7 +551,7 @@ router.get('/purchase-orders/:id', requirePermission('inventory.receive'), async
 router.post('/purchase-orders', requirePermission('inventory.order'), async (req, res) => {
   const { branch_id, supplier_id, order_date, expected_date, notes, items = [] } = req.body;
   if (!branch_id)    { res.status(400).json({ error: 'branch_id is required' }); return; }
-  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch' }); return; }
+  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch', code: 'BRANCH_SCOPE' }); return; }
   if (!Array.isArray(items) || !items.length) { res.status(400).json({ error: 'At least one item is required' }); return; }
   // A494: the branch (the owner's too), the supplier and every ingredient must be this business's.
   if (!(await guardBranch(req, res, branch_id))) return;
@@ -665,7 +665,7 @@ router.post('/grn', requirePermission('inventory.receive'), async (req, res) => 
   if (!items.length) { res.status(400).json({ error: 'At least one item is required' }); return; }
   // Audit 2026-10-14: the body's branch was never checked — a manager could receive stock into another branch, and
   // (owners pass assertBranchAccess for any id) into another business's. The PO it receives against must be ours too.
-  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch' }); return; }
+  if (!assertBranchAccess(req, branch_id)) { res.status(403).json({ error: 'No access to that branch', code: 'BRANCH_SCOPE' }); return; }
   const { data: grnBranch } = await supabase.from('branches')
     .select('id').eq('id', branch_id).eq('business_id', req.businessId).maybeSingle();
   if (!grnBranch) { res.status(404).json({ error: 'Branch not found in this business' }); return; }
@@ -811,7 +811,7 @@ const TRANSFER_TRANSITIONS: Record<string, string[]> = {
 router.post('/transfers', requirePermission('inventory.transfer'), async (req, res) => {
   const { from_branch_id, to_branch_id, notes, items = [] } = req.body;
   if (!from_branch_id || !to_branch_id) { res.status(400).json({ error: 'from_branch_id and to_branch_id are required' }); return; }
-  if (from_branch_id === to_branch_id)  { res.status(400).json({ error: 'Source and destination branches must be different' }); return; }
+  if (from_branch_id === to_branch_id)  { res.status(400).json({ error: 'Source and destination branches must be different', code: 'SAME_BRANCH' }); return; }
   if (!items.length) { res.status(400).json({ error: 'At least one item is required' }); return; }
 
   // A218: a manager may INITIATE a transfer FROM their own branch (source access
@@ -831,7 +831,7 @@ router.post('/transfers', requirePermission('inventory.transfer'), async (req, r
   const clean = items
     .map((i: any) => ({ product_id: i.product_id, quantity: Number(i.quantity) }))
     .filter((i: any) => i.product_id && Number.isFinite(i.quantity) && i.quantity > 0);
-  if (!clean.length) { res.status(400).json({ error: 'Every item needs a product and a quantity greater than zero' }); return; }
+  if (!clean.length) { res.status(400).json({ error: 'Every item needs a product and a quantity greater than zero', code: 'INVALID_QUANTITY' }); return; }
   if (!(await idsOfBusiness('products', req.businessId, clean.map((i: any) => i.product_id)))) {   // A494
     res.status(400).json({ error: 'An item is not in this business\'s catalogue.' }); return;
   }

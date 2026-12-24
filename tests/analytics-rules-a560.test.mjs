@@ -103,7 +103,7 @@ ok('stock up for a day: one card per busy weekday (the two with the most extra s
   const r = R.recStockUp(base);
   assert.deepEqual(r.map((x) => x.title), ['Stock up for Friday: Tusker and 1 more', 'Stock up for Saturday: Chips and 1 more']);
   assert.equal(r[0].why, 'Fridays: you sell about 40 Tusker (vs 16 on an average day) and 15 Nyama (vs 8).');
-  assert.deepEqual(r[0].stock, { by: 'Friday', items: [{ name: 'Tusker', qty: 45 }, { name: 'Nyama', qty: 17 }] });
+  assert.deepEqual(r[0].stock, { by: 'Friday', bySay: { k: 'server.screen.common.day_4' }, items: [{ name: 'Tusker', qty: 45 }, { name: 'Nyama', qty: 17 }] });
   assert.equal(r[1].why, 'Saturdays: you sell about 30 Chips (vs 12 on an average day) and 15 Nyama (vs 8).');
   assert.deepEqual(r[1].stock.items, [{ name: 'Chips', qty: 35 }, { name: 'Nyama', qty: 17 }]);
   assert.deepEqual([r[0].impact, r[0].impactKind, r[0].kind, r[0].evidence, r[0].confidence], [null, null, 'stock_up', 'times', 'high']);
@@ -126,7 +126,7 @@ ok('running low: on hand below what sells to the end of the next busy day — or
   const [r] = R.recRunningLow(at('2026-10-21', S({ Tusker: 40, Nyama: 100, Chips: 70, Tea: 50, Mints: 10 })));
   assert.equal(r.title, 'Order about 30 more Tusker before Friday');
   assert.equal(r.why, 'You have 40 Tusker; a normal Friday sells about 40, and from today to the end of Friday about 60.');
-  assert.deepEqual(r.stock, { by: 'Friday', items: [{ name: 'Tusker', qty: 70, onHand: 40, order: 30 }] });
+  assert.deepEqual(r.stock, { by: 'Friday', bySay: { k: 'server.screen.common.day_4' }, items: [{ name: 'Tusker', qty: 70, onHand: 40, order: 30 }] });
   assert.deepEqual([r.impact, r.impactPer, r.impactKind, r.kind, r.warning], [(60 - 40) * 300, 'once', 'at_risk', 'stock_low', false]);
   assert.match(r.assumption, /sales at risk, not profit\)\.$/);
   // Friday itself

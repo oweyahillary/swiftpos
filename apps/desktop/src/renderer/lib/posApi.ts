@@ -4,6 +4,7 @@ import type { StockView, OutOfStockMode } from '@zaptill/core/stockGate';   // A
 import type { LabelSettings } from '@zaptill/core/labels';   // A571
 import type { BarcodeNumbering } from '@zaptill/core/barcode';   // A574
 import type { ReceivedPayment } from '@zaptill/core/mpesaPayments';   // A621
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';   // phase 5 part C
 // Renderer-side API — calls window.swiftpos.* (IPC via preload.ts)
 // Shape mirrors the web dashboard's api.ts so shared logic stays consistent.
 
@@ -416,6 +417,8 @@ export interface BranchCloseAssessment {
   /** A521: another till with money (a drawer open, a shift to confirm) — the manager may tick `warning` and close without it. */
   without?: Array<{ device_id: string; label: string; connected: boolean; lines: string[]; warning: string }>;
   self_drawer: { shift_id: string | null; cashier_name: string | null } | null;
+  /** Phase 5: each English line, warning, note and label above → its phrase, so the screen says it in the POS's language. */
+  say?: Record<string, Phrase>;
 }
 
 /** A465: a cash in / out or expense the branch server sent to a till (main/branchClose.ts ShiftMoneyView). */
@@ -1128,6 +1131,9 @@ declare global {
         setPaymentMethodsEnabled: (codes: string[]) => Promise<any>;
         /** 8n: the branch's category layout (settings.branches; online — the cloud keeps it for the branch). */
         setCategoryLayout: (layout: import('@zaptill/core/categoryLayout').CategoryLayout) => Promise<any>;
+        /** Multilingual phase 5: the signed-in person's back-office language as the cloud keeps it (null: none) — and their tap, told to the cloud (their emails and notifications are written in it). */
+        getOfficeLanguage: () => Promise<{ language: string | null }>;
+        setOfficeLanguage: (language: string) => Promise<{ ok: boolean; language: string; stored: boolean }>;
         setOnscreenKeyboard: (value: import('@zaptill/core/onscreenKeyboard').OnscreenKeyboard) => Promise<any>;   // owner 2026-11-09
         /** A492: the branch's M-Pesa number — its own, the business-wide one an older set-up left, and whether this person may change it. */
         getMpesa: () => Promise<{ own: MpesaReceiveLite | null; inherited: MpesaReceiveLite | null; canEdit: boolean }>;
@@ -1253,6 +1259,31 @@ export function humaniseError(raw: unknown): string {
   return msg.charAt(0).toUpperCase() + msg.slice(1);
 }
 
+// ── Multilingual phase 5: the error in the screen's language ──────────────────
+//
+// The main process passes on only words (Electron keeps an Error's message, nothing else): the cloud's English refusal,
+// the branch server's, or the POS's own offline one. The renderer's speaker (@zaptill/ui/serverErrors sayError, handed in
+// by main.tsx) finds those words in the refusal word lists and says them in the language of the screen showing; anything
+// else (a technical failure) stays as humaniseError worded it. `english` keeps the English for code that reads the words
+// (a wrong PIN clears the PIN box, a closed void window switches to refund). Kept a hand-in so this file imports no
+// values (apps/desktop/test/offline-session.test.mjs runs humaniseError in plain node).
+
+type ErrorSpeaker = (english: string, code?: string | null) => string;
+let speakError: ErrorSpeaker = (english) => english;
+
+/** The renderer's one speaker for refused calls (main.tsx, at start). */
+export function speakErrorsWith(speaker: ErrorSpeaker): void { speakError = speaker; }
+
+/** An IPC refusal as a screen shows it: humanised, then said in the screen's language; the English on `english`. */
+export function spokenError(raw: unknown): Error & { english: string } {
+  const english = humaniseError(raw);
+  let said = english;
+  try { said = speakError(english); } catch { /* the English, as before */ }
+  const err = new Error(said) as Error & { english: string };
+  err.english = english;
+  return err;
+}
+
 /**
  * Builds a plain mirror of the IPC surface whose functions clean their own
  * rejections. Same shape, same return values — only `err.message` changes.
@@ -1275,10 +1306,10 @@ function wrapApi<T>(target: T, seen = new WeakMap<object, any>()): T {
       try {
         const result = fn(...args);
         return result instanceof Promise
-          ? result.catch((err: unknown) => { throw new Error(humaniseError(err)); })
+          ? result.catch((err: unknown) => { throw spokenError(err); })
           : result;
       } catch (err) {
-        throw new Error(humaniseError(err));
+        throw spokenError(err);
       }
     }) as unknown as T;
   }

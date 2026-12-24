@@ -2017,6 +2017,12 @@
     "updated_at": "\"timestamp with time zone\" NOT NULL",
     "updated_by": "\"uuid\""
   },
+  "user_office_languages": {
+    "user_id": "\"uuid\" NOT NULL",
+    "business_id": "\"uuid\" NOT NULL",
+    "language": "\"text\" NOT NULL",
+    "updated_at": "\"timestamp with time zone\" NOT NULL"
+  },
   "user_permissions": {
     "id": "\"uuid\" NOT NULL",
     "user_id": "\"uuid\" NOT NULL",

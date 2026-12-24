@@ -16,6 +16,7 @@ import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual 
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { REPORTS_MONTHLY_WORDS } from '@zaptill/core/words/office/reports/monthly';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 /** What a manager records, and its words (REPORTS_MONTHLY_WORDS) — the id is what the cloud stores. */
 const KINDS: { id: MovementKind; label: 'kindOpening' | 'kindOtherIncome' | 'kindDrawing' | 'kindBankDeposit' | 'kindCharges' }[] = [
@@ -53,7 +54,7 @@ export default function MonthlyPackTab({ currency, canRecord }: { currency: stri
     setBusy(true); setErr('');
     try {
       const [p, m] = await Promise.all([posApi.monthly.get(month), posApi.monthly.movements.list(month)]);
-      if (!p.ok || !p.data) { setErr(p.error ?? w('couldNotBuild')); setPack(null); setMoves([]); return; }
+      if (!p.ok || !p.data) { setErr(sayText(p.error) || w('couldNotBuild')); setPack(null); setMoves([]); return; }
       setPack(p.data); setMoves(m.ok ? (m.data ?? []) : []);
     } catch (e: any) { setErr(e?.message ?? w('couldNotBuild')); setPack(null); }
     finally { setBusy(false); }
@@ -65,7 +66,7 @@ export default function MonthlyPackTab({ currency, canRecord }: { currency: stri
     try {
       const r = await posApi.monthly.export(month);
       if (r.ok && r.path) setMsg(w('saved', { path: r.path }));
-      else if (!r.canceled) setErr(r.error ?? w('couldNotDownload'));
+      else if (!r.canceled) setErr(sayText(r.error) || w('couldNotDownload'));
     } catch (e: any) { setErr(e?.message ?? w('couldNotDownload')); }
     finally { setSaving(false); }
   };
@@ -221,7 +222,7 @@ function MovementsCard({ month, methods, moves, onChange, canRecord }: {
     setBusy(true); setErr('');
     try {
       const r = await posApi.monthly.movements.add({ movement_date: f.movement_date, method: f.method, kind: f.kind, amount: Number(f.amount), note: f.note || undefined });
-      if (!r.ok) { setErr(r.error ?? w('couldNotRecord')); return; }
+      if (!r.ok) { setErr(sayText(r.error) || w('couldNotRecord')); return; }
       setF((x) => ({ ...x, amount: '', note: '' }));
       onChange();
     } catch (e: any) { setErr(e?.message ?? w('couldNotRecord')); }
@@ -231,7 +232,7 @@ function MovementsCard({ month, methods, moves, onChange, canRecord }: {
     setConfirming(null); setErr('');
     try {
       const r = await posApi.monthly.movements.remove(id);
-      if (!r.ok) { setErr(r.error ?? w('couldNotRemove')); return; }
+      if (!r.ok) { setErr(sayText(r.error) || w('couldNotRemove')); return; }
       onChange();
     } catch (e: any) { setErr(e?.message ?? w('couldNotRemove')); }
   };

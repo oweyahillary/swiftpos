@@ -27,7 +27,7 @@ const ok = (n, f) => { try { f(); pass++; console.log(`  ok   ${n}`); } catch (e
 
 console.log('\nWeb POS\n');
 ok('a wrong clock PIN keeps the cashier signed in (the cloud answers 401 "Invalid PIN"; the renewed retry\'s refusal is thrown outside the try)', () => {
-  assert.match(staffRoute, /res\.status\(401\)\.json\(\{ error: 'Invalid PIN' \}\)/);   // the reason this matters
+  assert.match(staffRoute, /res\.status\(401\)\.json\(\{ error: 'Invalid PIN', code: 'INVALID_PIN' \}\)/);   // the reason this matters (phase 5: with its code, said in the screen's language)
   assert.match(pos, /retryError = posError\(retryJson, retryRes\.status\);\s*\}\s*\} catch \(e\) \{[\s\S]*?fall through to clean expiry\s*\}\s*if \(retryError\) throw retryError;/);
   assert.doesNotMatch(pos, /throw new Error\(retryJson\.error/);
 });

@@ -22,6 +22,8 @@ import jwt from 'jsonwebtoken';
 import qrcode from 'qrcode-generator';
 import { supabase } from './supabase';
 import { sendEmailChecked } from './mailer';
+import { accountCodeEmail } from './accountEmails';   // multilingual phase 5: in the account's language
+import { languageOfEmailAnywhere } from './noticeLanguage';
 import { encryptSecret, decryptSecret } from './crypto';
 
 export type OtpKind = 'admin' | 'user';
@@ -183,15 +185,6 @@ export function effectiveMethod(s: Pick<OtpSubject, 'method' | 'secret'>): OtpMe
   return s.method === 'totp' && s.secret ? 'totp' : 'email';
 }
 
-function codeEmailHtml(code: string, name?: string | null): string {
-  return `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#0f172a">
-  <p>${name ? `Hi ${String(name).replace(/[<>&]/g, '')},` : 'Hi,'}</p>
-  <p>Your ZapTill sign-in code is:</p>
-  <p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:12px 0">${code}</p>
-  <p>It works for ${OTP.CODE_TTL_MIN} minutes. If you did not just try to sign in, change your password and tell ZapTill support.</p>
-</div>`;
-}
-
 /** Email a fresh code — unless one went out in the last RESEND_SEC seconds (a double click never sends two). */
 const MISSING = 'login_otp_codes is missing — apply migration 119';
 function isMissingTable(e: { code?: string; message?: string }): boolean {
@@ -215,7 +208,9 @@ export async function sendEmailCode(s: OtpSubject): Promise<{ ok: true; resent: 
     if (isMissingTable(error)) return { ok: false, error: MISSING, missing: true };
     return { ok: false, error: 'Could not prepare a sign-in code. Try again in a minute.' };
   }
-  const sent = await sendEmailChecked({ to: s.email, subject: `ZapTill sign-in code: ${code}`, html: codeEmailHtml(code, s.name) });
+  // ZapTill's own admins (kind 'admin') are not a client's people: their code stays English.
+  const mail = accountCodeEmail('code', code, s.name, OTP.CODE_TTL_MIN, s.kind === 'user' ? await languageOfEmailAnywhere(s.email) : 'en');
+  const sent = await sendEmailChecked({ to: s.email, subject: mail.subject, html: mail.html });
   if (!sent.ok) {
     console.error(`[otp] code email to ${maskEmail(s.email)} not sent:`, sent.error);
     return { ok: false, error: 'Could not email your sign-in code. Try again in a minute, or call ZapTill support.' };

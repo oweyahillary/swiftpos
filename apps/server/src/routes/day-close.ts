@@ -377,11 +377,10 @@ router.post('/abandon', MANAGER, async (req: any, res) => {
   if (!result.days.length) { res.status(409).json({ error: 'That POS has no open trading day on the cloud now.', code: 'NOTHING_OPEN' }); return; }
   await audit(req, 'day_closed_as_abandoned', null, branchId,
     { device_id: deviceId, till, days: result.days.map((d) => d.business_date), shifts_force_closed: result.shifts.length, reason, last_sync_at: (dev as any)?.last_sync_at ?? null });
-  await notifyOwner(req.businessId, branchId, 'day_closed_abandoned',
-    `${till}: trading day closed without the POS`,
-    `${(me as any)?.name ?? 'A manager'} closed ${result.days.map((d) => d.business_date).join(', ')} on ${till} as abandoned (${reason}). ` +
-    `${result.shifts.length} drawer${result.shifts.length === 1 ? '' : 's'} force-closed uncounted; sales the POS made after it last synced are not in it.`,
-    '/dashboard/shifts');
+  await notifyOwner(req.businessId, branchId, 'day_closed_abandoned', (w) => ({
+    title: w('abandonedTitle', { pos: till }),
+    message: w('abandonedMessage', { who: (me as any)?.name ?? w('aManagerCap'), days: result.days.map((d) => d.business_date).join(', '), pos: till, reason, count: result.shifts.length }),
+  }), '/dashboard/shifts');
   res.json({ ok: true, ...result });
 });
 

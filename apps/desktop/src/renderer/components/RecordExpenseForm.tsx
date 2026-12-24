@@ -22,6 +22,7 @@ import { useWords } from '@zaptill/ui/i18n';
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { DAILY_EXPENSES_WORDS } from '@zaptill/core/words/office/daily/expenses';
+import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 const input = 'w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gray-500';
 
@@ -71,7 +72,7 @@ export default function RecordExpenseForm({ currency, onSaved, onCancel }: { cur
         // A465: another till's drawer — that till records it (within ~15 s).
         const r = await posApi.branchClose.shiftMoney({ device_id: target.device_id, shift_id: target.shift_id, kind: 'expense', amount: Number(amount),
           description: desc.trim(), expense_category_id: catId || undefined, category_name: categories.find((c) => c.id === catId)?.name, payment_method: method });
-        if (!r.ok) { setError(r.error ?? w('couldNotSave')); return; }
+        if (!r.ok) { setError(sayText(r.error) || w('couldNotSave')); return; }
         onSaved(w('sentToDrawer', { drawer: target.label }));
         return;
       }

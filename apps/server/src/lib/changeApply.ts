@@ -17,6 +17,10 @@ import { supabase } from './supabase';
 import { ENTITY_SPECS, changeKeys, judgeCreate, judgeUpdate, describeChange, type TillChange } from '@zaptill/core/tillChanges';
 import { verifyPin } from '../routes/auth';
 import { canAssignRole } from './roleCeiling';
+import { resolveOwnerUserId } from './ownerBusiness';   // A631: owner's users row, not the auth id
+import { businessLanguages, languageOfUser, wordsIn } from './noticeLanguage';   // multilingual phase 5
+import { NOTICE_IN_APP_WORDS } from '@zaptill/core/words/server/notices/inApp';
+import type { InAppSay } from './ownerNotice';
 import { hasPermission, keysBeyond } from '@zaptill/core/permissions';   // A490
 import { effectiveKeysForRow } from './effectivePermissions';
 import { isOwnerRoleName } from './ownerRole';
@@ -140,10 +144,17 @@ async function record(ctx: ChangeContext, c: TillChange, r: ChangeResult, extra:
   });
 }
 
-async function notifyOwner(ctx: ChangeContext, c: TillChange, title: string, message: string) {
-  const { data: biz } = await supabase.from('businesses').select('owner_id').eq('id', ctx.businessId).maybeSingle();
+async function notifyOwner(ctx: ChangeContext, c: TillChange, say: (w: InAppSay) => { title: string; message: string }) {
+  // A631: user_id is a public.users.id (FK → public.users); businesses.owner_id is an auth.users id, so writing it here
+  // violated the FK and the approval notice was silently dropped — the owner's bell showed nothing to approve.
+  const ownerUid = await resolveOwnerUserId(ctx.businessId);
+  if (!ownerUid) return;   // cannot privately address the owner; the change still waits in /dashboard/approvals
+  // Multilingual phase 5: in the owner's office language. The [change:id] tag stays as it is (the approvals page finds it).
+  const langs = await businessLanguages(ctx.businessId);
+  const lang = langs.second ? await languageOfUser(ctx.businessId, ownerUid, langs) : 'en';
+  const { title, message } = say(wordsIn(NOTICE_IN_APP_WORDS, lang));
   await supabase.from('notifications').insert({
-    business_id: ctx.businessId, branch_id: ctx.branchId, user_id: (biz as Row | null)?.owner_id ?? null,
+    business_id: ctx.businessId, branch_id: ctx.branchId, user_id: ownerUid,
     type: 'change_approval', title, message: `${message} [change:${c.id}]`, link: '/dashboard/approvals',
   });
 }
@@ -251,8 +262,8 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
     try {
       const { data: cur, error: curErr } = await supabase.from(spec.table).select('*').eq('id', c.entity_id).eq('business_id', ctx.businessId).maybeSingle();
       readOk(curErr, spec.table);
-      await notifyOwner(ctx, c, 'A change from a POS — your approval',
-        `${describeChange(c, (cur as Row | null)?.name)} on a POS, named as made by ${c.made_by_name ?? 'someone'} who has not signed in online at that branch. Approve to apply it.`);
+      await notifyOwner(ctx, c, (w) => ({ title: w('changeApprovalTitle'),
+        message: w('changeApprovalMessage', { change: describeChange(c, (cur as Row | null)?.name), by: c.made_by_name ?? w('someone') }) }));
       return done({ id: c.id, status: 'awaiting', message: 'who made it could not be confirmed — waiting for the owner' },
         { cloud_value: cur ? pick(cur as Row, Object.keys(c.data ?? {})) : null });
     } catch (e) { return retryLater(c, e); }
@@ -276,8 +287,8 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
       }
       const clash = await pinTakenBy(ctx.businessId, String(c.data.pin), null);
       if (clash) {
-        await notifyOwner(ctx, c, 'A PIN set on a POS is already someone else\'s',
-          `${c.data.name} (added on a POS by ${c.made_by_name ?? 'a manager'}) was given ${clash}'s PIN — set a different one.`);
+        await notifyOwner(ctx, c, (w) => ({ title: w('pinClashTitle'),
+          message: w('pinClashNew', { name: String(c.data.name ?? ''), by: c.made_by_name ?? w('aManager'), clash: String(clash) }) }));
         return done({ id: c.id, status: 'refused', message: PIN_IN_USE });
       }
       const err = await write(ctx, c, c.entity_id, true);
@@ -300,8 +311,8 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
         const v = judgeCreate(c.entity, same, c.data);
         const canonical = same.id !== c.entity_id ? same.id : null;
         if (v.verdict === 'identical') return done({ id: c.id, status: 'identical', canonical_id: canonical });
-        await notifyOwner(ctx, c, 'A POS added something that already exists differently',
-          `${describeChange(c)} on a POS (${c.made_by_name ?? 'a manager'}) differs from the cloud's: ${(v as { fields: string[] }).fields.join(', ')}. Approve to take the POS's.`);
+        await notifyOwner(ctx, c, (w) => ({ title: w('existsDifferentlyTitle'),
+          message: w('existsDifferentlyMessage', { change: describeChange(c), by: c.made_by_name ?? w('aManager'), fields: (v as { fields: string[] }).fields.join(', ') }) }));
         return done({ id: c.id, status: 'awaiting', canonical_id: canonical, message: 'differs from the cloud\'s — waiting for the owner' },
           { cloud_value: pick(same, Object.keys(c.data)) });
       }
@@ -333,8 +344,8 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
       // Offline supersedes online — but a PIN is one person's: refused (and the owner told) when another has it.
       const clash = await pinTakenBy(ctx.businessId, String(c.data.pin), c.entity_id);
       if (clash) {
-        await notifyOwner(ctx, c, 'A PIN set on a POS is already someone else\'s',
-          `${(cur as Row).name ?? 'A staff member'}'s new PIN (set on a POS by ${c.made_by_name ?? 'a manager'}) is ${clash}'s too — set a different one.`);
+        await notifyOwner(ctx, c, (w) => ({ title: w('pinClashTitle'),
+          message: w('pinClashChanged', { name: String((cur as Row).name ?? w('aStaffMember')), by: c.made_by_name ?? w('aManager'), clash: String(clash) }) }));
         return done({ id: c.id, status: 'refused', message: PIN_IN_USE });
       }
     }
@@ -350,8 +361,8 @@ export async function applyChange(ctx: ChangeContext, c: TillChange): Promise<Ch
     const v = judgeUpdate(c.entity, cur as Row, c.base, c.data);
     if (v.verdict === 'identical') return done({ id: c.id, status: 'identical' });
     if (v.verdict === 'clash') {
-      await notifyOwner(ctx, c, 'Two changes to the same thing — your approval',
-        `${describeChange(c, (cur as Row).name)}: a POS (${c.made_by_name ?? 'a manager'}) and the cloud changed ${v.fields.join(', ')} differently. Approve to take the POS's.`);
+      await notifyOwner(ctx, c, (w) => ({ title: w('twoChangesTitle'),
+        message: w('twoChangesMessage', { change: describeChange(c, (cur as Row).name), by: c.made_by_name ?? w('aManager'), fields: v.fields.join(', ') }) }));
       return done({ id: c.id, status: 'awaiting', message: 'changed differently on the cloud — waiting for the owner' },
         { cloud_value: pick(cur as Row, Object.keys(c.data)) });
     }

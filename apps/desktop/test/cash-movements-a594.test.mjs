@@ -157,7 +157,7 @@ ok('a cashier cannot use it (only a manager who approves, signed in here)', r3.o
 console.log('\nThe screens\n');
 const sp = read('src/renderer/pages/ShiftPanel.tsx');
 ok('the shift screen confirms a cash in ("This ADDS …"), then asks again on the drawer-count warning, then sends countAck',
-  /setFloatStep\('adds'\)/.test(sp) && /msg\.includes\(DRAWER_COUNT_WARNING\)\) \{ setFloatStep\('count'\)/.test(sp) && /sendFloat\(true\)/.test(sp)
+  /setFloatStep\('adds'\)/.test(sp) && /String\(e\?\.english \?\? msg\)\.includes\(DRAWER_COUNT_WARNING\)\) \{ setFloatStep\('count'\)/.test(sp) && /sendFloat\(true\)/.test(sp)
   && /data-testid="cash-in-adds"/.test(sp) && /data-testid="cash-in-count-warning"/.test(sp));
 ok('…asks the manager\'s PIN for a cash in by someone without the right, and requires the reason',
   /const floatNeedsPin = cashMovementNeedsApprover\(floatType, mayCashIn\) && !isManager;/.test(sp) && /setError\(w\('reasonNeeded'\)\)/.test(sp)   // multilingual 2b: the shift panel's words — the same sentence

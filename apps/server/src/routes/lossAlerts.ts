@@ -125,7 +125,7 @@ router.patch('/:id/dismiss', requirePermission('reports.voids'), async (req, res
 
 const ownerOnly = (req: any, res: any): boolean => {
   if (req.isOwner) return true;
-  res.status(403).json({ error: 'Only the owner can change loss-prevention alerts.' });
+  res.status(403).json({ error: 'Only the owner can change loss-prevention alerts.', code: 'OWNER_ONLY' });
   return false;
 };
 
