@@ -71,7 +71,9 @@ console.log('\n4. Interactive pickers survive re-renders');
      PT.indexOf('function PrinterPicker(') < PT.indexOf('export default function PrintersTab'));
   ok('printers are passed explicitly (no closure over component state)',
      /<PrinterPicker printers=\{printers\}/.test(PT));
-  ok('a saved-but-unplugged printer stays selectable', PT.includes('(saved)'));
+  const PW = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/printing.ts'), 'utf8');
+  ok('a saved-but-unplugged printer stays selectable',
+     PT.includes("w('saved', { name: value })") && PW.includes("saved: '{name} (saved)'"));
 }
 
 // ── 4b. The SAME protection, on the screen that is actually rendered ─────────
@@ -231,7 +233,8 @@ console.log('\n5. Routing edits are instant; tickets say what to make; one owner
       ok('blank lines in the owner box are ignored', kitchen(meal, '\n  \n').length === 4);
       const PB2 = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/pages/PrintersTab.tsx'), 'utf8');
       ok('the owner edits the list on the Printers tab',
-         PB2.includes('Kitchen exclusions') && PB2.includes('kitchenExcludeTerms'));
+         PB2.includes("w('exclusions')") && PB2.includes('kitchenExcludeTerms')
+         && fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/printing.ts'), 'utf8').includes("exclusions: 'Kitchen exclusions'"));
       ok('KOT threads the owner terms through', KT.includes('settings.kitchenExcludeTerms'));
     }
   }
