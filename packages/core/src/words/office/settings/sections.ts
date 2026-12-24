@@ -1,0 +1,53 @@
+/** office.settings.sections — the Settings sections' shells (web): Users and access, Devices and printers, Business (its grouped menu), the phone Settings list and the old Staff Management page. English here; Arabic and Kiswahili in messages/office/settings.{ar,sw}.ts. */
+import { defineWords } from '../../define';
+
+export const SETTINGS_SECTIONS_WORDS = defineWords('office.settings.sections', {
+  settings: 'Settings',
+  backToSettings: 'Back to settings',
+  phoneSub: 'Your team, devices and report emails.',
+  sectionSettings: '{title} settings',
+  settingsPage: 'Settings page',
+  choosePage: 'Choose a page…',
+  // Users and access
+  usersAccess: 'Users and access',
+  staffMembers: 'Staff members',
+  rolesPermissions: 'Roles and permissions',
+  mySignIn: 'My sign-in',
+  myEmailAlerts: 'My email alerts',
+  myEmailAlertsNote: "The alert e-mails you receive. Turn off the ones you don't want — this changes only your own mail.",
+  // Devices and printers
+  devicesPrinters: 'Devices and printers',
+  terminals: 'Terminals',
+  devices: 'Devices',
+  printers: 'Printers',
+  printStations: 'Print stations',
+  kitchenDisplay: 'Kitchen display',
+  // Business
+  business: 'Business',
+  yourBusiness: 'Your business',
+  profile: 'Profile',
+  branding: 'Branding',
+  branches: 'Branches',
+  selling: 'Selling',
+  payments: 'Payments',
+  posOptions: 'POS options',
+  voidsRefunds: 'Voids, refunds & delivery',
+  creditApprovals: 'Credit approvals',
+  lossPrevention: 'Loss prevention',
+  scaleLabels: 'Scale labels',
+  setup: 'Setup',
+  integrations: 'Integrations',
+  mpesaStk: 'M-Pesa (STK push)',
+  kraEtims: 'KRA eTIMS',
+  webhooks: 'Webhooks',
+  onlyOwnerWebhooks: 'Only the owner manages webhooks.',
+  onlyOwnerMpesa: 'Only the owner manages the M-Pesa details.',
+  // The phone Settings list (one line under each section)
+  staffSub: 'Your team and their PINs',
+  rolesTitle: 'Roles & permissions',
+  rolesSub: 'What each role is allowed to do',
+  devicesSub: 'POS computers and tablets signed in',
+  emailSchedule: 'Email schedule',
+  schedulerSub: 'Who gets the daily & monthly reports',
+  webhooksSub: 'Send events to other systems',
+});

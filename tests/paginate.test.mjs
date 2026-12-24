@@ -151,14 +151,17 @@ await ok('Products: a new search or category → page 1; an edit / delete keeps 
   assert(!/setPage\(1\)[^;]*\}, \[[^\]]*products/.test(products), 'a reload of the products must not reset the page');
 });
 await ok('Products: "Select all" is every filtered product across pages, labelled with the count; "Select this page" is the page', () => {
-  const head = products.slice(products.indexOf('<th className="px-4 py-3 w-10">'), products.indexOf('Product</th>'));
+  // multilingual phase 4: the words are the catalogue word list's (selectAllN, selectThisPage)
+  const head = products.slice(products.indexOf('<th className="px-4 py-3 w-10">'), products.indexOf("{w('product')}</th>"));
   assert(/onChange=\{e => setSelectedIds\(e\.target\.checked \? new Set\(filtered\.map\(p => p\.id\)\) : new Set\(\)\)\}/.test(head), 'header checkbox: filtered');
-  assert(/aria-label=\{`Select all \$\{groupDigits\(filtered\.length\)\}`\}/.test(head), 'header labelled "Select all 1,234"');
+  assert(/aria-label=\{w\('selectAllN', \{ count: groupDigits\(filtered\.length\) \}\)\}/.test(head), 'header labelled "Select all 1,234"');
+  const productWords = read('../../packages/core/src/words/office/catalogue/products.ts');
+  assert(/selectAllN: 'Select all \{count\}',/.test(productWords) && /selectThisPage: 'Select this page \(\{count\}\)',/.test(productWords), 'the words');
   assert(/const allSelected = filtered\.length > 0 && filtered\.every\(p => selectedIds\.has\(p\.id\)\);/.test(products), 'all = every filtered');
   assert(/data-testid="select-all-filtered" onClick=\{\(\) => setSelectedIds\(new Set\(filtered\.map\(p => p\.id\)\)\)\}/.test(products), 'Select all button');
-  assert(/Select all \{groupDigits\(filtered\.length\)\}/.test(products), 'Select all N text');
+  assert(/\{w\('selectAllN', \{ count: groupDigits\(filtered\.length\) \}\)\}/.test(products), 'Select all N text');
   assert(/const selectPage = \(\) => setSelectedIds\(prev => \{ const next = new Set\(prev\); for \(const p of paged\.items\) next\.add\(p\.id\); return next; \}\);/.test(products), 'select page adds the page');
-  assert(/data-testid="select-page" onClick=\{selectPage\}/.test(products) && /Select this page \(\{paged\.items\.length\}\)/.test(products), 'Select this page button');
+  assert(/data-testid="select-page" onClick=\{selectPage\}/.test(products) && /w\('selectThisPage', \{ count: paged\.items\.length \}\)/.test(products), 'Select this page button');
 });
 await ok('Products: bulk actions still act on every selected id (not the page)', () => {
   assert(/setBulkPriceIds\(Array\.from\(selectedIds\)\)/.test(products) && /const ids = Array\.from\(selectedIds\);/.test(products), 'bulk from selectedIds');

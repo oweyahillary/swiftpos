@@ -131,14 +131,16 @@ const page = read('renderer/pages/ManagerPage.tsx');
 ok('Manager › Sales › Credit sales for customers.credit', /canCredit: has\('customers\.credit'\)/.test(page) && /case 'credit': return <CreditSalesTab currency=\{currency\} \/>;/.test(page));
 const tab = read('renderer/components/CreditSalesTab.tsx');
 ok('the list shows customer, amount, cashier, time, the approver; Confirm and Dispute (a reason asked)',
-  /Customer<\/th><th>Amount<\/th><th>Cashier<\/th><th>Time<\/th><th>Approved at sale<\/th>/.test(tab) && /data-testid="credit-confirm"/.test(tab)
+  /\{w\('customer'\)\}<\/th><th>\{cw\('amount'\)\}<\/th><th>\{cw\('cashier'\)\}<\/th><th>\{cw\('time'\)\}<\/th><th>\{w\('approvedAtSale'\)\}<\/th>/.test(tab) && /data-testid="credit-confirm"/.test(tab)
   && /data-testid="credit-dispute"/.test(tab) && /if \(decision === 'dispute' && !reason\.trim\(\)\)/.test(tab));
 for (const [name, file] of [['Close Day', 'renderer/pages/DayCloseTab.tsx'], ['Close Branch', 'renderer/pages/BranchCloseTab.tsx']]) {
   const t = read(file);
   ok(`${name}: says how many credit sales wait — and never blocks the close`,
     /<CreditAwaitingNotice \/>/.test(t) && !/disabled=\{[^}]*[cC]redit/.test(t) && !/creditAwaiting/.test(t));
 }
-ok('the notice says the day still closes', /The day still closes\./.test(tab));
+// Multilingual phase 4: the words live in the office people list (packages/core/src/words/office/people/credit.ts).
+ok('the notice says the day still closes', /\{w\('awaitingNoticeDesk'\)\}/.test(tab)
+  && /awaitingNoticeDesk: '\(Manager › Sales › Credit sales\)\. The day still closes\.'/.test(fs.readFileSync(path.join(here, '..', '..', '..', 'packages/core/src/words/office/people/credit.ts'), 'utf8')));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 try { fs.rmSync(userData, { recursive: true, force: true }); } catch { /* Windows: the database file is still open */ }

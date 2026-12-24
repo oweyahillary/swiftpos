@@ -10,22 +10,16 @@
  */
 import { useState } from 'react';
 import { api } from '../../lib/api';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_BULK_WORDS } from '@zaptill/core/words/office/catalogue/bulk';
 
 type OpType = 'set' | 'plus' | 'percent' | 'round';
 type Row = { id: string; name: string; current: number; next?: number; error?: string };
 
-const OP_LABEL: Record<OpType, string> = {
-  set:     'Set price to',
-  plus:    'Add / subtract amount',
-  percent: 'Change by percent',
-  round:   'Round to nearest',
-};
-const OP_HINT: Record<OpType, string> = {
-  set:     'Every item in scope becomes this price.',
-  plus:    'Use a negative number to reduce (e.g. -20).',
-  percent: 'Use a negative number for a discount (e.g. -10 for 10% off).',
-  round:   'e.g. 10 rounds 253 → 250, 256 → 260.',
-};
+// The operation's words (CATALOGUE_BULK_WORDS keys).
+const OP_LABEL = { set: 'opSet', plus: 'opPlus', percent: 'opPercent', round: 'opRound' } as const satisfies Record<OpType, string>;
+const OP_HINT = { set: 'hintSet', plus: 'hintPlus', percent: 'hintPercent', round: 'hintRound' } as const satisfies Record<OpType, string>;
 
 export default function BulkPriceEditor({
   categories,
@@ -43,6 +37,8 @@ export default function BulkPriceEditor({
   onToast?: (msg: string) => void;
 }) {
   const selectionMode = !!(productIds && productIds.length);
+  const w = useWords(CATALOGUE_BULK_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
 
   const [categoryId, setCategoryId] = useState<string>(categories[0]?.id ?? '');
   const [opType, setOpType] = useState<OpType>('percent');
@@ -52,7 +48,7 @@ export default function BulkPriceEditor({
   const [msg, setMsg] = useState('');
 
   const scopeLabel = selectionMode
-    ? `${productIds!.length} selected item${productIds!.length === 1 ? '' : 's'}`
+    ? w('selectedItems', { count: productIds!.length })
     : (categories.find(c => c.id === categoryId)?.name ?? '');
 
   const body = () => selectionMode
@@ -63,15 +59,15 @@ export default function BulkPriceEditor({
   const dirty = () => setPreview(null);
 
   async function runPreview() {
-    if (!selectionMode && !categoryId) { setMsg('Pick a category.'); return; }
-    if (value.trim() === '' || !Number.isFinite(Number(value))) { setMsg('Enter a number.'); return; }
+    if (!selectionMode && !categoryId) { setMsg(w('pickCategory')); return; }
+    if (value.trim() === '' || !Number.isFinite(Number(value))) { setMsg(w('enterNumber')); return; }
     setBusy(true); setMsg('');
     try {
       const r = await api.post<{ preview: Row[]; would_update: number; errors: number }>(
         '/api/products/bulk-price', { ...body(), dry_run: true });
       setPreview(r?.preview ?? []);
-      if (!r?.preview?.length) setMsg('No products in scope.');
-    } catch (e: any) { setMsg(e?.message ?? 'Preview failed'); }
+      if (!r?.preview?.length) setMsg(w('noneInScope'));
+    } catch (e: any) { setMsg(e?.message ?? w('previewFailed')); }
     finally { setBusy(false); }
   }
 
@@ -80,11 +76,11 @@ export default function BulkPriceEditor({
     try {
       const r = await api.post<{ updated: number; errors: { id: string; error: string }[] }>(
         '/api/products/bulk-price', body());
-      onToast?.(`Updated ${r.updated} price${r.updated === 1 ? '' : 's'}` +
-        (r.errors?.length ? `, ${r.errors.length} skipped` : ''));
+      onToast?.(w('updatedPrices', { count: r.updated }) +
+        (r.errors?.length ? w('nSkipped', { count: r.errors.length }) : ''));
       onApplied?.();
       onClose();
-    } catch (e: any) { setMsg(e?.message ?? 'Apply failed'); }
+    } catch (e: any) { setMsg(e?.message ?? w('applyFailed')); }
     finally { setBusy(false); }
   }
 
@@ -96,20 +92,20 @@ export default function BulkPriceEditor({
       <div className="bg-gray-900 border border-gray-800 rounded-xl w-full max-w-lg max-h-[85vh] flex flex-col"
            onClick={e => e.stopPropagation()}>
         <div className="p-5 border-b border-gray-800">
-          <h2 className="text-base font-bold text-white">Bulk price change</h2>
+          <h2 className="text-base font-bold text-white">{w('bulkPriceTitle')}</h2>
           <p className="text-sm text-gray-500">
-            {selectionMode ? `Change the price of your ${scopeLabel}.` : 'Change every price in a category at once.'}
+            {selectionMode ? w('changeScope', { scope: scopeLabel }) : w('changeCategory')}
           </p>
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
           {selectionMode ? (
             <div className="text-sm text-gray-300 bg-gray-800/60 border border-gray-700 rounded-lg px-3 py-2">
-              Scope: <span className="font-semibold text-white">{scopeLabel}</span>
+              {w('scope')} <span className="font-semibold text-white">{scopeLabel}</span>
             </div>
           ) : (
             <div>
-              <label className="block text-xs text-gray-400 mb-1">Category</label>
+              <label className="block text-xs text-gray-400 mb-1">{cw('category')}</label>
               <select value={categoryId} onChange={e => { setCategoryId(e.target.value); dirty(); }}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -119,27 +115,27 @@ export default function BulkPriceEditor({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-gray-400 mb-1">Operation</label>
+              <label className="block text-xs text-gray-400 mb-1">{w('operation')}</label>
               <select value={opType} onChange={e => { setOpType(e.target.value as OpType); dirty(); }}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
-                {(Object.keys(OP_LABEL) as OpType[]).map(t => <option key={t} value={t}>{OP_LABEL[t]}</option>)}
+                {(Object.keys(OP_LABEL) as OpType[]).map(t => <option key={t} value={t}>{w(OP_LABEL[t])}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-gray-400 mb-1">{opType === 'percent' ? 'Percent' : 'Amount'}</label>
+              <label className="block text-xs text-gray-400 mb-1">{opType === 'percent' ? w('percent') : cw('amount')}</label>
               <input type="number" value={value} onChange={e => { setValue(e.target.value); dirty(); }}
                      className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white"
-                     placeholder={opType === 'percent' ? 'e.g. 10' : 'e.g. 20'} />
+                     placeholder={w('egN', { n: opType === 'percent' ? 10 : 20 })} />
             </div>
           </div>
-          <p className="text-xs text-gray-500">{OP_HINT[opType]}</p>
+          <p className="text-xs text-gray-500">{w(OP_HINT[opType])}</p>
 
           {msg && <p className="text-sm text-amber-400">{msg}</p>}
 
           {preview && preview.length > 0 && (
             <div className="border border-gray-800 rounded-lg overflow-hidden">
               <div className="px-3 py-2 text-xs text-gray-400 bg-gray-800/40 border-b border-gray-800">
-                {changing} will change{errored ? ` · ${errored} can't (shown in red)` : ''}
+                {w('willChange', { count: changing })}{errored ? w('cantShownRed', { count: errored }) : ''}
               </div>
               <div className="max-h-64 overflow-y-auto">
                 <table className="w-full text-sm">
@@ -147,11 +143,11 @@ export default function BulkPriceEditor({
                     {preview.map(r => (
                       <tr key={r.id} className="border-b border-gray-800/60">
                         <td className="px-3 py-1.5 text-gray-200">{r.name}</td>
-                        <td className="px-3 py-1.5 text-right text-gray-500">{r.current}</td>
-                        <td className="px-2 py-1.5 text-center text-gray-600">→</td>
-                        <td className={'px-3 py-1.5 text-right font-medium ' +
+                        <td className="px-3 py-1.5 text-end text-gray-500" dir="ltr">{r.current}</td>
+                        <td className="px-2 py-1.5 text-center text-gray-600 rtl:rotate-180">→</td>
+                        <td dir="ltr" className={'px-3 py-1.5 text-end font-medium ' +
                           (r.error ? 'text-red-400' : r.next === r.current ? 'text-gray-600' : 'text-green-400')}>
-                          {r.error ? 'skip' : r.next}
+                          {r.error ? w('skip') : r.next}
                         </td>
                       </tr>
                     ))}
@@ -164,15 +160,15 @@ export default function BulkPriceEditor({
 
         <div className="p-5 border-t border-gray-800 flex justify-end gap-2">
           <button onClick={onClose} disabled={busy}
-                  className="px-4 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-800">Cancel</button>
+                  className="px-4 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-800">{cw('cancel')}</button>
           {!preview
             ? <button onClick={runPreview} disabled={busy}
                       className="px-4 py-2 rounded-lg text-sm font-semibold bg-gray-700 hover:bg-gray-600 text-white disabled:opacity-50">
-                {busy ? 'Working…' : 'Preview'}
+                {busy ? w('working') : w('preview')}
               </button>
             : <button onClick={apply} disabled={busy || changing === 0}
                       className="px-4 py-2 rounded-lg text-sm font-semibold bg-swift hover:bg-swift-light text-gray-950 disabled:opacity-50">
-                {busy ? 'Applying…' : `Apply to ${changing}`}
+                {busy ? w('applying') : w('applyTo', { count: changing })}
               </button>}
         </div>
       </div>

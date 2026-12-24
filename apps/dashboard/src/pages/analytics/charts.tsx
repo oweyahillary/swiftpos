@@ -11,10 +11,19 @@ import {
 } from 'recharts';
 import * as fmt from '../../lib/format';
 import {
-  CLASS_ORDER, CLASS_SHAPE, LEAK_ORDER, LEAK_LABEL, BUCKET_ORDER, BUCKET_LABEL, ORDER_TYPE_ORDER, ORDER_TYPE_LABEL, heatColour,
+  CLASS_ORDER, CLASS_SHAPE, LEAK_ORDER, BUCKET_ORDER, ORDER_TYPE_ORDER, heatColour,
   type ChartPalette, type ClassKey, type LeakKey, type OrderTypeKey,
 } from './chartPalette';
-import { changeWords, compact, dayLabel, byHour, byWeekday, topBy, leakParts, leakTotal, shares, itemGrid } from './chartMath';
+import { changeWords, compact, dayLabel, byHour, byWeekday, topBy, leakParts, leakTotal, shares, itemGrid, type Tr } from './chartMath';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4: the charts' words in the page's language
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { REPORTS_CHARTS_WORDS } from '@zaptill/core/words/office/reports/charts';
+
+/** The charts' words: a component reads them with useWords; a plain helper takes them (English by default). */
+export type ChartSay = Say<typeof REPORTS_CHARTS_WORDS.en>;
+const CHARTS_EN: ChartSay = inEnglish(REPORTS_CHARTS_WORDS);
+type CK = keyof typeof REPORTS_CHARTS_WORDS.en;
 
 // ── Pieces ────────────────────────────────────────────────────────────────────
 
@@ -90,12 +99,13 @@ export interface KpiTileProps {
  * sales tile keeps a (small) sparkline.
  */
 export function KpiTile({ label, value, change, upIsGood, points, compare, explain, spark, p, testId }: KpiTileProps) {
-  const w = changeWords(change, { upIsGood, points, compare });
+  const cw = useWords(REPORTS_CHARTS_WORDS);
+  const w = changeWords(change, { upIsGood, points, compare }, cw as Tr);
   const tone = w.good === null ? undefined : w.good ? p.deltaGood : p.deltaBad;
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 min-w-0 flex flex-col" data-testid={testId}>
       <p className="text-xs font-medium text-gray-400">{label}</p>
-      <p className="text-xl sm:text-2xl font-semibold text-white mt-0.5 truncate tabular-nums">{value}</p>
+      <p className="text-xl sm:text-2xl font-semibold text-white mt-0.5 truncate tabular-nums"><span dir="ltr">{value}</span></p>
       <p className="text-xs mt-1 leading-snug" data-direction={w.arrow === '▲' ? 'up' : w.arrow === '▼' ? 'down' : 'none'}>
         <span className={tone ? 'font-semibold' : 'text-gray-400'} style={tone ? { color: tone } : undefined}>{w.arrow ? `${w.arrow} ` : ''}{w.text}</span>
       </p>
@@ -117,7 +127,9 @@ export function KpiTile({ label, value, change, upIsGood, points, compare, expla
 
 export interface TrendDay { day: string; revenue: number; orders: number; prevDay: string; prevRevenue: number; prevOrders: number }
 export function RevenueTrend({ days, p, currency }: { days: TrendDay[]; p: ChartPalette; currency: string }) {
-  const data = days.map((d) => ({ ...d, label: dayLabel(d.day) }));
+  const w = useWords(REPORTS_CHARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const data = days.map((d) => ({ ...d, label: dayLabel(d.day, w as Tr) }));
   return (
     <div className="h-56 sm:h-64">
       <ResponsiveContainer width="100%" height="100%">
@@ -127,9 +139,9 @@ export function RevenueTrend({ days, p, currency }: { days: TrendDay[]; p: Chart
           <YAxis tick={axisTick(p)} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => compact(v)} />
           <Tooltip cursor={{ stroke: p.axis, strokeWidth: 1 }} content={(t: TipProps) => {
             const d = first<TrendDay>(t);
-            return d ? <TipBox title={`${dayLabel(d.day)} (against ${dayLabel(d.prevDay)})`} rows={[
-              { label: `this period · ${d.orders} orders`, value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: p.accent },
-              { label: `previous · ${d.prevOrders} orders`, value: fmt.money(d.prevRevenue, currency, { decimals: 0 }), colour: p.compare },
+            return d ? <TipBox title={w('against', { day: dayLabel(d.day, w as Tr), prev: dayLabel(d.prevDay, w as Tr) })} rows={[
+              { label: w('thisPeriodN', { orders: c('ordersN', { count: d.orders }) }), value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: p.accent },
+              { label: w('previousN', { orders: c('ordersN', { count: d.prevOrders }) }), value: fmt.money(d.prevRevenue, currency, { decimals: 0 }), colour: p.compare },
             ]} /> : null;
           }} />
           <Line type="monotone" dataKey="prevRevenue" stroke={p.compare} strokeWidth={1.5} strokeOpacity={0.8} dot={false} activeDot={{ r: 3, fill: p.compare, stroke: p.surface, strokeWidth: 2 }} {...noAnim} />
@@ -145,8 +157,9 @@ export function RevenueTrend({ days, p, currency }: { days: TrendDay[]; p: Chart
 
 export interface Slice { key: string; label: string; value: number; colour: string }
 export function Donut({ slices, p, currency, centre, testId }: { slices: Slice[]; p: ChartPalette; currency: string; centre: string; testId?: string }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const s = shares(slices);
-  if (!s.length) return <p className="text-sm text-gray-500 py-6 text-center">Nothing in this period.</p>;
+  if (!s.length) return <p className="text-sm text-gray-500 py-6 text-center">{w('nothing')}</p>;
   // A572: the legend sits beside the donut only when the card has room for both (a 15rem legend basis), else it wraps
   // below — the card's width decides, not the screen's (Payment mix is a third of the row on a wide screen). Each row is
   // a fixed grid: the name truncates (its full text on hover), the amount and the % never wrap, shrink or overlap.
@@ -166,7 +179,7 @@ export function Donut({ slices, p, currency, centre, testId }: { slices: Slice[]
           </PieChart>
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
-          <span className="text-[11px] text-gray-500">Total</span>
+          <span className="text-[11px] text-gray-500">{w('total')}</span>
           <span className="text-sm font-semibold text-white leading-tight">{centre}</span>
         </div>
       </div>
@@ -175,8 +188,8 @@ export function Donut({ slices, p, currency, centre, testId }: { slices: Slice[]
           <li key={x.key} className="grid grid-cols-[0.625rem_minmax(0,1fr)_auto_2.75rem] items-center gap-x-2">
             <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: x.colour }} />
             <span className="text-gray-300 truncate" title={x.label}>{x.label}</span>
-            <span className="text-white font-medium tabular-nums text-right whitespace-nowrap">{fmt.money(x.value, currency, { decimals: 0 })}</span>
-            <span className="text-gray-500 tabular-nums text-right whitespace-nowrap">{(x.share * 100).toFixed(0)}%</span>
+            <span className="text-white font-medium tabular-nums text-end whitespace-nowrap">{fmt.money(x.value, currency, { decimals: 0 })}</span>
+            <span className="text-gray-500 tabular-nums text-end whitespace-nowrap">{(x.share * 100).toFixed(0)}%</span>
           </li>
         ))}
       </ul>
@@ -187,14 +200,17 @@ export function Donut({ slices, p, currency, centre, testId }: { slices: Slice[]
 // ── Menu engineering ──────────────────────────────────────────────────────────
 
 export interface MenuPoint { productId: string | null; name: string; qty: number; revenue: number; share: number; unitMargin: number | null; class: ClassKey | null }
-const CLASS_LABEL: Record<ClassKey, string> = { star: 'Stars', plowhorse: 'Plowhorses', puzzle: 'Puzzles', dog: 'Dogs', no_cost: 'No cost set' };
+/** A class's name, many ('Stars') or one ('Star'). */
+const classSaid = (tr: ChartSay, k: ClassKey) => tr(`cls_${k}` as CK);
+const classOne = (tr: ChartSay, k: ClassKey) => tr(`one_${k}` as CK);
 
-export function classLegend(p: ChartPalette, withNoCost = false) {
-  return CLASS_ORDER.filter((k) => withNoCost || k !== 'no_cost').map((k) => ({ label: CLASS_LABEL[k], colour: p.classes[k] }));
+export function classLegend(p: ChartPalette, withNoCost = false, tr: ChartSay = CHARTS_EN) {
+  return CLASS_ORDER.filter((k) => withNoCost || k !== 'no_cost').map((k) => ({ label: classSaid(tr, k), colour: p.classes[k] }));
 }
 
 /** Popularity across, unit margin up, the four quadrants tinted, each item a bubble sized by its revenue. */
 export function MenuScatter({ items, threshold, avgMargin, p, currency }: { items: MenuPoint[]; threshold: number; avgMargin: number; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const pts = items.filter((i) => i.unitMargin !== null && i.class && i.class !== 'no_cost').map((i) => ({ ...i, x: i.share * 100, y: i.unitMargin as number }));
   const maxX = Math.max(threshold * 2, ...pts.map((q) => q.share)) * 100 * 1.1;
   const ys = pts.map((q) => q.y);
@@ -204,7 +220,7 @@ export function MenuScatter({ items, threshold, avgMargin, p, currency }: { item
   const tx = threshold * 100;
   const quad = (k: ClassKey, x1: number, x2: number, y1: number, y2: number) => (
     <ReferenceArea key={k} x1={x1} x2={x2} y1={y1} y2={y2} fill={p.classes[k]} fillOpacity={p.quadrantOpacity} stroke="none" ifOverflow="hidden"
-      label={{ value: CLASS_LABEL[k], position: x1 === 0 ? (y1 === avgMargin ? 'insideTopLeft' : 'insideBottomLeft') : (y1 === avgMargin ? 'insideTopRight' : 'insideBottomRight'), fill: p.inkSoft, fontSize: 12, fontWeight: 600 }} />
+      label={{ value: classSaid(w, k), position: x1 === 0 ? (y1 === avgMargin ? 'insideTopLeft' : 'insideBottomLeft') : (y1 === avgMargin ? 'insideTopRight' : 'insideBottomRight'), fill: p.inkSoft, fontSize: 12, fontWeight: 600 }} />
   );
   return (
     <div className="h-72 sm:h-80" data-testid="analytics-menu-scatter">
@@ -217,7 +233,7 @@ export function MenuScatter({ items, threshold, avgMargin, p, currency }: { item
           <CartesianGrid stroke={p.grid} strokeOpacity={0.6} />
           <XAxis type="number" dataKey="x" domain={[0, maxX]} tick={axisTick(p)} tickLine={false} axisLine={{ stroke: p.axis }}
             tickFormatter={(v: number) => `${v.toFixed(v < 10 ? 1 : 0)}%`} allowDecimals
-            label={{ value: 'Popularity (share of items sold)', position: 'insideBottom', offset: -10, fill: p.muted, fontSize: 11 }} />
+            label={{ value: w('popularity'), position: 'insideBottom', offset: -10, fill: p.muted, fontSize: 11 }} />
           <YAxis type="number" dataKey="y" domain={[minY, maxY]} tick={axisTick(p)} tickLine={false} axisLine={false} width={44}
             tickFormatter={(v: number) => compact(v)} />
           <ZAxis type="number" dataKey="revenue" range={[60, 700]} />
@@ -225,14 +241,14 @@ export function MenuScatter({ items, threshold, avgMargin, p, currency }: { item
           <ReferenceLine y={avgMargin} stroke={p.axis} strokeWidth={1} />
           <Tooltip cursor={false} content={(t: TipProps) => {
             const d = first<MenuPoint>(t);
-            return d && d.class ? <TipBox title={`${d.name} · ${CLASS_LABEL[d.class].replace(/s$/, '')}`} rows={[
-              { label: 'sold', value: fmt.qty(d.qty), colour: p.classes[d.class] },
-              { label: 'margin a unit', value: fmt.money(d.unitMargin, currency, { decimals: 0 }) },
-              { label: 'revenue', value: fmt.money(d.revenue, currency, { decimals: 0 }) },
+            return d && d.class ? <TipBox title={`${d.name} · ${classOne(w, d.class)}`} rows={[
+              { label: w('sold'), value: fmt.qty(d.qty), colour: p.classes[d.class] },
+              { label: w('marginUnit'), value: fmt.money(d.unitMargin, currency, { decimals: 0 }) },
+              { label: w('revenue'), value: fmt.money(d.revenue, currency, { decimals: 0 }) },
             ]} /> : null;
           }} />
           {(['star', 'plowhorse', 'puzzle', 'dog'] as ClassKey[]).map((k) => (
-            <Scatter key={k} name={CLASS_LABEL[k]} data={pts.filter((q) => q.class === k)} fill={p.classes[k]} fillOpacity={0.85}
+            <Scatter key={k} name={classSaid(w, k)} data={pts.filter((q) => q.class === k)} fill={p.classes[k]} fillOpacity={0.85}
               stroke={p.surface} strokeWidth={1.5} shape={CLASS_SHAPE[k]} {...noAnim} />
           ))}
         </ScatterChart>
@@ -243,6 +259,7 @@ export function MenuScatter({ items, threshold, avgMargin, p, currency }: { item
 
 /** The ten best sellers by revenue, each bar in its class colour (the accent when classes are hidden). */
 export function TopItemsBar({ items, p, currency }: { items: MenuPoint[]; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const top = topBy(items, (i) => i.revenue, 10);
   const colour = (i: MenuPoint) => (i.class ? p.classes[i.class] : p.accent);
   return (
@@ -255,9 +272,9 @@ export function TopItemsBar({ items, p, currency }: { items: MenuPoint[]; p: Cha
           <Tooltip cursor={{ fill: p.grid, fillOpacity: 0.5 }} content={(t: TipProps) => {
             const d = first<MenuPoint>(t);
             return d ? <TipBox title={d.name} rows={[
-              { label: 'revenue', value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: colour(d) },
-              { label: 'sold', value: fmt.qty(d.qty) },
-              ...(d.class ? [{ label: 'class', value: CLASS_LABEL[d.class].replace(/s$/, '') }] : []),
+              { label: w('revenue'), value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: colour(d) },
+              { label: w('sold'), value: fmt.qty(d.qty) },
+              ...(d.class ? [{ label: w('cls'), value: classOne(w, d.class) }] : []),
             ]} /> : null;
           }} />
           <Bar dataKey="revenue" radius={[0, 4, 4, 0]} maxBarSize={20} {...noAnim}>
@@ -272,7 +289,8 @@ export function TopItemsBar({ items, p, currency }: { items: MenuPoint[]; p: Cha
 
 // ── Busy times ────────────────────────────────────────────────────────────────
 
-const DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];   // the rows' keys; shown as d0…d6 (Monday first)
+const dayShort = (tr: ChartSay, i: number) => tr(`d${i}` as CK);
 const hh = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
 export interface HeatData { revenue: number[][]; orders: number[][]; maxRevenue: number; tradingHours: { from: number; to: number } | null }
@@ -280,14 +298,16 @@ export interface HeatData { revenue: number[][]; orders: number[][]; maxRevenue:
 /** The weekday × hour grid on the sequential ramp, a hover readout above it and the ramp's legend below. */
 export function Heatmap({ h, p, currency }: { h: HeatData; p: ChartPalette; currency: string }) {
   const [hover, setHover] = useState<{ d: number; k: number } | null>(null);
+  const w = useWords(REPORTS_CHARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   if (!h.tradingHours) return null;
   const hours: number[] = [];
   for (let k = h.tradingHours.from; k <= h.tradingHours.to; k++) hours.push(k);
-  const read = hover ? { label: `${DAYS_SHORT[hover.d]} ${hh(hover.k)}–${hh(hover.k + 1)}`, rev: h.revenue[hover.d]?.[hover.k] ?? 0, ord: h.orders[hover.d]?.[hover.k] ?? 0 } : null;
+  const read = hover ? { label: `${dayShort(w, hover.d)} ${hh(hover.k)}–${hh(hover.k + 1)}`, rev: h.revenue[hover.d]?.[hover.k] ?? 0, ord: h.orders[hover.d]?.[hover.k] ?? 0 } : null;
   return (
     <div>
       <p className="text-xs text-gray-400 h-5 mb-1" aria-live="polite">
-        {read ? <><span className="text-white font-semibold">{fmt.money(read.rev, currency, { decimals: 0 })}</span> · {read.ord} orders · {read.label}</> : 'Point at a square to see its sales.'}
+        {read ? <><span className="text-white font-semibold" dir="ltr">{fmt.money(read.rev, currency, { decimals: 0 })}</span> · {c('ordersN', { count: read.ord })} · <span dir="ltr">{read.label}</span></> : w('pointSales')}
       </p>
       <div className="overflow-x-auto">
         <table className="border-separate text-[11px] w-full min-w-[32rem] table-fixed" style={{ borderSpacing: 2 }} data-testid="analytics-heatmap" onMouseLeave={() => setHover(null)}>
@@ -298,7 +318,7 @@ export function Heatmap({ h, p, currency }: { h: HeatData; p: ChartPalette; curr
           <tbody>
             {DAYS_SHORT.map((d, di) => (
               <tr key={d}>
-                <th className="text-left font-normal text-gray-500 pr-1">{d}</th>
+                <th className="text-start font-normal text-gray-500 pe-1">{dayShort(w, di)}</th>
                 {hours.map((k) => {
                   const v = h.revenue[di]?.[k] ?? 0, o = h.orders[di]?.[k] ?? 0;
                   const bg = heatColour(p, v, h.maxRevenue);
@@ -307,7 +327,7 @@ export function Heatmap({ h, p, currency }: { h: HeatData; p: ChartPalette; curr
                     <td key={k} tabIndex={0} className="h-8 rounded border border-gray-800 cursor-default outline-none"
                       style={{ background: bg ?? undefined, boxShadow: on ? `0 0 0 2px ${p.ink}` : undefined }}
                       onMouseEnter={() => setHover({ d: di, k })} onFocus={() => setHover({ d: di, k })}
-                      title={`${d} ${hh(k)}–${hh(k + 1)}: ${fmt.money(v, currency)} · ${o} orders`} />
+                      title={`${dayShort(w, di)} ${hh(k)}–${hh(k + 1)}: ${fmt.money(v, currency)} · ${c('ordersN', { count: o })}`} />
                   );
                 })}
               </tr>
@@ -316,16 +336,18 @@ export function Heatmap({ h, p, currency }: { h: HeatData; p: ChartPalette; curr
         </table>
       </div>
       <div className="flex items-center gap-2 mt-2 text-[11px] text-gray-500">
-        <span>Less</span>
+        <span>{w('less')}</span>
         <span aria-hidden className="h-2.5 w-32 rounded" style={{ background: `linear-gradient(to right, ${p.ramp.slice(1).join(', ')})` }} />
-        <span>More</span>
-        <span className="ml-2">busiest hour {fmt.money(h.maxRevenue, currency, { decimals: 0 })}</span>
+        <span>{w('more')}</span>
+        <span className="ms-2">{w('busiestHour', { amount: fmt.money(h.maxRevenue, currency, { decimals: 0 }) })}</span>
       </div>
     </div>
   );
 }
 
 export function HourColumns({ h, p, currency }: { h: HeatData; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const data = byHour(h.revenue, h.orders, h.tradingHours);
   return (
     <div className="h-52" data-testid="analytics-by-hour">
@@ -336,7 +358,7 @@ export function HourColumns({ h, p, currency }: { h: HeatData; p: ChartPalette; 
           <YAxis tick={axisTick(p)} tickLine={false} axisLine={false} width={40} tickFormatter={(v: number) => compact(v)} />
           <Tooltip cursor={{ fill: p.grid, fillOpacity: 0.5 }} content={(t: TipProps) => {
             const d = first<{ label: string; hour: number; revenue: number; orders: number }>(t);
-            return d ? <TipBox title={`${d.label}–${hh(d.hour + 1)}, every day`} rows={[{ label: `${d.orders} orders`, value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: p.accent }]} /> : null;
+            return d ? <TipBox title={w('everyDay', { from: d.label, to: hh(d.hour + 1) })} rows={[{ label: c('ordersN', { count: d.orders }), value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: p.accent }]} /> : null;
           }} />
           <Bar dataKey="revenue" fill={p.accent} radius={[4, 4, 0, 0]} maxBarSize={24} {...noAnim} />
         </BarChart>
@@ -346,7 +368,9 @@ export function HourColumns({ h, p, currency }: { h: HeatData; p: ChartPalette; 
 }
 
 export function WeekdayBars({ h, p, currency }: { h: HeatData; p: ChartPalette; currency: string }) {
-  const data = byWeekday(h.revenue, h.orders);
+  const w = useWords(REPORTS_CHARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const data = byWeekday(h.revenue, h.orders).map((d, i) => ({ ...d, day: dayShort(w, i) }));   // Monday first, as DAYS
   return (
     <div className="h-52" data-testid="analytics-by-weekday">
       <ResponsiveContainer width="100%" height="100%">
@@ -355,7 +379,7 @@ export function WeekdayBars({ h, p, currency }: { h: HeatData; p: ChartPalette; 
           <YAxis type="category" dataKey="day" width={36} tick={{ fill: p.inkSoft, fontSize: 12 }} tickLine={false} axisLine={false} />
           <Tooltip cursor={{ fill: p.grid, fillOpacity: 0.5 }} content={(t: TipProps) => {
             const d = first<{ day: string; revenue: number; orders: number }>(t);
-            return d ? <TipBox title={d.day} rows={[{ label: `${d.orders} orders`, value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: p.accent }]} /> : null;
+            return d ? <TipBox title={d.day} rows={[{ label: c('ordersN', { count: d.orders }), value: fmt.money(d.revenue, currency, { decimals: 0 }), colour: p.accent }]} /> : null;
           }} />
           <Bar dataKey="revenue" fill={p.accent} radius={[0, 4, 4, 0]} maxBarSize={20} {...noAnim}>
             <LabelList dataKey="revenue" position="right" formatter={(v: unknown) => (Number(v) > 0 ? compact(Number(v)) : '')} style={{ fill: p.muted, fontSize: 11 }} />
@@ -371,15 +395,16 @@ export function WeekdayBars({ h, p, currency }: { h: HeatData; p: ChartPalette; 
 /** One item's weekday × hour grid of quantities on the same one-hue ramp as Busy times, with a hover readout. */
 export function ItemHeatmap({ cells, name, p }: { cells: [number, number, number, number][]; name: string; p: ChartPalette }) {
   const [hover, setHover] = useState<{ d: number; k: number } | null>(null);
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const g = itemGrid(cells);
-  if (!g.hours) return <p className="text-sm text-gray-500 py-6 text-center">{name} did not sell in this period.</p>;
+  if (!g.hours) return <p className="text-sm text-gray-500 py-6 text-center">{w('notSold', { name })}</p>;
   const hours: number[] = [];
   for (let k = g.hours.from; k <= g.hours.to; k++) hours.push(k);
-  const read = hover ? { label: `${DAYS_SHORT[hover.d]} ${hh(hover.k)}–${hh(hover.k + 1)}`, q: g.qty[hover.d]?.[hover.k] ?? 0 } : null;
+  const read = hover ? { label: `${dayShort(w, hover.d)} ${hh(hover.k)}–${hh(hover.k + 1)}`, q: g.qty[hover.d]?.[hover.k] ?? 0 } : null;
   return (
     <div>
       <p className="text-xs text-gray-400 h-5 mb-1" aria-live="polite">
-        {read ? <><span className="text-white font-semibold">{fmt.qty(read.q)} sold</span> · {read.label}</> : 'Point at a square to see how many sold.'}
+        {read ? <><span className="text-white font-semibold">{w('soldQty', { qty: fmt.qty(read.q) })}</span> · <span dir="ltr">{read.label}</span></> : w('pointSold')}
       </p>
       <div className="overflow-x-auto">
         <table className="border-separate text-[11px] w-full table-fixed" style={{ borderSpacing: 2, minWidth: `${Math.max(16, hours.length * 2 + 3)}rem` }}
@@ -391,7 +416,7 @@ export function ItemHeatmap({ cells, name, p }: { cells: [number, number, number
           <tbody>
             {DAYS_SHORT.map((d, di) => (
               <tr key={d}>
-                <th className="text-left font-normal text-gray-500 pr-1">{d}</th>
+                <th className="text-start font-normal text-gray-500 pe-1">{dayShort(w, di)}</th>
                 {hours.map((k) => {
                   const v = g.qty[di]?.[k] ?? 0;
                   const on = hover?.d === di && hover.k === k;
@@ -399,7 +424,7 @@ export function ItemHeatmap({ cells, name, p }: { cells: [number, number, number
                     <td key={k} tabIndex={0} className="h-7 rounded border border-gray-800 cursor-default outline-none"
                       style={{ background: heatColour(p, v, g.max) ?? undefined, boxShadow: on ? `0 0 0 2px ${p.ink}` : undefined }}
                       onMouseEnter={() => setHover({ d: di, k })} onFocus={() => setHover({ d: di, k })}
-                      title={`${d} ${hh(k)}–${hh(k + 1)}: ${fmt.qty(v)} sold`} />
+                      title={`${dayShort(w, di)} ${hh(k)}–${hh(k + 1)}: ${w('soldQty', { qty: fmt.qty(v) })}`} />
                   );
                 })}
               </tr>
@@ -408,10 +433,10 @@ export function ItemHeatmap({ cells, name, p }: { cells: [number, number, number
         </table>
       </div>
       <div className="flex items-center gap-2 mt-2 text-[11px] text-gray-500">
-        <span>Fewer</span>
+        <span>{w('fewer')}</span>
         <span aria-hidden className="h-2.5 w-32 rounded" style={{ background: `linear-gradient(to right, ${p.ramp.slice(1).join(', ')})` }} />
-        <span>More</span>
-        <span className="ml-2">busiest hour {fmt.qty(g.max)} sold</span>
+        <span>{w('more')}</span>
+        <span className="ms-2">{w('busiestHour', { amount: w('soldQty', { qty: fmt.qty(g.max) }) })}</span>
       </div>
     </div>
   );
@@ -443,11 +468,12 @@ export interface LeakCashier { cashierId: string | null; name: string; voidValue
 
 /** One stacked bar per cashier (the 10 with the most at stake — A558); a flagged cashier's name carries a red flag mark. */
 export function LeakStack({ cashiers, p, currency, wastageHidden }: { cashiers: LeakCashier[]; p: ChartPalette; currency: string; wastageHidden: boolean }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const keys = LEAK_ORDER.filter((k) => !(wastageHidden && k === 'wastage'));
   const rows = cashiers.map((c) => ({ id: c.cashierId ?? 'none', name: c.name, flagged: c.flags.length > 0, ...leakParts(c) }))
     .map((r) => ({ ...r, total: leakTotal(r) })).filter((r) => r.total > 0)
     .sort((a, b) => Number(b.flagged) - Number(a.flagged) || b.total - a.total).slice(0, 10);
-  if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">No voids, refunds, discounts or wastage in this period.</p>;
+  if (!rows.length) return <p className="text-sm text-gray-500 py-6 text-center">{w('noLeaks')}</p>;
   const flagged = new Set(rows.filter((r) => r.flagged).map((r) => r.name));
   const Tick = (t: { x?: number | string; y?: number | string; payload?: { value?: string } }) => {
     const name = String(t.payload?.value ?? '');
@@ -468,9 +494,9 @@ export function LeakStack({ cashiers, p, currency, wastageHidden }: { cashiers: 
           <YAxis type="category" dataKey="name" width={112} tick={Tick} tickLine={false} axisLine={false} interval={0} />
           <Tooltip cursor={{ fill: p.grid, fillOpacity: 0.5 }} content={(t: TipProps) => {
             const d = first<(typeof rows)[number]>(t);
-            return d ? <TipBox title={`${d.name}${d.flagged ? ' · flagged' : ''}`} rows={[
-              ...keys.map((k) => ({ label: LEAK_LABEL[k].toLowerCase(), value: fmt.money(d[k], currency, { decimals: 0 }), colour: p.leaks[k] })),
-              { label: 'in all', value: fmt.money(d.total, currency, { decimals: 0 }) },
+            return d ? <TipBox title={d.flagged ? `${d.name} · ${w('flagged')}` : d.name} rows={[
+              ...keys.map((k) => ({ label: w(`leak_${k}` as CK).toLowerCase(), value: fmt.money(d[k], currency, { decimals: 0 }), colour: p.leaks[k] })),
+              { label: w('inAll'), value: fmt.money(d.total, currency, { decimals: 0 }) },
             ]} /> : null;
           }} />
           {keys.map((k, i) => (
@@ -485,8 +511,8 @@ export function LeakStack({ cashiers, p, currency, wastageHidden }: { cashiers: 
   );
 }
 
-export function leakLegend(p: ChartPalette, wastageHidden: boolean) {
-  return LEAK_ORDER.filter((k: LeakKey) => !(wastageHidden && k === 'wastage')).map((k) => ({ label: LEAK_LABEL[k], colour: p.leaks[k] }));
+export function leakLegend(p: ChartPalette, wastageHidden: boolean, tr: ChartSay = CHARTS_EN) {
+  return LEAK_ORDER.filter((k: LeakKey) => !(wastageHidden && k === 'wastage')).map((k) => ({ label: tr(`leak_${k}` as CK), colour: p.leaks[k] }));
 }
 
 // ── Credit ageing ─────────────────────────────────────────────────────────────
@@ -495,13 +521,14 @@ export interface Buckets { d0_30: number; d31_60: number; d61_90: number; d90_pl
 
 /** The four age buckets as one bar, green (new) to red (over 90 days), each labelled with its amount below. */
 export function AgeingBar({ totals, p, currency }: { totals: Buckets; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const all = BUCKET_ORDER.reduce((s, k) => s + (totals[k] || 0), 0);
-  if (all <= 0) return <p className="text-sm text-gray-500">Nothing owed.</p>;
+  if (all <= 0) return <p className="text-sm text-gray-500">{w('nothingOwed')}</p>;
   return (
     <div data-testid="analytics-ageing-bar">
       <div className="flex h-7 w-full overflow-hidden rounded-md" style={{ gap: 2, background: p.surface }}>
         {BUCKET_ORDER.filter((k) => totals[k] > 0).map((k) => (
-          <div key={k} title={`${BUCKET_LABEL[k]}: ${fmt.money(totals[k], currency)} (${((totals[k] / all) * 100).toFixed(0)}%)`}
+          <div key={k} title={`${w(`b_${k}` as CK)}: ${fmt.money(totals[k], currency)} (${((totals[k] / all) * 100).toFixed(0)}%)`}
             style={{ width: `${(totals[k] / all) * 100}%`, minWidth: 4, background: p.buckets[k] }} />
         ))}
       </div>
@@ -510,7 +537,7 @@ export function AgeingBar({ totals, p, currency }: { totals: Buckets; p: ChartPa
           <li key={k} className="flex items-start gap-2 min-w-0">
             <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-sm mt-1 flex-shrink-0" style={{ background: p.buckets[k] }} />
             <span className="min-w-0">
-              <span className="block text-xs text-gray-500">{BUCKET_LABEL[k]}</span>
+              <span className="block text-xs text-gray-500">{w(`b_${k}` as CK)}</span>
               <span className="block text-sm font-semibold text-white truncate">{fmt.money(totals[k], currency, { decimals: 0 })}</span>
               <span className="block text-[11px] text-gray-500">{((totals[k] / all) * 100).toFixed(0)}%</span>
             </span>
@@ -524,8 +551,9 @@ export function AgeingBar({ totals, p, currency }: { totals: Buckets; p: ChartPa
 export interface Debtor extends Buckets { customerId: string; name: string; owed: number }
 /** The ten who owe the most, each bar split by age (the same green → red). */
 export function TopDebtors({ customers, p, currency }: { customers: Debtor[]; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_CHARTS_WORDS);
   const top = topBy(customers, (c) => c.owed, 10);
-  if (!top.length) return <p className="text-sm text-gray-500">Nobody owes on credit.</p>;
+  if (!top.length) return <p className="text-sm text-gray-500">{w('nobodyOwes')}</p>;
   return (
     <div style={{ height: top.length * 30 + 16 }} data-testid="analytics-top-debtors">
       <ResponsiveContainer width="100%" height="100%">
@@ -536,8 +564,8 @@ export function TopDebtors({ customers, p, currency }: { customers: Debtor[]; p:
           <Tooltip cursor={{ fill: p.grid, fillOpacity: 0.5 }} content={(t: TipProps) => {
             const d = first<Debtor>(t);
             return d ? <TipBox title={d.name} rows={[
-              ...BUCKET_ORDER.filter((k) => d[k] > 0).map((k) => ({ label: BUCKET_LABEL[k], value: fmt.money(d[k], currency, { decimals: 0 }), colour: p.buckets[k] })),
-              { label: 'owed', value: fmt.money(d.owed, currency, { decimals: 0 }) },
+              ...BUCKET_ORDER.filter((k) => d[k] > 0).map((k) => ({ label: w(`b_${k}` as CK), value: fmt.money(d[k], currency, { decimals: 0 }), colour: p.buckets[k] })),
+              { label: w('owed'), value: fmt.money(d.owed, currency, { decimals: 0 }) },
             ]} /> : null;
           }} />
           {BUCKET_ORDER.map((k, i) => (
@@ -555,11 +583,13 @@ export function TopDebtors({ customers, p, currency }: { customers: Debtor[]; p:
 // ── A561: the order-type mix and the average bill over the period ────────────
 
 export interface MixBucket { from: string; to: string; orders: Record<OrderTypeKey, number>; total: number; sales: number; avgBill: number | null }
-const bucketLabel = (b: MixBucket) => (b.from === b.to ? dayLabel(b.from) : `${dayLabel(b.from)}–${dayLabel(b.to)}`);
+const bucketLabel = (b: MixBucket, tr: Tr) => (b.from === b.to ? dayLabel(b.from, tr) : `${dayLabel(b.from, tr)}–${dayLabel(b.to, tr)}`);
 
 /** Orders per day (or week) stacked by order type — the four types in their fixed order, a 2 px surface gap between parts. */
 export function OrderMixBars({ mix, p }: { mix: MixBucket[]; p: ChartPalette }) {
-  const data = mix.map((b) => ({ ...b, label: dayLabel(b.from), ...b.orders }));
+  const w = useWords(REPORTS_CHARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const data = mix.map((b) => ({ ...b, label: dayLabel(b.from, w as Tr), ...b.orders }));
   const used = ORDER_TYPE_ORDER.filter((k) => mix.some((b) => b.orders[k] > 0));
   return (
     <div className="h-52" data-testid="analytics-order-mix">
@@ -570,7 +600,7 @@ export function OrderMixBars({ mix, p }: { mix: MixBucket[]; p: ChartPalette }) 
           <YAxis tick={axisTick(p)} tickLine={false} axisLine={false} width={32} allowDecimals={false} />
           <Tooltip cursor={{ fill: p.grid, fillOpacity: 0.5 }} content={(t: TipProps) => {
             const d = first<MixBucket>(t);
-            return d ? <TipBox title={`${bucketLabel(d)} · ${d.total} orders`} rows={used.map((k) => ({ label: ORDER_TYPE_LABEL[k], value: String(d.orders[k]), colour: p.orderTypes[k] }))} /> : null;
+            return d ? <TipBox title={`${bucketLabel(d, w as Tr)} · ${c('ordersN', { count: d.total })}`} rows={used.map((k) => ({ label: w(`ot_${k}` as CK), value: String(d.orders[k]), colour: p.orderTypes[k] }))} /> : null;
           }} />
           {used.map((k, i) => (
             <Bar key={k} dataKey={k} stackId="mix" fill={p.orderTypes[k]} stroke={p.surface} strokeWidth={1} maxBarSize={24}
@@ -584,7 +614,9 @@ export function OrderMixBars({ mix, p }: { mix: MixBucket[]; p: ChartPalette }) 
 
 /** The average bill per day (or week) — one line, a dot on hover. */
 export function AvgBillLine({ mix, p, currency }: { mix: MixBucket[]; p: ChartPalette; currency: string }) {
-  const data = mix.map((b) => ({ ...b, label: dayLabel(b.from) }));
+  const w = useWords(REPORTS_CHARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const data = mix.map((b) => ({ ...b, label: dayLabel(b.from, w as Tr) }));
   return (
     <div className="h-52" data-testid="analytics-avg-bill">
       <ResponsiveContainer width="100%" height="100%">
@@ -594,7 +626,7 @@ export function AvgBillLine({ mix, p, currency }: { mix: MixBucket[]; p: ChartPa
           <YAxis tick={axisTick(p)} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => compact(v)} />
           <Tooltip cursor={{ stroke: p.axis, strokeWidth: 1 }} content={(t: TipProps) => {
             const d = first<MixBucket>(t);
-            return d ? <TipBox title={bucketLabel(d)} rows={[{ label: `average bill · ${d.total} orders`, value: d.avgBill === null ? '—' : fmt.money(d.avgBill, currency, { decimals: 0 }), colour: p.accent }]} /> : null;
+            return d ? <TipBox title={bucketLabel(d, w as Tr)} rows={[{ label: w('avgBillN', { orders: c('ordersN', { count: d.total }) }), value: d.avgBill === null ? '—' : fmt.money(d.avgBill, currency, { decimals: 0 }), colour: p.accent }]} /> : null;
           }} />
           <Line type="monotone" dataKey="avgBill" stroke={p.accent} strokeWidth={2} dot={false} connectNulls
             activeDot={{ r: 4, fill: p.accent, stroke: p.surface, strokeWidth: 2 }} {...noAnim} />

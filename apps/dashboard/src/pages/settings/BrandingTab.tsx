@@ -10,6 +10,14 @@ import { uploadImage } from '../../lib/upload';   // the logo goes to Cloudinary
 import CustomerScreenSection from './CustomerScreenSection';   // A606
 import BusinessNamesSection from './BusinessNamesSection';   // owner 2026-12-21: the names and their order
 import { money } from '../../lib/format';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import type { Say } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_BRANDING_WORDS } from '@zaptill/core/words/office/settings/branding';
+
+type BrandingSay = Say<typeof SETTINGS_BRANDING_WORDS.en>;
+/** The receipt preview copies what the printer prints — the same English lines the receipt itself carries. */
+const RECEIPT_SAMPLE = { columns: 'Item            Qty   Amt', thanks: 'Thank you for your business!', powered: 'Powered by ZapTill' } as const;
 
 /**
  * Settings › Business › Branding (A308, SCOPE-A295 §6). The owner/admin-facing editor for
@@ -30,15 +38,15 @@ import { money } from '../../lib/format';
  */
 
 // SCOPE §8.A — the vetted accent palette (WCAG-checked on the lock surface + white button text).
-const PALETTE: Array<{ name: string; hex: string }> = [
-  { name: 'ZapTill Teal', hex: '#0d9488' },
-  { name: 'Indigo',        hex: '#6366f1' },
-  { name: 'Violet',        hex: '#7c3aed' },
-  { name: 'Emerald',       hex: '#059669' },
-  { name: 'Blue',          hex: '#3b82f6' },   // A329: was 'ZapTill Blue' (slot 1); ZapTill is teal now
-  { name: 'Rose',          hex: '#e11d48' },
-  { name: 'Pink',          hex: '#db2777' },
-  { name: 'Amber',         hex: '#b45309' },
+const PALETTE: Array<{ name: string; word: 'colourTeal' | 'colourIndigo' | 'colourViolet' | 'colourEmerald' | 'colourBlue' | 'colourRose' | 'colourPink' | 'colourAmber'; hex: string }> = [
+  { word: 'colourTeal', name: 'ZapTill Teal', hex: '#0d9488' },
+  { word: 'colourIndigo', name: 'Indigo',        hex: '#6366f1' },
+  { word: 'colourViolet', name: 'Violet',        hex: '#7c3aed' },
+  { word: 'colourEmerald', name: 'Emerald',       hex: '#059669' },
+  { word: 'colourBlue', name: 'Blue',          hex: '#3b82f6' },   // A329: was 'ZapTill Blue' (slot 1); ZapTill is teal now
+  { word: 'colourRose', name: 'Rose',          hex: '#e11d48' },
+  { word: 'colourPink', name: 'Pink',          hex: '#db2777' },
+  { word: 'colourAmber', name: 'Amber',         hex: '#b45309' },
 ];
 // A319: the till's OWN rule, not a copy of the idea. `lib/contrast.ts` is a byte-identical copy of
 // shared/contrast.ts (check-shared-sync), the file the till's lock screen (PinPage) resolves with. The
@@ -56,10 +64,10 @@ function dataUriBytes(u: string): number {
   const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
   return Math.floor((b64.length * 3) / 4) - pad;
 }
-async function prepareLogo(file: File): Promise<{ dataUri: string; warning?: string }> {
-  if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) throw new Error('SVG isn’t supported yet — upload a PNG or JPEG.');
-  if (!['image/png', 'image/jpeg'].includes(file.type)) throw new Error('Use a PNG or JPEG image.');
-  if (file.size > 10 * 1024 * 1024) throw new Error('That image is over 10 MB — use a smaller file.');
+async function prepareLogo(file: File, words: BrandingSay): Promise<{ dataUri: string; warning?: string }> {
+  if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) throw new Error(words('svgNotSupported'));
+  if (!['image/png', 'image/jpeg'].includes(file.type)) throw new Error(words('usePngJpeg'));
+  if (file.size > 10 * 1024 * 1024) throw new Error(words('over10mb'));
   const bmp = await createImageBitmap(file);
   try {
     const longest = Math.max(bmp.width, bmp.height);
@@ -69,27 +77,27 @@ async function prepareLogo(file: File): Promise<{ dataUri: string; warning?: str
       const w = Math.max(1, Math.round(bmp.width * scale));
       const h = Math.max(1, Math.round(bmp.height * scale));
       const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const ctx = c.getContext('2d'); if (!ctx) throw new Error('Could not process the image.');
+      const ctx = c.getContext('2d'); if (!ctx) throw new Error(words('couldNotProcess'));
       ctx.clearRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h);
       const uri = c.toDataURL('image/png');
       if (dataUriBytes(uri) <= MAX_LOGO_BYTES) {
-        return { dataUri: uri, warning: edge < start ? `Logo reduced to ${edge}px to fit the ${MAX_LOGO_BYTES / 1024} KB limit.` : (longest < 128 ? 'This logo is small; it may look soft on the card.' : undefined) };
+        return { dataUri: uri, warning: edge < start ? words('logoReduced', { edge, kb: MAX_LOGO_BYTES / 1024 }) : (longest < 128 ? words('logoSmall') : undefined) };
       }
     }
-    throw new Error('This logo is too detailed to store under 250 KB — use a simpler mark.');
+    throw new Error(words('tooDetailed'));
   } finally { bmp.close(); }
 }
 
 /** A313: the receipt raster for a prepared logo — decode on a canvas (fitted to 384×288, alpha kept; 0.6.25: a small logo is
  *  scaled UP to fill the box so it does not print tiny; A530: stored at this size, printed at 120 unless 'receipt_full_logo'),
  *  then threshold with the SAME shared/printing rule the till uses. Returns the stored string. */
-async function receiptRasterFor(dataUri: string): Promise<string> {
+async function receiptRasterFor(dataUri: string, words: BrandingSay): Promise<string> {
   const bmp = await createImageBitmap(await (await fetch(dataUri)).blob());
   try {
     const scale = Math.min(RECEIPT_LOGO_MAX_WIDTH / bmp.width, RECEIPT_LOGO_MAX_HEIGHT / bmp.height);
     const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const ctx = c.getContext('2d', { willReadFrequently: true }); if (!ctx) throw new Error('Could not read the logo pixels.');
+    const ctx = c.getContext('2d', { willReadFrequently: true }); if (!ctx) throw new Error(words('couldNotReadPixels'));
     ctx.clearRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h);
     return monoRasterToString(monoRasterFromRGBA(ctx.getImageData(0, 0, w, h).data, w, h));
   } finally { bmp.close(); }
@@ -122,6 +130,9 @@ interface BrandingDraft {
 }
 
 export default function BrandingTab() {
+  usePageLanguage();
+  const w = useWords(SETTINGS_BRANDING_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [accentHex, setAccentHex] = useState<string>('');     // '' = default
   // logoPng: a data-URI, only from a FRESH file pick this session (preview + colour + raster). logoUrl: the saved/to-be-saved
   // Cloudinary URL. The logo shown/used is logoPng ?? logoUrl; a logo EXISTS when either is set.
@@ -129,7 +140,8 @@ export default function BrandingTab() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [logoReceipt, setLogoReceipt] = useState<string | null>(null);        // A313: mono1 raster string
   const [receiptLogoEnabled, setReceiptLogoEnabled] = useState(false);      // A313: opt-in toggle
-  const [bizName, setBizName] = useState('Your business');
+  const [ownName, setBizName] = useState('');   // '' until loaded: the name shown falls back to w('yourBusiness')
+  const bizName = ownName || w('yourBusiness');
   // A327 (Phase 2 slice 4): the business's ACTION theme. Shown and saved only when its `themes` flag is on (admin portal);
   // a null stored id means "not chosen" — the cloud then serves Ocean, so the picker shows Ocean selected.
   const [themesEnabled, setThemesEnabled] = useState(false);
@@ -192,7 +204,7 @@ export default function BrandingTab() {
   // A597: what is saved — #rgb is widened to #rrggbb; '' clears; anything else stops the save and says why.
   const primaryHex = primary.trim() ? normaliseHex(primary) : null;
   const secondaryHex = secondary.trim() ? normaliseHex(secondary) : null;
-  const colourErr = (primary.trim() && !primaryHex) || (secondary.trim() && !secondaryHex) ? 'A colour is written #RRGGBB, for example #E11D48.' : '';
+  const colourErr = (primary.trim() && !primaryHex) || (secondary.trim() && !secondaryHex) ? w('colourFormat') : '';
   const sendColours = themesEnabled && coloursEditable;
   // A617: the theme is saved with Themes (as before), or without it when the owner picked a free one or the default.
   const sendTheme = themesEnabled || themeId !== saved?.themeId;
@@ -216,13 +228,13 @@ export default function BrandingTab() {
     const f = e.target.files?.[0]; if (fileRef.current) fileRef.current.value = '';
     if (!f) return; say(''); setWarn('');
     try {
-      const { dataUri, warning } = await prepareLogo(f);
+      const { dataUri, warning } = await prepareLogo(f, w);
       setLogoPng(dataUri); if (warning) setWarn(warning);
-      setLogoReceipt(await receiptRasterFor(dataUri));   // the mono thermal raster is still derived locally and stored
+      setLogoReceipt(await receiptRasterFor(dataUri, w));   // the mono thermal raster is still derived locally and stored
       // Upload the image to Cloudinary; the DB keeps the URL, not the base64. If the upload fails, fall back to the base64
       // (logoPng) so a logo is never lost to a flaky network.
       try { setLogoUrl(await uploadImage(f)); }
-      catch { setLogoUrl(null); setWarn('Could not reach image hosting — the logo will be saved in the database for now.'); }
+      catch { setLogoUrl(null); setWarn(w('noHosting')); }
     }
     catch (err: any) { say(String(err?.message ?? err), true); }
   };
@@ -244,9 +256,9 @@ export default function BrandingTab() {
         ...(sendColours ? { primary_hex: primaryHex, secondary_hex: secondaryHex } : {}),
       });
       setSaved(draft);
-      say('Saved. Points of sale pick up the new branding within about 20 seconds — no restart needed.');
+      say(w('savedNote'));
       window.dispatchEvent(new Event(BRANDING_SAVED_EVENT)); // A328: the dashboard re-reads its own theme now
-    } catch (err: any) { say(err?.message ?? 'Could not save branding.', true); }
+    } catch (err: any) { say(err?.message ?? w('couldNotSave'), true); }
     finally { setBusy(false); }
   };
   const discard = () => {
@@ -257,7 +269,7 @@ export default function BrandingTab() {
 
   const clearAll = async () => {
     if (typeof window !== 'undefined' && typeof window.confirm === 'function'
-      && !window.confirm('Reset all branding to the ZapTill default? Your logo, colours and theme are removed.')) return;
+      && !window.confirm(w('confirmReset'))) return;
     setBusy(true); say('');
     try {
       await api.put('/api/business/branding', { accent_hex: null, logo_png: null, logo_url: null, logo_receipt: null, receipt_logo_enabled: false, theme_id: null,   // A617: null is always allowed
@@ -267,43 +279,43 @@ export default function BrandingTab() {
       setSaved({ accentHex: '', logoPng: null, logoUrl: null, logoReceipt: null, receiptLogoEnabled: false, themeId: null,
         primary: sendColours ? '' : primary, secondary: sendColours ? '' : secondary });
       window.dispatchEvent(new Event(BRANDING_SAVED_EVENT));
-      say('Reset to the ZapTill default.');
-    } catch (err: any) { say(err?.message ?? 'Could not reset branding.', true); }
+      say(w('resetDone'));
+    } catch (err: any) { say(err?.message ?? w('couldNotReset'), true); }
     finally { setBusy(false); }
   };
 
-  if (loading) return <div className="p-4 sm:p-6 text-gray-500">Loading branding…</div>;
+  if (loading) return <div className="p-4 sm:p-6 text-gray-500">{w('loading')}</div>;
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl" data-testid="branding-page">
-      <h2 className="text-lg font-semibold text-white mb-1">Branding</h2>
-      <p className="text-sm text-gray-400 mb-6">Your logo and colours on the web dashboard, the web POS and every point of sale. Changes reach points of sale automatically.</p>
+      <h2 className="text-lg font-semibold text-white mb-1">{w('title')}</h2>
+      <p className="text-sm text-gray-400 mb-6">{w('intro')}</p>
 
       <div className="space-y-6">
         {/* ── Logo ── */}
-        <Section title="Logo" hint="Shown on the dashboard menu, the POS lock screen and, if you choose, printed receipts.">
+        <Section title={w('logo')} hint={w('logoHint')}>
           <div className="flex flex-wrap items-center gap-4">
             <div className="h-20 w-20 rounded-xl logo-chip-light flex items-center justify-center overflow-hidden shrink-0">
-              {logoSrc ? <img src={logoSrc} alt="logo" className="max-h-full max-w-full object-contain" /> : <span className="text-[11px] text-gray-500">No logo</span>}
+              {logoSrc ? <img src={logoSrc} alt={w('logoAlt')} className="max-h-full max-w-full object-contain" /> : <span className="text-[11px] text-gray-500">{w('noLogo')}</span>}
             </div>
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-gray-700 px-3 py-2 text-sm text-gray-300 hover:bg-gray-800">
-                  {logoSrc ? 'Change logo' : 'Upload logo'}
+                  {logoSrc ? w('changeLogo') : w('uploadLogo')}
                   <input ref={fileRef} type="file" accept="image/png,image/jpeg" onChange={onPick} className="sr-only" />
                 </label>
-                {logoSrc && <button type="button" onClick={() => { setLogoPng(null); setLogoUrl(null); setLogoReceipt(null); setReceiptLogoEnabled(false); }} className="text-sm text-gray-400 hover:text-gray-200 underline">Remove logo</button>}
+                {logoSrc && <button type="button" onClick={() => { setLogoPng(null); setLogoUrl(null); setLogoReceipt(null); setReceiptLogoEnabled(false); }} className="text-sm text-gray-400 hover:text-gray-200 underline">{w('removeLogo')}</button>}
               </div>
-              <p className="text-xs text-gray-500">PNG or JPEG. Shrunk to fit automatically (≤250 KB). SVG isn’t supported yet.</p>
+              <p className="text-xs text-gray-500">{w('logoFiles')}</p>
               {warn && <p className="text-xs text-amber-600">{warn}</p>}
             </div>
           </div>
           {/* A313: opt-in receipt logo */}
           <label className="flex items-center gap-2 mt-4 text-sm text-gray-300">
             <input type="checkbox" checked={receiptLogoEnabled} disabled={!hasLogo} onChange={(e) => setReceiptLogoEnabled(e.target.checked)} />
-            Print logo on customer receipts
+            {w('printLogo')}
           </label>
-          <p className="text-xs text-gray-500 ml-6">Off by default. Check the receipt preview first — thermal printers are black-and-white.</p>
+          <p className="text-xs text-gray-500 ms-6">{w('printLogoNote')}</p>
         </Section>
 
         {/* ── Your name: in the second language, and the order the names show in (owner, 2026-12-21) ── */}
@@ -317,53 +329,49 @@ export default function BrandingTab() {
         )}
 
         {/* ── Lock screen ── */}
-        <Section title="Lock-screen colour" hint={themesEnabled && primaryHex
-          ? 'The colour of the POS lock screen. Leave it on Default to use your primary colour.'
-          : 'The colour of the POS lock screen, beside your logo.'}>
+        <Section title={w('lockColour')} hint={themesEnabled && primaryHex ? w('lockHintPrimary') : w('lockHint')}>
           <div className="grid md:grid-cols-2 gap-6">
             <div>
               <div className="flex flex-wrap gap-2 mb-3">
                 {PALETTE.map((p) => (
-                  <button key={p.hex} title={p.name} onClick={() => setAccentHex(p.hex)}
+                  <button key={p.hex} title={w(p.word)} onClick={() => setAccentHex(p.hex)}
                     className={`h-8 w-8 rounded-full border-2 ${accentHex.trim().toLowerCase() === p.hex.toLowerCase() ? 'border-gray-300' : 'border-transparent'}`}
-                    style={{ background: p.hex }} aria-label={p.name} />
+                    style={{ background: p.hex }} aria-label={w(p.word)} />
                 ))}
-                <button title="ZapTill default" onClick={() => setAccentHex('')}
+                <button title={w('zaptillDefault')} onClick={() => setAccentHex('')}
                   className={`h-8 px-3 rounded-full border text-xs ${accentHex.trim() === '' ? 'border-gray-300' : 'border-gray-700'} text-gray-300`}>
-                  Default
+                  {w('default')}
                 </button>
               </div>
               <div className="flex items-center gap-2 mb-1">
-                <input type="text" value={accentHex} onChange={(e) => setAccentHex(e.target.value)} placeholder="#0d9488"
-                  className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-36" aria-label="Lock-screen colour" />
-                <span className="text-xs text-gray-500">or a custom hex</span>
+                <input type="text" value={accentHex} onChange={(e) => setAccentHex(e.target.value)} placeholder="#0d9488" dir="ltr"
+                  className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-36" aria-label={w('lockColour')} />
+                <span className="text-xs text-gray-500">{w('customHex')}</span>
               </div>
               {custom && !legible && (
-                <p className="text-xs text-amber-600 mb-4">That colour isn’t legible on the lock screen — points of sale will fall back to the default. Pick a stronger shade or use the palette.</p>
+                <p className="text-xs text-amber-600 mb-4">{w('notLegible')}</p>
               )}
             </div>
             <div>
               <LockPreview accent={lockShown} logo={logoSrc} />
-              <p className="text-xs text-gray-500 mt-2">This is how the POS lock screen will look.</p>
+              <p className="text-xs text-gray-500 mt-2">{w('lockLook')}</p>
             </div>
           </div>
         </Section>
 
         {/* ── App theme (A327) — the colours of buttons when no primary colour is chosen. A617: shown to every business —
              ZapTill's default look and the free themes for all; the others locked without Themes. ── */}
-        <Section title="App theme" hint={primaryWorn
-          ? 'Your primary colour is used for buttons and selections, so the theme below only applies if you clear it.'
-          : 'The colour of buttons and selections on your points of sale. Paid, warnings, voids and prices keep their own colours.'}>
+        <Section title={w('appTheme')} hint={primaryWorn ? w('themeHintPrimary') : w('themeHint')}>
           <div className="grid md:grid-cols-2 gap-6">
             <div className={primaryWorn ? 'opacity-60' : ''}>
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="App theme">
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={w('appTheme')}>
                 {!themesEnabled && (
                   // A617: without Themes, null is ZapTill's default look (with Themes, null serves Ocean — no tile).
                   <button type="button" role="radio" aria-checked={theme === null} onClick={() => setThemeId(null)} data-testid="theme-default"
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${theme === null ? 'border-gray-300 ring-2 ring-gray-300' : 'border-gray-700 hover:border-gray-500'}`}>
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-start text-sm ${theme === null ? 'border-gray-300 ring-2 ring-gray-300' : 'border-gray-700 hover:border-gray-500'}`}>
                     <span className="h-5 w-5 rounded bg-swift" aria-hidden />
-                    <span className="font-medium text-gray-300">ZapTill default</span>
-                    {theme === null && <span className="ml-auto text-sm font-bold text-gray-300" aria-hidden>✓</span>}
+                    <span className="font-medium text-gray-300">{w('zaptillDefault')}</span>
+                    {theme === null && <span className="ms-auto text-sm font-bold text-gray-300" aria-hidden>✓</span>}
                   </button>
                 )}
                 {THEMES.map((t) => {
@@ -374,43 +382,42 @@ export default function BrandingTab() {
                     // (The dashboard is dark-first: gray-900/200 invert between modes, which made the selected tile the
                     // faintest one in dark mode — owner's screenshots, 2026-09-24.)
                     <button key={t.id} type="button" role="radio" aria-checked={on} disabled={locked} onClick={() => setThemeId(t.id)}
-                      data-testid={`theme-${t.id}`} title={locked ? 'Part of Themes — ask ZapTill' : undefined}
-                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${on ? '' : 'border-gray-700 hover:border-gray-500'} ${locked ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      data-testid={`theme-${t.id}`} title={locked ? w('askZaptill') : undefined}
+                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-start text-sm ${on ? '' : 'border-gray-700 hover:border-gray-500'} ${locked ? 'opacity-50 cursor-not-allowed' : ''}`}
                       style={on ? { borderColor: t.shades[500], boxShadow: `0 0 0 2px ${t.shades[500]}` } : undefined}>
                       <span className="h-5 w-5 rounded" style={{ background: t.shades[500] }} aria-hidden />
                       <span className="font-medium text-gray-300">{t.name}</span>
-                      {suggested === t.id && <span className="text-[10px] font-semibold text-gray-400">Suggested</span>}
-                      {locked && <span className="ml-auto text-[10px] font-semibold text-gray-400">Premium</span>}
-                      {on && <span className="ml-auto text-sm font-bold" style={{ color: t.shades[500] }} aria-hidden>✓</span>}
+                      {suggested === t.id && <span className="text-[10px] font-semibold text-gray-400">{w('suggested')}</span>}
+                      {locked && <span className="ms-auto text-[10px] font-semibold text-gray-400">{w('premium')}</span>}
+                      {on && <span className="ms-auto text-sm font-bold" style={{ color: t.shades[500] }} aria-hidden>✓</span>}
                     </button>
                   );
                 })}
               </div>
               {!themesEnabled && (
-                <p className="text-xs text-gray-500 mt-2" data-testid="themes-premium-note">ZapTill default and {freeThemeNames} are free. The other themes, your own brand colours, your logo and colours on the customer screen and a branch’s own look are part of Themes — ask ZapTill.</p>
+                <p className="text-xs text-gray-500 mt-2" data-testid="themes-premium-note">{w('freeThemes', { names: freeThemeNames })}</p>
               )}
               {suggested && theme?.id !== suggested && (
-                <p className="text-xs text-gray-400 mt-2">Suggested beside your lock-screen colour: <b>{resolveTheme(suggested).name}</b>. <button type="button" className="underline" onClick={() => setThemeId(suggested)}>Use it</button></p>
+                <p className="text-xs text-gray-400 mt-2">{w('suggestedBeside', { theme: resolveTheme(suggested).name })} <button type="button" className="underline" onClick={() => setThemeId(suggested)}>{w('useIt')}</button></p>
               )}
             </div>
             {theme && !primaryWorn && (<div>
               <TillPreview theme={theme} brandHex={accentHex.trim() || null} primaryHex={primaryWorn} secondaryHex={themesEnabled ? secondaryHex : null} />
-              <p className="text-xs text-gray-500 mt-2">Buttons and selections take the theme; your lock-screen colour marks the top strip and the sidebar. Paid and prices stay green.</p>
+              <p className="text-xs text-gray-500 mt-2">{w('themeNote')}</p>
             </div>)}
           </div>
         </Section>
 
         {/* ── Receipt (A313) ── */}
-        <Section title="Receipt preview" hint="The exact black-and-white image a receipt printer prints.">
+        <Section title={w('receiptPreview')} hint={w('receiptHint')}>
           {/* A530: the logo is stored up to 36 mm and shown at the 15 mm the receipt prints it (full size with the switch). */}
           <ReceiptPreview raster={hasLogo && receiptLogoEnabled ? fitStoredLogo(monoRasterFromString(logoReceipt)) : null} name={bizName} canvasRef={receiptRef} />
           <p className="text-xs text-gray-500 mt-2">{hasLogo && receiptLogoEnabled
-            ? 'Prints up to 15 mm tall (full size if ZapTill turns on Full-size logo). Solid marks print crisply; gradients and colour wash out. If it looks wrong, upload a cleaner mark or leave the toggle off.'
-            : 'Turn on "Print logo on customer receipts" to see the logo here.'}</p>
+            ? w('receiptLogoNote') : w('receiptTurnOn')}</p>
         </Section>
 
         {!themesEnabled && (
-          <p className="text-xs text-gray-500" data-testid="branch-branding-premium-note">Per-branch branding (a branch’s own theme, colour and receipt footer) is part of Themes — ask ZapTill.</p>
+          <p className="text-xs text-gray-500" data-testid="branch-branding-premium-note">{w('branchPremium')}</p>
         )}
       </div>
 
@@ -421,13 +428,13 @@ export default function BrandingTab() {
       <CustomerScreenSection />
 
       <div className="mt-10 border-t border-gray-800 pt-4">
-        <button type="button" onClick={clearAll} disabled={busy} className="text-sm text-gray-400 hover:text-red-400 underline disabled:opacity-40">Reset all branding to the ZapTill default</button>
+        <button type="button" onClick={clearAll} disabled={busy} className="text-sm text-gray-400 hover:text-red-400 underline disabled:opacity-40">{w('resetAll')}</button>
       </div>
 
       {/* A605 (owner, 2026-10-28: "the save button … move it at the bottom"): ONE save for this page's form, in a bar pinned
           to the bottom of the screen — shown only when something has changed, and briefly with the saved message. */}
       <SaveBar show={dirty || !!msg} dirty={dirty} busy={busy} canSave={!(sendColours && !!colourErr)} message={msg} error={msgIsError}
-        hint={sendColours && colourErr ? colourErr : ''} onSave={save} onDiscard={discard} label="Save" />
+        hint={sendColours && colourErr ? colourErr : ''} onSave={save} onDiscard={discard} label={c('save')} />
     </div>
   );
 }
@@ -450,18 +457,20 @@ function SaveBar({ show, dirty, busy, canSave, message, error, hint, onSave, onD
   show: boolean; dirty: boolean; busy: boolean; canSave: boolean; message: string; error: boolean; hint?: string;
   onSave: () => void; onDiscard: () => void; label: string; sticky?: boolean;
 }) {
+  const w = useWords(SETTINGS_BRANDING_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   if (!show) return null;
-  const text = hint || message || (dirty ? 'You have unsaved changes.' : '');
+  const text = hint || message || (dirty ? w('unsaved') : '');
   return (
     <div data-testid={sticky ? 'branding-save-bar' : 'branch-save-bar'}
       className={`${sticky ? 'sticky bottom-0 z-20 -mx-4 sm:-mx-6 mt-8 px-4 sm:px-6 shadow-[0_-8px_24px_rgba(0,0,0,0.25)]' : 'mt-5 -mx-4 px-4 rounded-b-lg'} border-t border-gray-800 bg-gray-900 py-3 flex flex-wrap items-center gap-3`}>
       <p className={`flex-1 min-w-[12rem] text-sm ${error || hint ? 'text-amber-600' : 'text-gray-400'}`} role="status" aria-live="polite">{text}</p>
       {dirty && (<>
         <button type="button" onClick={onDiscard} disabled={busy}
-          className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-40">Discard changes</button>
+          className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-40">{w('discard')}</button>
         <button type="button" onClick={onSave} disabled={busy || !canSave}
           className="rounded-lg bg-swift-strong hover:bg-swift-deep text-white px-5 py-2 text-sm font-semibold disabled:opacity-40">
-          {busy ? <><span className="spin-dot" aria-hidden />Saving…</> : label}
+          {busy ? <><span className="spin-dot" aria-hidden />{c('saving')}</> : label}
         </button>
       </>)}
     </div>
@@ -495,11 +504,12 @@ export function BranchBrandingSection({ client }: { client: BranchBrandingClient
   const [business, setBusiness] = useState<BusinessLook>({ theme_id: null, accent_hex: null });
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const w = useWords(SETTINGS_BRANDING_WORDS);
   const load = () => {
     setErr('');
     client.get<BranchBrandingList>('/api/business/branding/branches')
       .then((l) => { setList(l); if (l?.branches?.length === 1) setOpen(l.branches[0].branch_id); })
-      .catch((e: any) => setErr(e?.message ?? 'Could not load the branches.'));
+      .catch((e: any) => setErr(e?.message ?? w('couldNotLoadBranches')));
     client.get<{ theme_id?: string | null; accent_hex?: string | null; primary_hex?: string | null; secondary_hex?: string | null } | null>('/api/business/branding')
       .then((b) => setBusiness({ theme_id: b?.theme_id ?? null, accent_hex: b?.accent_hex ?? null, primary_hex: b?.primary_hex ?? null, secondary_hex: b?.secondary_hex ?? null }))
       .catch(() => { /* the preview falls back to the default theme */ });
@@ -507,15 +517,15 @@ export function BranchBrandingSection({ client }: { client: BranchBrandingClient
   useEffect(load, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <div className="mt-10 text-sm text-amber-600" data-testid="branch-branding">{err}</div>;
-  if (!list) return <div className="mt-10 text-sm text-gray-500">Loading branches…</div>;
+  if (!list) return <div className="mt-10 text-sm text-gray-500">{w('loadingBranches')}</div>;
   if (!list.themes_enabled) {
-    return <p className="mt-10 text-xs text-gray-500" data-testid="branch-branding-premium-note">Per-branch branding is part of Themes — ask ZapTill.</p>;
+    return <p className="mt-10 text-xs text-gray-500" data-testid="branch-branding-premium-note">{w('branchPremiumShort')}</p>;
   }
   return (
     <div className="mt-10 border-t border-gray-800 pt-6" data-testid="branch-branding">
-      <h3 className="text-base font-semibold mb-1">Per branch</h3>
-      <p className="text-sm text-gray-500 mb-4">A branch can have its own theme, brand colour and receipt footer. Anything left on “Use the business’s” follows the business above.</p>
-      {list.branches.length === 0 && <p className="text-sm text-gray-500">No branch you can change.</p>}
+      <h3 className="text-base font-semibold mb-1">{w('perBranch')}</h3>
+      <p className="text-sm text-gray-500 mb-4">{w('perBranchIntro')}</p>
+      {list.branches.length === 0 && <p className="text-sm text-gray-500">{w('noBranch')}</p>}
       <div className="space-y-3">
         {list.branches.map((b) => (
           <BranchBrandingEditor key={b.branch_id} row={b} business={business} limits={list.limits} client={client}
@@ -541,6 +551,7 @@ function BranchBrandingEditor({ row, business, limits, client, open, onToggle, o
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [msgErr, setMsgErr] = useState(false);
+  const w = useWords(SETTINGS_BRANDING_WORDS);
   const lineMax = limits?.line_max ?? FOOTER_LINE_MAX;
   // A605: changed from what is stored → the panel's save bar offers Save and Discard changes.
   const changed = themeId !== row.theme_id || accent.trim() !== (row.accent_hex ?? '') || footer !== (row.receipt_footer ?? '');
@@ -555,8 +566,8 @@ function BranchBrandingEditor({ row, business, limits, client, open, onToggle, o
   const bizTheme = resolveTheme(business.theme_id).id;
   const look = resolveBranchBranding({ themeId: bizTheme, accentHex: business.accent_hex, primaryHex: business.primary_hex ?? null, secondaryHex: business.secondary_hex ?? null },
     { branchId: row.branch_id, themeId, accentHex: accentErr ? null : (normaliseHex(accent) ?? null), receiptFooter: footer || null });
-  const summary = [row.theme_id ? `theme ${resolveTheme(row.theme_id).name}` : null, row.accent_hex ? `colour ${row.accent_hex}` : null,
-    row.receipt_footer ? 'own footer' : null].filter(Boolean).join(' · ') || 'follows the business';
+  const summary = [row.theme_id ? w('summaryTheme', { name: resolveTheme(row.theme_id).name }) : null, row.accent_hex ? w('summaryColour', { hex: row.accent_hex }) : null,
+    row.receipt_footer ? w('summaryFooter') : null].filter(Boolean).join(' · ') || w('summaryFollows');
 
   const save = async () => {
     setBusy(true); setMsg(''); setMsgErr(false);
@@ -565,8 +576,8 @@ function BranchBrandingEditor({ row, business, limits, client, open, onToggle, o
         theme_id: themeId, accent_hex: accent.trim() ? accent.trim() : null, receipt_footer: footer.trim() ? footer : null,
       });
       onSaved({ branch_id: row.branch_id, theme_id: r?.theme_id ?? null, accent_hex: r?.accent_hex ?? null, receipt_footer: r?.receipt_footer ?? null });
-      setMsg('Saved. This branch’s points of sale pick it up within about 30 minutes, or when they are idle.');
-    } catch (e: any) { setMsg(e?.message ?? 'Could not save.'); setMsgErr(true); }
+      setMsg(w('branchSaved'));
+    } catch (e: any) { setMsg(e?.message ?? w('couldNotSaveShort')); setMsgErr(true); }
     finally { setBusy(false); }
   };
   const clear = async () => {
@@ -575,63 +586,63 @@ function BranchBrandingEditor({ row, business, limits, client, open, onToggle, o
       await client.delete(`/api/business/branding/branches/${row.branch_id}`);
       setThemeId(null); setAccent(''); setFooter('');
       onSaved({ branch_id: row.branch_id, theme_id: null, accent_hex: null, receipt_footer: null });
-      setMsg('Cleared — this branch follows the business again.');
-    } catch (e: any) { setMsg(e?.message ?? 'Could not clear.'); setMsgErr(true); }
+      setMsg(w('cleared'));
+    } catch (e: any) { setMsg(e?.message ?? w('couldNotClear')); setMsgErr(true); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="rounded-lg border border-gray-800" data-testid={`branch-branding-${row.branch_id}`}>
-      <button type="button" onClick={onToggle} className="w-full flex items-center justify-between px-4 py-3 text-left">
-        <span className="text-sm font-medium text-gray-300">{row.name}{row.is_main ? ' (main)' : ''}</span>
+      <button type="button" onClick={onToggle} className="w-full flex items-center justify-between px-4 py-3 text-start">
+        <span className="text-sm font-medium text-gray-300">{row.is_main ? w('main', { name: row.name }) : row.name}</span>
         <span className="text-xs text-gray-500">{summary}</span>
       </button>
       {open && (
         <div className="grid md:grid-cols-2 gap-6 px-4 pb-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">App theme</label>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={`${row.name} app theme`}>
+            <label className="block text-sm font-medium text-gray-300 mb-2">{w('appTheme')}</label>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={w('branchTheme', { name: row.name })}>
               <button type="button" role="radio" aria-checked={themeId === null} onClick={() => setThemeId(null)}
-                className={`rounded-lg border px-3 py-2 text-left text-sm ${themeId === null ? 'border-gray-400' : 'border-gray-700 hover:border-gray-500'}`}>
-                <span className="font-medium text-gray-300">Use the business’s</span>
+                className={`rounded-lg border px-3 py-2 text-start text-sm ${themeId === null ? 'border-gray-400' : 'border-gray-700 hover:border-gray-500'}`}>
+                <span className="font-medium text-gray-300">{w('useBusiness')}</span>
               </button>
               {THEMES.map((t) => {
                 const on = themeId === t.id;
                 return (
                   <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => setThemeId(t.id)}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${on ? '' : 'border-gray-700 hover:border-gray-500'}`}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-start text-sm ${on ? '' : 'border-gray-700 hover:border-gray-500'}`}
                     style={on ? { borderColor: t.shades[500], boxShadow: `0 0 0 2px ${t.shades[500]}` } : undefined}>
                     <span className="h-5 w-5 rounded" style={{ background: t.shades[500] }} aria-hidden />
                     <span className="font-medium text-gray-300">{t.name}</span>
-                    {on && <span className="ml-auto text-sm font-bold" style={{ color: t.shades[500] }} aria-hidden>✓</span>}
+                    {on && <span className="ms-auto text-sm font-bold" style={{ color: t.shades[500] }} aria-hidden>✓</span>}
                   </button>
                 );
               })}
             </div>
 
-            <label className="block text-sm font-medium text-gray-300 mb-2 mt-5">Brand colour</label>
+            <label className="block text-sm font-medium text-gray-300 mb-2 mt-5">{w('brandColour')}</label>
             <div className="flex flex-wrap gap-2 mb-2">
               {PALETTE.map((p) => (
-                <button key={p.hex} type="button" title={p.name} onClick={() => setAccent(p.hex)}
+                <button key={p.hex} type="button" title={w(p.word)} onClick={() => setAccent(p.hex)}
                   className={`h-7 w-7 rounded-full border-2 ${accent.trim().toLowerCase() === p.hex.toLowerCase() ? 'border-gray-300' : 'border-transparent'}`}
-                  style={{ background: p.hex }} aria-label={p.name} />
+                  style={{ background: p.hex }} aria-label={w(p.word)} />
               ))}
               <button type="button" onClick={() => setAccent('')}
-                className={`h-7 px-3 rounded-full border text-xs ${accent.trim() === '' ? 'border-gray-300' : 'border-gray-700'} text-gray-400`}>Use the business’s</button>
+                className={`h-7 px-3 rounded-full border text-xs ${accent.trim() === '' ? 'border-gray-300' : 'border-gray-700'} text-gray-400`}>{w('useBusiness')}</button>
             </div>
-            <input type="text" value={accent} onChange={(e) => setAccent(e.target.value)} placeholder={business.accent_hex ?? '#0d9488'}
-              className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-36" aria-label={`${row.name} brand colour`} />
+            <input type="text" value={accent} onChange={(e) => setAccent(e.target.value)} placeholder={business.accent_hex ?? '#0d9488'} dir="ltr"
+              className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-36" aria-label={w('branchColour', { name: row.name })} />
             {accentErr && <p className="text-xs text-amber-600 mt-1">{accentErr}</p>}
 
-            <label className="block text-sm font-medium text-gray-300 mb-1 mt-5">Receipt footer</label>
-            <p className="text-xs text-gray-500 mb-2">Printed in the footer box instead of the business’s. Plain text; your line breaks are kept. Up to {lineMax} characters a line on 80 mm paper ({lineNarrow} on 58 mm — longer lines wrap there). The thank-you, TAX RECEIPT and “Powered by ZapTill” lines always print.</p>
-            <textarea value={footer} onChange={(e) => setFooter(e.target.value)} rows={4} placeholder="Empty = the business’s footer"
-              className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-full" aria-label={`${row.name} receipt footer`} />
+            <label className="block text-sm font-medium text-gray-300 mb-1 mt-5">{w('receiptFooter')}</label>
+            <p className="text-xs text-gray-500 mb-2">{w('footerNote', { max: lineMax, narrow: lineNarrow })}</p>
+            <textarea value={footer} onChange={(e) => setFooter(e.target.value)} rows={4} placeholder={w('footerEmpty')}
+              className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-full" aria-label={w('branchFooter', { name: row.name })} />
             {footer && (
               <div className="text-[11px] font-mono text-gray-500 mt-1" data-testid="footer-line-widths">
                 {footer.replace(/\r\n?/g, '\n').split('\n').map((l, i) => (
                   <div key={i} className={l.length > lineMax ? 'text-amber-600' : ''}>
-                    line {i + 1}: {l.length}/{lineMax}{l.length > lineNarrow && l.length <= lineMax ? ` (wraps on 58 mm)` : ''}
+                    {w('lineWidth', { n: i + 1, length: l.length, max: lineMax })}{l.length > lineNarrow && l.length <= lineMax ? w('wraps58') : ''}
                   </div>
                 ))}
               </div>
@@ -639,16 +650,16 @@ function BranchBrandingEditor({ row, business, limits, client, open, onToggle, o
             {footerErr && <p className="text-xs text-amber-600 mt-1">{footerErr}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">{row.name} POS preview</label>
+            <label className="block text-sm font-medium text-gray-300 mb-2">{w('posPreview', { name: row.name })}</label>
             <TillPreview theme={resolveTheme(look.themeId)} brandHex={look.accentHex} primaryHex={look.primaryHex} secondaryHex={look.secondaryHex} />
-            <p className="text-xs text-gray-500 mt-2">{look.fromBranch.theme || look.fromBranch.accent ? 'This branch’s own look.' : 'The business’s look (no override).'}</p>
+            <p className="text-xs text-gray-500 mt-2">{look.fromBranch.theme || look.fromBranch.accent ? w('ownLook') : w('businessLook')}</p>
             {look.receiptFooter && (<>
-              <label className="block text-sm font-medium text-gray-300 mb-2 mt-4">Footer on the receipt</label>
+              <label className="block text-sm font-medium text-gray-300 mb-2 mt-4">{w('footerOnReceipt')}</label>
               <div className="bg-white border rounded-lg p-3 w-[280px] font-mono text-[11px] text-gray-900 whitespace-pre-wrap text-center" data-testid="footer-preview">
                 {look.receiptFooter}
                 <div className="text-gray-400">------------------------</div>
-                <div>Thank you for your business!</div>
-                <div>Powered by ZapTill</div>
+                <div>{RECEIPT_SAMPLE.thanks}</div>
+                <div>{RECEIPT_SAMPLE.powered}</div>
               </div>
             </>)}
           </div>
@@ -656,13 +667,13 @@ function BranchBrandingEditor({ row, business, limits, client, open, onToggle, o
               Save on the right, shown when something changed. */}
           <div className="md:col-span-2 -mx-4 -mb-4 px-4 py-3 border-t border-gray-800 flex flex-wrap items-center gap-3" data-testid="branch-save-bar">
             <button type="button" onClick={clear} disabled={busy || (!row.theme_id && !row.accent_hex && !row.receipt_footer)}
-              className="text-sm text-gray-400 hover:text-gray-200 underline disabled:opacity-40 disabled:no-underline">Clear override</button>
-            <p className={`flex-1 min-w-[10rem] text-xs ${msgErr ? 'text-amber-600' : 'text-gray-400'}`} role="status" aria-live="polite">{msg || (changed ? 'Unsaved changes for this branch.' : '')}</p>
+              className="text-sm text-gray-400 hover:text-gray-200 underline disabled:opacity-40 disabled:no-underline">{w('clearOverride')}</button>
+            <p className={`flex-1 min-w-[10rem] text-xs ${msgErr ? 'text-amber-600' : 'text-gray-400'}`} role="status" aria-live="polite">{msg || (changed ? w('branchUnsaved') : '')}</p>
             {changed && (<>
               <button type="button" onClick={discard} disabled={busy}
-                className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-40">Discard changes</button>
+                className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-40">{w('discard')}</button>
               <button type="button" onClick={save} disabled={busy || !!accentErr || !!footerErr}
-                className="rounded-lg bg-swift-strong hover:bg-swift-deep text-white px-5 py-2 text-sm font-semibold disabled:opacity-40">Save {row.name}</button>
+                className="rounded-lg bg-swift-strong hover:bg-swift-deep text-white px-5 py-2 text-sm font-semibold disabled:opacity-40">{w('saveBranch', { name: row.name })}</button>
             </>)}
           </div>
         </div>
@@ -682,36 +693,39 @@ function BrandColoursField({ editable, primary, secondary, onPrimary, onSecondar
   logoColours: LogoColours | null; logo: string | null; bizName: string;
 }) {
   const [target, setTarget] = useState<'primary' | 'secondary'>('primary');
+  const w = useWords(SETTINGS_BRANDING_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  void c;
   const notes = [...brandNotes(primaryHex), ...brandNotes(secondaryHex).map((n) => n.replace(/^Your /, 'Your secondary '))];
-  const fields: Array<[string, string, (v: string) => void, string | null, string]> = [
-    ['Primary', primary, onPrimary, primaryHex, 'Buttons, the pay button, selected items, links and the menu.'],
-    ['Secondary', secondary, onSecondary, secondaryHex, 'Used sparingly: the line under your logo, the active menu and tab marker, and the second series on charts.'],
+  // [the field's id (its test id), its label, the typed value, its setter, the cleaned colour, what it colours]
+  const fields: Array<[string, string, string, (v: string) => void, string | null, string]> = [
+    ['primary', w('primary'), primary, onPrimary, primaryHex, w('primaryWhat')],
+    ['secondary', w('secondary'), secondary, onSecondary, secondaryHex, w('secondaryWhat')],
   ];
   const fromLogo = logoColours?.colours ?? [];
   const pick = (hex: string) => {
     if (target === 'primary') { onPrimary(hex); setTarget('secondary'); } else onSecondary(hex);
   };
   return (
-    <Section title="Brand colours" testId="brand-colours"
-      hint="Your own colours on the web dashboard and every point of sale. Any colour works: readable text and lighter or darker shades are worked out for you.">
+    <Section title={w('brandColours')} testId="brand-colours" hint={w('brandHint')}>
       {!editable && (
-        <p className="text-xs text-gray-400 mb-3" data-testid="brand-colours-owner-only">Only the owner can change the brand colours.</p>
+        <p className="text-xs text-gray-400 mb-3" data-testid="brand-colours-owner-only">{w('ownerOnly')}</p>
       )}
       <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6">
         <div>
-          {fields.map(([label, value, set, hex, what]) => (
-            <div key={label} className="mb-4">
+          {fields.map(([id, label, value, set, hex, what]) => (
+            <div key={id} className="mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-20 text-sm font-medium text-gray-300">{label}</span>
                 <input type="color" value={hex ?? '#0d9488'} disabled={!editable} onChange={(e) => set(e.target.value)}
-                  className="h-9 w-11 cursor-pointer rounded-md border border-gray-700 bg-transparent p-0.5 disabled:opacity-40" aria-label={`${label} colour picker`} />
-                <input type="text" value={value} disabled={!editable} onChange={(e) => set(e.target.value)} placeholder="Not set"
-                  className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-28 disabled:opacity-40" aria-label={`${label} colour`} data-testid={`brand-${label.toLowerCase()}`} />
+                  className="h-9 w-11 cursor-pointer rounded-md border border-gray-700 bg-transparent p-0.5 disabled:opacity-40" aria-label={w('colourPicker', { label })} />
+                <input type="text" value={value} disabled={!editable} onChange={(e) => set(e.target.value)} placeholder={w('notSet')} dir="ltr"
+                  className="border border-gray-700 bg-gray-800 rounded-lg px-3 py-2 text-sm font-mono w-28 disabled:opacity-40" aria-label={w('colourField', { label })} data-testid={`brand-${id}`} />
                 {editable && value.trim() !== '' && (
-                  <button type="button" onClick={() => set('')} className="text-xs text-gray-400 hover:text-gray-200 underline">Clear</button>
+                  <button type="button" onClick={() => set('')} className="text-xs text-gray-400 hover:text-gray-200 underline">{w('clear')}</button>
                 )}
               </div>
-              <p className="text-[11px] text-gray-500 mt-1 ml-[5.5rem]">{what}</p>
+              <p className="text-[11px] text-gray-500 mt-1 ms-[5.5rem]">{what}</p>
             </div>
           ))}
           {error && <p className="text-xs text-amber-600 mb-3">{error}</p>}
@@ -720,27 +734,27 @@ function BrandColoursField({ editable, primary, secondary, onPrimary, onSecondar
           {editable && logo && (
             <div className="rounded-lg border border-gray-800 p-3 mb-3" data-testid="logo-colours">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <p className="text-xs font-medium text-gray-300">Use colours from my logo</p>
-                <div className="inline-flex rounded-md border border-gray-700 p-0.5 text-[11px]" role="radiogroup" aria-label="Set which colour">
+                <p className="text-xs font-medium text-gray-300">{w('fromLogo')}</p>
+                <div className="inline-flex rounded-md border border-gray-700 p-0.5 text-[11px]" role="radiogroup" aria-label={w('setWhich')}>
                   {(['primary', 'secondary'] as const).map((t) => (
                     <button key={t} type="button" role="radio" aria-checked={target === t} onClick={() => setTarget(t)}
                       className={`rounded px-2 py-0.5 ${target === t ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
-                      {t === 'primary' ? 'Set primary' : 'Set secondary'}
+                      {t === 'primary' ? w('setPrimary') : w('setSecondary')}
                     </button>
                   ))}
                 </div>
               </div>
               {fromLogo.length === 0
-                ? <p className="text-xs text-gray-500">{logoColours ? 'No clear colours found in your logo. Pick them above.' : 'Reading your logo…'}</p>
+                ? <p className="text-xs text-gray-500">{logoColours ? w('noLogoColours') : w('readingLogo')}</p>
                 : (<div className="flex flex-wrap gap-2">
                     {fromLogo.map((hex) => {
                       const used = hex === primaryHex || hex === secondaryHex;
                       return (
-                        <button key={hex} type="button" onClick={() => pick(hex)} title={`Use ${hex.toUpperCase()} as the ${target} colour`}
-                          className="group flex items-center gap-1.5 rounded-full border border-gray-700 py-1 pl-1 pr-2.5 hover:border-gray-500" data-testid="logo-colour">
+                        <button key={hex} type="button" onClick={() => pick(hex)} title={target === 'primary' ? w('useAsPrimary', { hex: hex.toUpperCase() }) : w('useAsSecondary', { hex: hex.toUpperCase() })}
+                          className="group flex items-center gap-1.5 rounded-full border border-gray-700 py-1 ps-1 pe-2.5 hover:border-gray-500" data-testid="logo-colour">
                           <span className="h-6 w-6 rounded-full" style={{ background: hex, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.12)' }} aria-hidden />
-                          <span className="font-mono text-[11px] text-gray-300">{hex.toUpperCase()}</span>
-                          {used && <span className="text-[10px] text-gray-500">{hex === primaryHex ? 'primary' : 'secondary'}</span>}
+                          <span className="font-mono text-[11px] text-gray-300" dir="ltr">{hex.toUpperCase()}</span>
+                          {used && <span className="text-[10px] text-gray-500">{hex === primaryHex ? w('usedPrimary') : w('usedSecondary')}</span>}
                         </button>
                       );
                     })}
@@ -764,11 +778,12 @@ function BrandColoursField({ editable, primary, secondary, onPrimary, onSecondar
  *  tiles, the pay button), in light or dark, drawn with exactly the shades the apps will use (brandPalette). */
 function BrandLivePreview({ primaryHex, secondaryHex, logo, bizName }: { primaryHex: string | null; secondaryHex: string | null; logo: string | null; bizName: string }) {
   const [mode, setMode] = useState<'light' | 'dark'>('light');
+  const w = useWords(SETTINGS_BRANDING_WORDS);
   const p = brandPalette(primaryHex), s = brandPalette(secondaryHex);
   if (!p) {
     return (
       <div className="rounded-lg border border-dashed border-gray-700 p-6 text-center text-xs text-gray-500" data-testid="brand-colours-preview">
-        Choose a primary colour to see your dashboard and POS here.
+        {w('choosePrimary')}
       </div>
     );
   }
@@ -784,39 +799,39 @@ function BrandLivePreview({ primaryHex, secondaryHex, logo, bizName }: { primary
   return (
     <div data-testid="brand-colours-preview">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-medium text-gray-300">Live preview</p>
-        <div className="inline-flex rounded-md border border-gray-700 p-0.5 text-[11px]" role="radiogroup" aria-label="Preview mode">
+        <p className="text-xs font-medium text-gray-300">{w('livePreview')}</p>
+        <div className="inline-flex rounded-md border border-gray-700 p-0.5 text-[11px]" role="radiogroup" aria-label={w('previewMode')}>
           {(['light', 'dark'] as const).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-              className={`rounded px-2 py-0.5 ${mode === m ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200'}`}>{m === 'light' ? 'Light' : 'Dark'}</button>
+              className={`rounded px-2 py-0.5 ${mode === m ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200'}`}>{m === 'light' ? w('light') : w('dark')}</button>
           ))}
         </div>
       </div>
       {/* The web dashboard */}
       <div className="rounded-lg overflow-hidden flex" style={{ background: S.page, border: `1px solid ${S.edge}`, minHeight: 168 }} data-testid="preview-dashboard">
-        <div className="w-[34%] flex flex-col" style={{ background: k.tint, borderRight: `1px solid ${S.edge}` }}>
+        <div className="w-[34%] flex flex-col" style={{ background: k.tint, borderInlineEnd: `1px solid ${S.edge}` }}>
           <div className="h-1" style={{ background: p.base }} aria-hidden data-testid="preview-band" />
           <div className="px-2.5 py-2 flex items-center gap-1.5" style={{ borderBottom: `1px solid ${accent ?? S.edge}` }} data-testid="preview-divider">
             {logo && <img src={logo} alt="" className="h-5 max-w-[28px] object-contain rounded logo-chip-light p-0.5" />}
             <span className="text-[10px] font-bold truncate" style={{ color: S.ink }}>{bizName}</span>
           </div>
           <div className="p-1.5 space-y-0.5 text-[10px]">
-            <div className="rounded px-2 py-1 font-medium" style={{ background: k.subtle, color: k.text, boxShadow: `inset 2px 0 0 ${accent ?? k.primary}` }}>Overview</div>
-            {['Sales', 'Products', 'Settings'].map((n) => <div key={n} className="px-2 py-1" style={{ color: S.muted }}>{n}</div>)}
+            <div className="rounded px-2 py-1 font-medium" style={{ background: k.subtle, color: k.text, boxShadow: `inset 2px 0 0 ${accent ?? k.primary}` }}>{w('pvOverview')}</div>
+            {(['pvSales', 'pvProducts', 'pvSettings'] as const).map((n) => <div key={n} className="px-2 py-1" style={{ color: S.muted }}>{w(n)}</div>)}
           </div>
         </div>
         <div className="flex-1 p-2.5 space-y-2 min-w-0">
           <div className="rounded-md p-2" style={{ background: S.card, border: `1px solid ${S.edge}` }}>
             <div className="flex gap-2 mb-1.5 text-[9px]" style={{ borderBottom: `1px solid ${S.edge}` }} data-testid="preview-tabs">
-              <span className="pb-0.5 -mb-px font-medium" style={{ color: k.text, borderBottom: `2px solid ${accent ?? k.ring}` }}>Today</span>
-              <span className="pb-0.5" style={{ color: S.muted }}>This week</span>
+              <span className="pb-0.5 -mb-px font-medium" style={{ color: k.text, borderBottom: `2px solid ${accent ?? k.ring}` }}>{w('pvToday')}</span>
+              <span className="pb-0.5" style={{ color: S.muted }}>{w('pvThisWeek')}</span>
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-[9px]" style={{ color: S.muted }}>Sales today</div>
+                <div className="text-[9px]" style={{ color: S.muted }}>{w('pvSalesToday')}</div>
                 <div className="text-[13px] font-bold" style={{ color: S.ink }}>{money(48250)}</div>
               </div>
-              <span className="rounded-md px-2 py-1 text-[10px] font-semibold" style={{ background: k.primary, color: k.onPrimary }}>New sale</span>
+              <span className="rounded-md px-2 py-1 text-[10px] font-semibold" style={{ background: k.primary, color: k.onPrimary }}>{w('pvNewSale')}</span>
             </div>
             <div className="mt-2 flex items-end gap-1 h-12" aria-hidden>
               {bars.map((h, i) => (
@@ -827,8 +842,10 @@ function BrandLivePreview({ primaryHex, secondaryHex, logo, bizName }: { primary
               ))}
             </div>
           </div>
-          <div className="text-[10px]" style={{ color: S.muted }}>A <span className="underline" style={{ color: k.text }}>link</span> · a focused field:
-            <span className="inline-block align-middle ml-1 h-3.5 w-12 rounded" style={{ background: S.card, outline: `2px solid ${k.ring}`, outlineOffset: 1 }} /></div>
+          <div className="text-[10px]" style={{ color: S.muted }}>{w('pvLinkLine', { link: '\u0001' }).split('\u0001').map((piece, i) => (
+              <span key={i}>{i > 0 && <span className="underline" style={{ color: k.text }}>{w('pvLink')}</span>}{piece}</span>
+            ))}
+            <span className="inline-block align-middle ms-1 h-3.5 w-12 rounded" style={{ background: S.card, outline: `2px solid ${k.ring}`, outlineOffset: 1 }} /></div>
         </div>
       </div>
       {/* The POS */}
@@ -837,26 +854,26 @@ function BrandLivePreview({ primaryHex, secondaryHex, logo, bizName }: { primary
         <div className="flex">
           <div className="flex-1 p-2.5 min-w-0">
             <div className="flex gap-1 mb-2 text-[10px]">
-              <span className="rounded-full px-2 py-0.5 font-medium" style={{ background: k.primary, color: k.onPrimary }}>All</span>
-              {['Drinks', 'Snacks'].map((n) => <span key={n} className="rounded-full px-2 py-0.5" style={{ background: S.soft, color: S.muted }}>{n}</span>)}
+              <span className="rounded-full px-2 py-0.5 font-medium" style={{ background: k.primary, color: k.onPrimary }}>{w('pvAll')}</span>
+              {(['pvDrinks', 'pvSnacks'] as const).map((n) => <span key={n} className="rounded-full px-2 py-0.5" style={{ background: S.soft, color: S.muted }}>{w(n)}</span>)}
             </div>
             <div className="grid grid-cols-3 gap-1.5">
-              {[['Chicken wrap', 550], ['Soda 500 ml', 120], ['Chips', 200]].map(([n, v], i) => (
-                <div key={n as string} className="rounded-md p-1.5" style={{ background: i === 0 ? k.subtle : S.card, border: `1px solid ${i === 0 ? k.ring : S.edge}` }}>
-                  <div className="text-[10px] truncate" style={{ color: S.ink }}>{n}</div>
-                  <div className="text-[10px] font-semibold" style={{ color: S.muted }}>{money(v as number)}</div>
+              {([['pvWrap', 550], ['pvSoda', 120], ['pvChips', 200]] as const).map(([n, v], i) => (
+                <div key={n} className="rounded-md p-1.5" style={{ background: i === 0 ? k.subtle : S.card, border: `1px solid ${i === 0 ? k.ring : S.edge}` }}>
+                  <div className="text-[10px] truncate" style={{ color: S.ink }}>{w(n)}</div>
+                  <div className="text-[10px] font-semibold" style={{ color: S.muted }}>{money(v)}</div>
                 </div>
               ))}
             </div>
           </div>
-          <div className="w-[34%] p-2.5 flex flex-col gap-1.5" style={{ background: S.card, borderLeft: `1px solid ${S.edge}` }}>
-            <div className="text-[10px]" style={{ color: S.ink }}>Order 104 <span className="ml-1 rounded px-1 text-[9px] font-semibold" style={{ color: paid, border: `1px solid ${paid}` }}>Paid</span></div>
-            <div className="text-[10px]" style={{ color: k.text }}>Add a note</div>
-            <div className="mt-auto rounded-md py-1.5 text-center text-[11px] font-bold" style={{ background: k.primary, color: k.onPrimary }} data-testid="preview-pay">Pay {money(670)}</div>
+          <div className="w-[34%] p-2.5 flex flex-col gap-1.5" style={{ background: S.card, borderInlineStart: `1px solid ${S.edge}` }}>
+            <div className="text-[10px]" style={{ color: S.ink }}>{w('pvOrderN', { n: 104 })} <span className="ms-1 rounded px-1 text-[9px] font-semibold" style={{ color: paid, border: `1px solid ${paid}` }}>{w('pvPaid')}</span></div>
+            <div className="text-[10px]" style={{ color: k.text }}>{w('pvAddNote')}</div>
+            <div className="mt-auto rounded-md py-1.5 text-center text-[11px] font-bold" style={{ background: k.primary, color: k.onPrimary }} data-testid="preview-pay">{w('pvPay', { amount: money(670) })}</div>
           </div>
         </div>
       </div>
-      <p className="text-[11px] text-gray-500 mt-2">Pages, cards and tables stay neutral; Paid, warnings and voids keep their own colours.</p>
+      <p className="text-[11px] text-gray-500 mt-2">{w('pvNeutral')}</p>
     </div>
   );
 }
@@ -865,6 +882,7 @@ function BrandLivePreview({ primaryHex, secondaryHex, logo, bizName }: { primary
 // logo on a white chip, non-removable "powered by SwiftPOS").
 function LockPreview({ accent, logo }: { accent: string; logo: string | null }) {
   const btnText = pickButtonText(accent).text;   // the till's choice of black/white on this accent (A319)
+  const w = useWords(SETTINGS_BRANDING_WORDS);
   return (
     <div className="rounded-xl overflow-hidden border" style={{ background: LOCK_SURFACE }}>
       <div className="flex" style={{ minHeight: 220 }}>
@@ -872,8 +890,8 @@ function LockPreview({ accent, logo }: { accent: string; logo: string | null }) 
           <div className="h-16 w-16 rounded-lg bg-white flex items-center justify-center overflow-hidden">
             {logo ? <img src={logo} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[10px] text-gray-400">SP</span>}
           </div>
-          <div className="text-gray-200 text-sm font-medium">Your Business</div>
-          <div className="text-gray-500 text-xs">Main Branch</div>
+          <div className="text-gray-200 text-sm font-medium">{w('pvYourBusiness')}</div>
+          <div className="text-gray-500 text-xs">{w('pvMainBranch')}</div>
         </div>
         <div className="w-px" style={{ background: accent }} />
         <div className="flex-1 p-5 flex flex-col items-center justify-center gap-3">
@@ -887,10 +905,10 @@ function LockPreview({ accent, logo }: { accent: string; logo: string | null }) 
               <span key={d} className="h-8 w-8 rounded-md bg-[#1e293b] text-gray-300 text-sm flex items-center justify-center">{d}</span>
             ))}
           </div>
-          <button className="w-full rounded-md py-1.5 text-sm font-semibold" style={{ background: accent, color: btnText }}>Enter</button>
+          <button className="w-full rounded-md py-1.5 text-sm font-semibold" style={{ background: accent, color: btnText }}>{w('pvEnter')}</button>
         </div>
       </div>
-      <div className="text-[10px] text-gray-500 px-3 pb-2">powered by ZapTill</div>
+      <div className="text-[10px] text-gray-500 px-3 pb-2">{w('pvPoweredBy')}</div>
     </div>
   );
 }
@@ -907,6 +925,7 @@ function TillPreview({ theme, brandHex, primaryHex = null, secondaryHex = null }
   const brand = accent ?? (p ? { brand: p.layer, tint: p.tint } : null);
   void secondaryHex;   // the secondary is for accents and charts, not the POS strip (A605)
   const strip = brand ? brand.brand : null;
+  const w = useWords(SETTINGS_BRANDING_WORDS);
   return (
     <div className="rounded-xl overflow-hidden border relative" style={{ background: '#030712' }} data-testid="till-preview">
       {strip && <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: strip }} aria-hidden data-testid="brand-strip" />}
@@ -916,23 +935,23 @@ function TillPreview({ theme, brandHex, primaryHex = null, secondaryHex = null }
         </div>
         <div className="flex-1 p-3">
           <div className="flex gap-1.5 mb-2">
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium" style={{ background: k.fillDark, color: k.onFillDark }}>All</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] bg-[#1f2937] text-gray-300">Burgers</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] bg-[#1f2937] text-gray-300">Drinks</span>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium" style={{ background: k.fillDark, color: k.onFillDark }}>{w('pvAll')}</span>
+            <span className="px-2 py-0.5 rounded-full text-[11px] bg-[#1f2937] text-gray-300">{w('pvBurgers')}</span>
+            <span className="px-2 py-0.5 rounded-full text-[11px] bg-[#1f2937] text-gray-300">{w('pvDrinks')}</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {[['Chicken wrap', '550'], ['Soda 500 ml', '120']].map(([n, p], i) => (
+            {([['pvWrap', '550'], ['pvSoda', '120']] as const).map(([n, p], i) => (
               <div key={n} className="rounded-md p-2 bg-[#111827]" style={{ border: `1px solid ${i === 0 ? k.fillDark : '#1f2937'}` }}>
-                <div className="text-[11px] text-gray-100">{n}</div>
+                <div className="text-[11px] text-gray-100">{w(n)}</div>
                 <div className="text-[11px] font-semibold" style={{ color: '#4ade80' }}>{money(p)}</div>
               </div>
             ))}
           </div>
         </div>
         <div className="w-32 p-3 bg-[#111827] flex flex-col gap-1.5">
-          <div className="text-[11px] text-gray-100">Order <span className="text-[10px] font-semibold px-1 rounded" style={{ color: '#4ade80', background: 'rgba(34,197,94,.14)' }}>Paid</span></div>
-          <div className="text-[10px]" style={{ color: k.textDark }}>Add a note</div>
-          <div className="mt-auto rounded-md text-center text-[11px] font-bold py-1.5" data-testid="charge" style={{ background: k.fillDark, color: k.onFillDark }}>Charge {money(670)}</div>
+          <div className="text-[11px] text-gray-100">{w('pvOrder')} <span className="text-[10px] font-semibold px-1 rounded" style={{ color: '#4ade80', background: 'rgba(34,197,94,.14)' }}>{w('pvPaid')}</span></div>
+          <div className="text-[10px]" style={{ color: k.textDark }}>{w('pvAddNote')}</div>
+          <div className="mt-auto rounded-md text-center text-[11px] font-bold py-1.5" data-testid="charge" style={{ background: k.fillDark, color: k.onFillDark }}>{w('pvCharge', { amount: money(670) })}</div>
         </div>
       </div>
     </div>
@@ -946,14 +965,15 @@ function ReceiptPreview({ raster, name, canvasRef }: { raster: MonoRaster | null
     if (!c) return;
     if (raster) paintRaster(raster, c); else { c.width = 1; c.height = 1; }
   }, [raster, canvasRef]);
+  const w = useWords(SETTINGS_BRANDING_WORDS);
   return (
     <div className="bg-white border rounded-lg p-3 w-[280px] font-mono text-[11px] text-gray-900" style={{ boxShadow: 'inset 0 0 0 1px #eee' }}>
       {raster
         ? <canvas ref={canvasRef} className="block mx-auto max-w-full" style={{ imageRendering: 'pixelated', width: Math.min(raster.width, 240) }} />
-        : <div className="text-center text-gray-300">[no logo]</div>}
+        : <div className="text-center text-gray-300">{w('pvNoLogo')}</div>}
       <div className="text-center font-bold mt-1">{name.toUpperCase()}</div>
       <div className="text-center text-gray-500">------------------------</div>
-      <div className="text-gray-500">Item            Qty   Amt</div>
+      <div className="text-gray-500">{RECEIPT_SAMPLE.columns}</div>
       <div className="text-gray-400">...</div>
     </div>
   );

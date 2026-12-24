@@ -14,7 +14,7 @@
  *
  * MUTATIONS TO CONFIRM BITE:
  *   - remove the inner overflow-x-auto wrapper   → "the table scrolls inside the card" fails
- *   - drop sticky/right-0 from the actions cell   → "the actions cell is pinned right" fails
+ *   - drop sticky/end-0 from the actions cell     → "the actions cell is pinned to the trailing edge" fails
  *   - drop its opaque background                  → "…with an opaque background" fails
  *   - drop sticky from the header's last cell     → "the header's actions cell is pinned too" fails
  */
@@ -30,7 +30,9 @@ const ok = (l, c, d = '') => { if (c) { pass++; console.log(`PASS  ${l}`); } els
 // The products table: the <table> whose header has the "Product" column.
 const tableAt = src.indexOf('<table', src.indexOf('rounded-xl overflow-hidden'));
 const before = src.slice(Math.max(0, tableAt - 600), tableAt);
-ok('found the products table', tableAt > 0 && /Product<\/th>/.test(src.slice(tableAt, tableAt + 2000)));
+// multilingual phase 4: the column's word is the catalogue word list's (w('product')); the pin is the logical end-0, so
+// the actions stay on the trailing edge in Arabic (right to left) too.
+ok('found the products table', tableAt > 0 && /\{w\('product'\)\}<\/th>/.test(src.slice(tableAt, tableAt + 2000)));
 ok('the table scrolls inside the card (overflow-x-auto between the clipping card and <table>)',
   /overflow-hidden">[\s\S]*<div className="overflow-x-auto">\s*<table/.test(before + src.slice(tableAt, tableAt + 6)));
 
@@ -39,14 +41,14 @@ const editAt = src.indexOf('onClick={() => openEdit(p)}');
 const tdOpen = src.lastIndexOf('<td', editAt);
 const td = src.slice(tdOpen, src.indexOf('>', tdOpen) + 1);
 ok('the actions cell holds Edit', tdOpen > 0 && editAt > tdOpen);
-ok('the actions cell is pinned right (sticky right-0)', /\bsticky\b/.test(td) && /\bright-0\b/.test(td), td);
+ok('the actions cell is pinned to the trailing edge (sticky end-0)', /\bsticky\b/.test(td) && /\bend-0\b/.test(td), td);
 ok('…with an opaque background, so scrolled cells pass beneath it', /\bbg-gray-900\b/.test(td), td);
 ok('the actions never wrap out of the cell', /justify-end sm:whitespace-nowrap/.test(src.slice(tdOpen, editAt)) /* A463: a phone wraps them in the cell */);
 
 // Header: the last <th> of the products table's header row.
 const headEnd = src.indexOf('</tr>', tableAt);
 const lastTh = src.slice(src.lastIndexOf('<th', headEnd), headEnd);
-ok('the header\'s actions cell is pinned too (columns stay aligned)', /\bsticky\b/.test(lastTh) && /\bright-0\b/.test(lastTh), lastTh);
+ok('the header\'s actions cell is pinned too (columns stay aligned)', /\bsticky\b/.test(lastTh) && /\bend-0\b/.test(lastTh), lastTh);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

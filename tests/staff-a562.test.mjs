@@ -220,18 +220,19 @@ try {
   await ok('the owner\'s own account: its own role is shown (never "Accountant"), locked, with the reason', () => {
     const p = P.rolePicker({ roles: { id: R.owner, name: 'owner' }, is_self: true }, givable, ALL);
     assert.deepEqual(p.options.map((r) => r.id), [R.owner]);
-    assert.equal(p.locked, true); assert.match(p.note, /^Owner — the owner's role can't be changed here/);
+    // Multilingual phase 4: the note is a word key (office.settings.staff), its English pinned in the word list.
+    assert.equal(p.locked, true); assert.equal(p.note, 'noteOwnerSelf'); assert.match(read('packages/core/src/words/office/settings/staff.ts'), /noteOwnerSelf: "Owner — the owner's role can't be changed here/);
   });
   await ok('another account on the owner\'s role: shown first, and the owner may choose another role', () => {
     const p = P.rolePicker({ roles: { id: R.owner, name: 'owner' }, is_self: false }, givable, ALL);
     assert.equal(p.options[0].id, R.owner); assert.equal(p.locked, false);
     assert.deepEqual(p.options.slice(1).map((r) => r.id), givable.map((r) => r.id));
-    assert.match(p.note, /If they are not the owner, choose another role/);
+    assert.equal(p.note, 'noteOwnerOther'); assert.match(read('packages/core/src/words/office/settings/staff.ts'), /noteOwnerOther: "[^"]*If they are not the owner, choose another role/);
   });
   await ok('a role this user may not give: shown, locked — "You can\'t change this person\'s role"', () => {
     const p = P.rolePicker({ roles: { id: R.boss, name: 'Supervisor' }, is_self: false }, givable, ALL);
     assert.deepEqual(p.options.map((r) => r.id), [R.boss]); assert.equal(p.locked, true);
-    assert.match(p.note, /You can't change this person's role/);
+    assert.equal(p.note, 'noteNotGivable'); assert.match(read('packages/core/src/words/office/settings/staff.ts'), /noteNotGivable: "You can't change this person's role/);
   });
   await ok('a role this user may give: the usual list, the person\'s own role among them; a new person — the givable list', () => {
     const p = P.rolePicker({ roles: { id: R.cash, name: 'Cashier' }, is_self: false }, givable, ALL);
@@ -248,12 +249,13 @@ try {
     assert.match(tab, /const \[roleId, setRoleId\] = useState\(editing\?\.roles\?\.id \?\? defaultRoleId\(roles\)\);/);
     // A595: and locked for someone who may only set pay rates (staff.pay without staff.edit).
     assert.match(tab, /<select value=\{roleId\} onChange=\{e => handleRoleChange\(e\.target\.value\)\} disabled=\{picker\.locked \|\| payOnly\}/);
-    assert.match(tab, /\{picker\.options\.map\(r => <option key=\{r\.id\} value=\{r\.id\}>\{r\.name\}<\/option>\)\}/);
+    assert.match(tab, /\{picker\.options\.map\(r => <option key=\{r\.id\} value=\{r\.id\}>\{r\.id === PARTNER_VALUE \? w\('partner'\) : r\.name\}<\/option>\)\}/);
     assert.match(tab, /\.\.\.\(roleChanged \? \{ role_id: roleId \} : \{\}\)/);
     assert.match(tab, /const roleChanged = !editing \|\| roleId !== \(editing\.roles\?\.id \?\? ''\);/);
   });
   await ok('the list: Deactivate is not offered on your own row (with why); the reset is never on your own row; a second owner account is said', () => {
-    assert.match(tab, /disabled=\{!!s\.is_self\} data-testid="staff-deactivate"\s+title=\{s\.is_self \? 'You cannot deactivate yourself' : undefined\}/);
+    assert.match(tab, /disabled=\{!!s\.is_self\} data-testid="staff-deactivate"\s+title=\{s\.is_self \? w\('cannotDeactivateSelf'\) : undefined\}/);
+    assert.match(read('packages/core/src/words/office/settings/staff.ts'), /cannotDeactivateSelf: 'You cannot deactivate yourself',/);
     assert.match(tab, /needsSignInCode\(role, s\.override_keys\) && !s\.is_self/);
     assert.match(tab, /\{role\?\.is_owner_role && !s\.is_self && \(\s*<span data-testid="second-owner"/);
   });
@@ -344,7 +346,9 @@ try {
   await ok('the till\'s add form: the approval PIN only while the switch is on, and never sent otherwise', () => {
     const mt = read('apps/desktop/src/renderer/pages/ManageTabs.tsx');
     assert.match(mt, /posApi\.pos\.features\(\)\.then\(\(f\) => setApprovalPin\(approvalPinOn\(f\)\)\)/);
-    assert.match(mt, /\{approvalPin && <div>\s*<label className=\{label\}>Approval PIN — optional<\/label>/);
+    // multilingual phase 4: the label is the catalogue word list's (approvalPinOptional)
+    assert.match(mt, /\{approvalPin && <div>\s*<label className=\{label\}>\{w\('approvalPinOptional'\)\}<\/label>/);
+    assert.match(read('packages/core/src/words/office/catalogue/manage.ts'), /approvalPinOptional: 'Approval PIN — optional',/);
     assert.match(mt, /\.\.\.\(approvalPin && form\.override_pin \? \{ override_pin: form\.override_pin \} : \{\}\),/);
   });
 } finally {

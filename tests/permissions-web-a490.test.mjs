@@ -195,8 +195,10 @@ await ok('the picker: catalogue words from the cloud (local copy as fallback), "
   assert.match(p, /client\.get<CatalogueKey\[\]>\('\/api\/staff\/permissions'\)/);
   assert.match(p, /client\.get<CatalogueGroup\[\]>\('\/api\/staff\/permission-groups'\)/);
   assert.match(p, /ref\.current\.indeterminate = indeterminate && !checked/);
-  assert.match(p, /placeholder="Search permissions…"/);
-  assert.match(p, /surface === 'both' \? \['Web', 'POS'\]/);
+  // Multilingual phase 4: the picker's words are in office.settings.picker.
+  const pw = read('../../../packages/core/src/words/office/settings/picker.ts');
+  assert.match(p, /placeholder=\{w\('searchDots'\)\}/); assert.match(pw, /searchDots: 'Search permissions…',/);
+  assert.match(p, /surface === 'both' \? \[web, 'POS'\]/); assert.match(pw, /web: 'Web',/);
 });
 await ok('RolesTab: the new API — keys, copy_from, rename, delete with ROLE_IN_USE, the owner\'s role locked, unsaved guard', () => {
   const r = read('pages/settings/RolesTab.tsx');
@@ -205,10 +207,12 @@ await ok('RolesTab: the new API — keys, copy_from, rename, delete with ROLE_IN
   assert.match(r, /api\.post<RoleRow>\('\/api\/staff\/roles', \{[\s\S]{0,200}copy_from: copyFrom/);
   assert.match(r, /api\.patch\(`\/api\/staff\/roles\/\$\{renaming\.id\}`, \{ name: /);
   assert.match(r, /api\.delete\(`\/api\/staff\/roles\/\$\{r\.id\}`\)/);
-  assert.match(r, /e\?\.code === 'ROLE_IN_USE' \|\| e\?\.status === 409 \? roleInUseMessage\(r\.name, e\?\.members\)/);
-  assert.match(r, /Everything — the owner\\'s role/);
+  assert.match(r, /e\?\.code === 'ROLE_IN_USE' \|\| e\?\.status === 409 \? roleInUseMessage\(r\.name, e\?\.members, w\)/);
+  // Multilingual phase 4: the roles screen's words are in office.settings.roles.
+  const rw = read('../../../packages/core/src/words/office/settings/roles.ts');
+  assert.match(r, /w\('ownersRole'\)/); assert.match(rw, /ownersRole: "Everything — the owner's role",/);
   assert.match(r, /window\.addEventListener\('beforeunload', warn\)/);
-  assert.match(r, /title: 'Leave without saving\?'/);
+  assert.match(r, /title: w\('leaveTitle'\)/); assert.match(rw, /leaveTitle: 'Leave without saving\?',/);
   assert.match(r, /<PermissionPicker keys=\{catalogue\.keys\} groups=\{catalogue\.groups\} checked=\{draft\}/);
 });
 await ok('StaffTab: a person\'s rights by key (override_keys) on the same picker, against the role; no role names', () => {
@@ -232,13 +236,15 @@ await ok('Business: POS options and the business-wide payment methods, on /api/c
   assert.match(c, /api\.post\('\/api\/business\/settings', \{ key: PAYMENT_METHODS_ENABLED_KEY, value: v \}\)/);
   assert.match(c, /export const POS_OPTION_KEYS = \['web_pos', 'delivery_fee', 'pay_later_tabs', 'pay_before_kitchen', 'login_codes', 'approval_pin', 'rooms'\] as const;/);   // A594; 2026-11-22: + web_pos (default ON)
   const bp = read('pages/settings/BusinessPage.tsx');
-  assert.match(bp, /\{ to: 'pos-options',\s+label: 'POS options' \}/);
+  assert.match(bp, /\{ to: 'pos-options',\s+label: w\('posOptions'\) \}/);   // multilingual phase 4
+  assert.match(read('../../../packages/core/src/words/office/settings/sections.ts'), /posOptions: 'POS options',/);
   assert.doesNotMatch(bp, /till-updates/);
   const app = read('App.tsx');
   assert.match(app, /<Route path="pos-options"\s+element=\{<PosOptionsTab \/>\} \/>/);
   assert.doesNotMatch(app, /TillUpdatesTab|till-updates/);
   assert.match(read('pages/PaymentMethodsPage.tsx'), /<BusinessPaymentMethods \/>/);
-  assert.match(read('components/SignInSecurity.tsx'), /The owner turns them on in Settings › Business › POS options/);
+  assert.match(read('components/SignInSecurity.tsx'), /w\('codesOff'\)/);   // multilingual phase 4: office.settings.account
+  assert.match(read('../../../packages/core/src/words/office/settings/account.ts'), /The owner turns them on in Settings › Business › POS options/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

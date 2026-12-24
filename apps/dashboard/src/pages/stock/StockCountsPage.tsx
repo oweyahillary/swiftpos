@@ -1,3 +1,4 @@
+import { usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4: the page in the person's office language
 import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
 import { useBranch } from '../../context/BranchContext';
@@ -6,6 +7,7 @@ import StockCounts from '../../components/StockCounts';
 
 /** Stock › Stock counts — A394: the owner's stock take (components/StockCounts.tsx). */
 export default function StockCountsPage() {
+  usePageLanguage();
   const { business } = useBusiness();
   const { activeBranchId, branches } = useBranch();
   const { permissionKeys } = usePermissions();

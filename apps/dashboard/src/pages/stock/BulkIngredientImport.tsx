@@ -14,6 +14,8 @@
  */
 import { useState, useRef } from 'react';
 import { api } from '../../lib/api';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4 (the CSV template columns stay English)
+import { CATALOGUE_BULK_WORDS } from '@zaptill/core/words/office/catalogue/bulk';
 
 const TEMPLATE =
   'name,category,unit,unit_cost,reorder_level,opening_stock,notes,is_packaging';
@@ -29,6 +31,7 @@ export default function BulkIngredientImport({
   onImported?: () => void;
   onToast?: (msg: string) => void;
 }) {
+  const w = useWords(CATALOGUE_BULK_WORDS);
   const [rows, setRows]         = useState<Record<string, string>[]>([]);
   const [errors, setErrors]     = useState<{ row: number; error: string }[]>([]);
   const [importing, setImporting] = useState(false);
@@ -51,12 +54,12 @@ export default function BulkIngredientImport({
       });
       const errs: { row: number; error: string }[] = [];
       parsed.forEach((row, i) => {
-        if (!row.name) errs.push({ row: i + 2, error: 'name is required' });
-        if (!row.unit) errs.push({ row: i + 2, error: 'unit is required' });
+        if (!row.name) errs.push({ row: i + 2, error: w('nameRequired') });
+        if (!row.unit) errs.push({ row: i + 2, error: w('unitRequired') });
         if (row.opening_stock && isNaN(parseFloat(row.opening_stock)))
-          errs.push({ row: i + 2, error: `invalid opening_stock: ${row.opening_stock}` });
+          errs.push({ row: i + 2, error: w('invalidOpeningStock', { value: row.opening_stock }) });
         if (row.unit_cost && isNaN(parseFloat(row.unit_cost)))
-          errs.push({ row: i + 2, error: `invalid unit_cost: ${row.unit_cost}` });
+          errs.push({ row: i + 2, error: w('invalidUnitCost', { value: row.unit_cost }) });
       });
       setRows(parsed); setErrors(errs); setResult(null);
     };
@@ -69,21 +72,19 @@ export default function BulkIngredientImport({
     try {
       const res = await api.post<typeof result>('/api/stock/ingredients/bulk', { rows, branch_id: branchId });
       setResult(res);
-      onToast?.(`Import complete: ${res!.created} created, ${res!.updated} updated, ${res!.stocked} stocked`);
+      onToast?.(w('ingImportDone', { created: res!.created, updated: res!.updated, stocked: res!.stocked }));
       onImported?.();
     } catch (e) {
-      onToast?.(e instanceof Error ? e.message : 'Import failed');
+      onToast?.(e instanceof Error ? e.message : w('importFailed'));
     } finally { setImporting(false); }
   }
 
   return (
     <div>
       <p className="text-sm text-gray-500 mb-3">
-        Upload a CSV to create or update ingredients (max 500 rows). Existing
-        ingredients are matched by name — a match updates rather than duplicates.
-        <strong className="text-gray-400"> Opening stock is added only to newly created
-        ingredients</strong>, seeded into
-        {' '}<strong className="text-gray-300">{branchLabel || 'the selected branch'}</strong>.
+        {w('ingHelpA')}
+        {' '}<strong className="text-gray-400">{w('ingHelpB')}</strong>{w('ingHelpC')}
+        {' '}<strong className="text-gray-300">{branchLabel || w('theSelectedBranch')}</strong>.
       </p>
 
       <a
@@ -91,7 +92,7 @@ export default function BulkIngredientImport({
         href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`}
         download="zaptill_ingredients_template.csv"
       >
-        ⬇ Download CSV template
+        {w('downloadCsvTemplate')}
       </a>
 
       <div
@@ -101,20 +102,20 @@ export default function BulkIngredientImport({
         <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
         <div className="text-3xl mb-2">📂</div>
         <div className="text-sm text-gray-400">
-          {rows.length > 0 ? `${rows.length} rows loaded` : 'Click to choose CSV file'}
+          {rows.length > 0 ? w('rowsLoaded', { count: rows.length }) : w('clickChooseCsv')}
         </div>
-        {rows.length > 0 && <div className="text-xs text-gray-600 mt-1">Click to replace file</div>}
+        {rows.length > 0 && <div className="text-xs text-gray-600 mt-1">{w('clickReplace')}</div>}
       </div>
 
       {errors.length > 0 && (
         <div className="bg-red-500/8 border border-red-500/30 rounded-lg p-4 mt-4">
           <div className="font-semibold mb-2 text-red-300 text-sm">
-            {errors.length} validation error{errors.length !== 1 ? 's' : ''} — fix before importing
+            {w('validationErrors', { count: errors.length })}
           </div>
           {errors.slice(0, 10).map((e, i) => (
-            <div key={i} className="text-xs text-red-300 py-0.5">Row {e.row}: {e.error}</div>
+            <div key={i} className="text-xs text-red-300 py-0.5">{w('rowError', { row: e.row, error: e.error })}</div>
           ))}
-          {errors.length > 10 && <div className="text-xs text-gray-500 mt-1">…and {errors.length - 10} more</div>}
+          {errors.length > 10 && <div className="text-xs text-gray-500 mt-1">{w('andMore', { count: errors.length - 10 })}</div>}
         </div>
       )}
 
@@ -124,7 +125,7 @@ export default function BulkIngredientImport({
             <thead>
               <tr className="border-b border-gray-800">
                 {Object.keys(rows[0]).map(h => (
-                  <th key={h} className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
+                  <th key={h} className="px-3 py-2 text-start text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -138,19 +139,19 @@ export default function BulkIngredientImport({
               ))}
             </tbody>
           </table>
-          {rows.length > 5 && <div className="text-xs text-gray-500 py-2">Showing 5 of {rows.length} rows</div>}
+          {rows.length > 5 && <div className="text-xs text-gray-500 py-2">{w('showingRows', { count: rows.length })}</div>}
         </div>
       )}
 
       {result && (
         <div className="bg-green-500/8 border border-green-500/30 rounded-lg p-4 mt-4 text-sm">
-          <div className="font-semibold text-green-300 mb-1">Import complete</div>
+          <div className="font-semibold text-green-300 mb-1">{w('importComplete')}</div>
           <div className="text-gray-300">
-            {result.created} created · {result.updated} updated · {result.stocked} stocked
-            {result.errors?.length > 0 && <span className="text-red-300"> · {result.errors.length} row error(s)</span>}
+            {w('createdUpdatedStocked', { created: result.created, updated: result.updated, stocked: result.stocked })}
+            {result.errors?.length > 0 && <span className="text-red-300">{w('rowErrorsN', { count: result.errors.length })}</span>}
           </div>
           {result.errors?.slice(0, 10).map((e, i) => (
-            <div key={i} className="text-xs text-red-300 py-0.5">Row {e.row}: {e.error}</div>
+            <div key={i} className="text-xs text-red-300 py-0.5">{w('rowError', { row: e.row, error: e.error })}</div>
           ))}
         </div>
       )}
@@ -161,7 +162,7 @@ export default function BulkIngredientImport({
           disabled={importing}
           className="mt-2 px-4 py-2.5 rounded-xl bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white text-sm font-semibold"
         >
-          {importing ? 'Importing…' : `Import ${rows.length} ingredient${rows.length !== 1 ? 's' : ''}`}
+          {importing ? w('importing') : w('importNIngredients', { count: rows.length })}
         </button>
       )}
     </div>

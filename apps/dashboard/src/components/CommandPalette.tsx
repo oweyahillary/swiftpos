@@ -13,9 +13,12 @@ import { usePermissions } from '../context/PermissionsContext';
 import { useBusiness } from '../context/BusinessContext';
 import { visibleDestinations, rankDestinations } from '../lib/commandDestinations';
 import { useBackDismiss } from '../hooks/useBackDismiss';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 export default function CommandPalette() {
   const navigate = useNavigate();
+  const w = useWords(DAILY_PARTS_WORDS);
   const { can } = usePermissions();
   const { business } = useBusiness();
   const [open, setOpen] = useState(false);
@@ -83,7 +86,7 @@ export default function CommandPalette() {
 
   return (
     <div className="fixed inset-0 z-[80] flex items-start justify-center p-4 pt-[12vh] bg-black/60 animate-fade-in"
-      role="dialog" aria-modal="true" aria-label="Search the dashboard" data-testid="command-palette"
+      role="dialog" aria-modal="true" aria-label={w('searchDashboard')} data-testid="command-palette"
       onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="w-full max-w-xl bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl overflow-hidden animate-pop-in">
         <div className="flex items-center gap-3 px-4 border-b border-gray-800">
@@ -92,23 +95,23 @@ export default function CommandPalette() {
             <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />
           </svg>
           <input ref={inputRef} value={query} onChange={(e) => { setQuery(e.target.value); setSel(0); }} onKeyDown={onInputKey}
-            type="text" placeholder="Search pages, reports and settings…" aria-label="Search the dashboard"
+            type="text" placeholder={w('searchPlaceholder')} aria-label={w('searchDashboard')}
             data-testid="command-palette-input"
             className="flex-1 bg-transparent py-3.5 text-sm text-white placeholder-gray-500 focus:outline-none" />
-          <kbd className="hidden sm:inline-flex items-center rounded border border-gray-700 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">Esc</kbd>
+          <kbd className="hidden sm:inline-flex items-center rounded border border-gray-700 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">{w('esc')}</kbd>
         </div>
 
         {results.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-gray-500" data-testid="command-palette-empty">
-            {query.trim() ? <>Nothing matches “{query.trim()}”.</> : 'Type to search.'}
+            {query.trim() ? w('nothingMatches', { query: query.trim() }) : w('typeToSearch')}
           </div>
         ) : (
-          <ul ref={listRef} className="max-h-[52vh] overflow-y-auto py-2" role="listbox" aria-label="Results">
+          <ul ref={listRef} className="max-h-[52vh] overflow-y-auto py-2" role="listbox" aria-label={w('results')}>
             {results.map((d, i) => (
               <li key={d.to} data-idx={i} role="option" aria-selected={i === sel}>
                 <button type="button" onMouseEnter={() => setSel(i)} onClick={() => go(d.to)}
                   data-testid={`command-dest-${d.to}`}
-                  className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
+                  className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors ${
                     i === sel ? 'bg-action-500/10 text-action-400' : 'text-gray-300 hover:bg-gray-800/50'
                   }`}>
                   <span className="min-w-0 truncate text-sm">{d.label}</span>
@@ -120,8 +123,8 @@ export default function CommandPalette() {
         )}
 
         <div className="flex items-center justify-between gap-3 px-4 py-2 border-t border-gray-800 text-[11px] text-gray-500">
-          <span>↑↓ to move · ↵ to open</span>
-          <span>{results.length} result{results.length === 1 ? '' : 's'}</span>
+          <span>{w('moveOpen')}</span>
+          <span>{w('resultsN', { count: results.length })}</span>
         </div>
       </div>
     </div>

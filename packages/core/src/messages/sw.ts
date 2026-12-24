@@ -3,6 +3,7 @@
  */
 import type { Catalogue } from './index';
 import { SW_SCREENS } from './screens.sw';
+import { SW_OFFICE } from './office/sw';   // multilingual phase 4: the back office
 
 export const sw: Catalogue = {
   'lang.name.en': 'Kiingereza',
@@ -105,6 +106,7 @@ export const sw: Catalogue = {
   'common.items': { one: 'bidhaa {count}', other: 'bidhaa {count}' },
   // ── POS screens (phase 2b) ──
   ...SW_SCREENS,
+  ...SW_OFFICE,
   // ── end POS screens ──
 
   // ── Product names (phase 3) ──

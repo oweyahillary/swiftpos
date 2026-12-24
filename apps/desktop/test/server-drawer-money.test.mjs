@@ -222,7 +222,7 @@ console.log('\nA466: "Not from a drawer" on the server, even with its own shift 
     db.prepare(`SELECT shift_id FROM expenses WHERE id = ?`).get(till.id)?.shift_id === own.id);
   const form = read('src/renderer/components/RecordExpenseForm.tsx');
   ok('the form offers "Not from a drawer" on the server while its shift is open',
-    form.includes('{isServer && (drawers.length > 0 || shiftOpen) && (') && form.includes('{shiftOpen && <option value={NONE}>Not from a drawer</option>}')
+    form.includes('{isServer && (drawers.length > 0 || shiftOpen) && (') && form.includes("{shiftOpen && <option value={NONE}>{w('notFromDrawer')}</option>}")
     && form.includes('...(isServer && drawer === NONE ? { no_drawer: true } : {}),'));
 }
 
@@ -238,9 +238,9 @@ console.log('\nWired end to end (source)\n');
   const tab = read('src/renderer/pages/BranchCloseTab.tsx');
   ok('Close Branch: Cash in / out and Expense on every open drawer, on the server only',
     tab.includes("const isServer = role === 'node' || role === 'office';") && tab.includes('{isServer && openDrawers.length > 0 && (')
-    && tab.includes("s.state === 'open'") && tab.includes('Cash in / out</button>') && tab.includes('Expense</button>') && tab.includes('posApi.branchClose.shiftMoney('));
+    && tab.includes("s.state === 'open'") && tab.includes("{b('cashInOut')}</button>") && tab.includes("{w('expense')}</button>") && tab.includes('posApi.branchClose.shiftMoney('));
   ok('…with what was sent: waiting for the till (Cancel), recorded, refused with the reason',
-    tab.includes('waiting for the POS') && tab.includes('>recorded<') && tab.includes('refused: {') && tab.includes('posApi.branchClose.cancelShiftMoney('));
+    tab.includes("b('waitingForPos')") && tab.includes("{b('recorded')}") && tab.includes("b('refusedWhy', { error:") && tab.includes('posApi.branchClose.cancelShiftMoney('));
   const form = read('src/renderer/components/RecordExpenseForm.tsx');
   ok('Manager › Expenses: "Which drawer" only on the server; another till\'s goes to it, else as before',
     form.includes("if (c?.device_role !== 'node' && c?.device_role !== 'office') return;") && form.includes('{isServer && (drawers.length > 0 || shiftOpen) && (')

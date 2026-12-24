@@ -32,26 +32,26 @@ ok('top sellers ranked, as the web lists them, with a bar against the best selle
   && /width: `\$\{Math\.round\(\(\(Number\(p\.revenue\) \|\| 0\) \/ top\) \* 100\)\}%`/.test(mp));
 ok('the hourly chart: the peak picked out, an hour readout on hover',
   /<div className="flex items-end gap-1 h-36">/.test(mp) && /onMouseEnter=\{\(\) => setHover\(h\)\}/.test(mp)
-  && /Point at a bar for its hour/.test(mp) && /\{hover === null \? 'Peak ' : ''\}\{hh\(shown\.hour\)\}/.test(mp));
+  && /w\('pointAtBar'\)/.test(mp) && /w\(hover === null \? 'peakAt' : 'hourAt', \{ hour: hh\(shown\.hour\)/.test(mp));
 ok('the old inline payment blocks are gone (one implementation)',
   !/<div className="h-1 bg-gray-700 rounded-full overflow-hidden">/.test(mp) && !/Object\.(entries|keys)\(sales/.test(overviews));
 // A465 (owner, 2026-10-13): "remove the icons on the cards on the desktop overview but leave the colors".
 ok('no icons on the cards; revenue is the accent one on every Overview',
-  (mp.match(/<KpiCard label=\{`Revenue \$\{when\}`\}[^\n]*\saccent\b/g) ?? []).length === 3
+  (mp.match(/<KpiCard label=\{w\('revenueWhen', \{ when: whenSaid \}\)\}[^\n]*\saccent\b/g) ?? []).length === 3
   && !/KPI_ICON/.test(mp) && !/<KpiCard[^>]*\sicon=/.test(mp) && !/<Icon /.test(overviews));
 
 // ── A468: the web's look ──────────────────────────────────────────────────────────────────────────────────────────────
 ok('KPI cards are the web\'s: accent solid in the till\'s theme (the web\'s swift-strong), the rest its one plain card',
   web.includes("'bg-swift-strong border-swift-strong'") && web.includes("'bg-gray-900 border-gray-800'")
   && mp.includes("? 'bg-action-600 border-action-600'\n      : 'bg-gray-900 border-gray-800'")
-  && mp.includes('text-xs uppercase tracking-wider font-medium') && mp.includes('<span className="relative text-xl font-semibold tabular-nums text-white">{value}</span>')
+  && mp.includes('text-xs uppercase tracking-wider font-medium') && mp.includes('<span className="relative text-xl font-semibold tabular-nums text-white" dir="ltr">{value}</span>')
   && !/from-action-500 to-action-700/.test(mp));
 // A468: "leave the colors" — the plain cards keep a soft tint each (Orders sky, Avg violet, VAT amber; petrol likewise).
 ok('…the plain cards keep their colour as a soft tint; the accent card has none',
   mp.includes("{!accent && tone && <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b ${KPI_TINT[tone]} to-transparent`} />}")
   && (mp.match(/tone="sky"/g) ?? []).length === 3 && (mp.match(/tone="violet"/g) ?? []).length === 3 && (mp.match(/tone="amber"/g) ?? []).length === 3);
 ok('…VAT stays on its card (A357), plain like the web\'s other cards',
-  (mp.match(/<KpiCard label="VAT collected" +value=\{fmt\(s\?\.totalVat \?\? 0, currency\)\} tone="amber" \/>/g) ?? []).length === 2);
+  (mp.match(/<KpiCard label=\{w\('vatCollected'\)\} +value=\{fmt\(s\?\.totalVat \?\? 0, currency\)\} tone="amber" \/>/g) ?? []).length === 2);
 
 // The web's deltaLabel, run as the till has it.
 const body = (mp.match(/function deltaOf\(curr: number, prev: number \| null \| undefined\): Delta \{\n([\s\S]*?)\n\}/) ?? [])[1] ?? 'return "missing"';
@@ -63,7 +63,7 @@ ok('…on revenue (every Overview) and orders (restaurant, retail), the arrow an
   (mp.match(/delta=\{p && deltaOf\(s\?\.totalRevenue \?\? 0, p\.totalRevenue\)\}/g) ?? []).length === 2
   && (mp.match(/delta=\{p && deltaOf\(s\?\.totalOrders \?\? 0, p\.totalOrders\)\}/g) ?? []).length === 2
   && /delta=\{p && deltaOf\(sales\?\.summary\?\.totalRevenue \?\? 0, p\.totalRevenue\)\}/.test(petrol)
-  && mp.includes("{delta.up ? '▲' : '▼'} {Math.abs(delta.pct)}% vs {vs}") && /delta\.up \? GOOD_TEXT : 'text-red-400'/.test(mp));
+  && mp.includes("{delta.up ? '▲' : '▼'} {Math.abs(delta.pct)}% {vs ?? w('vsYesterday')}") && /delta\.up \? GOOD_TEXT : 'text-red-400'/.test(mp));
 ok('…the day before read the same way (manager:branchDay), compared only when both days come from the same place',
   /posApi\.manager\.branchDay\(overviewRange\(stepDay\(date, -1\)\)\)/.test(mp)
   && (mp.match(/const prev = useDayBefore\(date\);/g) ?? []).length === 3
@@ -75,19 +75,19 @@ ok('section cards are the web\'s: title, the day in gray beside it, a link on th
   && mp.includes('className="text-xs text-gray-500 hover:text-white transition-colors whitespace-nowrap">{link.label}</button>')
   && !/<Card[\s>]/.test(overviews));
 ok('the web\'s order: (pumps first on petrol) KPIs → live row (hourly + open shifts) → payments beside top sellers → stock → tills, shifts, staff',
-  inOrder(resto, ['<ScopeLine', '<KpiCard label={`Revenue', '<LiveRow', 'title="Payment methods"', 'title="Top sellers"', '<LowStock', '<BranchShiftsAndTills'])
-  && inOrder(retail, ['<ScopeLine', '<KpiCard label={`Revenue', '<LiveRow', 'title="Payment methods"', 'title="Top sellers"', '<LowStock', '<BranchShiftsAndTills'])
-  && inOrder(petrol, ['<ScopeLine', 'data-testid="overview-pump-monitor"', '<KpiCard label={`Revenue', '<LiveRow', 'title="Payment methods"', 'title="By fuel grade"', '<LowStock', '<BranchShiftsAndTills']));
+  inOrder(resto, ['<ScopeLine', "<KpiCard label={w('revenueWhen'", '<LiveRow', "title={w('paymentMethods')}", "title={w('topSellers')}", '<LowStock', '<BranchShiftsAndTills'])
+  && inOrder(retail, ['<ScopeLine', "<KpiCard label={w('revenueWhen'", '<LiveRow', "title={w('paymentMethods')}", "title={w('topSellers')}", '<LowStock', '<BranchShiftsAndTills'])
+  && inOrder(petrol, ['<ScopeLine', 'data-testid="overview-pump-monitor"', "<KpiCard label={w('revenueWhen'", '<LiveRow', "title={w('paymentMethods')}", "title={w('byFuelGrade')}", '<LowStock', '<BranchShiftsAndTills']));
 ok('the live row: the hourly chart over two columns beside the open shifts (every till\'s, from the day\'s shift report)',
   mp.includes('<div className="grid grid-cols-1 lg:grid-cols-3 gap-3">') && mp.includes('className="lg:col-span-2" testid="overview-hourly"')
   && mp.includes("const open = (day?.shifts ?? []).filter((sh) => sh.state === 'open');") && (mp.match(/<LiveRow day=\{sales\}/g) ?? []).length === 3);
 ok('links open the page they name only where this role has it; Low stock only where the Stock page shows (A346)',
   mp.includes('const overviewLink: LinkTo = (tab) => (groupOf(nav, tab) ? () => openTab(tab) : undefined);')
   && (mp.match(/linkTo=\{overviewLink\} showLowStock=\{showStock\}/g) ?? []).length === 3
-  && (mp.match(/link=\{linkOf\(linkTo, 'items', 'item mix →'\)\}/g) ?? []).length === 2
+  && (mp.match(/link=\{linkOf\(linkTo, 'items', w\('itemMixArrow'\)\)\}/g) ?? []).length === 2
   && (mp.match(/\{showLowStock && (<LowStock|\()/g) ?? []).length === 3);
 ok('the header: the day on the left, Updated and ↻ Refresh on the right (the same reads again)',
-  mp.includes('data-testid="overview-refresh"') && mp.includes('<Fragment key={reload}>{render(date)}</Fragment>') && /↻ Refresh/.test(web));
+  mp.includes('data-testid="overview-refresh"') && mp.includes('<Fragment key={reload}>{render(date)}</Fragment>') && /w\('refreshArrow'\)/.test(web));
 ok('the KPI row fits a till: two across up to 1280 px, four across from there',
   (overviews.match(/<div className="grid grid-cols-2 xl:grid-cols-4 gap-3">/g) ?? []).length === 3);
 

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import { prepareRasterLogo, logoPixelsForReceipt, monoStringToCanvas, type LogoPixels } from '../lib/prepareRasterLogo';
 import { resolveBranding } from '@zaptill/core/contrast';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { SETTINGS_TECH_BRANDING_WORDS } from '@zaptill/core/words/office/settings/printing';
 
 /**
  * BrandingEditor — A302. The tech-gated FEED for A301's branding write path: an accent
@@ -21,6 +23,7 @@ import { resolveBranding } from '@zaptill/core/contrast';
 const LOCK_SURFACE = '#0d1424';
 
 export default function BrandingEditor() {
+  const w = useWords(SETTINGS_TECH_BRANDING_WORDS);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [accentHex, setAccentHex] = useState('');       // '' = unset (ZapTill default)
   const [logoPng, setLogoPng] = useState<string | null>(null);
@@ -61,9 +64,9 @@ export default function BrandingEditor() {
     if (!file) return;
     setMsg(''); setWarnings([]);
     try {
-      const { logoPng: png, warnings: w } = await prepareRasterLogo(file);
+      const { logoPng: png, warnings: found } = await prepareRasterLogo(file);
       setLogoPng(png);
-      setWarnings(w);
+      setWarnings(found);
       // A312: read the pixels for the receipt raster from the SAME prepared image the
       // lock screen will show, so preview and paper come from one source.
       setLogoRgba(await logoPixelsForReceipt(png));
@@ -73,7 +76,7 @@ export default function BrandingEditor() {
   };
 
   const save = async () => {
-    if (!businessId) { setMsg('No business on this POS yet — enrol it first.'); return; }
+    if (!businessId) { setMsg(w('noBusiness')); return; }
     setBusy(true); setMsg('');
     try {
       const saved = await posApi.branding.set({
@@ -88,10 +91,10 @@ export default function BrandingEditor() {
       // 0.6.25: the upload is saved to the cloud too, so a later sync no longer puts the old logo back — say how that went.
       const cloud = saved.cloud;
       setMsg(cloud?.state === 'refused'
-        ? `Saved on this POS, but the cloud refused it: ${cloud.message ?? 'unknown reason'}. The next sync will bring the cloud's logo back — upload it on the web dashboard instead.`
+        ? w('refused', { reason: cloud.message ?? w('unknownReason') })
         : cloud?.state === 'pending'
-          ? `Saved on this POS. ${cloud.message ?? 'It will be saved to the cloud at the next sync.'} Until then, syncing keeps this logo.`
-          : 'Saved on this POS and to the cloud — every POS and receipt picks it up at its next sync.');
+          ? w('pending', { detail: cloud.message ?? w('pendingDefault') })
+          : w('savedBoth'));
       await load();
     } catch (err: any) {
       setMsg(String(err?.message ?? err));      // e.g. main-side guard rejected the logo
@@ -106,8 +109,8 @@ export default function BrandingEditor() {
       await posApi.tech.logAction('tech.branding.clear');
       setAccentHex(''); setLogoPng(null); setWarnings([]);
       setMsg(cleared.cloud?.state === 'saved'
-        ? 'Cleared on this POS and the cloud — back to the ZapTill default.'
-        : `Cleared on this POS. ${cleared.cloud?.message ?? 'The cloud will be updated at the next sync.'}`);
+        ? w('clearedBoth')
+        : w('clearedHere', { detail: cleared.cloud?.message ?? w('clearedDefault') }));
     } catch (err: any) {
       setMsg(String(err?.message ?? err));
     } finally { setBusy(false); }
@@ -115,56 +118,57 @@ export default function BrandingEditor() {
 
   return (
     <section className="bg-[#0d1424] border border-[#1e293b] rounded-xl p-4">
-      <h2 className="text-sm font-semibold text-gray-300 mb-3">Client branding</h2>
+      <h2 className="text-sm font-semibold text-gray-300 mb-3">{w('title')}</h2>
 
       {!businessId && (
-        <p className="text-xs text-amber-400 mb-3">This POS has no business yet — enrol it before setting branding.</p>
+        <p className="text-xs text-amber-400 mb-3">{w('noBusinessYet')}</p>
       )}
 
       {/* Accent */}
-      <label className="block text-xs text-gray-300 mb-1">Accent colour</label>
+      <label className="block text-xs text-gray-300 mb-1">{w('accent')}</label>
       <div className="flex items-center gap-3 mb-1">
         <input
           type="color"
           value={/^#[0-9a-fA-F]{6}$/.test(accentHex.trim()) ? accentHex.trim() : '#0d9488'}
           onChange={(e) => setAccentHex(e.target.value)}
           className="h-9 w-12 rounded bg-transparent border border-[#1e293b] p-0"
-          aria-label="Accent colour"
+          aria-label={w('accent')}
         />
         <input
           type="text"
           value={accentHex}
           onChange={(e) => setAccentHex(e.target.value)}
           placeholder="#0d9488"
+          dir="ltr"
           className="flex-1 bg-[#0a0f1a] border border-[#1e293b] rounded-lg px-3 py-2 text-sm font-mono text-gray-200"
         />
       </div>
       <p className="text-xs mb-4" style={{ color: brand.usedFallback ? '#f59e0b' : '#9ca3af' }}>
         {accentHex.trim() === ''
-          ? 'Empty = ZapTill default (teal).'
+          ? w('emptyDefault')
           : brand.usedFallback
-            ? 'Not legible on the lock screen — this will fall back to the default.'
-            : 'Legible on the lock screen.'}
+            ? w('notLegible')
+            : w('legible')}
       </p>
 
       {/* Logo */}
-      <label className="block text-xs text-gray-300 mb-1">Logo (PNG or JPEG)</label>
+      <label className="block text-xs text-gray-300 mb-1">{w('logo')}</label>
       <div className="flex items-center gap-3 mb-1">
         <div className="h-16 w-16 rounded-lg bg-white flex items-center justify-center overflow-hidden shrink-0">
           {logoPng
-            ? <img src={logoPng} alt="logo preview" className="max-h-full max-w-full object-contain" />
-            : <span className="text-[10px] text-gray-400">no logo</span>}
+            ? <img src={logoPng} alt={w('logoAlt')} className="max-h-full max-w-full object-contain" />
+            : <span className="text-[10px] text-gray-400">{w('noLogo')}</span>}
         </div>
         <input
           type="file"
           accept="image/png,image/jpeg"
           onChange={onPickLogo}
-          className="flex-1 text-xs text-gray-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#1e293b] file:px-3 file:py-2 file:text-gray-200 hover:file:bg-[#26344b]"
+          className="flex-1 text-xs text-gray-300 file:me-3 file:rounded-lg file:border-0 file:bg-[#1e293b] file:px-3 file:py-2 file:text-gray-200 hover:file:bg-[#26344b]"
         />
       </div>
-      <p className="text-xs text-gray-400 mb-1">Shrunk to fit automatically; max 250 KB stored. SVG isn't supported yet.</p>
-      {warnings.map((w, i) => (
-        <p key={i} className="text-xs text-amber-400">{w}</p>
+      <p className="text-xs text-gray-400 mb-1">{w('shrunk')}</p>
+      {warnings.map((line, i) => (
+        <p key={i} className="text-xs text-amber-400">{line}</p>
       ))}
 
       {/* A312: receipt logo — opt-in toggle + the exact mono raster the printer will get */}
@@ -175,14 +179,14 @@ export default function BrandingEditor() {
           onChange={(e) => setReceiptLogoEnabled(e.target.checked)}
           disabled={!logoPng}
         />
-        Print logo on customer receipts
+        {w('printLogo')}
       </label>
       <div className="mt-2 rounded-lg bg-white p-2 inline-block">
         {logoReceipt
           ? <canvas ref={monoRef} className="block max-w-[192px]" style={{ imageRendering: 'pixelated' }} />
-          : <span className="text-[10px] text-gray-500">{logoRgba ? 'Receipt raster will be generated on save.' : 'No receipt raster yet — pick a logo and save.'}</span>}
+          : <span className="text-[10px] text-gray-500">{logoRgba ? w('rasterOnSave') : w('noRaster')}</span>}
       </div>
-      <p className="text-xs text-gray-400 mt-1">Thermal printers are black-and-white: this is what the paper will show. Gradients wash out; if it looks wrong, upload a cleaner mark.</p>
+      <p className="text-xs text-gray-400 mt-1">{w('thermalNote')}</p>
 
       {/* Actions */}
       <div className="flex gap-2 mt-4">
@@ -191,14 +195,14 @@ export default function BrandingEditor() {
           disabled={busy || !businessId}
           className="flex-1 bg-[#1e293b] hover:bg-[#26344b] disabled:opacity-40 text-gray-200 rounded-lg py-2 text-sm"
         >
-          Save branding
+          {w('save')}
         </button>
         <button
           onClick={clear}
           disabled={busy || !businessId}
           className="bg-[#1e293b] hover:bg-[#26344b] disabled:opacity-40 text-gray-200 rounded-lg px-4 py-2 text-sm"
         >
-          Reset to default
+          {w('reset')}
         </button>
       </div>
 

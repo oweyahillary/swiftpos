@@ -402,12 +402,13 @@ try {
   });
   await ok('the screens: the limit editors are the owner\'s; the history panel on the profile; the setting in Settings › Business', () => {
     // A587: the owner, or a partner at one of their branches (hooks/useSetsLimits.ts)
-    assert.match(read('apps/dashboard/src/components/CreditLimitEditor.tsx'), /const \{ setsLimits: mayCredit, line \} = useSetsLimits\(\);[\s\S]*\{line\}/);
+    assert.match(read('apps/dashboard/src/components/CreditLimitEditor.tsx'), /const \{ setsLimits: mayCredit, line \} = useSetsLimits\(\);[\s\S]*\{sayLimitLine\(line, w\)\}/);
     assert.match(read('apps/dashboard/src/pages/customers/CreditAccountsPage.tsx'), /const \{ setsLimits, line: limitLine \} = useSetsLimits\(\);/);
     // A608 (2026-10-29): the web manager portal is retired — its checks are gone; the portal's credit-limit box
     // (ManagerDashboard.tsx, limitBoxForRole) is gone; CreditLimitEditor / CreditAccountsPage (useSetsLimits, above) cover the dashboard.
     assert.match(read('apps/dashboard/src/pages/crm/CustomersPage.tsx'), /<CreditHistoryPanel customerId=\{customer\.id\} currency=\{currency\} \/>/);
-    assert.match(read('apps/dashboard/src/pages/settings/BusinessPage.tsx'), /isOwner \? \[\{ to: 'credit-approvals', label: 'Credit approvals' \}\]/);
+    assert.match(read('apps/dashboard/src/pages/settings/BusinessPage.tsx'), /isOwner \? \[\{ to: 'credit-approvals', label: w\('creditApprovals'\) \}\]/);
+    assert.match(read('packages/core/src/words/office/settings/sections.ts'), /creditApprovals: 'Credit approvals',/);   // multilingual phase 4
     assert.match(read('apps/dashboard/src/App.tsx'), /<Route path="credit-approvals" element=\{<CreditApproversTab \/>\} \/>/);
   });
 } finally {

@@ -9,6 +9,9 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { parseNotePicks, PICKS_MAX } from '@zaptill/core/orderNotes';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_KITCHEN_WORDS } from '@zaptill/core/words/office/settings/kitchen';
 
 interface BizSetting { key: string; value: string }
 
@@ -23,6 +26,8 @@ function exclusionsText(raw: string): string {
 }
 
 export default function KitchenTicketSettings() {
+  const w = useWords(SETTINGS_KITCHEN_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [settings, setSettings] = useState<Record<string, string> | null>(null);
   const [msg, setMsg] = useState('');
 
@@ -30,7 +35,7 @@ export default function KitchenTicketSettings() {
     let live = true;
     api.get<BizSetting[]>('/api/business/settings')
       .then((rows) => { if (live) setSettings(Object.fromEntries((rows ?? []).map((s) => [s.key, s.value]))); })
-      .catch((e) => { if (live) { setSettings({}); setMsg(e instanceof Error ? e.message : 'Could not load'); } });
+      .catch((e) => { if (live) { setSettings({}); setMsg(e instanceof Error ? e.message : w('couldNotLoad')); } });
     return () => { live = false; };
   }, []);
 
@@ -38,9 +43,9 @@ export default function KitchenTicketSettings() {
     try {
       await api.post('/api/business/settings', { key, value });
       setSettings((prev) => ({ ...(prev ?? {}), [key]: value }));
-      setMsg('Saved');
+      setMsg(c('saved'));
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Could not save');
+      setMsg(e instanceof Error ? e.message : w('couldNotSave'));
     }
   }
 
@@ -49,19 +54,17 @@ export default function KitchenTicketSettings() {
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-8" data-testid="kitchen-ticket-settings">
       {/* ── KITCHEN EXCLUSIONS ────────────────────────────────────────── */}
       <div>
-        <h2 className="text-base font-bold text-white mb-1">Keep off the kitchen ticket</h2>
+        <h2 className="text-base font-bold text-white mb-1">{w('keepOffTitle')}</h2>
         <p className="text-sm text-gray-500 mb-1">
-          One name per line. Anything matching is left off kitchen tickets and
-          still printed for the packer — drinks, sauces, packaged sides.
+          {w('keepOffNote')}
         </p>
         <p className="text-xs text-gray-600 mb-4 italic">
-          Matched on whole words, so “soda” catches “Soda 1.25L” and “1L soda”
-          without catching “Sodalite”. Applies inside combos too.
+          {w('keepOffMatch')}
         </p>
         <textarea
           rows={7}
           defaultValue={exclusionsText(settings['kitchen_exclusions'] ?? '')}
-          placeholder={'soda\nsoft drink\njuice\nsauce\ncole slaw'}
+          placeholder={w('keepOffExample')}
           onBlur={e => {
             // Stored as a JSON array so the POS never has to guess at a separator. Saved on blur — a list somebody types.
             const list = e.target.value.split(/\r?\n/).map(t => t.trim()).filter(Boolean);
@@ -69,18 +72,17 @@ export default function KitchenTicketSettings() {
           }}
           className={BOX}
         />
-        <p className="text-xs text-gray-600 mt-2">Takes effect on each POS at its next catalogue sync.</p>
+        <p className="text-xs text-gray-600 mt-2">{w('takesEffect')}</p>
       </div>
 
       {/* ── A367: QUICK PICKS FOR ORDER NOTES ─────────────────────────── */}
       <div className="pt-6 border-t border-gray-800">
-        <h2 className="text-base font-bold text-white mb-1">Quick notes for orders</h2>
+        <h2 className="text-base font-bold text-white mb-1">{w('notesTitle')}</h2>
         <p className="text-sm text-gray-500 mb-1">
-          One per line. The cashier taps these when adding a note to an item — “No salt”, “Extra cheese”, “Spicy”.
-          They can still type anything else.
+          {w('notesNote')}
         </p>
         <p className="text-xs text-gray-600 mb-4 italic">
-          A note never changes the price. Anything that costs extra belongs on the product as a modifier.
+          {w('notesPrice')}
         </p>
         <textarea
           rows={7}
@@ -94,7 +96,7 @@ export default function KitchenTicketSettings() {
           className={BOX}
         />
         <p className="text-xs text-gray-600 mt-2">
-          Up to {PICKS_MAX}. Reaches the web POS the next time it opens, and each desktop POS at its next catalogue sync.
+          {w('notesReach', { max: PICKS_MAX })}
         </p>
       </div>
       {msg && <p className="text-xs text-gray-400">{msg}</p>}

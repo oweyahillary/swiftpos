@@ -8,6 +8,9 @@
  */
 import { PAYMENT_CATALOGUE, enabledFromSetting } from '@zaptill/core/paymentCatalogue';
 import { methodColour } from '@zaptill/core/paymentColours';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { SETUP_BRANCH_PAYMENTS_WORDS } from '@zaptill/core/words/office/setup/branchPaymentMethods';
 
 export default function BranchPaymentMethods({ override, businessDefault, onSave, scope = 'branch' }: {
   /** The branch's own list as stored (a JSON string), or undefined when the branch uses the default. */
@@ -18,6 +21,8 @@ export default function BranchPaymentMethods({ override, businessDefault, onSave
   /** A490: 'business' — the business-wide list (Settings › Business › Payments) that every branch takes by default. */
   scope?: 'branch' | 'business';
 }) {
+  const w = useWords(SETUP_BRANCH_PAYMENTS_WORDS);
+  const mw = useMethodWords();
   const business = scope === 'business';
   const fallback = enabledFromSetting(businessDefault ?? null);
   const enabled = override !== undefined ? enabledFromSetting(override) : fallback;
@@ -36,15 +41,15 @@ export default function BranchPaymentMethods({ override, businessDefault, onSave
           return (
             <button key={m.code} type="button" role="switch" aria-checked={on} onClick={() => toggle(m.code)}
               data-testid={`branch-pay-${m.code}`}
-              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800/60">
+              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm text-gray-300 hover:bg-gray-800/60">
               <span className="flex items-center gap-2 min-w-0">
                 <span className="inline-block w-2 h-2 rounded-full flex-shrink-0" style={{ background: methodColour(m.code).dot }} />
                 <span aria-hidden>{m.icon}</span>
-                <span className="truncate">{m.name}</span>
-                {m.webOnly && <span className="text-[10px] text-gray-500 whitespace-nowrap">web POS only</span>}
+                <span className="truncate">{mw.name(m.code, m.name)}</span>
+                {m.webOnly && <span className="text-[10px] text-gray-500 whitespace-nowrap">{w('webOnly')}</span>}
               </span>
               <span className={`relative w-9 h-5 rounded-full flex-shrink-0 transition-colors ${on ? 'bg-swift-strong' : 'bg-gray-700'}`}>
-                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${on ? 'start-[18px]' : 'start-0.5'}`} />
               </span>
             </button>
           );
@@ -57,24 +62,24 @@ export default function BranchPaymentMethods({ override, businessDefault, onSave
     <div className={business ? '' : 'border-t border-gray-800 pt-4 mt-4'} data-testid={business ? 'business-payment-methods' : 'branch-payment-methods'}>
       <div className="flex items-center justify-between mb-3">
         <div>
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{business ? 'Payment methods the business takes' : 'Payment methods'}</div>
+          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{business ? w('businessTitle') : w('title')}</div>
           <div className="text-xs text-gray-600 mt-0.5">
             {business
-              ? 'Every branch takes these unless it chooses its own (Settings › Business › Branches › a branch).'
-              : override !== undefined ? 'Chosen for this branch' : 'Using the default — switch any method to choose for this branch'}
+              ? w('businessHelp')
+              : override !== undefined ? w('chosenHere') : w('usingDefault')}
           </div>
         </div>
         {!business && override !== undefined && (
           <button type="button" onClick={() => onSave(null)} className="text-xs text-gray-400 hover:text-white underline">
-            Back to the default
+            {w('backToDefault')}
           </button>
         )}
       </div>
       <div className="space-y-3">
-        {group('Money', false)}
-        {group('Delivery apps', true)}
+        {group(w('money'), false)}
+        {group(w('deliveryApps'), true)}
       </div>
-      <p className="text-xs text-gray-600 mt-2">Old sales paid by a method switched off still show in history and reports.</p>
+      <p className="text-xs text-gray-600 mt-2">{w('oldSales')}</p>
     </div>
   );
 }

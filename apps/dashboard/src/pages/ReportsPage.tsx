@@ -29,6 +29,15 @@ import { analyticsWords } from '@zaptill/core/analyticsTerms';   // A575: the ma
 import { businessTerms, isFoodService } from '@zaptill/core/businessTerms';   // A573: "Catalogue price" at a shop; Food Cost is food-only
 import { usePermissions } from '../context/PermissionsContext';   // A620: who may set the report e-mails
 import ReportSchedulerTab from './settings/ReportSchedulerTab';   // A620: moved here from Settings › Integrations
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4: the page in the owner's language
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { REPORTS_PAGE_WORDS } from '@zaptill/core/words/office/reports/page';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { useAnalyticsWords } from './analytics/analyticsSaid';
+
+/** A key of the page's word list. */
+type PW = keyof typeof REPORTS_PAGE_WORDS.en;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -140,12 +149,14 @@ function today() { return localDateStr(); }
 
 // ── A467: Download Excel — each tab's own data, one sheet per table ──────────
 // Column shorthands: text, money (2 dp, #,##0.00), a number to `dp` places.
+/** The Excel's own English (column and sheet names): accountants' tools read it, so it is never translated. */
+const xl = (s: TemplateStringsArray) => s[0];
 const col   = (key: string, label: string): ReportColumn => ({ key, label });
 const money = (key: string, label: string): ReportColumn => ({ key, label, money: true });
 const num   = (key: string, label: string, dp = 2): ReportColumn => ({ key, label, dp });
 /** A KPI section as a two-column sheet (the tab's cards: label → figure). */
 const kpiSheet = (name: string, rows: [string, unknown][]): ReportSheet => ({
-  name, columns: [col('metric', 'Metric'), num('value', 'Value')],
+  name, columns: [col('metric', xl`Metric`), num('value', xl`Value`)],
   rows: rows.map(([metric, value]) => ({ metric, value })),
 });
 /** % of a whole, unrounded — the sheet rounds it. */
@@ -155,33 +166,38 @@ function ExcelButton({ report, range, meta, sheets }: { report: string; range: D
   return <DownloadExcelButton input={{ report, from: range.from, to: range.to, businessName: meta.businessName, branchName: meta.branchName, sheets }} />;
 }
 
+/** The Excel's channel names (English); the screen shows CHANNEL_WORD's. */
 const CHANNEL_LABELS: Record<string, string> = {
   counter: 'Counter', takeaway: 'Takeaway',
   delivery: 'Delivery', aggregator: 'Aggregator', other: 'Other',
+};
+const CHANNEL_WORD: Record<string, PW> = {
+  counter: 'ch_counter', takeaway: 'ch_takeaway', delivery: 'ch_delivery', aggregator: 'ch_aggregator', other: 'ch_other',
 };
 const CHANNEL_BAR_COLORS: Record<string, string> = {
   counter: 'bg-blue-500', takeaway: 'bg-purple-500',
   delivery: 'bg-teal-500', aggregator: 'bg-amber-500', other: 'bg-gray-400',
 };
-const TAB_LIST = [
-  { id: 'master',     label: 'Master / DSR' },
-  { id: 'monthly',    label: 'Monthly pack' },   // A455
-  { id: 'hourly',     label: 'Hourly Sales' },
-  { id: 'items',      label: 'Item Mix' },
-  { id: 'matrix',     label: 'Menu Matrix' },
-  { id: 'food_cost',  label: 'Food Cost' },
-  { id: 'voids',      label: 'Voids & Exceptions' },
-  { id: 'refunds',    label: 'Refunds' },
-  { id: 'mpesa_unmatched', label: 'M-Pesa unmatched' },   // A621: payments to the Till number / Paybill no sale used
-  { id: 'mpesa_statement', label: 'M-Pesa statement' },   // 2026-11-05: the statement against the POS's M-Pesa sales
-  { id: 'inventory',  label: 'Inventory' },
-  { id: 'exports',    label: 'Exports' },
-  { id: 'tax',        label: 'Tax Report' },
-  { id: 'staff',      label: 'Staff Performance' },
-  { id: 'splh',       label: 'SPLH & Labour' },
+/** The tabs; `label` is a word key (the matrix tab's name comes from the business type's words). */
+const TAB_LIST: { id: string; label: PW }[] = [
+  { id: 'master',     label: 'tab_master' },
+  { id: 'monthly',    label: 'tab_monthly' },   // A455
+  { id: 'hourly',     label: 'tab_hourly' },
+  { id: 'items',      label: 'tab_items' },
+  { id: 'matrix',     label: 'tab_matrix' },   // shown as the type's matrix name (said.matrix)
+  { id: 'food_cost',  label: 'tab_food_cost' },
+  { id: 'voids',      label: 'tab_voids' },
+  { id: 'refunds',    label: 'tab_refunds' },
+  { id: 'mpesa_unmatched', label: 'tab_mpesa_unmatched' },   // A621: payments to the Till number / Paybill no sale used
+  { id: 'mpesa_statement', label: 'tab_mpesa_statement' },   // 2026-11-05: the statement against the POS's M-Pesa sales
+  { id: 'inventory',  label: 'tab_inventory' },
+  { id: 'exports',    label: 'tab_exports' },
+  { id: 'tax',        label: 'tab_tax' },
+  { id: 'staff',      label: 'tab_staff' },
+  { id: 'splh',       label: 'tab_splh' },
   // Petrol station tabs — shown only when business.type === 'petrol_station'
-  { id: 'fuel_sales', label: 'Fuel Sales' },
-  { id: 'wet_stock',  label: 'Wet Stock' },
+  { id: 'fuel_sales', label: 'tab_fuel_sales' },
+  { id: 'wet_stock',  label: 'tab_wet_stock' },
 ];
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -192,7 +208,7 @@ function KpiCard({ label, value, sub, accent = false }: { label: string; value: 
       ? 'bg-swift-strong border-swift-strong'
       : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'}`}>
       <p className={`text-xs font-medium uppercase tracking-wide mb-1 ${accent ? 'text-teal-100' : 'text-gray-500 dark:text-gray-400'}`}>{label}</p>
-      <p className={`text-xl font-semibold tabular-nums ${accent ? 'text-white' : 'text-gray-900 dark:text-white'}`}>{value}</p>
+      <p className={`text-xl font-semibold tabular-nums ${accent ? 'text-white' : 'text-gray-900 dark:text-white'}`}><span dir="ltr">{value}</span></p>
       {sub && <p className={`text-xs mt-0.5 ${accent ? 'text-teal-100' : 'text-gray-400'}`}>{sub}</p>}
     </div>
   );
@@ -208,7 +224,7 @@ function SectionCard({ title, children }: { title: string; children: React.React
 }
 
 function Th({ children, right = false, className = '' }: { children: React.ReactNode; right?: boolean; className?: string }) {
-  return <th className={`text-xs text-gray-400 pb-2 font-medium ${right ? 'text-right' : 'text-left'}${className ? ` ${className}` : ''}`}>{children}</th>;
+  return <th className={`text-xs text-gray-400 pb-2 font-medium ${right ? 'text-end' : 'text-start'}${className ? ` ${className}` : ''}`}>{children}</th>;
 }
 
 function Spinner() {
@@ -221,7 +237,7 @@ function ErrMsg({ msg }: { msg: string }) {
 
 // ── Date range bar ────────────────────────────────────────────────────────────
 
-function DateRangeBar({ range, onChange, branches, branchId, onBranchChange, allLabel = 'All branches', showAll = true }: {
+function DateRangeBar({ range, onChange, branches, branchId, onBranchChange, allLabel, showAll = true }: {
   range: DateRange; onChange: (r: DateRange) => void;
   branches: { id: string; name: string }[]; branchId: string; onBranchChange: (id: string) => void;
   /** A582: "All my branches (3)" for a partner of some branches; shown only where every branch in view is theirs to combine. */
@@ -229,6 +245,10 @@ function DateRangeBar({ range, onChange, branches, branchId, onBranchChange, all
 }) {
   // A467: Today · Yesterday · This week · Last week · This month · Last month — local (EAT) days, Monday-first weeks.
   const presets = reportPresets();
+  const c = useWords(OFFICE_COMMON_WORDS);
+  // The preset's label is its English name (compared and remembered); the button shows it in the page's language.
+  const PRESET_WORD = { Today: 'today', Yesterday: 'yesterday', 'This week': 'thisWeek', 'Last week': 'lastWeek', 'This month': 'thisMonth', 'Last month': 'lastMonth' } as const;
+  const presetSaid = (label: string) => (label in PRESET_WORD ? c(PRESET_WORD[label as keyof typeof PRESET_WORD]) : label);
   const [picked, setPicked] = useState<string | null>(null);   // the preset clicked: only that one lights up
   const lit = activePreset(presets, range, picked);
   const inputCls = 'text-sm border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200';
@@ -239,7 +259,7 @@ function DateRangeBar({ range, onChange, branches, branchId, onBranchChange, all
         {presets.map(p => (
           <button key={p.label} onClick={() => { setPicked(p.label); onChange({ from: p.from, to: p.to }); }}
             className={`flex-shrink-0 whitespace-nowrap text-xs px-3 py-1.5 rounded-md transition-colors ${lit === p.label ? 'bg-swift-strong text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
-            {p.label}
+            {presetSaid(p.label)}
           </button>
         ))}
       </div>
@@ -248,7 +268,7 @@ function DateRangeBar({ range, onChange, branches, branchId, onBranchChange, all
       <input type="date" value={range.to} min={range.from} onChange={e => onChange({ ...range, to: e.target.value })} className={inputCls} />
       {branches.length > 1 && (
         <select value={branchId} onChange={e => onBranchChange(e.target.value)} className={inputCls}>
-          {showAll && <option value="">{allLabel}</option>}
+          {showAll && <option value="">{allLabel ?? c('allBranches')}</option>}
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       )}
@@ -259,6 +279,9 @@ function DateRangeBar({ range, onChange, branches, branchId, onBranchChange, all
 // ── Tab: Master / DSR ─────────────────────────────────────────────────────────
 
 function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
   const { allLabel } = useBranch();   // A582: "All my branches (3)" for a partner of some branches
   const [data, setData]     = useState<MasterReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -272,22 +295,23 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
       if (branchId) p.set('branch_id', branchId);
       if (staffId) p.set('cashier_id', staffId);   // A576
       setData(await api.get<MasterReport>(`/api/reports/master?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed to load'); }
+    } catch (e: any) { setError(e.message ?? w('failedToLoad')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId, staffId]);
+  }, [range.from, range.to, branchId, staffId, w]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
   if (error)   return <ErrMsg msg={error} />;
   if (!data)   return null;
 
+  const chSaid = (ch: string) => (CHANNEL_WORD[ch] ? w(CHANNEL_WORD[ch]) : ch);
   const { summary, channels, payments, categoryBreakdown, expenses } = data;
   const maxCh = Math.max(...channels.map(c => c.amount), 1);
   const paidTotal = payments.reduce((s, p) => s + Number(p.amount || 0), 0);   // A451: what the payment methods add up to
 
   // A467: the tab's sections, from its data.
   const sheets: ReportSheet[] = [
-    kpiSheet('Sale Summary', [
+    kpiSheet(xl`Sale Summary`, [
       ['Total Collected (incl. VAT)', summary.totalCollected ?? summary.totalSale],
       ['Delivery fees', summary.totalDeliveryFees ?? 0],
       ['Tips', summary.totalTips ?? 0],
@@ -303,17 +327,17 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
       ['Expenses', summary.totalExpenses],
       ['Net Profit', summary.netProfit],
     ]),
-    { name: 'Order Channels', columns: [col('channel', 'Channel'), money('amount', 'Amount'), num('pct', 'Share %', 1)],
+    { name: 'Order Channels', columns: [col('channel', xl`Channel`), money('amount', xl`Amount`), num('pct', xl`Share %`, 1)],
       rows: channels.filter(c => c.amount > 0).sort((a, b) => b.amount - a.amount)
         .map(c => ({ channel: CHANNEL_LABELS[c.channel] ?? c.channel, amount: c.amount, pct: c.pct })) },
-    { name: 'Payment Methods', columns: [col('method', 'Method'), money('amount', 'Amount'), num('pct', 'Share %', 1), money('uplift', 'Of which uplift')],
+    { name: 'Payment Methods', columns: [col('method', xl`Method`), money('amount', xl`Amount`), num('pct', xl`Share %`, 1), money('uplift', xl`Of which uplift`)],
       rows: [...[...payments].sort((a, b) => b.amount - a.amount)
         .map(p => ({ method: p.method.replace(/_/g, ' '), amount: p.amount, pct: share(p.amount, paidTotal), uplift: p.uplift ?? null })),   // A619
         ...(payments.length > 0 ? [{ method: 'Total paid', amount: paidTotal, pct: null }] : [])] },
     { name: 'Category Breakdown',
-      columns: [col('category', 'Category'), col('superCategory', 'Super Category'), num('qty', 'Qty', 3), money('netSales', 'Net Sales'), num('pct', 'Share %', 1)],
+      columns: [col('category', xl`Category`), col('superCategory', xl`Super Category`), num('qty', xl`Qty`, 3), money('netSales', xl`Net Sales`), num('pct', xl`Share %`, 1)],
       rows: categoryBreakdown.map(r => ({ ...r, pct: share(r.netSales, summary.totalRevenue) })) },
-    ...(expenses.total > 0 ? [{ name: 'Expenses', columns: [col('category', 'Category'), money('amount', 'Amount')], rows: expenses.breakdown }] : []),
+    ...(expenses.total > 0 ? [{ name: 'Expenses', columns: [col('category', xl`Category`), money('amount', xl`Amount`)], rows: expenses.breakdown }] : []),
   ];
 
   return (
@@ -322,7 +346,7 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">{data.branchName || allLabel}</h2>
-          <p className="text-xs text-gray-400 mt-0.5">{range.from} — {range.to}</p>
+          <p className="text-xs text-gray-400 mt-0.5" dir="ltr">{range.from} — {range.to}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <ExcelButton report="Master DSR" range={range} meta={meta} sheets={sheets} />
@@ -331,42 +355,44 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
             const p = new URLSearchParams({ from: range.from, to: range.to, format: 'xlsx' });
             if (branchId) p.set('branch_id', branchId);
             void downloadFile(`/api/reports/export/sales?${p}`, `zaptill-sales-${range.from}_${range.to}.xlsx`)
-              .catch((e: any) => alert(e?.message ?? 'Download failed'));
+              .catch((e: any) => alert(e?.message ?? w('downloadFailed')));
           }}
-          title="The server's sales export — every order, tender and total"
+          title={w('ordersExportTitle')}
           className="text-xs px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors"
-        >↓ Orders export</button>
+        >{w('ordersExport')}</button>
         </div>
       </div>
 
       {/* KPI rows */}
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">Sale Summary</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">{w('saleSummary')}</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-3">
           {/* A451: what was paid, VAT included — the sales plus delivery fees and tips; the payment methods add up to it. */}
-          <KpiCard label="Total Collected (incl. VAT)" value={fmt.money(summary.totalCollected ?? summary.totalSale, currency, { blank: '—' })}
-            sub={`sales ${fmt.money(summary.totalSale, currency, { blank: '—' })}${(summary.totalDeliveryFees ?? 0) > 0 ? ` + delivery ${fmt.money(summary.totalDeliveryFees!, currency, { blank: '—' })}` : ''}${(summary.totalTips ?? 0) > 0 ? ` + tips ${fmt.money(summary.totalTips!, currency, { blank: '—' })}` : ''}`} />
-          <KpiCard label="Gross Sales (incl. VAT)"  value={fmt.money(summary.totalSale, currency, { blank: '—' })} />
-          <KpiCard label="VAT 16%"      value={fmt.money(summary.totalVat, currency, { blank: '—' })} />
-          <KpiCard label="CTL 2%"       value={fmt.money(summary.totalCtl, currency, { blank: '—' })} />
-          <KpiCard label="Net Sales"    value={fmt.money(summary.netSales, currency, { blank: '—' })} accent />
+          <KpiCard label={w('totalCollected')} value={fmt.money(summary.totalCollected ?? summary.totalSale, currency, { blank: '—' })}
+            sub={[w('salesAmt', { amount: fmt.money(summary.totalSale, currency, { blank: '—' }) }),
+              ...((summary.totalDeliveryFees ?? 0) > 0 ? [w('deliveryAmt', { amount: fmt.money(summary.totalDeliveryFees!, currency, { blank: '—' }) })] : []),
+              ...((summary.totalTips ?? 0) > 0 ? [w('tipsAmt', { amount: fmt.money(summary.totalTips!, currency, { blank: '—' }) })] : [])].join(' + ')} />
+          <KpiCard label={w('grossSales')}  value={fmt.money(summary.totalSale, currency, { blank: '—' })} />
+          <KpiCard label={w('vatN', { rate: 16 })}      value={fmt.money(summary.totalVat, currency, { blank: '—' })} />
+          <KpiCard label={w('ctlN', { rate: 2 })}       value={fmt.money(summary.totalCtl, currency, { blank: '—' })} />
+          <KpiCard label={w('netSales')}    value={fmt.money(summary.netSales, currency, { blank: '—' })} accent />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <KpiCard label="Total Orders"  value={summary.totalOrders.toString()} sub={`avg ${fmt.money(summary.avgOrderValue, currency, { blank: '—' })}`} />
-          <KpiCard label="Discounts"     value={fmt.money(summary.totalDiscount, currency, { blank: '—' })} />
-          <KpiCard label="Voided Bills"  value={summary.voidedCount.toString()} sub={fmt.money(summary.voidedValue, currency, { blank: '—' })} />
-          <KpiCard label="Net Profit"    value={fmt.money(summary.netProfit, currency, { blank: '—' })} sub={`after ${fmt.money(summary.totalExpenses, currency, { blank: '—' })} expenses`} />
+          <KpiCard label={w('totalOrders')}  value={summary.totalOrders.toString()} sub={w('avgAmt', { amount: fmt.money(summary.avgOrderValue, currency, { blank: '—' }) })} />
+          <KpiCard label={w('discounts')}     value={fmt.money(summary.totalDiscount, currency, { blank: '—' })} />
+          <KpiCard label={w('voidedBills')}  value={summary.voidedCount.toString()} sub={fmt.money(summary.voidedValue, currency, { blank: '—' })} />
+          <KpiCard label={w('netProfit')}    value={fmt.money(summary.netProfit, currency, { blank: '—' })} sub={w('afterExpenses', { amount: fmt.money(summary.totalExpenses, currency, { blank: '—' }) })} />
         </div>
       </div>
 
       {/* Channel + payments */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <SectionCard title="Order Channels">
+        <SectionCard title={w('orderChannels')}>
           <div className="space-y-2.5">
             {channels.filter(c => c.amount > 0).sort((a, b) => b.amount - a.amount).map(ch => (
               <div key={ch.channel}>
                 <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gray-700 dark:text-gray-200">{CHANNEL_LABELS[ch.channel] ?? ch.channel}</span>
+                  <span className="text-gray-700 dark:text-gray-200">{chSaid(ch.channel)}</span>
                   <span className="font-medium tabular-nums text-gray-900 dark:text-white">
                     {fmt.money(ch.amount, currency, { blank: '—' })} <span className="text-gray-400 font-normal">{fmt.pct(ch.pct)}</span>
                   </span>
@@ -380,13 +406,13 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
           </div>
         </SectionCard>
 
-        <SectionCard title="Payment Methods">
+        <SectionCard title={w('paymentMethods')}>
           <table className="w-full text-sm">
             {payments.length > 0 && (
               <tfoot>
                 <tr className="border-t border-gray-200 dark:border-gray-600">
-                  <td className="pt-2 font-semibold text-gray-900 dark:text-white">Total paid</td>
-                  <td className="pt-2 text-right font-semibold tabular-nums text-gray-900 dark:text-white">{fmt.money(paidTotal, currency, { blank: '—' })}</td>
+                  <td className="pt-2 font-semibold text-gray-900 dark:text-white">{w('totalPaid')}</td>
+                  <td className="pt-2 text-end font-semibold tabular-nums text-gray-900 dark:text-white">{fmt.money(paidTotal, currency, { blank: '—' })}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -394,13 +420,13 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
               {payments.sort((a, b) => b.amount - a.amount).map(p => (
                 <tr key={p.method}>
-                  <td className="py-2 text-gray-700 dark:text-gray-300 capitalize">{p.method.replace(/_/g, ' ')}
+                  <td className="py-2 text-gray-700 dark:text-gray-300 capitalize">{mw.name(p.method, p.method.replace(/_/g, ' '))}
                     {/* A619: a delivery platform's sales at its own prices — what those prices added */}
-                    {p.uplift ? <span className="block text-xs normal-case text-gray-400" data-testid="platform-uplift">of which uplift {fmt.money(p.uplift, currency)}</span> : null}
+                    {p.uplift ? <span className="block text-xs normal-case text-gray-400" data-testid="platform-uplift">{w('ofWhichUplift', { amount: fmt.money(p.uplift, currency) })}</span> : null}
                   </td>
-                  <td className="py-2 text-right font-medium tabular-nums text-gray-900 dark:text-white">{fmt.money(p.amount, currency, { blank: '—' })}</td>
+                  <td className="py-2 text-end font-medium tabular-nums text-gray-900 dark:text-white">{fmt.money(p.amount, currency, { blank: '—' })}</td>
                   {/* A451: a share of what was PAID (it includes delivery fees and tips) — the shares add up to 100%. */}
-                  <td className="py-2 text-right text-gray-400 w-14">{fmt.pct(paidTotal > 0 ? (p.amount / paidTotal) * 100 : 0)}</td>
+                  <td className="py-2 text-end text-gray-400 w-14">{fmt.pct(paidTotal > 0 ? (p.amount / paidTotal) * 100 : 0)}</td>
                 </tr>
               ))}
             </tbody>
@@ -409,15 +435,15 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
       </div>
 
       {/* Category breakdown */}
-      <SectionCard title="Category Breakdown">
+      <SectionCard title={w('categoryBreakdown')}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 dark:border-gray-700">
-              <Th>Category</Th>
-              <Th className={DESK}>Super Category</Th>
-              <Th right className={DESK}>Qty</Th>
-              <Th right>Net Sales</Th>
-              <Th right>Share</Th>
+              <Th>{c('category')}</Th>
+              <Th className={DESK}>{w('superCategory')}</Th>
+              <Th right className={DESK}>{c('qty')}</Th>
+              <Th right>{w('netSales')}</Th>
+              <Th right>{w('share')}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -428,13 +454,13 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
                   <ViewMore open={more.isOpen(String(row.category))} onClick={() => more.toggle(String(row.category))} />
                 </td>
                 <td className={`py-2 text-gray-400 dark:text-gray-500 text-xs ${DESK}`}>{row.superCategory}</td>
-                <td className={`py-2 text-right tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.qty(row.qty)}</td>
-                <td className="py-2 text-right tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(row.netSales, currency, { blank: '—' })}</td>
-                <td className="py-2 text-right text-gray-400 text-xs">{fmt.pct(summary.totalRevenue > 0 ? (row.netSales / summary.totalRevenue) * 100 : 0)}</td>
+                <td className={`py-2 text-end tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.qty(row.qty)}</td>
+                <td className="py-2 text-end tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(row.netSales, currency, { blank: '—' })}</td>
+                <td className="py-2 text-end text-gray-400 text-xs">{fmt.pct(summary.totalRevenue > 0 ? (row.netSales / summary.totalRevenue) * 100 : 0)}</td>
               </tr>
               <MoreRow open={more.isOpen(String(row.category))} colSpan={3} items={[
-                ['Super Category', row.superCategory],
-                ['Qty', fmt.qty(row.qty)],
+                [w('superCategory'), row.superCategory],
+                [c('qty'), fmt.qty(row.qty)],
               ]} />
               </Fragment>
             ))}
@@ -444,13 +470,13 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
 
       {/* Expenses */}
       {expenses.total > 0 && (
-        <SectionCard title={`Expenses — ${fmt.money(expenses.total, currency, { blank: '—' })} total`}>
+        <SectionCard title={w('expensesTotal', { amount: fmt.money(expenses.total, currency, { blank: '—' }) })}>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
               {expenses.breakdown.map(e => (
                 <tr key={e.category}>
                   <td className="py-2 text-gray-700 dark:text-gray-300">{e.category}</td>
-                  <td className="py-2 text-right font-medium tabular-nums text-gray-900 dark:text-white">{fmt.money(e.amount, currency, { blank: '—' })}</td>
+                  <td className="py-2 text-end font-medium tabular-nums text-gray-900 dark:text-white">{fmt.money(e.amount, currency, { blank: '—' })}</td>
                 </tr>
               ))}
             </tbody>
@@ -464,6 +490,8 @@ function MasterTab({ range, branchId, currency, meta, staffId }: TabProps) {
 // ── Tab: Hourly Sales ─────────────────────────────────────────────────────────
 
 function HourlyTab({ range, branchId, currency, meta }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [data, setData]       = useState<HourlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -475,9 +503,9 @@ function HourlyTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<HourlyReport>(`/api/reports/hourly?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
@@ -488,19 +516,21 @@ function HourlyTab({ range, branchId, currency, meta }: TabProps) {
   const maxDow = Math.max(...data.dayOfWeek.map(d => d.revenue), 1);
   const activeHours = data.hourly.filter(h => h.orders > 0);
   const hasSales = data.hourly.some(h => h.orders > 0 || h.revenue > 0);
+  /** The server's day name (English, Sunday-first) in the page's language. */
+  const daySaid = (d: { day: string; dayIndex: number }) => (d.dayIndex >= 0 && d.dayIndex <= 6 ? w(`d${d.dayIndex}` as PW) : d.day);
 
   // A467: the tab's sections, from its data.
   const sheets: ReportSheet[] = hasSales ? [
-    kpiSheet('Summary', [
+    kpiSheet(xl`Summary`, [
       ['Peak Hour', data.peakHour != null ? data.peakHour : null],
       ['Peak Hour Revenue', data.peakRevenue],
       ['Active Hours', activeHours.length],
       ['Avg / Active Hour', activeHours.reduce((s, h) => s + h.revenue, 0) / Math.max(activeHours.length, 1)],
     ]),
-    { name: 'Revenue by Hour', columns: [col('label', 'Hour'), num('orders', 'Orders', 0), money('revenue', 'Revenue')], rows: data.hourly },
-    { name: 'Revenue by Day of Week', columns: [col('day', 'Day'), num('orders', 'Orders', 0), money('revenue', 'Revenue')], rows: data.dayOfWeek },
+    { name: 'Revenue by Hour', columns: [col('label', xl`Hour`), num('orders', xl`Orders`, 0), money('revenue', xl`Revenue`)], rows: data.hourly },
+    { name: 'Revenue by Day of Week', columns: [col('day', xl`Day`), num('orders', xl`Orders`, 0), money('revenue', xl`Revenue`)], rows: data.dayOfWeek },
     { name: 'Hourly Detail',
-      columns: [col('label', 'Hour'), num('orders', 'Orders', 0), money('revenue', 'Revenue'), money('avgOrderValue', 'Avg Order'), col('peak', 'Peak')],
+      columns: [col('label', xl`Hour`), num('orders', xl`Orders`, 0), money('revenue', xl`Revenue`), money('avgOrderValue', xl`Avg Order`), col('peak', xl`Peak`)],
       rows: activeHours.map(h => ({ ...h, peak: h.hour === data.peakHour ? 'peak' : '' })) },
   ] : [];
 
@@ -513,26 +543,26 @@ function HourlyTab({ range, branchId, currency, meta }: TabProps) {
             const p = new URLSearchParams({ from: range.from, to: range.to, format: 'xlsx' });
             if (branchId) p.set('branch_id', branchId);
             void downloadFile(`/api/reports/export/hourly?${p}`, `zaptill-hourly-${range.from}_${range.to}.xlsx`)
-              .catch((e: any) => alert(e?.message ?? 'Download failed'));
+              .catch((e: any) => alert(e?.message ?? w('downloadFailed')));
           }}
-          title="The server's hourly export — revenue by hour with the channel split"
+          title={w('byChannelTitle')}
           className="text-xs px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors"
-        >↓ By channel export</button>
+        >{w('byChannelExport')}</button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <KpiCard label="Peak Hour" value={data.peakHour != null ? `${String(data.peakHour).padStart(2,'0')}:00` : '—'} sub={fmt.money(data.peakRevenue, currency, { blank: '—' })} accent />
-        <KpiCard label="Active Hours" value={activeHours.length.toString()} sub="hours with sales" />
-        <KpiCard label="Avg / Active Hour" value={fmt.money(activeHours.reduce((s,h)=>s+h.revenue,0) / Math.max(activeHours.length,1), currency, { blank: '—' })} />
+        <KpiCard label={w('peakHour')} value={data.peakHour != null ? `${String(data.peakHour).padStart(2,'0')}:00` : '—'} sub={fmt.money(data.peakRevenue, currency, { blank: '—' })} accent />
+        <KpiCard label={w('activeHours')} value={activeHours.length.toString()} sub={w('hoursWithSales')} />
+        <KpiCard label={w('avgActiveHour')} value={fmt.money(activeHours.reduce((s,h)=>s+h.revenue,0) / Math.max(activeHours.length,1), currency, { blank: '—' })} />
       </div>
 
-      <SectionCard title="Revenue by Hour">
+      <SectionCard title={w('revenueByHour')}>
         <div className="overflow-x-auto">
           <div className="flex items-end gap-0.5 h-36 min-w-[600px]">
             {data.hourly.map(h => {
               const barH = h.revenue > 0 ? Math.max(3, (h.revenue / maxH) * 100) : 0;
               const isPeak = h.hour === data.peakHour;
               return (
-                <div key={h.hour} title={`${h.label}: ${fmt.money(h.revenue, currency, { blank: '—' })} (${h.orders} orders)`}
+                <div key={h.hour} title={w('barTip', { label: h.label, amount: fmt.money(h.revenue, currency, { blank: '—' }), orders: c('ordersN', { count: h.orders }) })}
                   className="flex flex-col items-center flex-1 cursor-default">
                   <div className={`w-full rounded-t transition-all ${isPeak ? 'bg-blue-600' : 'bg-blue-200 dark:bg-blue-900 hover:bg-blue-400'}`}
                     style={{ height: `${barH}%` }} />
@@ -544,27 +574,27 @@ function HourlyTab({ range, branchId, currency, meta }: TabProps) {
         </div>
       </SectionCard>
 
-      <SectionCard title="Revenue by Day of Week">
+      <SectionCard title={w('revenueByDow')}>
         <div className="flex items-end gap-2 h-24">
           {data.dayOfWeek.map(d => {
             const barH = d.revenue > 0 ? Math.max(3, (d.revenue / maxDow) * 100) : 0;
             return (
-              <div key={d.day} title={`${d.day}: ${fmt.money(d.revenue, currency, { blank: '—' })}`}
+              <div key={d.day} title={`${daySaid(d)}: ${fmt.money(d.revenue, currency, { blank: '—' })}`}
                 className="flex flex-col items-center flex-1 cursor-default">
                 <div className="w-full rounded-t bg-purple-200 dark:bg-purple-900 hover:bg-purple-500 transition-all"
                   style={{ height: `${barH}%` }} />
-                <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">{d.day}</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">{daySaid(d)}</span>
               </div>
             );
           })}
         </div>
       </SectionCard>
 
-      <SectionCard title="Hourly Detail">
+      <SectionCard title={w('hourlyDetail')}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 dark:border-gray-700">
-              <Th>Hour</Th><Th right>Orders</Th><Th right>Revenue</Th><Th right className={DESK}>Avg Order</Th>
+              <Th>{w('hour')}</Th><Th right>{c('orders')}</Th><Th right>{c('revenue')}</Th><Th right className={DESK}>{w('avgOrder')}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -573,15 +603,15 @@ function HourlyTab({ range, branchId, currency, meta }: TabProps) {
               <tr className={h.hour === data.peakHour ? 'bg-blue-50 dark:bg-blue-900/20' : ''}>
                 <td className="py-1.5 text-gray-700 dark:text-gray-300">
                   {h.label}
-                  {h.hour === data.peakHour && <span className="ml-2 text-[10px] bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-200 px-1.5 py-0.5 rounded">peak</span>}
+                  {h.hour === data.peakHour && <span className="ms-2 text-[10px] bg-blue-100 dark:bg-blue-800 text-blue-700 dark:text-blue-200 px-1.5 py-0.5 rounded">{w('peak')}</span>}
                   <ViewMore open={more.isOpen(String(h.hour))} onClick={() => more.toggle(String(h.hour))} />
                 </td>
-                <td className="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">{h.orders}</td>
-                <td className="py-1.5 text-right tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(h.revenue, currency, { blank: '—' })}</td>
-                <td className={`py-1.5 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.money(h.avgOrderValue, currency, { blank: '—' })}</td>
+                <td className="py-1.5 text-end tabular-nums text-gray-600 dark:text-gray-400">{h.orders}</td>
+                <td className="py-1.5 text-end tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(h.revenue, currency, { blank: '—' })}</td>
+                <td className={`py-1.5 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.money(h.avgOrderValue, currency, { blank: '—' })}</td>
               </tr>
               <MoreRow open={more.isOpen(String(h.hour))} colSpan={3} items={[
-                ['Avg Order', fmt.money(h.avgOrderValue, currency, { blank: '—' })],
+                [w('avgOrder'), fmt.money(h.avgOrderValue, currency, { blank: '—' })],
               ]} />
               </Fragment>
             ))}
@@ -595,6 +625,9 @@ function HourlyTab({ range, branchId, currency, meta }: TabProps) {
 // ── Tab: Item Mix ─────────────────────────────────────────────────────────────
 
 function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const SORT_SAID = { revenue: c('revenue'), qty: c('qty'), margin: w('margin') };
   const [data, setData]       = useState<ProductV2Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -608,9 +641,9 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<ProductV2Report>(`/api/reports/products-v2?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
 
   const filtered = (data?.products ?? [])
@@ -630,21 +663,21 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
   // A467: the item table as shown — the search and the sort applied.
   const sheets: ReportSheet[] = [{
     name: 'Item Mix',
-    columns: [num('n', '#', 0), col('name', 'Item'), col('category', 'Category'), num('qty', 'Qty', 3), money('revenue', 'Revenue'),
-      num('contribution_pct', 'Share %', 1), money('total_cost', 'Cost'), num('gross_margin_pct', 'Margin %', 1)],
+    columns: [num('n', '#', 0), col('name', xl`Item`), col('category', xl`Category`), num('qty', xl`Qty`, 3), money('revenue', xl`Revenue`),
+      num('contribution_pct', xl`Share %`, 1), money('total_cost', xl`Cost`), num('gross_margin_pct', xl`Margin %`, 1)],
     rows: filtered.map((p, i) => ({ ...p, n: i + 1 })),
   }];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" placeholder="Search items…" value={search} onChange={e => setSearch(e.target.value)}
+        <input type="search" placeholder={w('searchItems')} value={search} onChange={e => setSearch(e.target.value)}
           className="flex-1 min-w-[200px] text-sm border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200" />
         <div className="flex gap-1 bg-gray-100 dark:bg-gray-700 p-1 rounded-lg">
           {(['revenue','qty','margin'] as const).map(s => (
             <button key={s} onClick={() => setSortBy(s)}
               className={`text-xs px-3 py-1 rounded-md transition-colors capitalize ${sortBy === s ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>
-              {s}
+              {SORT_SAID[s]}
             </button>
           ))}
         </div>
@@ -653,11 +686,11 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
             const p = new URLSearchParams({ from: range.from, to: range.to, format: 'xlsx' });
             if (branchId) p.set('branch_id', branchId);
             void downloadFile(`/api/reports/export/products?${p}`, `zaptill-products-${range.from}_${range.to}.xlsx`)
-              .catch((e: any) => alert(e?.message ?? 'Download failed'));
+              .catch((e: any) => alert(e?.message ?? w('downloadFailed')));
           }}
-          title="The server's products export — every product, unfiltered"
+          title={w('productsExportTitle')}
           className="text-xs px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors"
-        >↓ Products export</button>
+        >{w('productsExport')}</button>
         <ExcelButton report="Item Mix" range={range} meta={meta} sheets={sheets} />
       </div>
 
@@ -666,14 +699,14 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-gray-700/50">
               <tr>
-                <th className={`text-left text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>#</th>
-                <th className="text-left text-xs text-gray-400 px-2 py-2.5 font-medium pl-4 sm:pl-2">Item</th>
-                <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Category</th>
-                <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">Qty</th>
-                <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium pr-4 sm:pr-2">Revenue</th>
-                <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Share</th>
-                <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Cost</th>
-                <th className={`text-right text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>Margin</th>
+                <th className={`text-start text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>#</th>
+                <th className="text-start text-xs text-gray-400 px-2 py-2.5 font-medium ps-4 sm:ps-2">{w('item')}</th>
+                <th className={`text-start text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('category')}</th>
+                <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium">{c('qty')}</th>
+                <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium pe-4 sm:pe-2">{c('revenue')}</th>
+                <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('share')}</th>
+                <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('cost')}</th>
+                <th className={`text-end text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>{w('margin')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -687,33 +720,33 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
                 <Fragment key={p.product_id}>
                 <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                   <td className={`px-4 py-2 text-gray-300 dark:text-gray-600 text-xs tabular-nums ${DESK}`}>{i + 1}</td>
-                  <td className="px-2 py-2 text-gray-800 dark:text-gray-200 pl-4 sm:pl-2">{p.name}
+                  <td className="px-2 py-2 text-gray-800 dark:text-gray-200 ps-4 sm:ps-2">{p.name}
                     <ViewMore open={more.isOpen(String(p.product_id))} onClick={() => more.toggle(String(p.product_id))} />
                   </td>
                   <td className={`px-2 py-2 text-gray-500 dark:text-gray-400 text-xs ${DESK}`}>{p.category || '—'}</td>
-                  <td className="px-2 py-2 text-right tabular-nums text-gray-700 dark:text-gray-300">{fmt.qty(p.qty)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums font-medium text-gray-900 dark:text-white pr-4 sm:pr-2">{fmt.money(p.revenue, currency, { blank: '—' })}</td>
-                  <td className={`px-2 py-2 text-right ${DESK}`}>
+                  <td className="px-2 py-2 text-end tabular-nums text-gray-700 dark:text-gray-300">{fmt.qty(p.qty)}</td>
+                  <td className="px-2 py-2 text-end tabular-nums font-medium text-gray-900 dark:text-white pe-4 sm:pe-2">{fmt.money(p.revenue, currency, { blank: '—' })}</td>
+                  <td className={`px-2 py-2 text-end ${DESK}`}>
                     <div className="flex items-center justify-end gap-1.5">
                       <div className="w-14 bg-gray-100 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
                         <div className="bg-blue-500 h-full rounded-full" style={{ width: `${p.contribution_pct}%` }} />
                       </div>
-                      <span className="text-xs text-gray-400 tabular-nums w-9 text-right">{fmt.pct(p.contribution_pct)}</span>
+                      <span className="text-xs text-gray-400 tabular-nums w-9 text-end">{fmt.pct(p.contribution_pct)}</span>
                     </div>
                   </td>
-                  <td className={`px-2 py-2 text-right tabular-nums text-gray-500 text-xs ${DESK}`}>
+                  <td className={`px-2 py-2 text-end tabular-nums text-gray-500 text-xs ${DESK}`}>
                     {cost}
                   </td>
-                  <td className={`px-4 py-2 text-right ${DESK}`}>
+                  <td className={`px-4 py-2 text-end ${DESK}`}>
                     {margin}
                   </td>
                 </tr>
                 <MoreRow open={more.isOpen(String(p.product_id))} colSpan={3} items={[
                   ['#', i + 1],
-                  ['Category', p.category || '—'],
-                  ['Share', fmt.pct(p.contribution_pct)],
-                  ['Cost', cost],
-                  ['Margin', margin],
+                  [c('category'), p.category || '—'],
+                  [w('share'), fmt.pct(p.contribution_pct)],
+                  [c('cost'), cost],
+                  [w('margin'), margin],
                 ]} />
                 </Fragment>
                 );
@@ -721,7 +754,7 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
             </tbody>
           </table>
         </div>
-        <Pager paged={itemPaged} noun="items" onPage={setItemPage} onSize={n => { setItemPageSize(n); setItemPage(1); }} />
+        <Pager paged={itemPaged} noun={w('nounItems')} onPage={setItemPage} onSize={n => { setItemPageSize(n); setItemPage(1); }} />
       </div>
     </div>
   );
@@ -730,7 +763,9 @@ function ItemMixTab({ range, branchId, currency, meta }: TabProps) {
 // ── Tab: Voids & Exceptions ───────────────────────────────────────────────────
 
 function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) {
-  const terms = businessTerms(type);   // A573: "Catalogue price" at a shop, "Menu price" at a restaurant
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const terms = businessTerms(type, useWords(TERMS_WORDS));   // A573: "Catalogue price" at a shop, "Menu price" at a restaurant (shown only)
   const [data, setData]       = useState<VoidsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -743,9 +778,9 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
       if (branchId) p.set('branch_id', branchId);
       if (staffId) p.set('cashier_id', staffId);   // A576
       setData(await api.get<VoidsReport>(`/api/reports/voids?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId, staffId]);
+  }, [range.from, range.to, branchId, staffId, w]);
   useEffect(() => { load(); }, [load]);
   // A475: the list in pages (25 / 50 / 100, remembered in this browser); a new search / filter / period → page 1, an edit keeps the page (clamped).
   const [voidPage, setVoidPage] = useState(1);
@@ -769,17 +804,17 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
   const diffSummary = data.price_difference_summary ?? { count: diffs.length, loss: 0, suspicious: 0 };
   const sheets: ReportSheet[] = [
     ...(data.voids.length === 0 && data.summary.byStaff.length === 0 ? [] : [
-      kpiSheet('Summary', [['Total Voids', data.summary.totalVoids], ['Voided Value', data.summary.totalValue], ['Staff Involved', data.summary.byStaff.length]]),
-      { name: 'Voids by Cashier', columns: [col('name', 'Cashier'), num('count', 'Count', 0), money('value', 'Value')], rows: data.summary.byStaff },
+      kpiSheet(xl`Summary`, [['Total Voids', data.summary.totalVoids], ['Voided Value', data.summary.totalValue], ['Staff Involved', data.summary.byStaff.length]]),
+      { name: 'Voids by Cashier', columns: [col('name', xl`Cashier`), num('count', xl`Count`, 0), money('value', xl`Value`)], rows: data.summary.byStaff },
       { name: 'Void Log',
-        columns: [col('order_number', 'Order'), col('cashier_name', 'Cashier'), col('authorized_by_name', 'Authorized by'), col('void_reason', 'Reason'), money('total', 'Amount'), col('time', 'Time')],
+        columns: [col('order_number', xl`Order`), col('cashier_name', xl`Cashier`), col('authorized_by_name', xl`Authorized by`), col('void_reason', xl`Reason`), money('total', xl`Amount`), col('time', xl`Time`)],
         rows: data.voids.map(v => ({ ...v, time: localStamp(v.created_at) })) },
     ] as ReportSheet[]),
     ...(diffs.length === 0 ? [] : [
       { name: 'Offline Price Differences',
-        columns: [col('order_number', 'Order'), money('catalogue_total', 'Catalogue price'), money('till_total', 'POS charged'), money('difference', 'Loss'), col('reason', 'Why'), col('flag', 'Flag'), col('time', 'Sold')],
+        columns: [col('order_number', xl`Order`), money('catalogue_total', xl`Catalogue price`), money('till_total', xl`POS charged`), money('difference', xl`Loss`), col('reason', xl`Why`), col('flag', xl`Flag`), col('time', xl`Sold`)],
         rows: diffs.map(d => ({ ...d, catalogue_total: Number(d.catalogue_total), till_total: Number(d.till_total), difference: Number(d.difference),
-          flag: d.suspicious ? 'Over half the price' : '', time: localStamp(d.sold_at ?? d.created_at) })) },
+          flag: d.suspicious ? xl`Over half the price` : '', time: localStamp(d.sold_at ?? d.created_at) })) },
     ] as ReportSheet[]),
   ];
 
@@ -787,25 +822,25 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
     <div className="space-y-5">
       <div className="flex justify-end"><ExcelButton report="Voids & Exceptions" range={range} meta={meta} sheets={sheets} /></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <KpiCard label="Total Voids"   value={data.summary.totalVoids.toString()} accent={data.summary.totalVoids > 0} />
-        <KpiCard label="Voided Value"  value={fmt.money(data.summary.totalValue, currency, { blank: '—' })} />
-        <KpiCard label="Staff Involved" value={data.summary.byStaff.length.toString()} />
+        <KpiCard label={w('totalVoids')}   value={data.summary.totalVoids.toString()} accent={data.summary.totalVoids > 0} />
+        <KpiCard label={w('voidedValue')}  value={fmt.money(data.summary.totalValue, currency, { blank: '—' })} />
+        <KpiCard label={w('staffInvolved')} value={data.summary.byStaff.length.toString()} />
       </div>
 
       {data.summary.byStaff.length > 0 && (
-        <SectionCard title="Voids by Cashier">
+        <SectionCard title={w('voidsByCashier')}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-gray-700">
-                <Th>Cashier</Th><Th right>Count</Th><Th right>Value</Th>
+                <Th>{c('cashier')}</Th><Th right>{w('count')}</Th><Th right>{w('value')}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
               {data.summary.byStaff.map(s => (
                 <tr key={s.cashier_id}>
                   <td className="py-2 text-gray-800 dark:text-gray-200">{s.name}</td>
-                  <td className="py-2 text-right tabular-nums text-gray-600 dark:text-gray-400">{s.count}</td>
-                  <td className="py-2 text-right tabular-nums font-medium text-red-600 dark:text-red-400">{fmt.money(s.value, currency, { blank: '—' })}</td>
+                  <td className="py-2 text-end tabular-nums text-gray-600 dark:text-gray-400">{s.count}</td>
+                  <td className="py-2 text-end tabular-nums font-medium text-red-600 dark:text-red-400">{fmt.money(s.value, currency, { blank: '—' })}</td>
                 </tr>
               ))}
             </tbody>
@@ -815,21 +850,21 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
 
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Void Log</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{w('voidLog')}</h3>
         </div>
         {data.voids.length === 0
-          ? <p className="text-center text-gray-400 py-10 text-sm">No voids in this period ✓</p>
+          ? <p className="text-center text-gray-400 py-10 text-sm">{w('noVoids')}</p>
           : (<>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-gray-700/50">
                   <tr>
-                    <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Order</th>
-                    <th className="text-left text-xs text-gray-400 px-2 py-2.5 font-medium">Cashier</th>
-                    <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Authorized by</th>
-                    <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Reason</th>
-                    <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium pr-4 sm:pr-2">Amount</th>
-                    <th className={`text-right text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>Time</th>
+                    <th className="text-start text-xs text-gray-400 px-4 py-2.5 font-medium">{w('order')}</th>
+                    <th className="text-start text-xs text-gray-400 px-2 py-2.5 font-medium">{c('cashier')}</th>
+                    <th className={`text-start text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('authorizedBy')}</th>
+                    <th className={`text-start text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('reason')}</th>
+                    <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium pe-4 sm:pe-2">{c('amount')}</th>
+                    <th className={`text-end text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>{c('time')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -842,22 +877,22 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
                       <td className="px-2 py-2 text-gray-700 dark:text-gray-300">{v.cashier_name}</td>
                       <td className={`px-2 py-2 text-xs text-gray-600 dark:text-gray-400 ${DESK}`}>{v.authorized_by_name ?? '—'}</td>
                       <td className={`px-2 py-2 text-gray-500 dark:text-gray-400 text-xs ${DESK}`}>{v.void_reason || '—'}</td>
-                      <td className="px-2 py-2 text-right tabular-nums text-red-600 dark:text-red-400 font-medium pr-4 sm:pr-2">{fmt.money(v.total, currency, { blank: '—' })}</td>
-                      <td className={`px-4 py-2 text-right text-xs text-gray-400 ${DESK}`}>
+                      <td className="px-2 py-2 text-end tabular-nums text-red-600 dark:text-red-400 font-medium pe-4 sm:pe-2">{fmt.money(v.total, currency, { blank: '—' })}</td>
+                      <td className={`px-4 py-2 text-end text-xs text-gray-400 ${DESK}`}>
                         {fmt.dateTime(v.created_at)}
                       </td>
                     </tr>
                     <MoreRow open={more.isOpen(String(v.id))} colSpan={3} items={[
-                      ['Authorized by', v.authorized_by_name ?? '—'],
-                      ['Reason', v.void_reason || '—'],
-                      ['Time', fmt.dateTime(v.created_at)],
+                      [w('authorizedBy'), v.authorized_by_name ?? '—'],
+                      [w('reason'), v.void_reason || '—'],
+                      [c('time'), fmt.dateTime(v.created_at)],
                     ]} />
                     </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
-            <Pager paged={voidPaged} noun="voids" onPage={setVoidPage} onSize={n => { setVoidPageSize(n); setVoidPage(1); }} />
+            <Pager paged={voidPaged} noun={w('nounVoids')} onPage={setVoidPage} onSize={n => { setVoidPageSize(n); setVoidPage(1); }} />
           </>)}
       </div>
 
@@ -866,26 +901,25 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
       {diffs.length > 0 && (
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Price differences on offline sales</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{w('priceDiffsTitle')}</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {diffSummary.count} sale{diffSummary.count === 1 ? '' : 's'} · loss {fmt.money(diffSummary.loss, currency, { blank: '—' })}
-              {diffSummary.suspicious > 0 && <span className="ml-2 font-semibold text-red-600 dark:text-red-400">{diffSummary.suspicious} over half the price</span>}
+              {w('diffSales', { count: diffSummary.count })} · {w('lossAmt', { amount: fmt.money(diffSummary.loss, currency, { blank: '—' }) })}
+              {diffSummary.suspicious > 0 && <span className="ms-2 font-semibold text-red-600 dark:text-red-400">{w('overHalfN', { count: diffSummary.suspicious })}</span>}
             </p>
           </div>
           <p className="px-4 pt-3 text-xs text-gray-500 dark:text-gray-400">
-            Sold on a POS while offline, at the POS's price; the {terms.catalogueGroup.toLowerCase()} price was different when the sale reached the cloud.
-            The sale is kept as the customer paid it — the difference is counted as a loss.
+            {w('offlineNote', { group: terms.catalogueGroup.toLowerCase() })}
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
-                  <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Order</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{terms.catalogueGroup} price</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>POS charged</th>
-                  <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">Loss</th>
-                  <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Why</th>
-                  <th className={`text-right text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>Sold</th>
+                  <th className="text-start text-xs text-gray-400 px-4 py-2.5 font-medium">{w('order')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('groupPrice', { group: terms.catalogueGroup })}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('posCharged')}</th>
+                  <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium">{w('loss')}</th>
+                  <th className={`text-start text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('why')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>{w('sold')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -893,27 +927,27 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
                   <Fragment key={d.id}>
                   <tr className={d.suspicious ? 'bg-red-50 dark:bg-red-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}>
                     <td className="px-4 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">{d.order_number ?? '—'}
-                      {d.suspicious && <span className="ml-2 rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-300">Check</span>}
+                      {d.suspicious && <span className="ms-2 rounded bg-red-100 dark:bg-red-900/40 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-300">{w('check')}</span>}
                       <ViewMore open={more.isOpen(`pd-${d.id}`)} onClick={() => more.toggle(`pd-${d.id}`)} />
                     </td>
-                    <td className={`px-2 py-2 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(Number(d.catalogue_total), currency, { blank: '—' })}</td>
-                    <td className={`px-2 py-2 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(Number(d.till_total), currency, { blank: '—' })}</td>
-                    <td className={`px-2 py-2 text-right tabular-nums font-medium ${Number(d.difference) > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>{fmt.money(Number(d.difference), currency, { blank: '—' })}</td>
+                    <td className={`px-2 py-2 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(Number(d.catalogue_total), currency, { blank: '—' })}</td>
+                    <td className={`px-2 py-2 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(Number(d.till_total), currency, { blank: '—' })}</td>
+                    <td className={`px-2 py-2 text-end tabular-nums font-medium ${Number(d.difference) > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>{fmt.money(Number(d.difference), currency, { blank: '—' })}</td>
                     <td className={`px-2 py-2 text-xs text-gray-500 dark:text-gray-400 ${DESK}`}>{d.reason}</td>
-                    <td className={`px-4 py-2 text-right text-xs text-gray-400 ${DESK}`}>{fmt.dateTime(d.sold_at ?? d.created_at)}</td>
+                    <td className={`px-4 py-2 text-end text-xs text-gray-400 ${DESK}`}>{fmt.dateTime(d.sold_at ?? d.created_at)}</td>
                   </tr>
                   <MoreRow open={more.isOpen(`pd-${d.id}`)} colSpan={2} items={[
-                    [`${terms.catalogueGroup} price`, fmt.money(Number(d.catalogue_total), currency, { blank: '—' })],
-                    ['POS charged', fmt.money(Number(d.till_total), currency, { blank: '—' })],
-                    ['Why', d.reason],
-                    ['Sold', fmt.dateTime(d.sold_at ?? d.created_at)],
+                    [w('groupPrice', { group: terms.catalogueGroup }), fmt.money(Number(d.catalogue_total), currency, { blank: '—' })],
+                    [w('posCharged'), fmt.money(Number(d.till_total), currency, { blank: '—' })],
+                    [w('why'), d.reason],
+                    [w('sold'), fmt.dateTime(d.sold_at ?? d.created_at)],
                   ]} />
                   </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
-          <Pager paged={diffPaged} noun="sales" onPage={setDiffPage} onSize={n => { setDiffPageSize(n); setDiffPage(1); }} />
+          <Pager paged={diffPaged} noun={w('nounSales')} onPage={setDiffPage} onSize={n => { setDiffPageSize(n); setDiffPage(1); }} />
         </div>
       )}
     </div>
@@ -926,6 +960,8 @@ function VoidsTab({ range, branchId, currency, meta, staffId, type }: TabProps) 
 // A193: standalone refund log — sibling of Voids & Exceptions. A refund keeps the
 // sale 'completed', so it never shows in the Void Log; this is its audit surface.
 function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [data, setData]       = useState<RefundsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -938,9 +974,9 @@ function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
       if (branchId) p.set('branch_id', branchId);
       if (staffId) p.set('cashier_id', staffId);   // A576
       setData(await api.get<RefundsReport>(`/api/reports/refunds?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId, staffId]);
+  }, [range.from, range.to, branchId, staffId, w]);
   useEffect(() => { load(); }, [load]);
   // A475: the list in pages (25 / 50 / 100, remembered in this browser); a new search / filter / period → page 1, an edit keeps the page (clamped).
   const [refundPage, setRefundPage] = useState(1);
@@ -955,10 +991,10 @@ function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
 
   // A467: the tab's sections, from its data.
   const sheets: ReportSheet[] = data.refunds.length === 0 && data.summary.byStaff.length === 0 ? [] : [
-    kpiSheet('Summary', [['Total Refunds', data.summary.totalRefunds], ['Refunded Value', data.summary.totalValue], ['Staff Involved', data.summary.byStaff.length]]),
-    { name: 'Refunds by Cashier', columns: [col('name', 'Cashier'), num('count', 'Count', 0), money('value', 'Value')], rows: data.summary.byStaff },
+    kpiSheet(xl`Summary`, [['Total Refunds', data.summary.totalRefunds], ['Refunded Value', data.summary.totalValue], ['Staff Involved', data.summary.byStaff.length]]),
+    { name: 'Refunds by Cashier', columns: [col('name', xl`Cashier`), num('count', xl`Count`, 0), money('value', xl`Value`)], rows: data.summary.byStaff },
     { name: 'Refund Log',
-      columns: [col('order_number', 'Order'), col('cashier_name', 'Cashier'), col('authorized', 'Authorized by'), col('refund_reason', 'Reason'), money('refunded_amount', 'Refunded'), col('time', 'Time')],
+      columns: [col('order_number', xl`Order`), col('cashier_name', xl`Cashier`), col('authorized', xl`Authorized by`), col('refund_reason', xl`Reason`), money('refunded_amount', xl`Refunded`), col('time', xl`Time`)],
       rows: data.refunds.map(r => ({ ...r, authorized: r.authorized_by_name ?? r.refunded_by_name ?? '', time: localStamp(r.refunded_at) })) },
   ];
 
@@ -966,25 +1002,25 @@ function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
     <div className="space-y-5">
       <div className="flex justify-end"><ExcelButton report="Refunds" range={range} meta={meta} sheets={sheets} /></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <KpiCard label="Total Refunds"  value={data.summary.totalRefunds.toString()} accent={data.summary.totalRefunds > 0} />
-        <KpiCard label="Refunded Value" value={fmt.money(data.summary.totalValue, currency, { blank: '—' })} />
-        <KpiCard label="Staff Involved" value={data.summary.byStaff.length.toString()} />
+        <KpiCard label={w('totalRefunds')}  value={data.summary.totalRefunds.toString()} accent={data.summary.totalRefunds > 0} />
+        <KpiCard label={w('refundedValue')} value={fmt.money(data.summary.totalValue, currency, { blank: '—' })} />
+        <KpiCard label={w('staffInvolved')} value={data.summary.byStaff.length.toString()} />
       </div>
 
       {data.summary.byStaff.length > 0 && (
-        <SectionCard title="Refunds by Cashier">
+        <SectionCard title={w('refundsByCashier')}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-gray-700">
-                <Th>Cashier</Th><Th right>Count</Th><Th right>Value</Th>
+                <Th>{c('cashier')}</Th><Th right>{w('count')}</Th><Th right>{w('value')}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
               {data.summary.byStaff.map(s => (
                 <tr key={s.cashier_id}>
                   <td className="py-2 text-gray-800 dark:text-gray-200">{s.name}</td>
-                  <td className="py-2 text-right tabular-nums text-gray-600 dark:text-gray-400">{s.count}</td>
-                  <td className="py-2 text-right tabular-nums font-medium text-amber-600 dark:text-amber-400">{fmt.money(s.value, currency, { blank: '—' })}</td>
+                  <td className="py-2 text-end tabular-nums text-gray-600 dark:text-gray-400">{s.count}</td>
+                  <td className="py-2 text-end tabular-nums font-medium text-amber-600 dark:text-amber-400">{fmt.money(s.value, currency, { blank: '—' })}</td>
                 </tr>
               ))}
             </tbody>
@@ -994,21 +1030,21 @@ function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
 
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Refund Log</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{w('refundLog')}</h3>
         </div>
         {data.refunds.length === 0
-          ? <p className="text-center text-gray-400 py-10 text-sm">No refunds in this period ✓</p>
+          ? <p className="text-center text-gray-400 py-10 text-sm">{w('noRefunds')}</p>
           : (<>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-gray-700/50">
                   <tr>
-                    <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Order</th>
-                    <th className="text-left text-xs text-gray-400 px-2 py-2.5 font-medium">Cashier</th>
-                    <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Authorized by</th>
-                    <th className={`text-left text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Reason</th>
-                    <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium pr-4 sm:pr-2">Refunded</th>
-                    <th className={`text-right text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>Time</th>
+                    <th className="text-start text-xs text-gray-400 px-4 py-2.5 font-medium">{w('order')}</th>
+                    <th className="text-start text-xs text-gray-400 px-2 py-2.5 font-medium">{c('cashier')}</th>
+                    <th className={`text-start text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('authorizedBy')}</th>
+                    <th className={`text-start text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('reason')}</th>
+                    <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium pe-4 sm:pe-2">{w('refunded')}</th>
+                    <th className={`text-end text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>{c('time')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1021,22 +1057,22 @@ function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
                       <td className="px-2 py-2 text-gray-700 dark:text-gray-300">{r.cashier_name}</td>
                       <td className={`px-2 py-2 text-xs text-gray-600 dark:text-gray-400 ${DESK}`}>{r.authorized_by_name ?? r.refunded_by_name ?? '—'}</td>
                       <td className={`px-2 py-2 text-gray-500 dark:text-gray-400 text-xs ${DESK}`}>{r.refund_reason || '—'}</td>
-                      <td className="px-2 py-2 text-right tabular-nums text-amber-600 dark:text-amber-400 font-medium pr-4 sm:pr-2">{fmt.money(r.refunded_amount, currency, { blank: '—' })}</td>
-                      <td className={`px-4 py-2 text-right text-xs text-gray-400 ${DESK}`}>
+                      <td className="px-2 py-2 text-end tabular-nums text-amber-600 dark:text-amber-400 font-medium pe-4 sm:pe-2">{fmt.money(r.refunded_amount, currency, { blank: '—' })}</td>
+                      <td className={`px-4 py-2 text-end text-xs text-gray-400 ${DESK}`}>
                         {fmt.dateTime(r.refunded_at)}
                       </td>
                     </tr>
                     <MoreRow open={more.isOpen(String(r.id))} colSpan={3} items={[
-                      ['Authorized by', r.authorized_by_name ?? r.refunded_by_name ?? '—'],
-                      ['Reason', r.refund_reason || '—'],
-                      ['Time', fmt.dateTime(r.refunded_at)],
+                      [w('authorizedBy'), r.authorized_by_name ?? r.refunded_by_name ?? '—'],
+                      [w('reason'), r.refund_reason || '—'],
+                      [c('time'), fmt.dateTime(r.refunded_at)],
                     ]} />
                     </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
-            <Pager paged={refundPaged} noun="refunds" onPage={setRefundPage} onSize={n => { setRefundPageSize(n); setRefundPage(1); }} />
+            <Pager paged={refundPaged} noun={w('nounRefunds')} onPage={setRefundPage} onSize={n => { setRefundPageSize(n); setRefundPage(1); }} />
           </>)}
       </div>
     </div>
@@ -1047,6 +1083,8 @@ function RefundsTab({ range, branchId, currency, meta, staffId }: TabProps) {
 // A143: renders the existing GET /api/reports/inventory (sold / restocked /
 // written-off per product) — the endpoint was live with no UI caller.
 function InventoryTab({ range, branchId, currency, meta }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [data, setData]       = useState<InventoryReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -1058,9 +1096,9 @@ function InventoryTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<InventoryReport>(`/api/reports/inventory?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
   // A475: the list in pages (25 / 50 / 100, remembered in this browser); a new search / filter / period → page 1, an edit keeps the page (clamped).
   const [stockPage, setStockPage] = useState(1);
@@ -1076,36 +1114,36 @@ function InventoryTab({ range, branchId, currency, meta }: TabProps) {
   const rows = data.summary;
   // A467: the tab's sections, from its data.
   const sheets: ReportSheet[] = rows.length === 0 ? [] : [
-    kpiSheet('Summary', [['Products Moved', rows.length], ['Units Sold', rows.reduce((s, r) => s + r.sold, 0)], ['Units Written Off', rows.reduce((s, r) => s + r.written_off, 0)]]),
+    kpiSheet(xl`Summary`, [['Products Moved', rows.length], ['Units Sold', rows.reduce((s, r) => s + r.sold, 0)], ['Units Written Off', rows.reduce((s, r) => s + r.written_off, 0)]]),
     { name: 'Stock Movement',
-      columns: [col('name', 'Product'), num('sold', 'Sold', 3), money('revenue', 'Revenue'), num('restocked', 'Restocked', 3), num('written_off', 'Written Off', 3)],
+      columns: [col('name', xl`Product`), num('sold', xl`Sold`, 3), money('revenue', xl`Revenue`), num('restocked', xl`Restocked`, 3), num('written_off', xl`Written Off`, 3)],
       rows },
   ];
   return (
     <div className="space-y-5">
       <div className="flex justify-end"><ExcelButton report="Inventory" range={range} meta={meta} sheets={sheets} /></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <KpiCard label="Products Moved" value={rows.length.toString()} />
-        <KpiCard label="Units Sold"     value={fmt.qty(rows.reduce((s, r) => s + r.sold, 0))} />
-        <KpiCard label="Units Written Off" value={fmt.qty(rows.reduce((s, r) => s + r.written_off, 0))} accent={rows.some(r => r.written_off > 0)} />
+        <KpiCard label={w('productsMoved')} value={rows.length.toString()} />
+        <KpiCard label={w('unitsSold')}     value={fmt.qty(rows.reduce((s, r) => s + r.sold, 0))} />
+        <KpiCard label={w('unitsWrittenOff')} value={fmt.qty(rows.reduce((s, r) => s + r.written_off, 0))} accent={rows.some(r => r.written_off > 0)} />
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Stock Movement</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{w('stockMovement')}</h3>
         </div>
         {rows.length === 0
-          ? <p className="text-center text-gray-400 py-10 text-sm">No stock movement in this period.</p>
+          ? <p className="text-center text-gray-400 py-10 text-sm">{w('noStockMovement')}</p>
           : (<>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-gray-700/50">
                   <tr>
-                    <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Product</th>
-                    <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">Sold</th>
-                    <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Revenue</th>
-                    <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Restocked</th>
-                    <th className="text-right text-xs text-gray-400 px-4 py-2.5 font-medium">Written Off</th>
+                    <th className="text-start text-xs text-gray-400 px-4 py-2.5 font-medium">{w('product')}</th>
+                    <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium">{w('sold')}</th>
+                    <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('revenue')}</th>
+                    <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('restocked')}</th>
+                    <th className="text-end text-xs text-gray-400 px-4 py-2.5 font-medium">{w('writtenOff')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1115,21 +1153,21 @@ function InventoryTab({ range, branchId, currency, meta }: TabProps) {
                       <td className="px-4 py-2 text-gray-700 dark:text-gray-300">{r.name}
                         <ViewMore open={more.isOpen(String(r.product_id))} onClick={() => more.toggle(String(r.product_id))} />
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-gray-600 dark:text-gray-400">{fmt.qty(r.sold)}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(r.revenue, currency, { blank: '—' })}</td>
-                      <td className={`px-2 py-2 text-right tabular-nums text-green-600 dark:text-green-400 ${DESK}`}>{fmt.qty(r.restocked)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums text-red-600 dark:text-red-400">{fmt.qty(r.written_off)}</td>
+                      <td className="px-2 py-2 text-end tabular-nums text-gray-600 dark:text-gray-400">{fmt.qty(r.sold)}</td>
+                      <td className={`px-2 py-2 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(r.revenue, currency, { blank: '—' })}</td>
+                      <td className={`px-2 py-2 text-end tabular-nums text-green-600 dark:text-green-400 ${DESK}`}>{fmt.qty(r.restocked)}</td>
+                      <td className="px-4 py-2 text-end tabular-nums text-red-600 dark:text-red-400">{fmt.qty(r.written_off)}</td>
                     </tr>
                     <MoreRow open={more.isOpen(String(r.product_id))} colSpan={3} items={[
-                      ['Revenue', fmt.money(r.revenue, currency, { blank: '—' })],
-                      ['Restocked', <span className="text-green-600 dark:text-green-400">{fmt.qty(r.restocked)}</span>],
+                      [c('revenue'), fmt.money(r.revenue, currency, { blank: '—' })],
+                      [w('restocked'), <span className="text-green-600 dark:text-green-400">{fmt.qty(r.restocked)}</span>],
                     ]} />
                     </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
-            <Pager paged={stockPaged} noun="products" onPage={setStockPage} onSize={n => { setStockPageSize(n); setStockPage(1); }} />
+            <Pager paged={stockPaged} noun={w('nounProducts')} onPage={setStockPage} onSize={n => { setStockPageSize(n); setStockPage(1); }} />
           </>)}
       </div>
     </div>
@@ -1140,18 +1178,20 @@ function InventoryTab({ range, branchId, currency, meta }: TabProps) {
 // A143: one download hub for every server-side export format (they were live
 // endpoints with no UI caller). Each opens /api/reports/export/<key> as xlsx for
 // the current date range + branch.
-const EXPORT_FORMATS: { key: string; label: string; desc: string }[] = [
-  { key: 'sales',    label: 'Sales (DSR)',   desc: 'Daily sales report — orders, tenders, totals' },
-  { key: 'daily',    label: 'Daily Summary', desc: 'Per-day revenue, VAT and order counts' },
-  { key: 'hourly',   label: 'Hourly Sales',  desc: 'Revenue by hour with channel split' },
-  { key: 'products', label: 'Item Mix',      desc: 'Product performance — qty, revenue, margin' },
-  { key: 'shifts',   label: 'Shifts',        desc: 'Cashier shifts — open/close, float, variance' },
-  { key: 'pnl',      label: 'Profit & Loss', desc: 'Revenue vs cost of goods and expenses' },
-  { key: 'expenses', label: 'Expenses',      desc: 'Branch expenses by category' },
-  { key: 'audit',    label: 'Audit Log',     desc: 'Voids, refunds and sensitive actions' },
+/** Each format's name and line are words `exp_<key>` / `exp_<key>Desc`. */
+const EXPORT_FORMATS: { key: string; label: PW; desc: PW }[] = [
+  { key: 'sales',    label: 'exp_sales',    desc: 'exp_salesDesc' },
+  { key: 'daily',    label: 'exp_daily',    desc: 'exp_dailyDesc' },
+  { key: 'hourly',   label: 'exp_hourly',   desc: 'exp_hourlyDesc' },
+  { key: 'products', label: 'exp_products', desc: 'exp_productsDesc' },
+  { key: 'shifts',   label: 'exp_shifts',   desc: 'exp_shiftsDesc' },
+  { key: 'pnl',      label: 'exp_pnl',      desc: 'exp_pnlDesc' },
+  { key: 'expenses', label: 'exp_expenses', desc: 'exp_expensesDesc' },
+  { key: 'audit',    label: 'exp_audit',    desc: 'exp_auditDesc' },
 ];
 
 function ExportsTab({ range, branchId }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
   const { allLabel } = useBranch();   // A582
   const [busyKey, setBusyKey] = useState('');
   const [dlError, setDlError] = useState('');
@@ -1163,7 +1203,7 @@ function ExportsTab({ range, branchId }: TabProps) {
       // A143: authed fetch + blob save. window.open() sent no token → 401.
       await downloadFile(`/api/reports/export/${key}?${p}`, `zaptill-${key}-${range.from}_${range.to}.xlsx`);
     } catch (e: any) {
-      setDlError(e?.message ?? 'Download failed');
+      setDlError(e?.message ?? w('downloadFailed'));
     } finally {
       setBusyKey('');
     }
@@ -1171,22 +1211,23 @@ function ExportsTab({ range, branchId }: TabProps) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        Download any report as an Excel file for {range.from === range.to ? range.from : `${range.from} — ${range.to}`}
-        {branchId ? ' (selected branch)' : ` (${allLabel.toLowerCase()})`}.
+        {branchId
+          ? w('exportsIntroBranch', { period: range.from === range.to ? range.from : `${range.from} — ${range.to}` })
+          : w('exportsIntroAll', { period: range.from === range.to ? range.from : `${range.from} — ${range.to}`, branches: allLabel.toLowerCase() })}
       </p>
       {dlError && <p className="text-sm text-red-500">{dlError}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {EXPORT_FORMATS.map(f => (
           <div key={f.key} className="flex items-center justify-between gap-3 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 px-4 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white">{f.label}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{f.desc}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">{w(f.label)}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{w(f.desc)}</p>
             </div>
             <button
               onClick={() => void download(f.key)}
               disabled={busyKey === f.key}
               className="flex-shrink-0 text-xs px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors disabled:opacity-50"
-            >{busyKey === f.key ? '…' : '↓ Excel'}</button>
+            >{busyKey === f.key ? '…' : w('excelBtn')}</button>
           </div>
         ))}
       </div>
@@ -1195,6 +1236,8 @@ function ExportsTab({ range, branchId }: TabProps) {
 }
 
 function TaxTab({ range, branchId, currency, meta }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [data, setData]       = useState<TaxReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -1207,9 +1250,9 @@ function TaxTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<TaxReport>(`/api/reports/tax?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
@@ -1218,30 +1261,30 @@ function TaxTab({ range, branchId, currency, meta }: TabProps) {
 
   // A467: the tab's sections, from its data (By Branch only when the tab shows it).
   const taxCols = (first: ReportColumn): ReportColumn[] =>
-    [first, money('grossSales', 'Gross Sales'), money('vatAmount', 'VAT'), money('ctlAmount', 'CTL'), money('netSales', 'Net Sales')];
+    [first, money('grossSales', xl`Gross Sales`), money('vatAmount', xl`VAT`), money('ctlAmount', xl`CTL`), money('netSales', xl`Net Sales`)];
   const sheets: ReportSheet[] = data.summary.totalOrders === 0 && data.byCategory.length === 0 ? [] : [
-    kpiSheet('Summary', [['Gross Sales', data.summary.grossSales], [`VAT ${data.rates.vatRate}%`, data.summary.vatTotal],
+    kpiSheet(xl`Summary`, [['Gross Sales', data.summary.grossSales], [`VAT ${data.rates.vatRate}%`, data.summary.vatTotal],
       [`CTL ${data.rates.ctlRate}%`, data.summary.ctlTotal], ['Net Sales', data.summary.netSales]]),
-    ...(data.byBranch.length > 1 ? [{ name: 'By Branch', columns: taxCols(col('branchName', 'Branch')), rows: data.byBranch }] : []),
-    { name: 'By Category', columns: taxCols(col('category', 'Category')), rows: data.byCategory },
+    ...(data.byBranch.length > 1 ? [{ name: 'By Branch', columns: taxCols(col('branchName', xl`Branch`)), rows: data.byBranch }] : []),
+    { name: 'By Category', columns: taxCols(col('category', xl`Category`)), rows: data.byCategory },
   ];
 
   return (
     <div className="space-y-5">
       <div className="flex justify-end"><ExcelButton report="Tax Report" range={range} meta={meta} sheets={sheets} /></div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiCard label="Gross Sales"               value={fmt.money(data.summary.grossSales, currency, { blank: '—' })} />
-        <KpiCard label={`VAT ${data.rates.vatRate}%`} value={fmt.money(data.summary.vatTotal, currency, { blank: '—' })} />
-        <KpiCard label={`CTL ${data.rates.ctlRate}%`} value={fmt.money(data.summary.ctlTotal, currency, { blank: '—' })} />
-        <KpiCard label="Net Sales"                 value={fmt.money(data.summary.netSales, currency, { blank: '—' })} accent />
+        <KpiCard label={w('grossSalesPlain')}               value={fmt.money(data.summary.grossSales, currency, { blank: '—' })} />
+        <KpiCard label={w('vatN', { rate: data.rates.vatRate })} value={fmt.money(data.summary.vatTotal, currency, { blank: '—' })} />
+        <KpiCard label={w('ctlN', { rate: data.rates.ctlRate })} value={fmt.money(data.summary.ctlTotal, currency, { blank: '—' })} />
+        <KpiCard label={w('netSales')}                 value={fmt.money(data.summary.netSales, currency, { blank: '—' })} accent />
       </div>
 
       {data.byBranch.length > 1 && (
-        <SectionCard title="By Branch">
+        <SectionCard title={w('byBranch')}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-gray-700">
-                <Th>Branch</Th><Th right>Gross Sales</Th><Th right className={DESK}>VAT</Th><Th right className={DESK}>CTL</Th><Th right>Net Sales</Th>
+                <Th>{c('branch')}</Th><Th right>{w('grossSalesPlain')}</Th><Th right className={DESK}>{w('vat')}</Th><Th right className={DESK}>{w('ctl')}</Th><Th right>{w('netSales')}</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1251,14 +1294,14 @@ function TaxTab({ range, branchId, currency, meta }: TabProps) {
                   <td className="py-2 text-gray-800 dark:text-gray-200">{b.branchName}
                     <ViewMore open={moreB.isOpen(String(b.branchName))} onClick={() => moreB.toggle(String(b.branchName))} />
                   </td>
-                  <td className="py-2 text-right tabular-nums text-gray-700 dark:text-gray-300">{fmt.money(b.grossSales, currency, { blank: '—' })}</td>
-                  <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.money(b.vatAmount, currency, { blank: '—' })}</td>
-                  <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.money(b.ctlAmount, currency, { blank: '—' })}</td>
-                  <td className="py-2 text-right tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(b.netSales, currency, { blank: '—' })}</td>
+                  <td className="py-2 text-end tabular-nums text-gray-700 dark:text-gray-300">{fmt.money(b.grossSales, currency, { blank: '—' })}</td>
+                  <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.money(b.vatAmount, currency, { blank: '—' })}</td>
+                  <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.money(b.ctlAmount, currency, { blank: '—' })}</td>
+                  <td className="py-2 text-end tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(b.netSales, currency, { blank: '—' })}</td>
                 </tr>
                 <MoreRow open={moreB.isOpen(String(b.branchName))} colSpan={3} items={[
-                  ['VAT', fmt.money(b.vatAmount, currency, { blank: '—' })],
-                  ['CTL', fmt.money(b.ctlAmount, currency, { blank: '—' })],
+                  [w('vat'), fmt.money(b.vatAmount, currency, { blank: '—' })],
+                  [w('ctl'), fmt.money(b.ctlAmount, currency, { blank: '—' })],
                 ]} />
                 </Fragment>
               ))}
@@ -1267,28 +1310,28 @@ function TaxTab({ range, branchId, currency, meta }: TabProps) {
         </SectionCard>
       )}
 
-      <SectionCard title="By Category">
+      <SectionCard title={w('byCategory')}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 dark:border-gray-700">
-              <Th>Category</Th><Th right>Gross Sales</Th><Th right className={DESK}>VAT</Th><Th right className={DESK}>CTL</Th><Th right>Net Sales</Th>
+              <Th>{c('category')}</Th><Th right>{w('grossSalesPlain')}</Th><Th right className={DESK}>{w('vat')}</Th><Th right className={DESK}>{w('ctl')}</Th><Th right>{w('netSales')}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-            {data.byCategory.map(c => (
-              <Fragment key={c.category}>
+            {data.byCategory.map(cat => (
+              <Fragment key={cat.category}>
               <tr>
-                <td className="py-2 text-gray-800 dark:text-gray-200">{c.category}
-                  <ViewMore open={moreC.isOpen(String(c.category))} onClick={() => moreC.toggle(String(c.category))} />
+                <td className="py-2 text-gray-800 dark:text-gray-200">{cat.category}
+                  <ViewMore open={moreC.isOpen(String(cat.category))} onClick={() => moreC.toggle(String(cat.category))} />
                 </td>
-                <td className="py-2 text-right tabular-nums text-gray-700 dark:text-gray-300">{fmt.money(c.grossSales, currency, { blank: '—' })}</td>
-                <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.money(c.vatAmount, currency, { blank: '—' })}</td>
-                <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.money(c.ctlAmount, currency, { blank: '—' })}</td>
-                <td className="py-2 text-right tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(c.netSales, currency, { blank: '—' })}</td>
+                <td className="py-2 text-end tabular-nums text-gray-700 dark:text-gray-300">{fmt.money(cat.grossSales, currency, { blank: '—' })}</td>
+                <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.money(cat.vatAmount, currency, { blank: '—' })}</td>
+                <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.money(cat.ctlAmount, currency, { blank: '—' })}</td>
+                <td className="py-2 text-end tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(cat.netSales, currency, { blank: '—' })}</td>
               </tr>
-              <MoreRow open={moreC.isOpen(String(c.category))} colSpan={3} items={[
-                ['VAT', fmt.money(c.vatAmount, currency, { blank: '—' })],
-                ['CTL', fmt.money(c.ctlAmount, currency, { blank: '—' })],
+              <MoreRow open={moreC.isOpen(String(cat.category))} colSpan={3} items={[
+                [w('vat'), fmt.money(cat.vatAmount, currency, { blank: '—' })],
+                [w('ctl'), fmt.money(cat.ctlAmount, currency, { blank: '—' })],
               ]} />
               </Fragment>
             ))}
@@ -1302,6 +1345,9 @@ function TaxTab({ range, branchId, currency, meta }: TabProps) {
 // ── Tab: Staff Performance ─────────────────────────────────────────────────────
 
 function StaffTab({ range, branchId, currency, meta }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
   const [data, setData]       = useState<StaffReport | null>(null);
   const [showAll, setShowAll] = useState(false);            // A439
   const [openRows, setOpenRows] = useState<string[]>([]);   // A439
@@ -1315,9 +1361,9 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<StaffReport>(`/api/reports/staff?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
@@ -1329,15 +1375,17 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
   const shown = (id: string) => showAll || openRows.includes(id);
   const toggleRow = (id: string) => setOpenRows((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
   const METHOD_NAMES: Record<string, string> = { cash: 'Cash', mpesa: 'M-Pesa', card: 'Card', glovo: 'Glovo', credit: 'On account', unpaid: 'Not paid' };
-  const methodName = (m: string) => METHOD_NAMES[m] ?? m.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  const methodName = (m: string) => METHOD_NAMES[m] ?? m.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
+  /** The method's name on screen (the Excel keeps methodName's English). */
+  const methodSaid = (m: string) => (m === 'unpaid' ? w('notPaid') : mw.name(m, methodName(m)));
 
   // A467: the staff table, and each cashier's payment methods (shown per row or for everyone).
   const sheets: ReportSheet[] = data.staff.length === 0 ? [] : [
     { name: 'Staff Performance',
-      columns: [num('n', '#', 0), col('staff_name', 'Cashier'), num('orders', 'Orders', 0), money('revenue', 'Revenue'), money('avg_order_value', 'Avg Order'), num('pct', 'Share %', 1)],
+      columns: [num('n', '#', 0), col('staff_name', xl`Cashier`), num('orders', xl`Orders`, 0), money('revenue', xl`Revenue`), money('avg_order_value', xl`Avg Order`), num('pct', xl`Share %`, 1)],
       rows: data.staff.map((s, i) => ({ ...s, n: i + 1, pct: share(s.revenue, total) })) },
     ...(hasMethods ? [{ name: 'Payment Methods',
-      columns: [col('cashier', 'Cashier'), col('method', 'Method'), money('amount', 'Amount'), num('pct', 'Share %', 1)],
+      columns: [col('cashier', xl`Cashier`), col('method', xl`Method`), money('amount', xl`Amount`), num('pct', xl`Share %`, 1)],
       rows: data.staff.flatMap(s => (s.by_method ?? []).map(m => ({ cashier: s.staff_name, method: methodName(m.method), amount: m.amount, pct: share(m.amount, s.revenue) }))) }] : []),
   ];
 
@@ -1348,7 +1396,7 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
         {hasMethods && (
           <button type="button" onClick={() => { setShowAll((v) => !v); setOpenRows([]); }} data-testid="staff-methods-all"
             className="text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/40">
-            {showAll ? 'Hide payment methods' : 'Show payment methods for everyone'}
+            {showAll ? w('hideMethodsAll') : w('showMethodsAll')}
           </button>
         )}
         <ExcelButton report="Staff Performance" range={range} meta={meta} sheets={sheets} />
@@ -1358,12 +1406,12 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-gray-700/50">
               <tr>
-                <th className={`text-left text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>#</th>
-                <th className="text-left text-xs text-gray-400 px-2 py-2.5 font-medium pl-4 sm:pl-2">Cashier</th>
-                <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Orders</th>
-                <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium pr-4 sm:pr-2">Revenue</th>
-                <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Avg Order</th>
-                <th className={`text-right text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>Share</th>
+                <th className={`text-start text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>#</th>
+                <th className="text-start text-xs text-gray-400 px-2 py-2.5 font-medium ps-4 sm:ps-2">{c('cashier')}</th>
+                <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('orders')}</th>
+                <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium pe-4 sm:pe-2">{c('revenue')}</th>
+                <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('avgOrder')}</th>
+                <th className={`text-end text-xs text-gray-400 px-4 py-2.5 font-medium ${DESK}`}>{w('share')}</th>
                 {hasMethods && <th className="px-4 py-2.5" />}
               </tr>
             </thead>
@@ -1372,26 +1420,26 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
                 <Fragment key={s.staff_id}>
                 <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                   <td className={`px-4 py-2.5 text-gray-300 dark:text-gray-600 text-xs tabular-nums ${DESK}`}>{i + 1}</td>
-                  <td className="px-2 py-2.5 text-gray-800 dark:text-gray-200 font-medium pl-4 sm:pl-2">{s.staff_name}
+                  <td className="px-2 py-2.5 text-gray-800 dark:text-gray-200 font-medium ps-4 sm:ps-2">{s.staff_name}
                     <ViewMore open={more.isOpen(String(s.staff_id))} onClick={() => more.toggle(String(s.staff_id))} />
                   </td>
-                  <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{s.orders}</td>
-                  <td className="px-2 py-2.5 text-right tabular-nums font-medium text-gray-900 dark:text-white pr-4 sm:pr-2">{fmt.money(s.revenue, currency, { blank: '—' })}</td>
-                  <td className={`px-2 py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.money(s.avg_order_value, currency, { blank: '—' })}</td>
-                  <td className={`px-4 py-2.5 text-right ${DESK}`}>
+                  <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{s.orders}</td>
+                  <td className="px-2 py-2.5 text-end tabular-nums font-medium text-gray-900 dark:text-white pe-4 sm:pe-2">{fmt.money(s.revenue, currency, { blank: '—' })}</td>
+                  <td className={`px-2 py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.money(s.avg_order_value, currency, { blank: '—' })}</td>
+                  <td className={`px-4 py-2.5 text-end ${DESK}`}>
                     <div className="flex items-center justify-end gap-1.5">
                       <div className="w-14 bg-gray-100 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
                         <div className="bg-teal-500 h-full rounded-full" style={{ width: `${total > 0 ? (s.revenue / total) * 100 : 0}%` }} />
                       </div>
-                      <span className="text-xs text-gray-400 tabular-nums w-9 text-right">{fmt.pct(total > 0 ? (s.revenue / total) * 100 : 0)}</span>
+                      <span className="text-xs text-gray-400 tabular-nums w-9 text-end">{fmt.pct(total > 0 ? (s.revenue / total) * 100 : 0)}</span>
                     </div>
                   </td>
                   {hasMethods && (
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="px-4 py-2.5 text-end">
                       {(s.by_method ?? []).length > 0 && (
                         <button type="button" onClick={() => toggleRow(s.staff_id)} disabled={showAll} data-testid="staff-methods-toggle"
                           className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline disabled:opacity-40 whitespace-nowrap">
-                          {shown(s.staff_id) ? 'Hide methods' : 'Payment methods'}
+                          {shown(s.staff_id) ? w('hideMethods') : w('paymentMethodsBtn')}
                         </button>
                       )}
                     </td>
@@ -1399,9 +1447,9 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
                 </tr>
                 <MoreRow open={more.isOpen(String(s.staff_id))} colSpan={hasMethods ? 3 : 2} items={[
                   ['#', i + 1],
-                  ['Orders', s.orders],
-                  ['Avg Order', fmt.money(s.avg_order_value, currency, { blank: '—' })],
-                  ['Share', fmt.pct(total > 0 ? (s.revenue / total) * 100 : 0)],
+                  [c('orders'), s.orders],
+                  [w('avgOrder'), fmt.money(s.avg_order_value, currency, { blank: '—' })],
+                  [w('share'), fmt.pct(total > 0 ? (s.revenue / total) * 100 : 0)],
                 ]} />
                 {shown(s.staff_id) && (s.by_method ?? []).length > 0 && (
                   <tr className="bg-gray-50/60 dark:bg-gray-900/30" data-testid="staff-methods-row">
@@ -1411,7 +1459,7 @@ function StaffTab({ range, branchId, currency, meta }: TabProps) {
                         {(s.by_method ?? []).map((m) => (
                           <div key={m.method} className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-xs">
                             <span className="inline-block w-2 h-2 rounded-full" style={{ background: methodColour(m.method).dot }} />
-                            <span className="text-gray-600 dark:text-gray-300">{methodName(m.method)}</span>
+                            <span className="text-gray-600 dark:text-gray-300">{methodSaid(m.method)}</span>
                             <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{fmt.money(m.amount, currency, { blank: '—' })}</span>
                             <span className="text-gray-400 tabular-nums">{fmt.pct(s.revenue > 0 ? (m.amount / s.revenue) * 100 : 0)}</span>
                           </div>
@@ -1453,6 +1501,8 @@ interface FoodCostReport {
 }
 
 function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [data, setData]         = useState<FoodCostReport | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState('');
@@ -1466,9 +1516,9 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<FoodCostReport>(`/api/reports/food-cost?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
   // A475: the list in pages (25 / 50 / 100, remembered in this browser); a new search / filter / period → page 1, an edit keeps the page (clamped).
   const [ingredientPage, setIngredientPage] = useState(1);
@@ -1494,23 +1544,23 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
     return (
       <div className="text-center py-16">
         <p className="text-3xl mb-3">🍳</p>
-        <p className="text-gray-400 text-sm mb-1">No food cost data for this period.</p>
-        <p className="text-gray-500 text-xs">Make sure your recipes have ingredients, and ingredients have unit costs set in Stock → Ingredients.</p>
+        <p className="text-gray-400 text-sm mb-1">{w('noFoodCost')}</p>
+        <p className="text-gray-500 text-xs">{w('noFoodCostHint')}</p>
       </div>
     );
   }
 
   // A467: both views (ingredient variance and cost per dish) — the tab shows each behind its toggle.
   const sheets: ReportSheet[] = [
-    kpiSheet('Summary', [['Revenue', summary.totalRevenue], ['Ideal food cost', summary.totalIdealCost],
+    kpiSheet(xl`Summary`, [['Revenue', summary.totalRevenue], ['Ideal food cost', summary.totalIdealCost],
       ['Actual food cost', summary.totalActualCost], ['Variance vs ideal', summary.variance], ['Food cost %', summary.foodCostPct]]),
     { name: 'Ingredient variance',
-      columns: [col('name', 'Ingredient'), col('unit', 'Unit'), money('unit_cost', 'Unit cost'), num('idealQty', 'Ideal qty', 3), num('actualQty', 'Actual qty', 3),
-        num('variance', 'Variance', 3), num('variancePct', 'Variance %', 1), money('idealCost', 'Ideal cost'), money('actualCost', 'Actual cost')],
+      columns: [col('name', xl`Ingredient`), col('unit', xl`Unit`), money('unit_cost', xl`Unit cost`), num('idealQty', xl`Ideal qty`, 3), num('actualQty', xl`Actual qty`, 3),
+        num('variance', xl`Variance`, 3), num('variancePct', xl`Variance %`, 1), money('idealCost', xl`Ideal cost`), money('actualCost', xl`Actual cost`)],
       // No stock movement yet: the tab shows a dash for actual qty / variance — so does the sheet.
       rows: ingredients.map(i => i.actualCost === null ? { ...i, actualQty: null, variance: null, variancePct: null } : i) },
     { name: 'Cost per dish',
-      columns: [col('name', 'Dish'), num('qtySold', 'Qty sold', 3), money('revenue', 'Revenue'), money('idealCost', 'Ideal cost'), num('costPct', 'Cost %', 1), num('grossMargin', 'Gross margin %', 1)],
+      columns: [col('name', xl`Dish`), num('qtySold', xl`Qty sold`, 3), money('revenue', xl`Revenue`), money('idealCost', xl`Ideal cost`), num('costPct', xl`Cost %`, 1), num('grossMargin', xl`Gross margin %`, 1)],
       rows: products },
   ];
 
@@ -1519,25 +1569,25 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
       <div className="flex justify-end"><ExcelButton report="Food Cost" range={range} meta={meta} sheets={sheets} /></div>
       {/* KPI row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiCard label="Revenue"         value={fmt.money(summary.totalRevenue, currency, { blank: '—' })} />
-        <KpiCard label="Ideal food cost" value={fmt.money(summary.totalIdealCost, currency, { blank: '—' })}
-          sub={`${fmt.pct(summary.foodCostPct)} of revenue`} />
+        <KpiCard label={c('revenue')}         value={fmt.money(summary.totalRevenue, currency, { blank: '—' })} />
+        <KpiCard label={w('idealFoodCost')} value={fmt.money(summary.totalIdealCost, currency, { blank: '—' })}
+          sub={w('pctOfRevenue', { pct: fmt.pct(summary.foodCostPct) })} />
         {hasActual ? (
-          <KpiCard label="Actual food cost" value={fmt.money(summary.totalActualCost!, currency, { blank: '—' })}
-            sub={summary.variance! > 0 ? `+${fmt.money(summary.variance!, currency, { blank: '—' })} over ideal` : `${fmt.money(summary.variance!, currency, { blank: '—' })} vs ideal`}
+          <KpiCard label={w('actualFoodCost')} value={fmt.money(summary.totalActualCost!, currency, { blank: '—' })}
+            sub={summary.variance! > 0 ? w('overIdeal', { amount: fmt.money(summary.variance!, currency, { blank: '—' }) }) : w('vsIdeal', { amount: fmt.money(summary.variance!, currency, { blank: '—' }) })}
             accent={summary.variance! > 0} />
         ) : (
-          <KpiCard label="Actual food cost" value="—"
-            sub="No stock movements yet" />
+          <KpiCard label={w('actualFoodCost')} value="—"
+            sub={w('noMovementsYet')} />
         )}
-        <KpiCard label="Food cost %"     value={fmt.pct(summary.foodCostPct)}
-          sub={summary.foodCostPct > 35 ? '⚠ Above 35% target' : '✓ Within target'} />
+        <KpiCard label={w('foodCostPct')}     value={fmt.pct(summary.foodCostPct)}
+          sub={summary.foodCostPct > 35 ? w('aboveTarget') : w('withinTarget')} />
       </div>
 
       {/* Food cost % visual gauge */}
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">Food cost % gauge</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">{w('gauge')}</h3>
           <span className={`text-sm font-bold ${summary.foodCostPct > 35 ? 'text-red-500' : summary.foodCostPct > 28 ? 'text-amber-500' : 'text-green-600'}`}>
             {fmt.pct(summary.foodCostPct)}
           </span>
@@ -1563,9 +1613,9 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
         </div>
         <div className="flex justify-between text-[10px] text-gray-400 mt-1">
           <span>0%</span>
-          <span className="text-green-600">28% good</span>
-          <span className="text-amber-500">35% target</span>
-          <span className="text-red-500 ml-auto">too high</span>
+          <span className="text-green-600">{w('gaugeGood')}</span>
+          <span className="text-amber-500">{w('gaugeTarget')}</span>
+          <span className="text-red-500 ms-auto">{w('gaugeHigh')}</span>
         </div>
       </div>
 
@@ -1574,7 +1624,7 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
         {(['ingredients', 'products'] as const).map(v => (
           <button key={v} onClick={() => setView(v)}
             className={`text-xs px-4 py-1.5 rounded-md transition-colors capitalize ${view === v ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>
-            {v === 'ingredients' ? 'Ingredient variance' : 'Cost per dish'}
+            {v === 'ingredients' ? w('ingredientVariance') : w('costPerDish')}
           </button>
         ))}
       </div>
@@ -1586,12 +1636,12 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
-                  <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Ingredient</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Ideal qty</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Actual qty</th>
-                  <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">Variance</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Ideal cost</th>
-                  <th className="text-right text-xs text-gray-400 px-4 py-2.5 font-medium">Actual cost</th>
+                  <th className="text-start text-xs text-gray-400 px-4 py-2.5 font-medium">{w('ingredient')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('idealQty')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('actualQty')}</th>
+                  <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium">{w('variance')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('idealCost')}</th>
+                  <th className="text-end text-xs text-gray-400 px-4 py-2.5 font-medium">{w('actualCost')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1606,24 +1656,24 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
                         <p className="text-gray-400 text-xs">{ing.unit}{ing.unit_cost ? ` · ${fmt.money(ing.unit_cost, currency, { blank: '—' })}/${ing.unit}` : ''}</p>
                         <ViewMore open={moreI.isOpen(String(ing.ingredient_id))} onClick={() => moreI.toggle(String(ing.ingredient_id))} />
                       </td>
-                      <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
+                      <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
                         {fmt.qty(ing.idealQty)} {ing.unit}
                       </td>
-                      <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
+                      <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
                         {noData ? <span className="text-gray-300 dark:text-gray-600">—</span> : `${fmt.qty(ing.actualQty)} ${ing.unit}`}
                       </td>
-                      <td className="px-2 py-2.5 text-right tabular-nums font-medium">
+                      <td className="px-2 py-2.5 text-end tabular-nums font-medium">
                         {noData ? <span className="text-gray-300 dark:text-gray-600">—</span> : (
                           <span className={over ? 'text-red-500' : ing.variance < 0 ? 'text-green-600' : 'text-gray-500'}>
                             {over ? '+' : ''}{fmt.qty(ing.variance)} {ing.unit}
-                            <span className="text-xs font-normal ml-1">({over ? '+' : ''}{ing.variancePct}%)</span>
+                            <span className="text-xs font-normal ms-1">({over ? '+' : ''}{ing.variancePct}%)</span>
                           </span>
                         )}
                       </td>
-                      <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
+                      <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
                         {fmt.money(ing.idealCost, currency, { blank: '—' })}
                       </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums font-medium">
+                      <td className="px-4 py-2.5 text-end tabular-nums font-medium">
                         {noData ? <span className="text-gray-300 dark:text-gray-600">—</span> : (
                           <span className={over ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}>
                             {fmt.money(ing.actualCost!, currency, { blank: '—' })}
@@ -1632,9 +1682,9 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
                       </td>
                     </tr>
                     <MoreRow open={moreI.isOpen(String(ing.ingredient_id))} colSpan={3} items={[
-                      ['Ideal qty', `${fmt.qty(ing.idealQty)} ${ing.unit}`],
-                      ['Actual qty', noData ? '—' : `${fmt.qty(ing.actualQty)} ${ing.unit}`],
-                      ['Ideal cost', fmt.money(ing.idealCost, currency, { blank: '—' })],
+                      [w('idealQty'), `${fmt.qty(ing.idealQty)} ${ing.unit}`],
+                      [w('actualQty'), noData ? '—' : `${fmt.qty(ing.actualQty)} ${ing.unit}`],
+                      [w('idealCost'), fmt.money(ing.idealCost, currency, { blank: '—' })],
                     ]} />
                     </Fragment>
                   );
@@ -1642,11 +1692,11 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
               </tbody>
             </table>
           </div>
-          <Pager paged={ingredientPaged} noun="ingredients" onPage={setIngredientPage} onSize={n => { setIngredientPageSize(n); setIngredientPage(1); }} />
+          <Pager paged={ingredientPaged} noun={w('nounIngredients')} onPage={setIngredientPage} onSize={n => { setIngredientPageSize(n); setIngredientPage(1); }} />
           {!hasActual && (
             <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10">
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                Actual quantities will appear once stock movements are recorded. They are logged automatically when orders are placed.
+                {w('actualLater')}
               </p>
             </div>
           )}
@@ -1660,12 +1710,12 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
-                  <th className="text-left text-xs text-gray-400 px-4 py-2.5 font-medium">Dish</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Qty sold</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Revenue</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Ideal cost</th>
-                  <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">Cost %</th>
-                  <th className="text-right text-xs text-gray-400 px-4 py-2.5 font-medium">Gross margin</th>
+                  <th className="text-start text-xs text-gray-400 px-4 py-2.5 font-medium">{w('dish')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('qtySold')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('revenue')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('idealCost')}</th>
+                  <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium">{w('costPct')}</th>
+                  <th className="text-end text-xs text-gray-400 px-4 py-2.5 font-medium">{w('grossMargin')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1675,31 +1725,31 @@ function FoodCostTab({ range, branchId, currency, meta }: TabProps) {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-gray-200">{p.name}
                       <ViewMore open={moreP.isOpen(String(p.product_id))} onClick={() => moreP.toggle(String(p.product_id))} />
                     </td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.qty(p.qtySold)}</td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.money(p.revenue, currency, { blank: '—' })}</td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(p.idealCost, currency, { blank: '—' })}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.qty(p.qtySold)}</td>
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.money(p.revenue, currency, { blank: '—' })}</td>
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmt.money(p.idealCost, currency, { blank: '—' })}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums">
                       <span className={`font-medium ${p.costPct > 35 ? 'text-red-500' : p.costPct > 28 ? 'text-amber-500' : 'text-green-600'}`}>
                         {fmt.pct(p.costPct)}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums font-medium">
+                    <td className="px-4 py-2.5 text-end tabular-nums font-medium">
                       <span className={p.grossMargin >= 60 ? 'text-green-600' : p.grossMargin >= 40 ? 'text-amber-500' : 'text-red-500'}>
                         {fmt.pct(p.grossMargin)}
                       </span>
                     </td>
                   </tr>
                   <MoreRow open={moreP.isOpen(String(p.product_id))} colSpan={3} items={[
-                    ['Qty sold', fmt.qty(p.qtySold)],
-                    ['Revenue', fmt.money(p.revenue, currency, { blank: '—' })],
-                    ['Ideal cost', fmt.money(p.idealCost, currency, { blank: '—' })],
+                    [w('qtySold'), fmt.qty(p.qtySold)],
+                    [c('revenue'), fmt.money(p.revenue, currency, { blank: '—' })],
+                    [w('idealCost'), fmt.money(p.idealCost, currency, { blank: '—' })],
                   ]} />
                   </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
-          <Pager paged={dishPaged} noun="dishes" onPage={setDishPage} onSize={n => { setDishPageSize(n); setDishPage(1); }} />
+          <Pager paged={dishPaged} noun={w('nounDishes')} onPage={setDishPage} onSize={n => { setDishPageSize(n); setDishPage(1); }} />
         </div>
       )}
     </div>
@@ -1731,6 +1781,8 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
   const [data, setData]       = useState<SplhReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const moreS = useRowMore();   // A464: By staff member on a phone: Staff, SPLH, Labour %
   const moreL = useRowMore();   // A464: Shift log on a phone: Cashier, SPLH, Labour %
   const [view, setView]       = useState<'staff' | 'shifts'>('staff');
@@ -1741,9 +1793,9 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<SplhReport>(`/api/reports/splh?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed'); }
+    } catch (e: any) { setError(e.message ?? w('failed')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
   // A475: the list in pages (25 / 50 / 100, remembered in this browser); a new search / filter / period → page 1, an edit keeps the page (clamped).
   const [shiftPage, setShiftPage] = useState(1);
@@ -1767,7 +1819,7 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
   function fmtHours(h: number) {
     const hrs  = Math.floor(h);
     const mins = Math.round((h - hrs) * 60);
-    return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+    return mins > 0 ? w('hm', { h: hrs, m: mins }) : w('h', { h: hrs });
   }
 
   function fmtShiftTime(iso: string) {
@@ -1778,23 +1830,23 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
     return (
       <div className="text-center py-16">
         <p className="text-3xl mb-3">⏱️</p>
-        <p className="text-gray-400 text-sm mb-1">No closed shifts in this period.</p>
-        <p className="text-gray-500 text-xs">SPLH is calculated from shifts that have been opened and closed at the POS.</p>
+        <p className="text-gray-400 text-sm mb-1">{w('noShifts')}</p>
+        <p className="text-gray-500 text-xs">{w('noShiftsHint')}</p>
       </div>
     );
   }
 
   // A467: both views (by staff member and the shift log); hours as a number of hours, not "3h 20m".
   const sheets: ReportSheet[] = [
-    kpiSheet('Summary', [['Revenue', summary.totalRevenue], ['Hours worked', summary.totalHours], ['SPLH', summary.splh],
+    kpiSheet(xl`Summary`, [['Revenue', summary.totalRevenue], ['Hours worked', summary.totalHours], ['SPLH', summary.splh],
       ['Labour cost', summary.totalLabour], ['Labour cost %', summary.labourCostPct]]),
     { name: 'By staff member',
-      columns: [col('name', 'Staff'), num('shifts', 'Shifts', 0), num('totalHours', 'Hours'), money('totalRevenue', 'Revenue'), money('splh', 'SPLH'),
-        money('totalLabour', 'Labour cost'), num('labour_pct', 'Labour %', 1)],
+      columns: [col('name', xl`Staff`), num('shifts', xl`Shifts`, 0), num('totalHours', xl`Hours`), money('totalRevenue', xl`Revenue`), money('splh', xl`SPLH`),
+        money('totalLabour', xl`Labour cost`), num('labour_pct', xl`Labour %`, 1)],
       rows: staff },
     { name: 'Shift log',
-      columns: [col('cashier_name', 'Cashier'), col('branch_name', 'Branch'), col('opened', 'Opened'), num('hours', 'Hours'), money('revenue', 'Revenue'),
-        money('splh', 'SPLH'), num('labour_pct', 'Labour %', 1)],
+      columns: [col('cashier_name', xl`Cashier`), col('branch_name', xl`Branch`), col('opened', xl`Opened`), num('hours', xl`Hours`), money('revenue', xl`Revenue`),
+        money('splh', xl`SPLH`), num('labour_pct', xl`Labour %`, 1)],
       rows: shifts.map(s => ({ ...s, opened: localStamp(s.opened_at) })) },
   ];
 
@@ -1803,26 +1855,26 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
       <div className="flex justify-end"><ExcelButton report="SPLH & Labour" range={range} meta={meta} sheets={sheets} /></div>
       {/* KPI row */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <KpiCard label="Revenue"       value={fmt.money(summary.totalRevenue, currency, { blank: '—' })} />
-        <KpiCard label="Hours worked"  value={fmtHours(summary.totalHours)} />
-        <KpiCard label="SPLH"          value={fmt.money(summary.splh, currency, { blank: '—' })}
-          sub="Sales per labour hour" accent />
-        <KpiCard label="Labour cost"
+        <KpiCard label={c('revenue')}       value={fmt.money(summary.totalRevenue, currency, { blank: '—' })} />
+        <KpiCard label={w('hoursWorked')}  value={fmtHours(summary.totalHours)} />
+        <KpiCard label={w('splh')}          value={fmt.money(summary.splh, currency, { blank: '—' })}
+          sub={w('splhSub')} accent />
+        <KpiCard label={w('labourCost')}
           value={summary.totalLabour !== null ? fmt.money(summary.totalLabour, currency, { blank: '—' }) : '—'}
-          sub={summary.labourCostPct !== null ? `${fmt.pct(summary.labourCostPct)} of revenue` : 'Set hourly rates in Staff'} />
-        <KpiCard label="Labour cost %"
+          sub={summary.labourCostPct !== null ? w('pctOfRevenue', { pct: fmt.pct(summary.labourCostPct) }) : w('setRates')} />
+        <KpiCard label={w('labourCostPct')}
           value={summary.labourCostPct !== null ? fmt.pct(summary.labourCostPct) : '—'}
           sub={summary.labourCostPct !== null
-            ? (summary.labourCostPct <= 25 ? '✓ Within target' : '⚠ Above 25% target')
-            : 'Requires hourly rates'} />
+            ? (summary.labourCostPct <= 25 ? w('withinTarget') : w('above25'))
+            : w('needsRates')} />
       </div>
 
       {/* SPLH gauge */}
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">SPLH gauge</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500">{w('splhGauge')}</h3>
           <span className={`text-sm font-bold tabular-nums ${splhColor(summary.splh)}`}>
-            {fmt.money(summary.splh, currency, { blank: '—' })}/hr
+            <span dir="ltr">{w('perHour', { amount: fmt.money(summary.splh, currency, { blank: '—' }) })}</span>
           </span>
         </div>
         <div className="relative h-3 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
@@ -1839,9 +1891,9 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
           <div className="absolute top-0 bottom-0" style={{ left: '55%', borderLeft: '2px dashed rgba(0,0,0,0.15)' }} />
         </div>
         <div className="flex flex-wrap text-[10px] text-gray-400 mt-1 gap-4">
-          <span className="text-red-500">Low</span>
-          <span className="text-amber-500 ml-auto">{fmt.money(1000, currency)}/hr avg</span>
-          <span className="text-green-600">{fmt.money(2000, currency)}/hr+ good</span>
+          <span className="text-red-500">{w('low')}</span>
+          <span className="text-amber-500 ms-auto">{w('perHourAvg', { amount: fmt.money(1000, currency) })}</span>
+          <span className="text-green-600">{w('perHourGood', { amount: fmt.money(2000, currency) })}</span>
         </div>
       </div>
 
@@ -1850,7 +1902,7 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
         {(['staff', 'shifts'] as const).map(v => (
           <button key={v} onClick={() => setView(v)}
             className={`text-xs px-4 py-1.5 rounded-md transition-colors capitalize ${view === v ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>
-            {v === 'staff' ? 'By staff member' : 'Shift log'}
+            {v === 'staff' ? w('byStaffMember') : w('shiftLog')}
           </button>
         ))}
       </div>
@@ -1862,13 +1914,13 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
-                  <th className="text-left   text-xs text-gray-400 px-4 py-2.5 font-medium">Staff</th>
-                  <th className={`text-right  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Shifts</th>
-                  <th className={`text-right  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Hours</th>
-                  <th className={`text-right  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Revenue</th>
-                  <th className="text-right  text-xs text-gray-400 px-2 py-2.5 font-medium">SPLH</th>
-                  <th className={`text-right  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Labour cost</th>
-                  <th className="text-right  text-xs text-gray-400 px-4 py-2.5 font-medium">Labour %</th>
+                  <th className="text-start   text-xs text-gray-400 px-4 py-2.5 font-medium">{c('staff')}</th>
+                  <th className={`text-end  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('shifts')}</th>
+                  <th className={`text-end  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('hours')}</th>
+                  <th className={`text-end  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('revenue')}</th>
+                  <th className="text-end  text-xs text-gray-400 px-2 py-2.5 font-medium">{w('splh')}</th>
+                  <th className={`text-end  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('labourCost')}</th>
+                  <th className="text-end  text-xs text-gray-400 px-4 py-2.5 font-medium">{w('labourPct')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1878,26 +1930,26 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
                     <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-gray-200">{s.name}
                       <ViewMore open={moreS.isOpen(String(s.cashier_id))} onClick={() => moreS.toggle(String(s.cashier_id))} />
                     </td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>{s.shifts}</td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmtHours(s.totalHours)}</td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.money(s.totalRevenue, currency, { blank: '—' })}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums font-bold">
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>{s.shifts}</td>
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmtHours(s.totalHours)}</td>
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.money(s.totalRevenue, currency, { blank: '—' })}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums font-bold">
                       <span className={splhColor(s.splh)}>{fmt.money(s.splh, currency, { blank: '—' })}</span>
                     </td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>
                       {s.totalLabour !== null ? fmt.money(s.totalLabour, currency, { blank: '—' }) : <span className="text-gray-300 dark:text-gray-600">—</span>}
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold">
+                    <td className="px-4 py-2.5 text-end tabular-nums font-semibold">
                       {s.labour_pct !== null
                         ? <span className={labourColor(s.labour_pct)}>{fmt.pct(s.labour_pct)}</span>
-                        : <span className="text-gray-300 dark:text-gray-600 text-xs font-normal">No rate set</span>}
+                        : <span className="text-gray-300 dark:text-gray-600 text-xs font-normal">{w('noRate')}</span>}
                     </td>
                   </tr>
                   <MoreRow open={moreS.isOpen(String(s.cashier_id))} colSpan={3} items={[
-                    ['Shifts', s.shifts],
-                    ['Hours', fmtHours(s.totalHours)],
-                    ['Revenue', fmt.money(s.totalRevenue, currency, { blank: '—' })],
-                    ['Labour cost', s.totalLabour !== null ? fmt.money(s.totalLabour, currency, { blank: '—' }) : '—'],
+                    [w('shifts'), s.shifts],
+                    [w('hours'), fmtHours(s.totalHours)],
+                    [c('revenue'), fmt.money(s.totalRevenue, currency, { blank: '—' })],
+                    [w('labourCost'), s.totalLabour !== null ? fmt.money(s.totalLabour, currency, { blank: '—' }) : '—'],
                   ]} />
                   </Fragment>
                 ))}
@@ -1907,7 +1959,7 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
           {staff.some(s => s.labour_pct === null) && (
             <div className="px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/10">
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                Labour cost % requires hourly rates. Set them in Setup → Staff Management → edit a staff member.
+                {w('ratesHint')}
               </p>
             </div>
           )}
@@ -1921,13 +1973,13 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
-                  <th className="text-left  text-xs text-gray-400 px-4 py-2.5 font-medium">Cashier</th>
-                  <th className={`text-left  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Branch</th>
-                  <th className={`text-left  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Opened</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Hours</th>
-                  <th className={`text-right text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>Revenue</th>
-                  <th className="text-right text-xs text-gray-400 px-2 py-2.5 font-medium">SPLH</th>
-                  <th className="text-right text-xs text-gray-400 px-4 py-2.5 font-medium">Labour %</th>
+                  <th className="text-start  text-xs text-gray-400 px-4 py-2.5 font-medium">{c('cashier')}</th>
+                  <th className={`text-start  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('branch')}</th>
+                  <th className={`text-start  text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('opened')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{w('hours')}</th>
+                  <th className={`text-end text-xs text-gray-400 px-2 py-2.5 font-medium ${DESK}`}>{c('revenue')}</th>
+                  <th className="text-end text-xs text-gray-400 px-2 py-2.5 font-medium">{w('splh')}</th>
+                  <th className="text-end text-xs text-gray-400 px-4 py-2.5 font-medium">{w('labourPct')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
@@ -1939,29 +1991,29 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
                     </td>
                     <td className={`px-2 py-2.5 text-gray-500 dark:text-gray-400 text-xs ${DESK}`}>{s.branch_name}</td>
                     <td className={`px-2 py-2.5 text-gray-500 dark:text-gray-400 text-xs ${DESK}`}>{fmtShiftTime(s.opened_at)}</td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmtHours(s.hours)}</td>
-                    <td className={`px-2 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.money(s.revenue, currency, { blank: '—' })}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums font-bold">
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-400 ${DESK}`}>{fmtHours(s.hours)}</td>
+                    <td className={`px-2 py-2.5 text-end tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>{fmt.money(s.revenue, currency, { blank: '—' })}</td>
+                    <td className="px-2 py-2.5 text-end tabular-nums font-bold">
                       <span className={splhColor(s.splh)}>{fmt.money(s.splh, currency, { blank: '—' })}</span>
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
+                    <td className="px-4 py-2.5 text-end tabular-nums">
                       {s.labour_pct !== null
                         ? <span className={`font-semibold ${labourColor(s.labour_pct)}`}>{fmt.pct(s.labour_pct)}</span>
                         : <span className="text-gray-300 dark:text-gray-600 text-xs">—</span>}
                     </td>
                   </tr>
                   <MoreRow open={moreL.isOpen(String(s.shift_id))} colSpan={3} items={[
-                    ['Branch', s.branch_name],
-                    ['Opened', fmtShiftTime(s.opened_at)],
-                    ['Hours', fmtHours(s.hours)],
-                    ['Revenue', fmt.money(s.revenue, currency, { blank: '—' })],
+                    [c('branch'), s.branch_name],
+                    [w('opened'), fmtShiftTime(s.opened_at)],
+                    [w('hours'), fmtHours(s.hours)],
+                    [c('revenue'), fmt.money(s.revenue, currency, { blank: '—' })],
                   ]} />
                   </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
-          <Pager paged={shiftPaged} noun="shifts" onPage={setShiftPage} onSize={n => { setShiftPageSize(n); setShiftPage(1); }} />
+          <Pager paged={shiftPaged} noun={w('nounShifts')} onPage={setShiftPage} onSize={n => { setShiftPageSize(n); setShiftPage(1); }} />
         </div>
       )}
     </div>
@@ -1973,10 +2025,11 @@ function SplhTab({ range, branchId, currency, meta }: TabProps) {
 // never implemented in this file. They render a notice instead of crashing.
 // Replace the body with a real report (see MasterTab/FoodCostTab for the pattern).
 function ComingSoonTab({ title }: { title: string }) {
+  const w = useWords(REPORTS_PAGE_WORDS);
   return (
     <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
       <p className="text-base font-medium text-gray-700 dark:text-gray-200">{title}</p>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">This report is not available yet.</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{w('notAvailable')}</p>
     </div>
   );
 }
@@ -1999,6 +2052,7 @@ function MatrixQuad({ title, tag, items, tone, action, currency, resetKey }: {
 }) {
   // A475: a big menu puts hundreds of items in one quadrant — each quadrant in pages (25 / 50 / 100, remembered in this
   // browser). The count beside the title and the Excel sheet are every item.
+  const w = useWords(REPORTS_PAGE_WORDS);
   const [quadPage, setQuadPage] = useState(1);
   const [quadPageSize, setQuadPageSize] = usePageSize('swiftpos.pageSize.reports.matrix');
   useEffect(() => { setQuadPage(1); }, [resetKey]);
@@ -2022,28 +2076,30 @@ function MatrixQuad({ title, tag, items, tone, action, currency, resetKey }: {
       </div>
       <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3">{tag} · {action}</p>
       {items.length === 0
-        ? <p className="text-xs text-gray-400 dark:text-gray-600">No items.</p>
+        ? <p className="text-xs text-gray-400 dark:text-gray-600">{w('noItems')}</p>
         : (
           <ul className="space-y-1.5">
             {quadPaged.items.map(p => (
               <li key={p.product_id} className="flex items-center justify-between text-sm">
-                <span className="text-gray-700 dark:text-gray-200 truncate pr-2">{p.name}</span>
+                <span className="text-gray-700 dark:text-gray-200 truncate pe-2">{p.name}</span>
                 <span className="text-xs text-gray-400 tabular-nums whitespace-nowrap">
-                  {fmt.qty(p.qty)} sold · {fmt.money(p.unitCM, currency, { blank: '—' })}/ea
+                  {w('soldEach', { qty: fmt.qty(p.qty), amount: fmt.money(p.unitCM, currency, { blank: '—' }) })}
                 </span>
               </li>
             ))}
           </ul>
         )}
       {items.length > 0 && (
-        <Pager paged={quadPaged} noun="items" onPage={setQuadPage} onSize={n => { setQuadPageSize(n); setQuadPage(1); }} />
+        <Pager paged={quadPaged} noun={w('nounItems')} onPage={setQuadPage} onSize={n => { setQuadPageSize(n); setQuadPage(1); }} />
       )}
     </div>
   );
 }
 
 function MatrixTab({ range, branchId, currency, meta, type }: TabProps) {
-  const aw = analyticsWords(type);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop)
+  const aw = analyticsWords(type);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop) — the Excel's English
+  const said = useAnalyticsWords(type);   // the same words in the page's language, for the screen
+  const w = useWords(REPORTS_PAGE_WORDS);
   const [data, setData]       = useState<ProductV2Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -2054,9 +2110,9 @@ function MatrixTab({ range, branchId, currency, meta, type }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<ProductV2Report>(`/api/reports/products-v2?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed to load'); }
+    } catch (e: any) { setError(e.message ?? w('failedToLoad')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
@@ -2090,21 +2146,21 @@ function MatrixTab({ range, branchId, currency, meta, type }: TabProps) {
   const quadRows = ([['Star', stars], ['Puzzle', puzzles], ['Plowhorse', plowhorses], ['Dog', dogs]] as [string, Item[]][])
     .flatMap(([cls, items]) => items.map(p => ({ cls, name: p.name, qty: p.qty, unitCM: p.unitCM })));
   const sheets: ReportSheet[] = data.products.length === 0 ? [] : [
-    kpiSheet('Thresholds', [['Popular at or above (units)', popThreshold], ['Profitable at or above (margin per unit)', avgUnitCM], ['Items classified', N], ['Not classified (no cost price)', needsCost.length]]),
-    { name: aw.matrix, columns: [col('cls', 'Class'), col('name', 'Item'), num('qty', 'Units sold', 3), money('unitCM', 'Margin per unit')], rows: quadRows },
-    { name: 'Not classified', columns: [col('name', 'Item')], rows: needsCost.map(p => ({ name: p.name })) },
+    kpiSheet(xl`Thresholds`, [['Popular at or above (units)', popThreshold], ['Profitable at or above (margin per unit)', avgUnitCM], ['Items classified', N], ['Not classified (no cost price)', needsCost.length]]),
+    { name: aw.matrix, columns: [col('cls', xl`Class`), col('name', xl`Item`), num('qty', xl`Units sold`, 3), money('unitCM', xl`Margin per unit`)], rows: quadRows },
+    { name: 'Not classified', columns: [col('name', xl`Item`)], rows: needsCost.map(p => ({ name: p.name })) },
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{aw.matrix}</h2>
-          <p className="text-xs text-gray-400 mt-0.5">{range.from} — {range.to}</p>
+          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{said.matrix}</h2>
+          <p className="text-xs text-gray-400 mt-0.5" dir="ltr">{range.from} — {range.to}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[11px] text-gray-400">
-            Popular ≥ {popThreshold.toFixed(1)} units · Profitable ≥ {fmt.money(avgUnitCM, currency, { blank: '—' })}/unit margin
+            {w('thresholds', { units: popThreshold.toFixed(1), amount: fmt.money(avgUnitCM, currency, { blank: '—' }) })}
           </p>
           <ExcelButton report={aw.matrix} range={range} meta={meta} sheets={sheets} />
         </div>
@@ -2112,31 +2168,31 @@ function MatrixTab({ range, branchId, currency, meta, type }: TabProps) {
 
       {N === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center">
-          <p className="text-sm text-gray-600 dark:text-gray-300">No items can be classified yet.</p>
-          <p className="text-xs text-gray-400 mt-1">Set cost prices on your products (Inventory) so margins can be computed.</p>
+          <p className="text-sm text-gray-600 dark:text-gray-300">{w('noneClassified')}</p>
+          <p className="text-xs text-gray-400 mt-1">{w('setCostHint')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title="Stars"      tag="Popular · High margin" tone="green" action="protect & feature" items={stars} />
-          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title="Puzzles"    tag="Unpopular · High margin" tone="blue" action="reposition / promote" items={puzzles} />
-          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title="Plowhorses" tag="Popular · Low margin" tone="amber" action="raise price / cut cost" items={plowhorses} />
-          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title="Dogs"       tag="Unpopular · Low margin" tone="red" action="rework or remove" items={dogs} />
+          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title={w('stars')}      tag={w('tagStars')} tone="green" action={w('actStars')} items={stars} />
+          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title={w('puzzles')}    tag={w('tagPuzzles')} tone="blue" action={w('actPuzzles')} items={puzzles} />
+          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title={w('plowhorses')} tag={w('tagPlowhorses')} tone="amber" action={w('actPlowhorses')} items={plowhorses} />
+          <MatrixQuad currency={currency} resetKey={`${range.from}|${range.to}|${branchId ?? ''}`} title={w('dogs')}       tag={w('tagDogs')} tone="red" action={w('actDogs')} items={dogs} />
         </div>
       )}
 
       {needsCost.length > 0 && (
         <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
           <p className="text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            Not classified — no cost price set ({needsCost.length})
+            {w('notClassified', { count: needsCost.length })}
           </p>
-          <p className="text-[11px] text-gray-400 mb-3">Add a cost price in Inventory to place these on the matrix.</p>
+          <p className="text-[11px] text-gray-400 mb-3">{w('addCostHint')}</p>
           <div className="flex flex-wrap gap-1.5">
             {needsCost.slice(0, 40).map(p => (
               <span key={p.product_id} className="text-xs px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
                 {p.name}
               </span>
             ))}
-            {needsCost.length > 40 && <span className="text-xs text-gray-400 self-center">+{needsCost.length - 40} more</span>}
+            {needsCost.length > 40 && <span className="text-xs text-gray-400 self-center">{w('nMore', { count: needsCost.length - 40 })}</span>}
           </div>
         </div>
       )}
@@ -2147,6 +2203,8 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const moreP = useRowMore();   // A464: Pump Monitor on a phone: Pump, Sold (L), Revenue
   const moreG = useRowMore();   // A464: By Fuel Grade on a phone: Grade, Litres Sold, Revenue
   const load = useCallback(async () => {
@@ -2155,9 +2213,9 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<any>(`/api/reports/fuel-sales?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed to load'); }
+    } catch (e: any) { setError(e.message ?? w('failedToLoad')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
@@ -2175,38 +2233,38 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
     revenue: p.revenue, transactions: p.transactions, avg: p.transactions > 0 ? p.litres / p.transactions : null,
   }));
   const sheets: ReportSheet[] = (pumps as any[]).length === 0 && (grades as any[]).length === 0 ? [] : [
-    kpiSheet('Summary', [['Revenue', summary.totalRevenue], ['Total Litres Sold', summary.totalLitres], ['Transactions', summary.totalTransactions]]),
+    kpiSheet(xl`Summary`, [['Revenue', summary.totalRevenue], ['Total Litres Sold', summary.totalLitres], ['Transactions', summary.totalTransactions]]),
     { name: 'Pump Monitor',
-      columns: [col('pump', 'Pump'), col('grade', 'Grade'), money('price', 'Price/L'), num('capacity', 'Capacity (L)', 0), num('opening', 'Opening Stock (L)'),
-        num('litres', 'Sold (L)'), num('remaining', 'Remaining (L)'), num('level', 'Level %', 0), money('revenue', 'Revenue'), num('transactions', 'Transactions', 0), num('avg', 'Avg L/Tx')],
+      columns: [col('pump', xl`Pump`), col('grade', xl`Grade`), money('price', xl`Price/L`), num('capacity', xl`Capacity (L)`, 0), num('opening', xl`Opening Stock (L)`),
+        num('litres', xl`Sold (L)`), num('remaining', xl`Remaining (L)`), num('level', xl`Level %`, 0), money('revenue', xl`Revenue`), num('transactions', xl`Transactions`, 0), num('avg', xl`Avg L/Tx`)],
       rows: pumpRows.length ? [...pumpRows, { pump: 'Total', litres: summary.totalLitres, revenue: summary.totalRevenue, transactions: summary.totalTransactions }] : [] },
     { name: 'By Fuel Grade',
-      columns: [col('name', 'Grade'), num('litres', 'Litres Sold'), money('revenue', 'Revenue'), num('transactions', 'Transactions', 0), money('perLitre', 'Revenue/L')],
+      columns: [col('name', xl`Grade`), num('litres', xl`Litres Sold`), money('revenue', xl`Revenue`), num('transactions', xl`Transactions`, 0), money('perLitre', xl`Revenue/L`)],
       rows: (grades as any[]).map((g: any) => ({ ...g, perLitre: g.litres > 0 ? g.revenue / g.litres : null })) },
-    { name: 'Hourly Sales Pattern', columns: [num('hour', 'Hour', 0), num('litres', 'Litres'), money('revenue', 'Revenue')], rows: hourlySeries as any[] },
+    { name: 'Hourly Sales Pattern', columns: [num('hour', xl`Hour`, 0), num('litres', xl`Litres`), money('revenue', xl`Revenue`)], rows: hourlySeries as any[] },
   ];
 
   return (
     <div className="space-y-5">
       <div className="flex justify-end"><ExcelButton report="Fuel Sales" range={range} meta={meta} sheets={sheets} /></div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <KpiCard label="Revenue" value={fmt.money(summary.totalRevenue, currency)} accent />
-        <KpiCard label="Total Litres Sold" value={fmt.litres(summary.totalLitres, 2, '—')} />
-        <KpiCard label="Transactions" value={String(summary.totalTransactions)}
-          sub={summary.totalTransactions > 0 ? `avg ${fmt.litres(summary.totalLitres / summary.totalTransactions, 2, '—')} / tx` : undefined} />
+        <KpiCard label={c('revenue')} value={fmt.money(summary.totalRevenue, currency)} accent />
+        <KpiCard label={w('totalLitres')} value={fmt.litres(summary.totalLitres, 2, '—')} />
+        <KpiCard label={w('transactions')} value={String(summary.totalTransactions)}
+          sub={summary.totalTransactions > 0 ? w('avgPerTx', { litres: fmt.litres(summary.totalLitres / summary.totalTransactions, 2, '—') }) : undefined} />
       </div>
 
-      <SectionCard title="Pump Monitor — Opening · Sold · Remaining">
+      <SectionCard title={w('pumpMonitor')}>
         {pumps.length === 0
-          ? <p className="text-sm text-gray-500">No pumps configured or no data for this period.</p>
+          ? <p className="text-sm text-gray-500">{w('noPumps')}</p>
           : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 dark:border-gray-700">
-                    <Th>Pump</Th><Th className={DESK}>Grade</Th><Th right className={DESK}>Price/L</Th><Th right className={DESK}>Capacity</Th>
-                    <Th right className={DESK}>Opening Stock</Th><Th right>Sold (L)</Th><Th right className={DESK}>Remaining</Th>
-                    <Th right>Revenue</Th><Th right className={DESK}>Transactions</Th><Th right className={DESK}>Avg L/Tx</Th>
+                    <Th>{w('pump')}</Th><Th className={DESK}>{w('grade')}</Th><Th right className={DESK}>{w('pricePerL')}</Th><Th right className={DESK}>{w('capacity')}</Th>
+                    <Th right className={DESK}>{w('openingStock')}</Th><Th right>{w('soldL')}</Th><Th right className={DESK}>{w('remaining')}</Th>
+                    <Th right>{c('revenue')}</Th><Th right className={DESK}>{w('transactions')}</Th><Th right className={DESK}>{w('avgLTx')}</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -2221,33 +2279,33 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
                           <ViewMore open={moreP.isOpen(String(p.pump_id))} onClick={() => moreP.toggle(String(p.pump_id))} />
                         </td>
                         <td className={`py-2.5 text-gray-500 ${DESK}`}>{p.product_name ?? '—'}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>
                           {p.price_per_litre ? fmt.money(p.price_per_litre, currency) : '—'}
                         </td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.litres(p.capacity_litres, 0, '—')}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-300 ${DESK}`}>{fmt.litres(opening, 2, '—')}</td>
-                        <td className="py-2.5 text-right tabular-nums font-semibold text-amber-600 dark:text-amber-400">{fmt.litres(p.litres, 2, '—')}</td>
-                        <td className={`py-2.5 text-right tabular-nums ${DESK}`}>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.litres(p.capacity_litres, 0, '—')}</td>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-300 ${DESK}`}>{fmt.litres(opening, 2, '—')}</td>
+                        <td className="py-2.5 text-end tabular-nums font-semibold text-amber-600 dark:text-amber-400">{fmt.litres(p.litres, 2, '—')}</td>
+                        <td className={`py-2.5 text-end tabular-nums ${DESK}`}>
                           <span className={`font-semibold ${p.current_level != null && p.current_level < 1000 ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
                             {fmt.litres(p.current_level, 2, '—')}{pct != null ? ` (${pct}%)` : ''}
                           </span>
                         </td>
-                        <td className="py-2.5 text-right tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(p.revenue, currency)}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>{p.transactions}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>
+                        <td className="py-2.5 text-end tabular-nums font-medium text-gray-900 dark:text-white">{fmt.money(p.revenue, currency)}</td>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>{p.transactions}</td>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>
                           {p.transactions > 0 ? fmt.litres(p.litres / p.transactions, 2, '—') : '—'}
                         </td>
                       </tr>
                       <MoreRow open={moreP.isOpen(String(p.pump_id))} colSpan={3} items={[
-                        ['Grade', p.product_name ?? '—'],
-                        ['Price/L', p.price_per_litre ? fmt.money(p.price_per_litre, currency) : '—'],
-                        ['Capacity', fmt.litres(p.capacity_litres, 0, '—')],
-                        ['Opening Stock', fmt.litres(opening, 2, '—')],
-                        ['Remaining', <span className={`font-semibold ${p.current_level != null && p.current_level < 1000 ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
+                        [w('grade'), p.product_name ?? '—'],
+                        [w('pricePerL'), p.price_per_litre ? fmt.money(p.price_per_litre, currency) : '—'],
+                        [w('capacity'), fmt.litres(p.capacity_litres, 0, '—')],
+                        [w('openingStock'), fmt.litres(opening, 2, '—')],
+                        [w('remaining'), <span className={`font-semibold ${p.current_level != null && p.current_level < 1000 ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
                             {fmt.litres(p.current_level, 2, '—')}{pct != null ? ` (${pct}%)` : ''}
                           </span>],
-                        ['Transactions', p.transactions],
-                        ['Avg L/Tx', p.transactions > 0 ? fmt.litres(p.litres / p.transactions, 2, '—') : '—'],
+                        [w('transactions'), p.transactions],
+                        [w('avgLTx'), p.transactions > 0 ? fmt.litres(p.litres / p.transactions, 2, '—') : '—'],
                       ]} />
                       </Fragment>
                     );
@@ -2255,12 +2313,12 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-gray-200 dark:border-gray-700 font-semibold">
-                    <td colSpan={5} className={`py-2 text-xs text-gray-600 dark:text-gray-400 ${DESK}`}>Total</td>
-                    <td className="sm:hidden py-2 text-xs text-gray-600 dark:text-gray-400">Total</td>
-                    <td className="py-2 text-right tabular-nums text-xs text-amber-600 dark:text-amber-400">{fmt.litres(summary.totalLitres, 2, '—')}</td>
+                    <td colSpan={5} className={`py-2 text-xs text-gray-600 dark:text-gray-400 ${DESK}`}>{w('totalRow')}</td>
+                    <td className="sm:hidden py-2 text-xs text-gray-600 dark:text-gray-400">{w('totalRow')}</td>
+                    <td className="py-2 text-end tabular-nums text-xs text-amber-600 dark:text-amber-400">{fmt.litres(summary.totalLitres, 2, '—')}</td>
                     <td className={DESK} />
-                    <td className="py-2 text-right tabular-nums text-xs">{fmt.money(summary.totalRevenue, currency)}</td>
-                    <td className={`py-2 text-right tabular-nums text-xs text-gray-500 ${DESK}`}>{summary.totalTransactions}</td>
+                    <td className="py-2 text-end tabular-nums text-xs">{fmt.money(summary.totalRevenue, currency)}</td>
+                    <td className={`py-2 text-end tabular-nums text-xs text-gray-500 ${DESK}`}>{summary.totalTransactions}</td>
                     <td className={DESK} />
                   </tr>
                 </tfoot>
@@ -2269,14 +2327,14 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
           )}
       </SectionCard>
 
-      <SectionCard title="By Fuel Grade">
+      <SectionCard title={w('byFuelGrade')}>
         {grades.length === 0
-          ? <p className="text-sm text-gray-500">No fuel sales in this period.</p>
+          ? <p className="text-sm text-gray-500">{w('noFuelSales')}</p>
           : (
             <table className="w-full text-sm">
               <thead><tr className="border-b border-gray-200 dark:border-gray-700">
-                <Th>Grade</Th><Th right>Litres Sold</Th><Th right>Revenue</Th>
-                <Th right className={DESK}>Transactions</Th><Th right className={DESK}>Revenue/L</Th>
+                <Th>{w('grade')}</Th><Th right>{w('litresSold')}</Th><Th right>{c('revenue')}</Th>
+                <Th right className={DESK}>{w('transactions')}</Th><Th right className={DESK}>{w('revenuePerL')}</Th>
               </tr></thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                 {(grades as any[]).map((g: any) => (
@@ -2285,16 +2343,16 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
                     <td className="py-2 font-medium text-gray-800 dark:text-gray-200">{g.name}
                       <ViewMore open={moreG.isOpen(String(g.product_id))} onClick={() => moreG.toggle(String(g.product_id))} />
                     </td>
-                    <td className="py-2 text-right tabular-nums">{fmt.litres(g.litres, 2, '—')}</td>
-                    <td className="py-2 text-right tabular-nums">{fmt.money(g.revenue, currency)}</td>
-                    <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>{g.transactions}</td>
-                    <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>
+                    <td className="py-2 text-end tabular-nums">{fmt.litres(g.litres, 2, '—')}</td>
+                    <td className="py-2 text-end tabular-nums">{fmt.money(g.revenue, currency)}</td>
+                    <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>{g.transactions}</td>
+                    <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>
                       {g.litres > 0 ? fmt.money(g.revenue / g.litres, currency) : '—'}
                     </td>
                   </tr>
                   <MoreRow open={moreG.isOpen(String(g.product_id))} colSpan={3} items={[
-                    ['Transactions', g.transactions],
-                    ['Revenue/L', g.litres > 0 ? fmt.money(g.revenue / g.litres, currency) : '—'],
+                    [w('transactions'), g.transactions],
+                    [w('revenuePerL'), g.litres > 0 ? fmt.money(g.revenue / g.litres, currency) : '—'],
                   ]} />
                   </Fragment>
                 ))}
@@ -2303,11 +2361,11 @@ function FuelSalesTab({ range, branchId, currency, meta }: TabProps) {
           )}
       </SectionCard>
 
-      <SectionCard title={`Hourly Sales Pattern${peakHour?.litres > 0 ? ` · Peak ${peakHour.hour}:00–${peakHour.hour + 1}:00` : ''}`}>
+      <SectionCard title={peakHour?.litres > 0 ? w('hourlyPatternPeak', { from: peakHour.hour, to: peakHour.hour + 1 }) : w('hourlyPattern')}>
         {(() => {
           const max = Math.max(...(hourlySeries as any[]).map((h: any) => h.litres), 1);
           const hasData = (hourlySeries as any[]).some((h: any) => h.litres > 0);
-          if (!hasData) return <p className="text-sm text-gray-500">No sales in this period.</p>;
+          if (!hasData) return <p className="text-sm text-gray-500">{w('noSales')}</p>;
           return (
             <>
               <div className="flex items-end gap-0.5 h-20 mb-1">
@@ -2338,6 +2396,8 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const moreT = useRowMore();   // A464: Tank Reconciliation on a phone: Tank, Current, Level %
   const moreD = useRowMore();   // A464: Delivery Log on a phone: Date, Grade, Litres Added
   const load = useCallback(async () => {
@@ -2346,9 +2406,9 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
       const p = new URLSearchParams({ from: range.from, to: range.to });
       if (branchId) p.set('branch_id', branchId);
       setData(await api.get<any>(`/api/reports/wet-stock?${p}`));
-    } catch (e: any) { setError(e.message ?? 'Failed to load'); }
+    } catch (e: any) { setError(e.message ?? w('failedToLoad')); }
     finally { setLoading(false); }
-  }, [range.from, range.to, branchId]);
+  }, [range.from, range.to, branchId, w]);
   useEffect(() => { load(); }, [load]);
   // A475: the list in pages (25 / 50 / 100, remembered in this browser); a new search / filter / period → page 1, an edit keeps the page (clamped).
   const [deliveryPage, setDeliveryPage] = useState(1);
@@ -2374,14 +2434,14 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
   const tankTotal = (k: 'opening' | 'delivered' | 'sold' | 'current' | 'value') => tankRows.reduce((s, r) => s + Number(r[k] ?? 0), 0);
   const tankCap = tankRows.reduce((s, r) => s + Number(r.capacity ?? 0), 0);
   const sheets: ReportSheet[] = tankRows.length === 0 && !deliveryLog?.length ? [] : [
-    ...(tankRows.length ? [kpiSheet('Summary', [['Current Stock (L)', tankTotal('current')], ['Current Stock % of capacity', tankCap > 0 ? Math.round((tankTotal('current') / tankCap) * 100) : 0],
+    ...(tankRows.length ? [kpiSheet(xl`Summary`, [['Current Stock (L)', tankTotal('current')], ['Current Stock % of capacity', tankCap > 0 ? Math.round((tankTotal('current') / tankCap) * 100) : 0],
       ['Sold in period (L)', tankTotal('sold')], ['Delivered in period (L)', tankTotal('delivered')], ['Revenue Value (stock)', tankTotal('value')]])] : []),
     { name: 'Tank Reconciliation',
-      columns: [col('tank', 'Tank'), col('low', 'Low'), col('grade', 'Grade'), money('price', 'Price/L'), num('capacity', 'Capacity (L)', 0), num('opening', 'Opening (L)'),
-        num('delivered', 'Delivered (L)'), num('sold', 'Sold (L)'), num('current', 'Current (L)'), num('level', 'Level %', 0), money('value', 'Stock Value')],
+      columns: [col('tank', xl`Tank`), col('low', xl`Low`), col('grade', xl`Grade`), money('price', xl`Price/L`), num('capacity', xl`Capacity (L)`, 0), num('opening', xl`Opening (L)`),
+        num('delivered', xl`Delivered (L)`), num('sold', xl`Sold (L)`), num('current', xl`Current (L)`), num('level', xl`Level %`, 0), money('value', xl`Stock Value`)],
       rows: tankRows.length ? [...tankRows, { tank: 'Totals', opening: tankTotal('opening'), delivered: tankTotal('delivered'), sold: tankTotal('sold'), current: tankTotal('current'), value: tankTotal('value') }] : [] },
     { name: 'Delivery Log',
-      columns: [col('date', 'Date'), col('product_name', 'Grade'), num('litres', 'Litres Added'), num('level_after', 'Level After (L)'), col('notes', 'Notes')],
+      columns: [col('date', xl`Date`), col('product_name', xl`Grade`), num('litres', xl`Litres Added`), num('level_after', xl`Level After (L)`), col('notes', xl`Notes`)],
       rows: ((deliveryLog ?? []) as any[]).map((d: any) => ({ ...d, date: localStamp(d.recorded_at) })) },
   ];
 
@@ -2398,26 +2458,26 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
         const pctFull   = totalCap > 0 ? Math.round((totalCurr / totalCap) * 100) : 0;
         return (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <KpiCard label="Current Stock"       value={fmt.litres(totalCurr, 0, '—')} sub={`${pctFull}% of capacity`} accent />
-            <KpiCard label="Sold (Period)"        value={fmt.litres(totalSold, 2, '—')} />
-            <KpiCard label="Delivered (Period)"   value={fmt.litres(totalDel, 0, '—')} />
-            <KpiCard label="Revenue Value (stock)" value={fmt.money(tanks.reduce((s: number, t: any) => s + Number(t.current_level ?? 0) * Number(t.price_per_litre ?? 0), 0), currency)} />
+            <KpiCard label={w('currentStock')}       value={fmt.litres(totalCurr, 0, '—')} sub={w('pctOfCapacity', { pct: pctFull })} accent />
+            <KpiCard label={w('soldPeriod')}        value={fmt.litres(totalSold, 2, '—')} />
+            <KpiCard label={w('deliveredPeriod')}   value={fmt.litres(totalDel, 0, '—')} />
+            <KpiCard label={w('stockRevenueValue')} value={fmt.money(tanks.reduce((s: number, t: any) => s + Number(t.current_level ?? 0) * Number(t.price_per_litre ?? 0), 0), currency)} />
           </div>
         );
       })()}
 
       {/* Per-tank reconciliation table */}
-      <SectionCard title="Tank Reconciliation — Current · Sold · Delivered · Opening">
+      <SectionCard title={w('tankRecon')}>
         {tanks.length === 0
-          ? <p className="text-sm text-gray-500">No tanks configured. Add tanks in Settings → Petrol Setup.</p>
+          ? <p className="text-sm text-gray-500">{w('noTanks')}</p>
           : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 dark:border-gray-700">
-                    <Th>Tank</Th><Th className={DESK}>Grade</Th><Th right className={DESK}>Price/L</Th><Th right className={DESK}>Capacity</Th>
-                    <Th right className={DESK}>Opening*</Th><Th right className={DESK}>Delivered</Th><Th right className={DESK}>Sold</Th>
-                    <Th right>Current</Th><Th right>Level %</Th><Th right className={DESK}>Stock Value</Th>
+                    <Th>{w('tank')}</Th><Th className={DESK}>{w('grade')}</Th><Th right className={DESK}>{w('pricePerL')}</Th><Th right className={DESK}>{w('capacity')}</Th>
+                    <Th right className={DESK}>{w('openingStar')}</Th><Th right className={DESK}>{w('delivered')}</Th><Th right className={DESK}>{w('sold')}</Th>
+                    <Th right>{w('current')}</Th><Th right>{w('levelPct')}</Th><Th right className={DESK}>{w('stockValue')}</Th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -2434,22 +2494,22 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
                       <tr>
                         <td className="py-2.5 font-semibold text-gray-900 dark:text-white whitespace-nowrap">
                           {t.name}
-                          {t.is_low && <span className="ml-1.5 text-[10px] bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded-full font-semibold">LOW</span>}
+                          {t.is_low && <span className="ms-1.5 text-[10px] bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded-full font-semibold">{w('lowTag')}</span>}
                           <ViewMore open={moreT.isOpen(String(t.id))} onClick={() => moreT.toggle(String(t.id))} />
                         </td>
                         <td className={`py-2.5 text-gray-500 ${DESK}`}>{t.product_name}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>
                           {t.price_per_litre ? fmt.money(t.price_per_litre, currency) : '—'}
                         </td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.litres(t.capacity_litres, 0, '—')}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-300 ${DESK}`}>{fmt.litres(opening, 0, '—')}</td>
-                        <td className={`py-2.5 text-right tabular-nums text-green-600 dark:text-green-400 font-medium ${DESK}`}>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.litres(t.capacity_litres, 0, '—')}</td>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-600 dark:text-gray-300 ${DESK}`}>{fmt.litres(opening, 0, '—')}</td>
+                        <td className={`py-2.5 text-end tabular-nums text-green-600 dark:text-green-400 font-medium ${DESK}`}>
                           {Number(t.delivered_litres ?? 0) > 0 ? `+${fmt.litres(t.delivered_litres, 0, '—')}` : '—'}
                         </td>
-                        <td className={`py-2.5 text-right tabular-nums text-amber-600 dark:text-amber-400 font-medium ${DESK}`}>
+                        <td className={`py-2.5 text-end tabular-nums text-amber-600 dark:text-amber-400 font-medium ${DESK}`}>
                           {Number(t.consumed_litres ?? 0) > 0 ? `-${fmt.litres(t.consumed_litres, 2, '—')}` : '—'}
                         </td>
-                        <td className={`py-2.5 text-right tabular-nums font-semibold ${textColour}`}>{fmt.litres(t.current_level, 0, '—')}</td>
+                        <td className={`py-2.5 text-end tabular-nums font-semibold ${textColour}`}>{fmt.litres(t.current_level, 0, '—')}</td>
                         <td className="py-2.5">
                           <div className="flex items-center gap-2 justify-end">
                             <div className="w-14 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
@@ -2458,18 +2518,18 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
                             <span className={`text-xs tabular-nums ${textColour}`}>{pct}%</span>
                           </div>
                         </td>
-                        <td className={`py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>
+                        <td className={`py-2.5 text-end tabular-nums text-gray-700 dark:text-gray-300 ${DESK}`}>
                           {stockValue > 0 ? fmt.money(stockValue, currency) : '—'}
                         </td>
                       </tr>
                       <MoreRow open={moreT.isOpen(String(t.id))} colSpan={3} items={[
-                        ['Grade', t.product_name],
-                        ['Price/L', t.price_per_litre ? fmt.money(t.price_per_litre, currency) : '—'],
-                        ['Capacity', fmt.litres(t.capacity_litres, 0, '—')],
-                        ['Opening*', fmt.litres(opening, 0, '—')],
-                        ['Delivered', <span className="text-green-600 dark:text-green-400 font-medium">{Number(t.delivered_litres ?? 0) > 0 ? `+${fmt.litres(t.delivered_litres, 0, '—')}` : '—'}</span>],
-                        ['Sold', <span className="text-amber-600 dark:text-amber-400 font-medium">{Number(t.consumed_litres ?? 0) > 0 ? `-${fmt.litres(t.consumed_litres, 2, '—')}` : '—'}</span>],
-                        ['Stock Value', stockValue > 0 ? fmt.money(stockValue, currency) : '—'],
+                        [w('grade'), t.product_name],
+                        [w('pricePerL'), t.price_per_litre ? fmt.money(t.price_per_litre, currency) : '—'],
+                        [w('capacity'), fmt.litres(t.capacity_litres, 0, '—')],
+                        [w('openingStar'), fmt.litres(opening, 0, '—')],
+                        [w('delivered'), <span className="text-green-600 dark:text-green-400 font-medium">{Number(t.delivered_litres ?? 0) > 0 ? `+${fmt.litres(t.delivered_litres, 0, '—')}` : '—'}</span>],
+                        [w('sold'), <span className="text-amber-600 dark:text-amber-400 font-medium">{Number(t.consumed_litres ?? 0) > 0 ? `-${fmt.litres(t.consumed_litres, 2, '—')}` : '—'}</span>],
+                        [w('stockValue'), stockValue > 0 ? fmt.money(stockValue, currency) : '—'],
                       ]} />
                       </Fragment>
                     );
@@ -2477,39 +2537,39 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-gray-200 dark:border-gray-700 text-xs font-semibold">
-                    <td colSpan={4} className={`py-2 text-gray-600 dark:text-gray-400 ${DESK}`}>Totals</td>
-                    <td className="sm:hidden py-2 text-gray-600 dark:text-gray-400">Totals</td>
-                    <td className={`py-2 text-right tabular-nums text-gray-600 dark:text-gray-300 ${DESK}`}>
+                    <td colSpan={4} className={`py-2 text-gray-600 dark:text-gray-400 ${DESK}`}>{w('totals')}</td>
+                    <td className="sm:hidden py-2 text-gray-600 dark:text-gray-400">{w('totals')}</td>
+                    <td className={`py-2 text-end tabular-nums text-gray-600 dark:text-gray-300 ${DESK}`}>
                       {fmt.litres(tanks.reduce((s: number, t: any) => s + Number(t.current_level ?? 0) + Number(t.consumed_litres ?? 0) - Number(t.delivered_litres ?? 0), 0), 0, '—')}
                     </td>
-                    <td className={`py-2 text-right tabular-nums text-green-600 dark:text-green-400 ${DESK}`}>
+                    <td className={`py-2 text-end tabular-nums text-green-600 dark:text-green-400 ${DESK}`}>
                       {tanks.some((t: any) => t.delivered_litres > 0) ? fmt.litres(tanks.reduce((s: number, t: any) => s + Number(t.delivered_litres ?? 0), 0), 0, '—') : '—'}
                     </td>
-                    <td className={`py-2 text-right tabular-nums text-amber-600 dark:text-amber-400 ${DESK}`}>
+                    <td className={`py-2 text-end tabular-nums text-amber-600 dark:text-amber-400 ${DESK}`}>
                       {fmt.litres(tanks.reduce((s: number, t: any) => s + Number(t.consumed_litres ?? 0), 0), 2, '—')}
                     </td>
-                    <td className="py-2 text-right tabular-nums">{fmt.litres(tanks.reduce((s: number, t: any) => s + Number(t.current_level ?? 0), 0), 0, '—')}</td>
+                    <td className="py-2 text-end tabular-nums">{fmt.litres(tanks.reduce((s: number, t: any) => s + Number(t.current_level ?? 0), 0), 0, '—')}</td>
                     <td />
-                    <td className={`py-2 text-right tabular-nums ${DESK}`}>
+                    <td className={`py-2 text-end tabular-nums ${DESK}`}>
                       {fmt.money(tanks.reduce((s: number, t: any) => s + Number(t.current_level ?? 0) * Number(t.price_per_litre ?? 0), 0), currency)}
                     </td>
                   </tr>
                 </tfoot>
               </table>
-              <p className="text-[10px] text-gray-400 mt-2">* Opening = Current + Sold − Delivered in this period (approximate if period excludes prior sales)</p>
+              <p className="text-[10px] text-gray-400 mt-2">{w('openingNote')}</p>
             </div>
           )}
       </SectionCard>
 
       {/* Delivery log */}
-      <SectionCard title="Delivery Log">
+      <SectionCard title={w('deliveryLog')}>
         {!deliveryLog?.length
-          ? <p className="text-sm text-gray-500">No deliveries recorded in this period.</p>
+          ? <p className="text-sm text-gray-500">{w('noDeliveries')}</p>
           : (
             <>
             <table className="w-full text-sm">
               <thead><tr className="border-b border-gray-200 dark:border-gray-700">
-                <Th>Date</Th><Th>Grade</Th><Th right>Litres Added</Th><Th right className={DESK}>Level After</Th><Th className={DESK}>Notes</Th>
+                <Th>{c('date')}</Th><Th>{w('grade')}</Th><Th right>{w('litresAdded')}</Th><Th right className={DESK}>{w('levelAfter')}</Th><Th className={DESK}>{c('notes')}</Th>
               </tr></thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                 {deliveryPaged.items.map((d: any, j: number) => { const i = deliveryPaged.from - 1 + j; return (   // A475: keyed over the whole log
@@ -2520,19 +2580,19 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
                       <ViewMore open={moreD.isOpen(String(i))} onClick={() => moreD.toggle(String(i))} />
                     </td>
                     <td className="py-2 text-gray-800 dark:text-gray-200">{d.product_name ?? '—'}</td>
-                    <td className="py-2 text-right tabular-nums text-green-600 dark:text-green-400 font-medium">+{fmt.litres(d.litres, 0, '—')}</td>
-                    <td className={`py-2 text-right tabular-nums text-gray-500 ${DESK}`}>{fmt.litres(d.level_after, 0, '—')}</td>
+                    <td className="py-2 text-end tabular-nums text-green-600 dark:text-green-400 font-medium">+{fmt.litres(d.litres, 0, '—')}</td>
+                    <td className={`py-2 text-end tabular-nums text-gray-500 ${DESK}`}>{fmt.litres(d.level_after, 0, '—')}</td>
                     <td className={`py-2 text-gray-500 text-xs max-w-[200px] truncate ${DESK}`}>{d.notes ?? '—'}</td>
                   </tr>
                   <MoreRow open={moreD.isOpen(String(i))} colSpan={3} items={[
-                    ['Level After', fmt.litres(d.level_after, 0, '—')],
-                    ['Notes', d.notes ?? '—'],
+                    [w('levelAfter'), fmt.litres(d.level_after, 0, '—')],
+                    [c('notes'), d.notes ?? '—'],
                   ]} />
                   </Fragment>
                 ); })}
               </tbody>
             </table>
-            <Pager paged={deliveryPaged} noun="deliveries" onPage={setDeliveryPage} onSize={n => { setDeliveryPageSize(n); setDeliveryPage(1); }} />
+            <Pager paged={deliveryPaged} noun={w('nounDeliveries')} onPage={setDeliveryPage} onSize={n => { setDeliveryPageSize(n); setDeliveryPage(1); }} />
             </>
           )}
       </SectionCard>
@@ -2544,14 +2604,17 @@ function WetStockTab({ range, branchId, currency, meta }: TabProps) {
 export default function ReportsPage() {
   const { business } = useBusiness();
   const isPetrol = business?.type === 'petrol_station';
-  const aw = analyticsWords(business?.type);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop)
+  usePageLanguage();
+  const w = useWords(REPORTS_PAGE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const said = useAnalyticsWords(business?.type);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop), in the page's language
   const foodService = isFoodService(business?.type);
   const visibleTabs = TAB_LIST.filter(t => {
     if (t.id === 'fuel_sales' || t.id === 'wet_stock') return isPetrol;
     if (t.id === 'matrix')     return !isPetrol;
     if (t.id === 'food_cost')  return foodService;   // A573: covers, recipes and dishes — a food-service report only
     return true;
-  }).map(t => (t.id === 'matrix' ? { ...t, label: aw.matrix } : t));
+  }).map(t => (t.id === 'matrix' ? { ...t, label: said.matrix } : { ...t, label: w(t.label) }));
   const { branches, activeBranchId, allLabel, allowAll, allMine } = useBranch();   // A582: allLabel, allMine
   // A576: ?tab=&from=&to=&branch=&staff= — a watch-list alert opens the list behind it (that day, branch and person).
   const [params] = useSearchParams();
@@ -2589,7 +2652,7 @@ export default function ReportsPage() {
       {tab === 'refunds'   && <RefundsTab   {...tabProps} />}
       {tab === 'mpesa_unmatched' && <MpesaUnmatchedTab range={tabProps.range} branchId={tabProps.branchId} currency={tabProps.currency} canRelease={isOwner} />}
       {tab === 'mpesa_statement' && (
-        <Suspense fallback={<p className="text-sm text-gray-500">Loading…</p>}><MpesaStatementTab branchId={tabProps.branchId} currency={tabProps.currency} /></Suspense>
+        <Suspense fallback={<p className="text-sm text-gray-500">{c('loading')}</p>}><MpesaStatementTab branchId={tabProps.branchId} currency={tabProps.currency} /></Suspense>
       )}
       {tab === 'inventory' && <InventoryTab {...tabProps} />}
       {tab === 'exports'   && <ExportsTab   {...tabProps} />}
@@ -2617,8 +2680,8 @@ export default function ReportsPage() {
         }
         staffNote={staffId ? (
           <div className="mt-3 flex items-center gap-3 text-sm text-gray-300" data-testid="reports-one-person">
-            <span>Showing one staff member's sales (from the Watch list).</span>
-            <button type="button" onClick={() => setStaffId('')} className="text-swift-text hover:underline">Show everyone</button>
+            <span>{w('oneStaff')}</span>
+            <button type="button" onClick={() => setStaffId('')} className="text-swift-text hover:underline">{w('showEveryone')}</button>
           </div>
         ) : null}
         renderBody={renderBody}
@@ -2630,13 +2693,13 @@ export default function ReportsPage() {
     <div className="p-4 sm:p-6 w-full">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Reports</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Sales analysis · Tax · Staff performance · Voids</p>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{w('title')}</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{w('subtitle')}</p>
         </div>
         {mayEmails && (
           <button type="button" data-testid="report-emails-toggle" onClick={() => setEmailsOpen((o) => !o)} aria-expanded={emailsOpen}
             className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
-            {emailsOpen ? 'Close email schedule' : 'Email schedule'}
+            {emailsOpen ? w('closeEmails') : w('emails')}
           </button>
         )}
       </div>
@@ -2650,8 +2713,8 @@ export default function ReportsPage() {
         allLabel={allLabel} showAll={allowAll || allMine} />
       {staffId && (
         <div className="mb-3 flex items-center gap-3 text-sm text-gray-600 dark:text-gray-300" data-testid="reports-one-person">
-          <span>Showing one staff member's sales (from the Watch list).</span>
-          <button type="button" onClick={() => setStaffId('')} className="text-swift-text hover:underline">Show everyone</button>
+          <span>{w('oneStaff')}</span>
+          <button type="button" onClick={() => setStaffId('')} className="text-swift-text hover:underline">{w('showEveryone')}</button>
         </div>
       )}
 

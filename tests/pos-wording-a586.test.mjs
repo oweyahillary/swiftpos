@@ -109,7 +109,8 @@ await ok('every catalogue label and description, every group and every built-in 
 await ok('the screens that show them translate: the roles picker and the roles list', () => {
   assert.match(read('apps/dashboard/src/components/PermissionPicker.tsx'), /permissionWords\(businessType, k\.key, k\.label, k\.description\)/);
   assert.match(read('apps/dashboard/src/pages/settings/RolesTab.tsx'), /posWording\(r\.description\)/);
-  assert.match(read('apps/dashboard/src/components/PermissionPicker.tsx'), /\['Web', 'POS'\]/);
+  assert.match(read('apps/dashboard/src/components/PermissionPicker.tsx'), /\[web, 'POS'\]/);   // multilingual phase 4: web = w('web')
+  assert.match(read('packages/core/src/words/office/settings/picker.ts'), /web: 'Web',/);
 });
 
 console.log('\nS. key screens and messages\n');
@@ -118,7 +119,8 @@ await ok('desktop: technician console, PIN page, lock, manager', () => {
   assert.match(read('apps/desktop/src/renderer/pages/PinPage.tsx'), /w\('thisPos'\)/);
   assert.match(read('packages/core/src/words/signin.ts'), /thisPos: 'This POS',/);   // multilingual 2b
   assert.match(read('apps/desktop/src/renderer/components/LockCurtain.tsx'), /POS locked/);
-  assert.match(read('apps/desktop/src/renderer/pages/ManagerPage.tsx'), /Lock POS/);
+  assert.match(read('apps/desktop/src/renderer/pages/ManagerPage.tsx'), /nw\('lockPos'\)/);   // phase 4: the word lives in office.nav
+  assert.match(read('packages/core/src/words/office/nav.ts'), /lockPos: 'Lock POS',/);
 });
 await ok('admin portal and web dashboard: Branches & POS, Enrol POS, POS & days', () => {
   const admin = read('apps/admin/src/AdminPortal.tsx');

@@ -11,6 +11,9 @@ import { DESK, useRowMore, ViewMore, MoreRow } from '../../components/RowMore'; 
 import { money, dateShort } from '../../lib/format';
 import Pager, { usePageSize } from '../../components/Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { DAILY_EXPENSES_WORDS } from '@zaptill/core/words/office/daily/expenses';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -83,6 +86,9 @@ const EXPENSE_METHODS = [
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ExpensesPage() {
+  usePageLanguage();
+  const w = useWords(DAILY_EXPENSES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const { business } = useBusiness();
   const { activeBranchId } = useBranch();
   const { can } = usePermissions();
@@ -128,14 +134,16 @@ export default function ExpensesPage() {
 
   // A452: the filters run on the period's rows (already loaded); the subtotals follow them.
   const methodOf = (e: Expense) => e.payment_method ?? 'cash';
-  const methodName = (code: string) => EXPENSE_METHODS.find(m => m.code === code)?.name ?? code;
+  // The method's code is stored; its word is shown (M-Pesa is a brand; an unknown code as it came).
+  const methodName = (code: string) => (code === 'cash' || code === 'card' || code === 'bank' ? w(`method_${code}`)
+    : EXPENSE_METHODS.find(m => m.code === code)?.name ?? code);
   // A474 (owner, 2026-10-14: "payment method and who paid are empty"): the choices were only what the period's rows
   // held, so a period with no expenses offered nothing. Every method an expense can be paid with, and every staff member,
   // are always offered — plus any other found in the rows (an older method, someone since removed).
   const methodOptions = [...new Set([...EXPENSE_METHODS.map(m => m.code), ...expenses.map(methodOf)])];
   const payerOptions = [...new Map<string, string>([
     ...staff.map(s => [s.id, s.name] as [string, string]),
-    ...expenses.filter(e => e.paid_by).map(e => [e.paid_by as string, e.paid_by_name ?? 'Unknown'] as [string, string]),
+    ...expenses.filter(e => e.paid_by).map(e => [e.paid_by as string, e.paid_by_name ?? w('unknown')] as [string, string]),
   ]).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const shown = expenses.filter(e => (!filterMethod || methodOf(e) === filterMethod) && (!filterPayer || e.paid_by === filterPayer));
   const narrowed = !!(filterMethod || filterPayer);
@@ -193,10 +201,10 @@ export default function ExpensesPage() {
   // ── Category handlers ──────────────────────────────────────────────────────
 
   const openAddCat = () => { setCatName(''); setCatError(''); setCatModal('add'); };
-  const openEditCat = (c: ExpenseCategory) => { setCatName(c.name); setCatError(''); setCatModal(c); };
+  const openEditCat = (cat: ExpenseCategory) => { setCatName(cat.name); setCatError(''); setCatModal(cat); };
 
   const saveCat = async () => {
-    if (!catName.trim()) { setCatError('Name is required'); return; }
+    if (!catName.trim()) { setCatError(w('nameRequired')); return; }
     setCatSaving(true); setCatError('');
     try {
       if (catModal === 'add') {
@@ -207,7 +215,7 @@ export default function ExpensesPage() {
       await loadCategories();
       setCatModal(null);
     } catch (e: any) {
-      setCatError(e.message ?? 'Save failed');
+      setCatError(e.message ?? w('saveFailed'));
     } finally {
       setCatSaving(false);
     }
@@ -219,7 +227,7 @@ export default function ExpensesPage() {
       await loadCategories();
       setDeleteConfirm(null);
     } catch (e: any) {
-      showToast(e.message ?? 'Delete failed', 'error');
+      showToast(e.message ?? w('deleteFailed'), 'error');
     }
   };
 
@@ -251,11 +259,11 @@ export default function ExpensesPage() {
   };
 
   const saveExpense = async () => {
-    if (!form.branch_id)        { setFormError('Branch is required'); return; }
-    if (!form.description.trim()) { setFormError('Description is required'); return; }
+    if (!form.branch_id)        { setFormError(w('branchRequired')); return; }
+    if (!form.description.trim()) { setFormError(w('descRequired')); return; }
     const amount = parseFloat(form.amount);
     if (!form.amount || isNaN(amount) || amount <= 0) {
-      setFormError('A positive amount is required'); return;
+      setFormError(w('positiveAmount')); return;
     }
 
     setSaving(true); setFormError('');
@@ -279,7 +287,7 @@ export default function ExpensesPage() {
       await loadExpenses();
       setExpenseModal(null);
     } catch (e: any) {
-      setFormError(e.message ?? 'Save failed');
+      setFormError(e.message ?? w('saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -291,7 +299,7 @@ export default function ExpensesPage() {
       await api.delete(`/api/expenses/${id}`);
       await loadExpenses();
     } catch (e: any) {
-      showToast(e.message ?? 'Delete failed', 'error');
+      showToast(e.message ?? w('deleteFailed'), 'error');
     }
   };
 
@@ -306,15 +314,15 @@ export default function ExpensesPage() {
       {/* Page header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-white">Expenses</h1>
-          <p className="text-gray-400 text-sm mt-0.5">Record and categorise business expenses</p>
+          <h1 className="text-xl font-bold text-white">{w('title')}</h1>
+          <p className="text-gray-400 text-sm mt-0.5">{w('subtitle')}</p>
         </div>
         {canManage && (
           <button
             onClick={openAddExpense}
             className="px-4 py-2 bg-swift hover:bg-swift-light text-black text-sm font-semibold rounded-lg transition-colors"
           >
-            + Add Expense
+            {w('addExpenseBtn')}
           </button>
         )}
       </div>
@@ -325,12 +333,12 @@ export default function ExpensesPage() {
         {/* ── Categories panel ── */}
         <div className="w-full lg:w-56 lg:flex-shrink-0 bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
-            <p className="text-white text-sm font-semibold">Categories</p>
+            <p className="text-white text-sm font-semibold">{w('categories')}</p>
             {canManage && (
               <button
                 onClick={openAddCat}
                 className="text-swift-text hover:text-swift-text-hover text-lg leading-none transition-colors"
-                title="Add category"
+                title={w('addCategory')}
               >+</button>
             )}
           </div>
@@ -338,13 +346,13 @@ export default function ExpensesPage() {
           {/* All filter */}
           <button
             onClick={() => setFilterCategory('')}
-            className={`w-full text-left px-4 py-2.5 text-sm transition-colors border-b border-gray-800/50 ${
+            className={`w-full text-start px-4 py-2.5 text-sm transition-colors border-b border-gray-800/50 ${
               !filterCategory
                 ? 'text-swift-text bg-swift/10'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'
             }`}
           >
-            All categories
+            {w('allCategories')}
           </button>
 
           {categories.map(cat => (
@@ -359,16 +367,16 @@ export default function ExpensesPage() {
             >
               <span className="text-sm truncate flex-1">{cat.name}</span>
               {canManage && (
-                <div className="flex gap-1 sm:opacity-0 sm:group-hover:opacity-100 flex-shrink-0 ml-1">
+                <div className="flex gap-1 sm:opacity-0 sm:group-hover:opacity-100 flex-shrink-0 ms-1">
                   <button
                     onClick={e => { e.stopPropagation(); openEditCat(cat); }}
                     className="text-gray-500 hover:text-white text-xs transition-colors p-0.5"
-                    title="Edit"
+                    title={c('edit')}
                   >✎</button>
                   <button
                     onClick={e => { e.stopPropagation(); setDeleteConfirm(cat); }}
                     className="text-gray-500 hover:text-red-400 text-xs transition-colors p-0.5"
-                    title="Delete"
+                    title={c('delete')}
                   >✕</button>
                 </div>
               )}
@@ -376,7 +384,7 @@ export default function ExpensesPage() {
           ))}
 
           {categories.length === 0 && (
-            <p className="px-4 py-4 text-gray-600 text-xs text-center">No categories yet</p>
+            <p className="px-4 py-4 text-gray-600 text-xs text-center">{w('noCategories')}</p>
           )}
         </div>
 
@@ -386,7 +394,7 @@ export default function ExpensesPage() {
           {/* Filters bar */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2">
-              <span className="text-gray-500 text-xs">From</span>
+              <span className="text-gray-500 text-xs">{c('from')}</span>
               <input
                 type="date"
                 value={filterFrom}
@@ -395,7 +403,7 @@ export default function ExpensesPage() {
               />
             </div>
             <div className="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2">
-              <span className="text-gray-500 text-xs">To</span>
+              <span className="text-gray-500 text-xs">{c('to')}</span>
               <input
                 type="date"
                 value={filterTo}
@@ -407,23 +415,23 @@ export default function ExpensesPage() {
             {/* A452: how it was paid, and who paid */}
             <select data-testid="expense-filter-method" value={filterMethod} onChange={e => setFilterMethod(e.target.value)}
               className="bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-              <option value="">All payment methods</option>
+              <option value="">{w('allMethods')}</option>
               {methodOptions.map(m => <option key={m} value={m}>{methodName(m)}</option>)}
             </select>
             <select data-testid="expense-filter-payer" value={filterPayer} onChange={e => setFilterPayer(e.target.value)}
               className="bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-              <option value="">Everyone who paid</option>
+              <option value="">{w('everyonePaid')}</option>
               {payerOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
             {narrowed && (
-              <button onClick={() => { setFilterMethod(''); setFilterPayer(''); }} className="text-xs text-gray-400 hover:text-white underline">Clear</button>
+              <button onClick={() => { setFilterMethod(''); setFilterPayer(''); }} className="text-xs text-gray-400 hover:text-white underline">{c('clear')}</button>
             )}
 
             {/* Summary chip */}
-            <div className="ml-auto flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2">
-              <span className="text-red-400 text-xs font-medium">{narrowed ? 'Filtered expenses' : 'Total Expenses'}</span>
-              <span className="text-red-300 text-sm font-bold">{money(narrowed ? shownTotal : total, currency)}</span>
-              {narrowed && <span className="text-red-400/70 text-xs">of {money(total, currency)}</span>}
+            <div className="ms-auto flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2">
+              <span className="text-red-400 text-xs font-medium">{narrowed ? w('filteredExpenses') : w('totalExpenses')}</span>
+              <span className="text-red-300 text-sm font-bold" dir="ltr">{money(narrowed ? shownTotal : total, currency)}</span>
+              {narrowed && <span className="text-red-400/70 text-xs">{w('ofTotal', { amount: money(total, currency) })}</span>}
             </div>
           </div>
 
@@ -433,7 +441,7 @@ export default function ExpensesPage() {
               {byMethod.map(([m, amt]) => (
                 <div key={m} className="bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm">
                   <span className="text-gray-400">{methodName(m)}</span>
-                  <span className="ml-2 font-semibold text-white">{money(amt, currency)}</span>
+                  <span className="ms-2 font-semibold text-white" dir="ltr">{money(amt, currency)}</span>
                 </div>
               ))}
             </div>
@@ -442,13 +450,13 @@ export default function ExpensesPage() {
           {/* Table */}
           <div className="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
             {loading ? (
-              <div className="py-16 text-center text-gray-500 text-sm">Loading…</div>
+              <div className="py-16 text-center text-gray-500 text-sm">{c('loading')}</div>
             ) : shown.length === 0 ? (
               <div className="py-16 text-center">
                 <p className="text-3xl mb-3">💸</p>
-                <p className="text-gray-400 text-sm font-medium">{narrowed ? 'No expenses match these filters' : 'No expenses found'}</p>
+                <p className="text-gray-400 text-sm font-medium">{narrowed ? w('noMatch') : w('noneFound')}</p>
                 <p className="text-gray-600 text-xs mt-1">
-                  {canManage ? 'Click "+ Add Expense" to record one.' : 'No expenses in this period.'}
+                  {canManage ? w('clickAdd') : w('noneInPeriod')}
                 </p>
               </div>
             ) : (
@@ -456,14 +464,14 @@ export default function ExpensesPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-800">
-                      <th className={`text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>Date</th>
-                      <th className="text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider">Description</th>
-                      <th className={`text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>Category</th>
-                      <th className={`text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>Branch</th>
-                      <th className={`text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>Paid With</th>
-                      <th className={`text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>Paid By</th>
-                      <th className={`text-left text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>Recorded By</th>
-                      <th className="text-right text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider">Amount</th>
+                      <th className={`text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>{c('date')}</th>
+                      <th className="text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider">{c('description')}</th>
+                      <th className={`text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>{c('category')}</th>
+                      <th className={`text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>{c('branch')}</th>
+                      <th className={`text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>{w('colPaidWith')}</th>
+                      <th className={`text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>{w('colPaidBy')}</th>
+                      <th className={`text-start text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider ${DESK}`}>{w('colRecordedBy')}</th>
+                      <th className="text-end text-gray-500 text-xs font-semibold px-4 py-3 uppercase tracking-wider">{c('amount')}</th>
                       {canManage && <th className="px-4 py-3" />}
                     </tr>
                   </thead>
@@ -480,7 +488,7 @@ export default function ExpensesPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-swift-text text-xs hover:underline"
-                            >Receipt ↗</a>
+                            >{w('receiptLink')}</a>
                           )}
                           <ViewMore open={more.isOpen(String(e.id))} onClick={() => more.toggle(String(e.id))} />
                         </td>
@@ -492,11 +500,11 @@ export default function ExpensesPage() {
                           )}
                         </td>
                         <td className={`px-4 py-3 text-gray-400 text-xs ${DESK}`}>{e.branch_name ?? '—'}</td>
-                        <td className={`px-4 py-3 text-gray-400 text-xs ${DESK}`}>{EXPENSE_METHODS.find(m => m.code === (e.payment_method ?? 'cash'))?.name ?? e.payment_method}</td>
+                        <td className={`px-4 py-3 text-gray-400 text-xs ${DESK}`}>{methodName(e.payment_method ?? 'cash')}</td>
                         <td className={`px-4 py-3 text-gray-400 text-xs ${DESK}`}>{e.paid_by_name ?? '—'}</td>
                         <td className={`px-4 py-3 text-gray-400 text-xs ${DESK}`}>{e.recorded_by_name ?? '—'}
-                          {e.approved_by_name && <span className="block text-[10px] text-gray-500">approved {e.approved_by_name}</span>}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-red-300 whitespace-nowrap">
+                          {e.approved_by_name && <span className="block text-[10px] text-gray-500">{w('approvedBy', { name: e.approved_by_name })}</span>}</td>
+                        <td className="px-4 py-3 text-end font-semibold text-red-300 whitespace-nowrap" dir="ltr">
                           {money(e.amount, currency)}
                         </td>
                         {canManage && (
@@ -505,25 +513,25 @@ export default function ExpensesPage() {
                               <button
                                 onClick={() => openEditExpense(e)}
                                 className="text-gray-500 hover:text-white text-xs transition-colors"
-                              >Edit</button>
+                              >{c('edit')}</button>
                               <button
                                 onClick={() => deleteExpense(e.id)}
                                 className="text-gray-500 hover:text-red-400 text-xs transition-colors"
-                              >Delete</button>
+                              >{c('delete')}</button>
                             </div>
                           </td>
                         )}
                       </tr>
                       <MoreRow open={more.isOpen(String(e.id))} colSpan={canManage ? 3 : 2} items={[
-                        ['Date', dateShort(e.expense_date)],
-                        ['Category', e.category_name ? (
+                        [c('date'), dateShort(e.expense_date)],
+                        [c('category'), e.category_name ? (
                           <span className="px-2 py-0.5 bg-gray-800 text-gray-300 rounded text-xs">{e.category_name}</span>
                         ) : '—'],
-                        ['Branch', e.branch_name ?? '—'],
-                        ['Paid With', EXPENSE_METHODS.find(m => m.code === (e.payment_method ?? 'cash'))?.name ?? e.payment_method],
-                        ['Paid By', e.paid_by_name ?? '—'],
-                        ['Recorded By', <>{e.recorded_by_name ?? '—'}
-                          {e.approved_by_name && <span className="block text-[10px] text-gray-500">approved {e.approved_by_name}</span>}</>],
+                        [c('branch'), e.branch_name ?? '—'],
+                        [w('colPaidWith'), methodName(e.payment_method ?? 'cash')],
+                        [w('colPaidBy'), e.paid_by_name ?? '—'],
+                        [w('colRecordedBy'), <>{e.recorded_by_name ?? '—'}
+                          {e.approved_by_name && <span className="block text-[10px] text-gray-500">{w('approvedBy', { name: e.approved_by_name })}</span>}</>],
                       ]} />
                       </Fragment>
                     ))}
@@ -531,13 +539,13 @@ export default function ExpensesPage() {
                   <tfoot>
                     <tr className="border-t border-gray-700">
                       <td colSpan={7} className={`px-4 py-3 text-gray-500 text-xs font-semibold ${DESK}`}>
-                        {shown.length} expense{shown.length !== 1 ? 's' : ''}{narrowed ? ' (filtered)' : ''}
+                        {w('expensesN', { count: shown.length })}{narrowed ? w('filteredMark') : ''}
                       </td>
                       {/* A464: a phone shows one column before Amount */}
                       <td className="sm:hidden px-4 py-3 text-gray-500 text-xs font-semibold">
-                        {shown.length} expense{shown.length !== 1 ? 's' : ''}{narrowed ? ' (filtered)' : ''}
+                        {w('expensesN', { count: shown.length })}{narrowed ? w('filteredMark') : ''}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-red-300">
+                      <td className="px-4 py-3 text-end font-bold text-red-300" dir="ltr">
                         {money(narrowed ? shownTotal : total, currency)}
                       </td>
                       {canManage && <td />}
@@ -559,14 +567,14 @@ export default function ExpensesPage() {
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-gray-800">
               <h2 className="text-white font-semibold">
-                {expenseModal === 'add' ? 'Add Expense' : 'Edit Expense'}
+                {expenseModal === 'add' ? w('addExpense') : w('editExpense')}
               </h2>
             </div>
 
             <div className="px-6 py-5 space-y-4">
               {/* Date */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Date</label>
+                <label className="block text-gray-400 text-xs mb-1.5">{c('date')}</label>
                 <input
                   type="date"
                   value={form.expense_date}
@@ -577,13 +585,13 @@ export default function ExpensesPage() {
 
               {/* Branch */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Branch <span className="text-red-400">*</span></label>
+                <label className="block text-gray-400 text-xs mb-1.5">{c('branch')} <span className="text-red-400">*</span></label>
                 <select
                   value={form.branch_id}
                   onChange={e => setForm(f => ({ ...f, branch_id: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift"
                 >
-                  <option value="">Select branch…</option>
+                  <option value="">{w('selectBranch')}</option>
                   {branches.map(b => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
@@ -592,25 +600,25 @@ export default function ExpensesPage() {
 
               {/* Category */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Category</label>
+                <label className="block text-gray-400 text-xs mb-1.5">{c('category')}</label>
                 <select
                   value={form.expense_category_id}
                   onChange={e => setForm(f => ({ ...f, expense_category_id: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift"
                 >
-                  <option value="">Uncategorised</option>
-                  {categories.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
+                  <option value="">{w('uncategorised')}</option>
+                  {categories.map(cat => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
                   ))}
                 </select>
               </div>
 
               {/* Description */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Description <span className="text-red-400">*</span></label>
+                <label className="block text-gray-400 text-xs mb-1.5">{c('description')} <span className="text-red-400">*</span></label>
                 <input
                   type="text"
-                  placeholder="e.g. Electricity bill – March"
+                  placeholder={w('descPlaceholder')}
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift"
@@ -619,7 +627,7 @@ export default function ExpensesPage() {
 
               {/* Amount */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Amount ({currency}) <span className="text-red-400">*</span></label>
+                <label className="block text-gray-400 text-xs mb-1.5">{w('amountIn', { currency })} <span className="text-red-400">*</span></label>
                 <input
                   type="number"
                   min="0.01"
@@ -633,26 +641,26 @@ export default function ExpensesPage() {
 
               {/* 0.6.27: paid with — cash comes out of a drawer; M-Pesa etc. off that method's total */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Paid With</label>
+                <label className="block text-gray-400 text-xs mb-1.5">{w('colPaidWith')}</label>
                 <select
                   value={form.payment_method}
                   onChange={e => setForm(f => ({ ...f, payment_method: e.target.value }))}
                   data-testid="expense-method"
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift"
                 >
-                  {EXPENSE_METHODS.map(m => <option key={m.code} value={m.code}>{m.name}</option>)}
+                  {EXPENSE_METHODS.map(m => <option key={m.code} value={m.code}>{methodName(m.code)}</option>)}
                 </select>
               </div>
 
               {/* Paid by */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Paid By</label>
+                <label className="block text-gray-400 text-xs mb-1.5">{w('colPaidBy')}</label>
                 <select
                   value={form.paid_by}
                   onChange={e => setForm(f => ({ ...f, paid_by: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift"
                 >
-                  <option value="">— Select staff member —</option>
+                  <option value="">{w('selectStaff')}</option>
                   {staff.map(s => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
@@ -661,7 +669,7 @@ export default function ExpensesPage() {
 
               {/* Receipt URL */}
               <div>
-                <label className="block text-gray-400 text-xs mb-1.5">Receipt URL (optional)</label>
+                <label className="block text-gray-400 text-xs mb-1.5">{w('receiptUrl')}</label>
                 <input
                   type="url"
                   placeholder="https://…"
@@ -682,12 +690,12 @@ export default function ExpensesPage() {
               <button
                 onClick={() => setExpenseModal(null)}
                 className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors"
-              >Cancel</button>
+              >{c('cancel')}</button>
               <button
                 onClick={saveExpense}
                 disabled={saving}
                 className="px-5 py-2 bg-swift hover:bg-swift-light disabled:opacity-50 text-black text-sm font-semibold rounded-lg transition-colors"
-              >{saving ? 'Saving…' : 'Save Expense'}</button>
+              >{saving ? c('saving') : w('saveExpenseBtn')}</button>
             </div>
           </div>
         </div>
@@ -699,15 +707,15 @@ export default function ExpensesPage() {
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-gray-800">
               <h2 className="text-white font-semibold">
-                {catModal === 'add' ? 'New Category' : 'Rename Category'}
+                {catModal === 'add' ? w('newCategory') : w('renameCategory')}
               </h2>
             </div>
 
             <div className="px-6 py-5">
-              <label className="block text-gray-400 text-xs mb-1.5">Category name</label>
+              <label className="block text-gray-400 text-xs mb-1.5">{w('categoryName')}</label>
               <input
                 type="text"
-                placeholder="e.g. Utilities, Rent, Transport…"
+                placeholder={w('categoryPlaceholder')}
                 value={catName}
                 onChange={e => setCatName(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && saveCat()}
@@ -723,12 +731,12 @@ export default function ExpensesPage() {
               <button
                 onClick={() => setCatModal(null)}
                 className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors"
-              >Cancel</button>
+              >{c('cancel')}</button>
               <button
                 onClick={saveCat}
                 disabled={catSaving}
                 className="px-5 py-2 bg-swift hover:bg-swift-light disabled:opacity-50 text-black text-sm font-semibold rounded-lg transition-colors"
-              >{catSaving ? 'Saving…' : 'Save'}</button>
+              >{catSaving ? c('saving') : c('save')}</button>
             </div>
           </div>
         </div>

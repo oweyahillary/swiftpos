@@ -23,7 +23,9 @@ ok('client: a saved group can add an option via the endpoint', () => {
   assert.match(page, /await fetchAll\(\);/, 'must refresh after adding');
 });
 ok('client: an "Add option" control is rendered on saved groups', () => {
-  assert.match(page, /\+ Add option/, 'the add-option button must render');
+  // multilingual phase 4: the button's words are the catalogue word list's (addOption)
+  assert.match(page, /\{w\('addOption'\)\}/, 'the add-option button must render');
+  assert.match(fs.readFileSync(new URL('../packages/core/src/words/office/catalogue/recipe.ts', import.meta.url), 'utf8'), /addOption: '\+ Add option',/);
   assert.match(page, /setAddOpt\(\{ groupId: group\.id/, 'the button must target the specific saved group');
 });
 console.log(`\n${fail ? '== ' + fail + ' FAILED ==' : 'all green'}  (${pass} passed)`);

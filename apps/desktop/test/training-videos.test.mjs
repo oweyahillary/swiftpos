@@ -66,7 +66,18 @@ ok('desktop: a link opening a new window goes to the system browser (shell.openE
   /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(\/\^https\?:\/i\.test\(url\)\) shell\.openExternal\(url\);\s*return \{ action: 'deny' \};/.test(main));
 
 const webHelp = read('apps/dashboard/src/pages/HelpPage.tsx');
-ok('web Help (/help) links the WEB series for its type, in a new tab', linkTo(webHelp, 'web') && usesWords(webHelp));
+// Multilingual phase 4: the web Help page says the title and blurb from its word list (office.setup.help), whose English is
+// trainingVideos.ts's word for word.
+const helpWords = read('packages/core/src/words/office/setup/help.ts');
+const tvCore = read('packages/core/src/trainingVideos.ts');
+const sameEnglish = (key, constName) => {
+  const en = (helpWords.match(new RegExp(`^  ${key}: '([^']*)',$`, 'm')) || [])[1];
+  const core = (tvCore.match(new RegExp(`export const ${constName} = '([^']*)'`)) || [])[1];
+  return !!en && en === core;
+};
+const webUsesWords = webHelp.includes("{w('videosTitle')}") && webHelp.includes("{w('videosBlurb')}")
+  && sameEnglish('videosTitle', 'TRAINING_VIDEOS_TITLE') && sameEnglish('videosBlurb', 'TRAINING_VIDEOS_BLURB');
+ok('web Help (/help) links the WEB series for its type, in a new tab', linkTo(webHelp, 'web') && (usesWords(webHelp) || webUsesWords));
 ok('the web dashboard\'s sidebar and phone menu open /help',
   read('apps/dashboard/src/components/DashboardLayout.tsx').includes('<NavLink to="/help"')
   && read('apps/dashboard/src/components/MobileShell.tsx').includes("goMore('/help')"));

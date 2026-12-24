@@ -18,17 +18,19 @@
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import type { ReportRangeArg } from '../lib/posApi';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_DAY_CLOSE_WORDS } from '@zaptill/core/words/office/daily/dayClose';
 
 type Preset = NonNullable<ReportRangeArg['preset']>;
 
-const PRESETS: { key: Preset; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: 'last7', label: '7 days' },
-  { key: 'last30', label: '30 days' },
-  { key: 'month', label: 'This month' },
-  { key: 'custom', label: 'Custom' },
-];
+const PRESETS = [
+  { key: 'today', word: 'r_today' },
+  { key: 'yesterday', word: 'r_yesterday' },
+  { key: 'last7', word: 'r_last7' },
+  { key: 'last30', word: 'r_last30' },
+  { key: 'month', word: 'r_month' },
+  { key: 'custom', word: 'r_custom' },
+] as const satisfies readonly { key: Preset; word: string }[];
 
 interface Props {
   value: ReportRangeArg;
@@ -42,6 +44,7 @@ interface Props {
 }
 
 export default function ReportRangeBar({ value, onChange, exportKind, showDailyReport, scopeOverride }: Props) {
+  const w = useWords(DAILY_DAY_CLOSE_WORDS);
   const [scope, setScope] = useState<{ scopeLabel: string; coversBranch: boolean; earliestOrder: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -64,10 +67,10 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
       // Cancelling the save dialog returns ok:false with no error. That is a
       // normal outcome and must stay silent — an error toast for "I changed my
       // mind" teaches people to ignore error toasts.
-      if (res.ok && res.path) setMsg(`Saved to ${res.path}`);
+      if (res.ok && res.path) setMsg(w('savedTo', { path: res.path }));
       else if (res.error) setMsg(res.error);
     } catch (err: any) {
-      setMsg(err?.message ?? 'Could not export');
+      setMsg(err?.message ?? w('couldNotExport'));
     } finally {
       setBusy(false);
     }
@@ -78,10 +81,10 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
     setMsg('');
     try {
       const res = await posApi.manager.dailyReport(value);
-      if (res.ok && res.path) setMsg(`Saved to ${res.path}`);
+      if (res.ok && res.path) setMsg(w('savedTo', { path: res.path }));
       else if (res.error) setMsg(res.error);
     } catch (err: any) {
-      setMsg(err?.message ?? 'Could not export');
+      setMsg(err?.message ?? w('couldNotExport'));
     } finally {
       setBusy(false);
     }
@@ -99,7 +102,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
                 preset === p.key ? 'bg-action-500/10 text-action-400' : 'bg-gray-800 text-gray-400 hover:text-white'
               }`}
             >
-              {p.label}
+              {w(p.word)}
             </button>
           ))}
         </div>
@@ -112,7 +115,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
               onChange={e => onChange({ ...value, preset: 'custom', from: e.target.value })}
               className="bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs text-white"
             />
-            <span className="text-xs text-gray-500">to</span>
+            <span className="text-xs text-gray-500">{w('to')}</span>
             <input
               type="date" max={today}
               value={value.to ?? today}
@@ -122,7 +125,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-2">
           {showDailyReport && (
             <button
               onClick={dailyReport}
@@ -131,7 +134,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
                          hover:bg-action-600 rounded-lg px-3 py-1.5 disabled:opacity-50
                          transition-colors"
             >
-              {busy ? 'Saving…' : '⭳ Daily Sales Report (Excel)'}
+              {busy ? w('saving') : w('dailyReport')}
             </button>
           )}
           {exportKind && (
@@ -142,7 +145,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
                          border border-gray-600 hover:border-gray-500 rounded-lg px-3 py-1.5
                          disabled:opacity-50 transition-colors"
             >
-              {busy ? 'Saving…' : '⭳ CSV'}
+              {busy ? w('saving') : w('csv')}
             </button>
           )}
         </div>
@@ -157,7 +160,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
           {scope.coversBranch ? '✓ ' : '⚠ '}{scope.scopeLabel}
           {scope.earliestOrder && (
             <span className="text-gray-600">
-              {' '}· local data from {scope.earliestOrder.slice(0, 10)}
+              {w('localFrom', { date: scope.earliestOrder.slice(0, 10) })}
             </span>
           )}
         </p>

@@ -271,7 +271,7 @@ try {
     assert.match(editor, /\{mayCredit \? \(/);
     const crm = read('apps/dashboard/src/pages/crm/CustomersPage.tsx');
     assert.match(crm, /<CreditLimitEditor customerId=\{customer\.id\} currency=\{currency\} \/>/);
-    assert.match(crm, /\{mayCredit && \(\s*<div>\s*<label className="block text-xs text-gray-500 mb-1">Credit limit<\/label>/);
+    assert.match(crm, /\{mayCredit && \(\s*<div>\s*<label className="block text-xs text-gray-500 mb-1">\{w\('creditLimit'\)\}<\/label>/);   // multilingual phase 4: the word list
     assert.match(crm, /const limit = limitOnCreate\(createLimit, mayCredit\);/);
     assert.match(crm, /const mayCredit = useSetsLimits\(\)\.setsLimits;/);   // A587
   });

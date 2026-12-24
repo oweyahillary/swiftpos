@@ -317,8 +317,12 @@ try {
   const layer = read('apps/dashboard/src/components/ThemeLayer.tsx');
   await ok('Settings › Branding: the Per branch section only with themes; otherwise the "part of Themes — ask ZapTill" note', async () => {
     assert.match(tab, /\{themesEnabled && <BranchBrandingSection client=\{api\} \/>\}/);
-    assert.match(tab, /\{!themesEnabled && \(\s*<p[^>]*data-testid="branch-branding-premium-note">[^<]*part of Themes — ask ZapTill/);
-    assert.match(tab, /if \(!list\.themes_enabled\) \{\s*return <p[^>]*>Per-branch branding is part of Themes — ask ZapTill\.<\/p>;/);
+    // multilingual phase 4: the words are in the Branding word list (office.settings.branding).
+    const words = read('packages/core/src/words/office/settings/branding.ts');
+    assert.match(tab, /\{!themesEnabled && \(\s*<p[^>]*data-testid="branch-branding-premium-note">\{w\('branchPremium'\)\}/);
+    assert.match(words, /branchPremium: '[^']*part of Themes — ask ZapTill\.'/);
+    assert.match(tab, /if \(!list\.themes_enabled\) \{\s*return <p[^>]*>\{w\('branchPremiumShort'\)\}<\/p>;/);
+    assert.match(words, /branchPremiumShort: 'Per-branch branding is part of Themes — ask ZapTill\.'/);
   });
   await ok('…each branch: the theme picker with "Use the business\'s", the colour control, the footer with its per-line width', async () => {
     assert.match(tab, /client\.get<BranchBrandingList>\('\/api\/business\/branding\/branches'\)/);
@@ -327,7 +331,8 @@ try {
     assert.match(tab, /\{PALETTE\.map\(\(p\) => \(\s*<button key=\{p\.hex\} type="button"/);
     assert.match(tab, /const accentErr = accent\.trim\(\) \? accentWriteError\(accent\.trim\(\)\) : null;/);
     assert.match(tab, /const footerErr = footerWriteError\(footer\);/);
-    assert.match(tab, /line \{i \+ 1\}: \{l\.length\}\/\{lineMax\}/);
+    assert.match(tab, /w\('lineWidth', \{ n: i \+ 1, length: l\.length, max: lineMax \}\)/);
+    assert.match(read('packages/core/src/words/office/settings/branding.ts'), /lineWidth: 'line \{n\}: \{length\}\/\{max\}',/);
     assert.match(tab, /<TillPreview theme=\{resolveTheme\(look\.themeId\)\} brandHex=\{look\.accentHex\}(?: primaryHex=\{look\.primaryHex\} secondaryHex=\{look\.secondaryHex\})? \/>/);
     assert.match(tab, /client\.patch<BranchBrandingRow>\(`\/api\/business\/branding\/branches\/\$\{row\.branch_id\}`/);
     assert.match(tab, /client\.delete\(`\/api\/business\/branding\/branches\/\$\{row\.branch_id\}`\)/);

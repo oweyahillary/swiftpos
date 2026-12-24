@@ -178,8 +178,12 @@ try {
 
 await ok('the screens show added and updated apart, and name the new products', () => {
   const m = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/products/MenuUpload.tsx'), 'utf8');
-  assert.match(m, /\{added\} added · \{updated\} updated/);
-  assert.match(m, /New: \{r\.created_names\.slice\(0, 12\)\.join\(', '\)\}/);
+  // multilingual phase 4: the words are the catalogue word list's (addedUpdated, newNames)
+  assert.match(m, /w\('addedUpdated', \{ added, updated \}\)/);
+  assert.match(m, /w\('newNames', \{ names: r\.created_names\.slice\(0, 12\)\.join\(', '\) \}\)/);
+  const bulkWords = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/catalogue/bulk.ts'), 'utf8');
+  assert.match(bulkWords, /addedUpdated: '\{added\} added · \{updated\} updated',/);
+  assert.match(bulkWords, /newNames: 'New: \{names\}',/);
   assert.match(fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/products/BulkProductImport.tsx'), 'utf8'), /importResult\.created_names/);
   const t = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/pages/ManageTabs.tsx'), 'utf8');
   assert.match(t, /for \(const clash of clashes\) await posApi\.manage\.deleteVariantGroup\(clash\.id\);/);

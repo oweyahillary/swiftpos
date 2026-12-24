@@ -14,6 +14,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { methodColour } from '@zaptill/core/paymentColours';
 import { money, num, elapsed } from '../../lib/format';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { DAILY_OVERVIEW_WORDS } from '@zaptill/core/words/office/daily/overview';
 
 // Structural shapes of the data OverviewPage passes down (kept local so there is no page↔component coupling).
 interface TopProd  { product_id: string; name: string; qty: number; revenue: number }
@@ -76,7 +79,7 @@ function Spark({ series }: { series: { date: string; revenue: number }[] }) {
   }).join(' L ');
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} fill="none" preserveAspectRatio="none" aria-hidden
-      className="absolute right-4 bottom-4 opacity-80">
+      className="absolute end-4 bottom-4 opacity-80 rtl:-scale-x-100">
       <path d={`M ${pts}`} stroke="currentColor" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" className="text-green-400" />
     </svg>
   );
@@ -96,10 +99,11 @@ function DeltaPill({ d, note }: { d: { pct: number; up: boolean } | null; note: 
 }
 
 function SectionTitle({ children, link, linkLabel }: { children: React.ReactNode; link?: string; linkLabel?: string }) {
+  const w = useWords(DAILY_OVERVIEW_WORDS);
   return (
     <div className="flex items-baseline justify-between mt-6 mb-2.5 px-0.5">
       <h2 className="text-[13px] font-bold text-gray-400">{children}</h2>
-      {link && <Link to={link} className="text-[13px] font-semibold text-swift-text">{linkLabel ?? 'See all'}</Link>}
+      {link && <Link to={link} className="text-[13px] font-semibold text-swift-text">{linkLabel ?? w('seeAll')}</Link>}
     </div>
   );
 }
@@ -109,6 +113,8 @@ function SectionTitle({ children, link, linkLabel }: { children: React.ReactNode
 const payColour = (method: string) => methodColour(method.toLowerCase().replace(/\s+/g, '_')).dot;
 
 export default function OverviewPhone(p: OverviewPhoneProps) {
+  const w = useWords(DAILY_OVERVIEW_WORDS);
+  const mw = useMethodWords();
   const revDelta = delta(p.rev, p.ydRev);
   const ordDelta = delta(p.orders, p.ydOrders);
   const payEntries = Object.entries(p.paymentMethods ?? {}).sort(([, a], [, b]) => b - a);
@@ -120,8 +126,8 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       {/* ── Date / period selector — ABOVE the card so its drop-down menu is never clipped by the hero's overflow-hidden ── */}
       <div className="flex items-center justify-between mb-3">
         {p.periodPicker}
-        <button onClick={p.onRefresh} disabled={p.loading} aria-label="Refresh"
-          className="h-8 w-8 -mr-1 grid place-items-center rounded-lg text-gray-500 active:bg-white/5 disabled:opacity-40">
+        <button onClick={p.onRefresh} disabled={p.loading} aria-label={w('refreshArrow')}
+          className="h-8 w-8 -me-1 grid place-items-center rounded-lg text-gray-500 active:bg-white/5 disabled:opacity-40">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
             className={p.loading ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
         </button>
@@ -130,7 +136,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       {/* ── Money hero — the one bold thing ──────────────────────────────── */}
       <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-800">
         <p className="leading-none font-extrabold tracking-tight text-white">
-          <span className="text-lg font-bold text-gray-400 mr-1.5 align-baseline">{p.currency}</span>
+          <span className="text-lg font-bold text-gray-400 me-1.5 align-baseline">{p.currency}</span>
           <span className="text-[44px]">{num(p.rev)}</span>
         </p>
         <div className="mt-2.5">
@@ -149,8 +155,8 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
         </div>
         <div className="rounded-2xl p-4 bg-gray-900 border border-gray-800">
           <p className="text-[13px] font-semibold text-gray-400">{p.avgLabel}</p>
-          <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white tabular-nums">{money(p.avg, p.currency)}</p>
-          <p className="mt-0.5 text-xs font-semibold text-gray-600">per {p.isPetrol ? 'fill' : 'order'}</p>
+          <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-white tabular-nums" dir="ltr">{money(p.avg, p.currency)}</p>
+          <p className="mt-0.5 text-xs font-semibold text-gray-600">{p.isPetrol ? w('perFill') : w('perOrder')}</p>
         </div>
       </div>
 
@@ -162,43 +168,43 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
         <div className="mt-3 rounded-2xl p-4 bg-gray-900 border border-gray-800 flex items-center justify-between gap-3">
           <div>
             <p className="flex items-center gap-2 text-[13px] font-semibold text-gray-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> Last 60 minutes
+              <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" /> {w('last60')}
             </p>
             <p className="mt-1 text-lg font-bold text-white tabular-nums">{money(p.orders60rev, p.currency)}</p>
           </div>
-          <span className="text-sm font-semibold text-gray-500 tabular-nums">{p.orders60count} {p.isPetrol ? 'fills' : 'orders'}</span>
+          <span className="text-sm font-semibold text-gray-500 tabular-nums">{w(p.isPetrol ? 'fillsN' : 'ordersN', { count: p.orders60count })}</span>
         </div>
       )}
 
       {/* ── How they paid ────────────────────────────────────────────────── */}
-      <SectionTitle>How they paid</SectionTitle>
+      <SectionTitle>{w('howTheyPaid')}</SectionTitle>
       <div className="rounded-2xl px-4 bg-gray-900 border border-gray-800">
         {payEntries.length === 0 ? (
-          <p className="py-4 text-sm text-gray-600">{p.live ? 'No payments yet today.' : 'No payments in this period.'}</p>
+          <p className="py-4 text-sm text-gray-600">{p.live ? w('noPaymentsToday') : w('noPaymentsPeriod')}</p>
         ) : payEntries.map(([method, amount]) => {
           const pct = p.rev > 0 ? Math.round((amount / p.rev) * 100) : 0;
           return (
             <div key={method} className="flex items-center gap-3 py-3 border-b border-gray-800 last:border-b-0">
               <span className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: payColour(method) }} />
-              <span className="font-semibold text-gray-200 capitalize">{method.replace(/_/g, ' ')}</span>
-              <span className="ml-auto font-bold text-white tabular-nums">{money(amount, p.currency)}</span>
-              <span className="w-10 text-right text-[12.5px] font-semibold text-gray-500 tabular-nums">{pct}%</span>
+              <span className="font-semibold text-gray-200 capitalize">{mw.name(method, method.replace(/_/g, ' '))}</span>
+              <span className="ms-auto font-bold text-white tabular-nums" dir="ltr">{money(amount, p.currency)}</span>
+              <span className="w-10 text-end text-[12.5px] font-semibold text-gray-500 tabular-nums">{pct}%</span>
             </div>
           );
         })}
       </div>
 
       {/* ── Top items ────────────────────────────────────────────────────── */}
-      <SectionTitle link="/dashboard/reports?tab=items" linkLabel="Item mix">{p.topLabel}</SectionTitle>
+      <SectionTitle link="/dashboard/reports?tab=items" linkLabel={w('itemMix')}>{p.topLabel}</SectionTitle>
       <div className="rounded-2xl overflow-hidden bg-gray-900 border border-gray-800">
         {p.topProducts.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-gray-600">{p.live ? 'No sales yet today.' : 'No sales in this period.'}</p>
+          <p className="px-4 py-4 text-sm text-gray-600">{p.live ? w('noSalesToday') : w('noSalesPeriod')}</p>
         ) : p.topProducts.map((t, i) => (
           <div key={t.product_id} className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-800 last:border-b-0">
             <span className="w-5 text-center font-extrabold text-gray-600 flex-shrink-0 tabular-nums">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-white truncate">{t.name}</p>
-              <p className="text-[13px] text-gray-500">{t.qty} sold</p>
+              <p className="text-[13px] text-gray-500">{w('qtySold', { qty: t.qty })}</p>
             </div>
             <span className="font-bold text-white flex-shrink-0 tabular-nums">{money(t.revenue, p.currency)}</span>
           </div>
@@ -206,12 +212,12 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       </div>
 
       {/* ── Low stock ────────────────────────────────────────────────────── */}
-      <SectionTitle link={p.lowStockLink} linkLabel="Manage">{p.lowStockLabel}</SectionTitle>
+      <SectionTitle link={p.lowStockLink} linkLabel={w('manage')}>{p.lowStockLabel}</SectionTitle>
       <div className="rounded-2xl overflow-hidden bg-gray-900 border border-gray-800">
         {!p.hasBranchSelected ? (
-          <p className="px-4 py-4 text-sm text-gray-600">Pick a branch to see stock alerts.</p>
+          <p className="px-4 py-4 text-sm text-gray-600">{w('pickBranchStock')}</p>
         ) : p.lowStock.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-gray-500 flex items-center gap-2"><span className="text-green-400">✓</span> All stock healthy.</p>
+          <p className="px-4 py-4 text-sm text-gray-500 flex items-center gap-2"><span className="text-green-400">✓</span> {w('allStockHealthy')}</p>
         ) : p.lowStock.map(r => {
           const critical = r.quantity === 0 || r.quantity <= Math.floor(r.low_stock_threshold / 2);
           return (
@@ -219,20 +225,20 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
               <span className={`w-2 h-2 rounded-full flex-shrink-0 ${critical ? 'bg-red-500' : 'bg-amber-400'}`} />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-white truncate">{r.products?.name ?? '—'}</p>
-                <p className="text-[13px] text-gray-500">threshold {r.low_stock_threshold}</p>
+                <p className="text-[13px] text-gray-500">{w('threshold', { n: r.low_stock_threshold })}</p>
               </div>
               <span className={`text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0 ${
-                critical ? 'bg-red-500/10 text-red-400' : 'bg-amber-400/10 text-amber-400'}`}>{r.quantity} left</span>
+                critical ? 'bg-red-500/10 text-red-400' : 'bg-amber-400/10 text-amber-400'}`}>{w('qtyLeft', { qty: r.quantity })}</span>
             </div>
           );
         })}
       </div>
 
       {/* ── Open shifts ──────────────────────────────────────────────────── */}
-      <SectionTitle>Open shifts</SectionTitle>
+      <SectionTitle>{w('openShifts')}</SectionTitle>
       <div className="rounded-2xl overflow-hidden bg-gray-900 border border-gray-800">
         {p.openShifts.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-gray-600">No open shifts right now.</p>
+          <p className="px-4 py-4 text-sm text-gray-600">{w('noOpenShifts')}</p>
         ) : p.openShifts.map(s => (
           <div key={s.id} className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-800 last:border-b-0">
             <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
@@ -240,7 +246,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
               <p className="font-semibold text-white truncate">{s.cashier_name}</p>
               <p className="text-[13px] text-gray-500 truncate">{s.branch_name} · {elapsed(s.opened_at)}</p>
             </div>
-            <span className="text-[13px] font-semibold text-gray-500 flex-shrink-0 tabular-nums">float {money(s.opening_float, p.currency)}</span>
+            <span className="text-[13px] font-semibold text-gray-500 flex-shrink-0 tabular-nums">{w('float', { amount: money(s.opening_float, p.currency) })}</span>
           </div>
         ))}
       </div>
@@ -251,7 +257,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
         const maxRev = rows[0]?.revenue ?? 1;
         return (
           <>
-            <SectionTitle link="/dashboard/branches" linkLabel="Manage">Branches today</SectionTitle>
+            <SectionTitle link="/dashboard/branches" linkLabel={w('manage')}>{w('branchesToday')}</SectionTitle>
             <div className="rounded-2xl p-4 bg-gray-900 border border-gray-800 space-y-3.5">
               {rows.map((b, i) => {
                 const pct = Math.round((b.revenue / Math.max(maxRev, 1)) * 100);
@@ -267,7 +273,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
                     <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
                       <div className="h-full bg-swift rounded-full" style={{ width: `${pct}%` }} />
                     </div>
-                    <p className="mt-1 text-[12.5px] text-gray-500">{b.orders} orders · avg {money(b.orders > 0 ? b.revenue / b.orders : 0, p.currency)}</p>
+                    <p className="mt-1 text-[12.5px] text-gray-500">{w('ordersAvg', { orders: b.orders, avg: money(b.orders > 0 ? b.revenue / b.orders : 0, p.currency) })}</p>
                   </div>
                 );
               })}
@@ -277,7 +283,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
       })()}
 
       <p className="mt-6 text-center text-[11px] text-gray-600 select-none">
-        {p.live ? 'Updates live as cashiers ring up sales' : 'Tap the date above to change the period'}
+        {p.live ? w('updatesLive') : w('tapDate')}
       </p>
     </div>
   );

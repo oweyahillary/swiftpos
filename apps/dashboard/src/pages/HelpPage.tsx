@@ -2,10 +2,17 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { API_URL } from '../lib/config';
 import { TOKEN_KEYS } from '../lib/api';
-import { helpTopicsFor, HOW_TO, WHO_TO_CALL_TITLE, whoToCallSteps } from '@zaptill/core/helpTopics';
+import { helpTopicsFor, HELP_TOPICS as ALL_HELP_TOPICS, HOW_TO as HOW_TO_EN, type HelpTopic } from '@zaptill/core/helpTopics';
 import { isFoodService } from '@zaptill/core/businessTerms';
 import { supportContact, displayPhone, whatsappNumber, type SupportContact } from '@zaptill/core/support';
-import { trainingVideosUrl, TRAINING_VIDEOS_TITLE, TRAINING_VIDEOS_BLURB } from '@zaptill/core/trainingVideos';
+import { trainingVideosUrl } from '@zaptill/core/trainingVideos';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { SETUP_HELP_WORDS } from '@zaptill/core/words/office/setup/help';
+
+/** Phone numbers stay left to right inside a right-to-left sentence (Unicode isolates). */
+const ltr = (s: string) => `\u2066${s}\u2069`;
+const HELP_KEYS = SETUP_HELP_WORDS.en as Readonly<Record<string, unknown>>;
+const SOURCE: Record<string, HelpTopic> = Object.fromEntries([...HOW_TO_EN, ...ALL_HELP_TOPICS].map((t) => [t.id, t]));
 
 /**
  * HelpPage — 0.6.35 (A384): "What to do when", on the web (/help). The same owner-approved words as the till's Help
@@ -20,12 +27,23 @@ import { trainingVideosUrl, TRAINING_VIDEOS_TITLE, TRAINING_VIDEOS_BLURB } from 
  * Android app opens the library in the phone's browser (Capacitor sends a link off the app's own address outside).
  */
 export default function HelpPage() {
+  usePageLanguage();
+  const w = useWords(SETUP_HELP_WORDS);
+  // A topic's words in this language, keyed by topic id and the step's place in helpTopics.ts (the shop's list drops the
+  // kitchen step, so the place is looked up, not counted); English from helpTopics.ts if a key is ever missing.
+  const say = (key: string, english: string) => (key in HELP_KEYS ? w(key as keyof typeof SETUP_HELP_WORDS.en) : english);
+  const tr = (t: HelpTopic): HelpTopic => {
+    const base = t.id.replace(/-/g, '_');
+    const src = SOURCE[t.id]?.steps ?? t.steps;
+    return { ...t, title: say(`${base}_title`, t.title), steps: t.steps.map((s) => say(`${base}_s${src.indexOf(s)}`, s)) };
+  };
   const [contact, setContact] = useState<SupportContact>(() => supportContact(null));
   const [open, setOpen] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);   // A422 part 2: a step's picture, full size
   // A575: a shop never reads the kitchen-ticket step (signed out: the type is not known, every step shows)
   const [businessType, setBusinessType] = useState<string | null>(null);
-  const HELP_TOPICS = helpTopicsFor(isFoodService(businessType));
+  const HELP_TOPICS = helpTopicsFor(isFoodService(businessType)).map(tr);
+  const HOW_TO = HOW_TO_EN.map(tr);
 
   useEffect(() => {
     const token = localStorage.getItem(TOKEN_KEYS.ownerAccess) || localStorage.getItem(TOKEN_KEYS.posAccess);
@@ -37,7 +55,8 @@ export default function HelpPage() {
   }, []);
 
   const phones = contact.phones.map(displayPhone);
-  const topics = [...HELP_TOPICS, { id: 'call', title: WHO_TO_CALL_TITLE, steps: whoToCallSteps(contact.name, phones) }];
+  const phoneList = ltr(phones.join(` ${w('or')} `));
+  const topics = [...HELP_TOPICS, { id: 'call', title: w('call_title'), steps: [w('call_s0', { name: contact.name, phones: phoneList }), w('call_s1')] }];
   const wa = whatsappNumber(contact.phones[0]);
 
   return (
@@ -55,33 +74,33 @@ export default function HelpPage() {
           .help-card .grid { column-count: 2; column-gap: 8mm; }
           .help-card section { break-inside: avoid; margin: 0 0 4mm; }
           .help-card h2 { font-size: 11.5pt; margin: 0 0 1mm; }
-          .help-card ol { margin: 0; padding-left: 5mm; }
+          .help-card ol { margin: 0; padding-inline-start: 5mm; }
         }
       `}</style>
       <div className="max-w-3xl mx-auto space-y-3">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-semibold text-white">Help — what to do when…</h1>
-            <p className="text-sm text-gray-400 mt-1">For the POS and the web. The POS has the same Help, and it works without internet.</p>
+            <h1 className="text-xl font-semibold text-white">{w('title')}</h1>
+            <p className="text-sm text-gray-400 mt-1">{w('intro')}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => window.print()} data-testid="help-print"
-              className="text-sm px-3 py-2 rounded-lg border border-white/15 text-gray-200 hover:bg-white/5">Print A4 card</button>
-            <Link to="/login" className="text-sm px-3 py-2 rounded-lg border border-white/15 text-gray-200 hover:bg-white/5">Back</Link>
+              className="text-sm px-3 py-2 rounded-lg border border-white/15 text-gray-200 hover:bg-white/5">{w('print')}</button>
+            <Link to="/login" className="text-sm px-3 py-2 rounded-lg border border-white/15 text-gray-200 hover:bg-white/5">{w('back')}</Link>
           </div>
         </div>
 
         <div className="rounded-xl border border-white/15 bg-white/5 px-5 py-4" data-testid="help-contact">
-          <p className="text-xs uppercase tracking-wide text-gray-400">{contact.assigned ? 'Your technician' : 'Call for help'}</p>
+          <p className="text-xs uppercase tracking-wide text-gray-400">{contact.assigned ? w('yourTech') : w('callForHelp')}</p>
           <p className="text-base font-semibold text-white mt-1">{contact.name}</p>
-          <p className="text-2xl font-bold tracking-wide text-white mt-1">
+          <p className="text-2xl font-bold tracking-wide text-white mt-1" dir="ltr">
             {contact.phones.map((p, i) => (
               <span key={p}>{i > 0 && <span className="text-gray-500">  ·  </span>}<a href={`tel:${p}`} className="hover:underline">{displayPhone(p)}</a></span>
             ))}
           </p>
           {wa && (
             <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="inline-block text-sm text-gray-300 hover:text-white underline mt-2">
-              WhatsApp {displayPhone(contact.phones[0])}
+              WhatsApp <span dir="ltr">{displayPhone(contact.phones[0])}</span>
             </a>
           )}
         </div>
@@ -90,13 +109,13 @@ export default function HelpPage() {
         <a href={trainingVideosUrl('web', businessType)} target="_blank" rel="noopener noreferrer" data-testid="help-training-videos"
           className="flex items-center gap-4 rounded-xl border border-swift/50 bg-swift/10 px-5 py-4 hover:bg-swift/15">
           <span aria-hidden className="flex-shrink-0 w-11 h-11 rounded-full bg-swift-strong text-white flex items-center justify-center">
-            <svg viewBox="0 0 24 24" className="w-5 h-5 ml-0.5" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+            <svg viewBox="0 0 24 24" className="w-5 h-5 ms-0.5 rtl:-scale-x-100" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block font-semibold text-white">{TRAINING_VIDEOS_TITLE}</span>
-            <span className="block text-sm text-gray-300 mt-0.5">{TRAINING_VIDEOS_BLURB}</span>
+            <span className="block font-semibold text-white">{w('videosTitle')}</span>
+            <span className="block text-sm text-gray-300 mt-0.5">{w('videosBlurb')}</span>
           </span>
-          <span className="flex-shrink-0 text-sm font-medium text-swift-text">Watch ↗</span>
+          <span className="flex-shrink-0 text-sm font-medium text-swift-text">{w('watch')} <span aria-hidden className="inline-block rtl:-scale-x-100">↗</span></span>
         </a>
 
         {/* A422: step by step — the everyday tasks, then "What to do when" below. */}
@@ -105,18 +124,18 @@ export default function HelpPage() {
             <img src={`/help-img/${zoom}`} alt="" className="max-w-full max-h-full rounded-lg shadow-2xl" />
           </div>
         )}
-        <h3 className="text-xs uppercase tracking-wide text-gray-400 pt-2" data-testid="help-howto">How to — step by step</h3>
+        <h3 className="text-xs uppercase tracking-wide text-gray-400 pt-2" data-testid="help-howto">{w('howToHeading')}</h3>
         {[...HOW_TO, { id: '__what', title: '', steps: [] }, ...HELP_TOPICS].map((t) => t.id === '__what' ? (
-          <h3 key={t.id} className="text-xs uppercase tracking-wide text-gray-400 pt-3">What to do when…</h3>
+          <h3 key={t.id} className="text-xs uppercase tracking-wide text-gray-400 pt-3">{w('whatHeading')}</h3>
         ) : (
           <div key={t.id} className="rounded-xl border border-white/10 bg-white/[0.03]">
             <button onClick={() => setOpen(open === t.id ? null : t.id)} data-testid={`help-topic-${t.id}`}
-              className="w-full flex items-center justify-between px-5 py-3 text-left">
+              className="w-full flex items-center justify-between px-5 py-3 text-start">
               <span className="font-medium text-white">{t.title}</span>
               <span className="text-gray-400">{open === t.id ? '−' : '+'}</span>
             </button>
             {open === t.id && (
-              <ol className="list-decimal pl-10 pr-5 pb-4 space-y-1.5 text-sm text-gray-300">
+              <ol className="list-decimal ps-10 pe-5 pb-4 space-y-1.5 text-sm text-gray-300">
                 {t.steps.map((s, i) => {
                   // A422 part 2: the real screen for this step (shipped with the app; tap to see it full size).
                   const img = (t as { images?: Array<string | null> }).images?.[i];
@@ -139,8 +158,8 @@ export default function HelpPage() {
       </div>
 
       <div className="help-card" aria-hidden>
-        <h1>What to do when…</h1>
-        <div className="who">Help: {contact.name} — {phones.join(' or ')} (call or WhatsApp)</div>
+        <h1>{w('whatHeading')}</h1>
+        <div className="who">{w('cardWho', { name: contact.name, phones: phoneList })}</div>
         <div className="grid">
           {topics.map((t, n) => (
             <section key={t.id}>

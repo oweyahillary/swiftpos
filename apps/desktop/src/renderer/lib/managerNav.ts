@@ -148,6 +148,42 @@ export function relabelCatalogue(nav: NavGroup[], label: string): NavGroup[] {
   }));
 }
 
+/** The words of office.nav (@zaptill/core/words/office/nav) the sidebar and the tabs are shown in. */
+export type NavWordKey =
+  | 'overview' | 'sales' | 'expenses' | 'close' | 'menu' | 'settings' | 'stock' | 'attendance' | 'orders' | 'itemMix'
+  | 'currentShift' | 'shiftReport' | 'monthlyPack' | 'creditSales' | 'closeDay' | 'closeBranch' | 'offers' | 'general'
+  | 'printing' | 'staff' | 'wastage' | 'transfers' | 'otherBranches' | 'otherBranchesN' | 'labels';
+const GROUP_WORD: Record<GroupKey, NavWordKey> = {
+  overview: 'overview', sales: 'sales', expenses: 'expenses', close: 'close', menu: 'menu', settings: 'settings',
+  stock: 'stock', attendance: 'attendance',
+};
+const TAB_WORD: Partial<Record<TabKey, NavWordKey>> = {
+  overview: 'overview', orders: 'orders', items: 'itemMix', shift: 'currentShift', zreport: 'shiftReport',
+  monthly: 'monthlyPack', credit: 'creditSales', expenses: 'expenses', dayclose: 'closeDay', branchclose: 'closeBranch',
+  offers: 'offers', settings: 'general', printers: 'printing', staff: 'staff', stock: 'stock', wastage: 'wastage',
+  transfers: 'transfers', labels: 'labels', attendance: 'attendance',
+};
+
+/**
+ * Multilingual phase 4: the nav as the manager sees it — each group and tab by its KEY in the person's language (keys,
+ * never labels, are the nav's identity here). `catalogue` is the Menu group's name already in that language
+ * (businessTerms with the screen's words: "Menu" / "Products"); Other branches carries its waiting requests.
+ */
+export function localiseNav(
+  nav: NavGroup[], say: (key: NavWordKey, vars?: { count: number }) => string, catalogue: string, branchRequests = 0,
+): NavGroup[] {
+  return nav.map((g) => ({
+    ...g,
+    label: g.key === 'menu' ? catalogue : say(GROUP_WORD[g.key]),
+    tabs: g.tabs.map((t) => {
+      if (t.key === 'menu') return { ...t, label: catalogue };
+      if (t.key === 'branchstock') return { ...t, label: branchRequests > 0 ? say('otherBranchesN', { count: branchRequests }) : say('otherBranches') };
+      const word = TAB_WORD[t.key];
+      return word ? { ...t, label: say(word) } : t;
+    }),
+  }));
+}
+
 /** The group a page belongs to (its sidebar item), or null when no visible group holds it. */
 export function groupOf(nav: NavGroup[], tab: TabKey): NavGroup | null {
   const owner = HIDDEN_MEMBERS[tab];

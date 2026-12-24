@@ -15,7 +15,7 @@
  * catalogue pull — AND something tracks stock.
  */
 
-import { Fragment, useState, useEffect, useRef, useCallback } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { posApi, ZReport } from '../lib/posApi';
 import { methodLabel } from '@zaptill/core/paymentCatalogue';   // A452
 import { useOnlineLicence } from '../lib/onlineLicence';   // A460
@@ -30,8 +30,8 @@ import { MenuTab, StaffTab, CombosTab, ImportTab } from './ManageTabs';
 import SettingsPanel from '../components/SettingsPanel';
 import CustomerScreenPanel from '../components/CustomerScreenPanel';   // A606
 import ExpenseTypesPanel from '../components/ExpenseTypesPanel';
-import { can, canAny, isOwner as isOwnerSession, mayMoveMoney, mayMpesa, SELL_REFUSAL } from '../lib/access';   // A490: the one rule (+ A492)
-import { buildManagerNav, relabelCatalogue, groupOf, openGroup, firstTab, type TabKey, type GroupKey } from '../lib/managerNav';
+import { can, canAny, isOwner as isOwnerSession, mayMoveMoney, mayMpesa } from '../lib/access';   // A490: the one rule (+ A492)
+import { buildManagerNav, relabelCatalogue, localiseNav, groupOf, openGroup, firstTab, type TabKey, type GroupKey } from '../lib/managerNav';
 import PrintersScreen from '../screens/PrintersScreen';
 import TillWastage from '../components/TillWastage';   // A414
 import Pager, { usePageSize } from '../components/Pager';   // A475
@@ -81,6 +81,14 @@ import RecordExpenseForm from '../components/RecordExpenseForm';   // A447
 import TillChangesNotice from '../components/TillChangesNotice';   // A448
 import { VOID_WINDOW_MIN, type ReverseRights } from '../lib/voidRefund';
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573: Menu (a restaurant) / Products (a shop)
+import { LanguageToggle, useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4: the manager screens' chrome
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { OFFICE_NAV_WORDS } from '@zaptill/core/words/office/nav';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { DAILY_MGR_OVERVIEW_WORDS } from '@zaptill/core/words/office/daily/mgrOverview';
+import { DAILY_MGR_SALES_WORDS } from '@zaptill/core/words/office/daily/mgrSales';
+import { DAILY_EXPENSES_WORDS } from '@zaptill/core/words/office/daily/expenses';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
 
 // ── SVG icons (zero dependency) ───────────────────────────────────────────────
 function Icon({ d, size = 18, cls = '' }: { d: string; size?: number; cls?: string }) {
@@ -119,11 +127,37 @@ function fmt(n: number, currency: string) {
 function fmtL(n: number) {
   return `${Number(n).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
 }
-function timeAgo(iso: string) {
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1)  return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  return `${Math.floor(mins / 60)}h ${mins % 60}m ago`;
+/** "just now" / "5m ago" / "2h 10m ago", in the screen's language. */
+function useTimeAgo() {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  return (iso: string) => {
+    const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 1)  return w('justNow');
+    if (mins < 60) return w('minsAgo', { m: mins });
+    return w('hoursAgo', { h: Math.floor(mins / 60), m: mins % 60 });
+  };
+}
+/**
+ * The day shown (lib/overviewDate dayWord: 'today', 'yesterday' or a date — the identity the code compares), in the
+ * screen's language; and what a figure is compared against.
+ */
+function useWhenWords() {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  return {
+    say: (when: string) => (when === 'today' ? w('todayLower') : when === 'yesterday' ? w('yesterdayLower') : when),
+    vs: (when: string) => (when === 'today' ? w('vsYesterday') : w('vsDayBefore')),
+  };
+}
+/** A shown method: its word (a built-in method), else its code as it reads. */
+function useMethodName() {
+  const mw = useMethodWords();
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  return (m: string) => (m === 'unpaid' ? w('notPaid') : mw.name(m, m.replace(/_/g, ' ')));
+}
+/** A pump's status as shown — the cloud's value, its word (an unknown one as it came). */
+function usePumpWord() {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  return (s: string) => (s === 'dispensing' || s === 'idle' || s === 'error' ? w(`pump_${s}`) : s);
 }
 
 // ── Shared card components ─────────────────────────────────────────────────────
@@ -147,19 +181,22 @@ type KpiTone = 'sky' | 'violet' | 'amber' | 'rose';
 const KPI_TINT: Record<KpiTone, string> = {
   sky: 'from-sky-500/15', violet: 'from-violet-500/15', amber: 'from-amber-500/15', rose: 'from-rose-500/15',
 };
-function KpiCard({ label, value, sub, accent, tone, delta = null, vs = 'yesterday' }: {
-  label: string; value: string; sub?: string; accent?: boolean; tone?: KpiTone; delta?: Delta; vs?: string;
+function KpiCard({ label, value, sub, accent, tone, delta = null, vs }: {
+  label: string; value: string; sub?: string; accent?: boolean; tone?: KpiTone; delta?: Delta;
+  /** What the change compares against, as said ("vs yesterday"); vs yesterday when not given. */
+  vs?: string;
 }) {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
   return (
     <div data-testid="overview-kpi" className={`relative overflow-hidden rounded-xl p-4 flex flex-col gap-1.5 border ${accent
       ? 'bg-action-600 border-action-600'
       : 'bg-gray-900 border-gray-800'}`}>
       {!accent && tone && <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b ${KPI_TINT[tone]} to-transparent`} />}
       <span className={`relative text-xs uppercase tracking-wider font-medium ${accent ? 'text-white/80' : 'text-gray-500'}`}>{label}</span>
-      <span className="relative text-xl font-semibold tabular-nums text-white">{value}</span>
+      <span className="relative text-xl font-semibold tabular-nums text-white" dir="ltr">{value}</span>
       {delta != null && (
         <span data-testid="overview-delta" className={`relative text-xs font-medium ${delta.up ? GOOD_TEXT : 'text-red-400'}`}>
-          {delta.up ? '▲' : '▼'} {Math.abs(delta.pct)}% vs {vs}
+          {delta.up ? '▲' : '▼'} {Math.abs(delta.pct)}% {vs ?? w('vsYesterday')}
         </span>
       )}
       {sub && <span className={`relative text-xs ${accent ? 'text-white/75' : 'text-gray-500'}`}>{sub}</span>}
@@ -206,18 +243,23 @@ type LinkTo = (tab: TabKey) => (() => void) | undefined;
 function MoneyStrip({ s, currency, hideVat = false }: { s: any; currency: string; hideVat?: boolean }) {
   if (!s) return null;
   const extras = s.ctlLevied || (s.totalRefunded ?? 0) > 0 || (s.totalDiscount ?? 0) > 0 || (s.totalTips ?? 0) > 0;
+  return <MoneyStripRow s={s} currency={currency} hideVat={hideVat} extras={!!extras} />;
+}
+function MoneyStripRow({ s, currency, hideVat, extras }: { s: any; currency: string; hideVat: boolean; extras: boolean }) {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+
   if (hideVat && !extras) return null;
   const item = (label: string, value: number) => (
     <span className="whitespace-nowrap rounded-full bg-gray-900 border border-gray-800 px-3 py-1"><span className="text-gray-500">{label}</span>{' '}
-      <span className="text-white font-medium tabular-nums">{fmt(value, currency)}</span></span>
+      <span className="text-white font-medium tabular-nums" dir="ltr">{fmt(value, currency)}</span></span>
   );
   return (
     <div className="flex flex-wrap gap-2 text-sm">
-      {!hideVat && item('VAT', s.totalVat ?? 0)}
-      {s.ctlLevied && item('CTL', s.totalCtl ?? 0)}
-      {(s.totalRefunded ?? 0) > 0 && item('Refunds', -(s.totalRefunded ?? 0))}
-      {(s.totalDiscount ?? 0) > 0 && item('Discounts', s.totalDiscount ?? 0)}
-      {(s.totalTips ?? 0) > 0 && item('Tips (not revenue)', s.totalTips ?? 0)}
+      {!hideVat && item(w('vat'), s.totalVat ?? 0)}
+      {s.ctlLevied && item(w('ctl'), s.totalCtl ?? 0)}
+      {(s.totalRefunded ?? 0) > 0 && item(w('refunds'), -(s.totalRefunded ?? 0))}
+      {(s.totalDiscount ?? 0) > 0 && item(w('discounts'), s.totalDiscount ?? 0)}
+      {(s.totalTips ?? 0) > 0 && item(w('tipsNotRevenue'), s.totalTips ?? 0)}
     </div>
   );
 }
@@ -237,7 +279,8 @@ function Card({ title, children, action }: { title: string; children: React.Reac
 }
 
 function Spinner() {
-  return <div className="flex items-center justify-center py-12 text-gray-300 text-sm">Loading…</div>;
+  const c = useWords(OFFICE_COMMON_WORDS);
+  return <div className="flex items-center justify-center py-12 text-gray-300 text-sm">{c('loading')}</div>;
 }
 
 // ── A431 / A432: every till, and the shift report ────────────────────────────
@@ -245,6 +288,7 @@ function Spinner() {
 // shift report in the overview". The Overview's figures come from manager:branchDay — the cloud's branch, else what this
 // till holds — and this line says which, so a till's partial view is never read as the branch's takings.
 function ScopeLine({ day }: { day: BranchDay | null }) {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
   if (!day) return null;
   const cloud = day.source === 'cloud';
   // A480 (owner, 2026-10-14: the yellow line on every branch server): a branch server's own records ARE the branch (every
@@ -255,7 +299,7 @@ function ScopeLine({ day }: { day: BranchDay | null }) {
       ? 'text-gray-400 bg-gray-900 border-gray-800'
       : 'text-amber-300 bg-amber-400/10 border-amber-400/20'}`}>
       <span className="font-semibold">{day.scopeLabel}</span>
-      {cloud ? ' · from the cloud' : !day.localCoversBranch && day.fallbackReason ? ` · ${day.fallbackReason}` : ''}
+      {cloud ? w('fromCloud') : !day.localCoversBranch && day.fallbackReason ? ` · ${day.fallbackReason}` : ''}
     </div>
   );
 }
@@ -279,6 +323,11 @@ function BranchShiftsAndTills({ day, currency, when = 'today' }: { day: BranchDa
   const [confirming, setConfirming] = useState<BranchShiftRow | null>(null);
   const [done, setDone] = useState<Record<string, string>>({});
   useEffect(() => { posApi.shift.canConfirm().then((v) => setCanConfirm(v === true)).catch(() => setCanConfirm(false)); }, []);
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const methodName = useMethodName();
+  const whenW = useWhenWords();
+  const whenSaid = whenW.say(when);
   if (!day) return null;
   const money = (v: number | null) => (v == null ? '—' : fmt(v, currency));
   return (
@@ -287,18 +336,18 @@ function BranchShiftsAndTills({ day, currency, when = 'today' }: { day: BranchDa
       {day.byTill.length > 1 && (() => {
         const best = Math.max(...day.byTill.map(t => t.revenue), 1);
         return (
-          <Section title="By POS" sub={when}>
+          <Section title={w('byPos')} sub={whenSaid}>
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3" data-testid="overview-by-till">
               {day.byTill.map(t => (
                 <div key={t.device_id ?? 'web'} className="bg-gray-800 rounded-lg p-3">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <p className="text-white text-sm font-medium truncate">{t.label}{t.this_till && <span className="text-gray-500 text-xs font-normal ml-2">this POS</span>}</p>
-                    <span className="text-white text-sm font-semibold tabular-nums whitespace-nowrap">{fmt(t.revenue, currency)}</span>
+                    <p className="text-white text-sm font-medium truncate">{t.label}{t.this_till && <span className="text-gray-500 text-xs font-normal ms-2">{w('thisPos')}</span>}</p>
+                    <span className="text-white text-sm font-semibold tabular-nums whitespace-nowrap" dir="ltr">{fmt(t.revenue, currency)}</span>
                   </div>
                   <div className="h-1 bg-gray-700 rounded-full overflow-hidden mb-1">
                     <div className="h-full bg-action-500 rounded-full" style={{ width: `${Math.round((t.revenue / best) * 100)}%` }} />
                   </div>
-                  <p className="text-gray-500 text-xs">{t.orders} orders · avg {fmt(t.orders > 0 ? t.revenue / t.orders : 0, currency)}</p>
+                  <p className="text-gray-500 text-xs">{w('ordersAvg', { orders: t.orders, avg: fmt(t.orders > 0 ? t.revenue / t.orders : 0, currency) })}</p>
                 </div>
               ))}
             </div>
@@ -306,22 +355,22 @@ function BranchShiftsAndTills({ day, currency, when = 'today' }: { day: BranchDa
         );
       })()}
 
-      <Section title={when === 'today' ? 'Shift report — today' : `Shift report — ${when}`}>
+      <Section title={when === 'today' ? w('shiftReportToday') : w('shiftReportWhen', { when: whenSaid })}>
         {day.shifts.length === 0
-          ? <p className="text-gray-500 text-sm">{when === 'today' ? 'No shifts today.' : `No shifts on ${when}.`}</p>
+          ? <p className="text-gray-500 text-sm">{when === 'today' ? w('noShiftsToday') : w('noShiftsOn', { when: whenSaid })}</p>
           : (
             <div className="overflow-x-auto" data-testid="overview-shift-report">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-gray-500 uppercase tracking-wide border-b border-gray-800">
-                    <th className="py-2 pr-3 font-medium">POS</th>
-                    <th className="py-2 pr-3 font-medium">Cashier</th>
-                    <th className="py-2 pr-3 font-medium">Time</th>
-                    <th className="py-2 pr-3 font-medium text-right">Sales</th>
-                    <th className="py-2 pr-3 font-medium text-right">Expected cash</th>
-                    <th className="py-2 pr-3 font-medium text-right">Counted</th>
-                    <th className="py-2 pr-3 font-medium text-right">Difference</th>
-                    <th className="py-2 font-medium">Status</th>
+                  <tr className="text-start text-xs text-gray-500 uppercase tracking-wide border-b border-gray-800">
+                    <th className="py-2 pe-3 font-medium text-start">{w('colPos')}</th>
+                    <th className="py-2 pe-3 font-medium text-start">{c('cashier')}</th>
+                    <th className="py-2 pe-3 font-medium text-start">{c('time')}</th>
+                    <th className="py-2 pe-3 font-medium text-end">{w('colSales')}</th>
+                    <th className="py-2 pe-3 font-medium text-end">{w('colExpectedCash')}</th>
+                    <th className="py-2 pe-3 font-medium text-end">{w('colCounted')}</th>
+                    <th className="py-2 pe-3 font-medium text-end">{w('colDifference')}</th>
+                    <th className="py-2 font-medium text-start">{c('status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-800">
@@ -331,22 +380,22 @@ function BranchShiftsAndTills({ day, currency, when = 'today' }: { day: BranchDa
                     return (
                       <Fragment key={sh.id}>
                         <tr onClick={() => setOpen(open === sh.id ? null : sh.id)} className="cursor-pointer hover:bg-gray-800/40">
-                          <td className="py-2 pr-3 text-white whitespace-nowrap">{sh.till}{sh.this_till && <span className="text-gray-400 text-xs ml-1">(this)</span>}</td>
-                          <td className="py-2 pr-3 text-gray-200">{sh.cashier}</td>
-                          <td className="py-2 pr-3 text-gray-300 whitespace-nowrap tabular-nums">{hhmm(sh.opened_at)}–{sh.state === 'open' ? 'now' : hhmm(sh.closed_at)}</td>
-                          <td className="py-2 pr-3 text-right text-white tabular-nums">{fmt(sh.sales, currency)}<span className="block text-gray-400 text-xs">{sh.orders} orders</span></td>
-                          <td className="py-2 pr-3 text-right text-gray-200 tabular-nums">{money(sh.expected_cash)}</td>
-                          <td className="py-2 pr-3 text-right text-gray-200 tabular-nums">{money(sh.counted_cash)}</td>
-                          <td className={`py-2 pr-3 text-right tabular-nums ${diff == null || Math.round(diff * 100) === 0 ? 'text-gray-300' : diff < 0 ? 'text-red-400' : 'text-amber-300'}`}>
+                          <td className="py-2 pe-3 text-white whitespace-nowrap">{sh.till}{sh.this_till && <span className="text-gray-400 text-xs ms-1">{w('thisMark')}</span>}</td>
+                          <td className="py-2 pe-3 text-gray-200">{sh.cashier}</td>
+                          <td className="py-2 pe-3 text-gray-300 whitespace-nowrap tabular-nums"><span dir="ltr">{hhmm(sh.opened_at)}–{sh.state === 'open' ? w('now') : hhmm(sh.closed_at)}</span></td>
+                          <td className="py-2 pe-3 text-end text-white tabular-nums"><span dir="ltr">{fmt(sh.sales, currency)}</span><span className="block text-gray-400 text-xs">{w('ordersN', { count: sh.orders })}</span></td>
+                          <td className="py-2 pe-3 text-end text-gray-200 tabular-nums" dir="ltr">{money(sh.expected_cash)}</td>
+                          <td className="py-2 pe-3 text-end text-gray-200 tabular-nums" dir="ltr">{money(sh.counted_cash)}</td>
+                          <td dir="ltr" className={`py-2 pe-3 text-end tabular-nums ${diff == null || Math.round(diff * 100) === 0 ? 'text-gray-300' : diff < 0 ? 'text-red-400' : 'text-amber-300'}`}>
                             {diff == null ? '—' : `${diff > 0 ? '+' : ''}${fmt(diff, currency)}`}</td>
                           <td className="py-2">
                             {done[sh.id] !== undefined
-                              ? <span className={`inline-block text-xs rounded-md border px-2 py-0.5 whitespace-nowrap ${SHIFT_STATE.confirmed.cls}`}>Confirmed</span>
-                              : <span className={`inline-block text-xs rounded-md border px-2 py-0.5 whitespace-nowrap ${st.cls}`}>{st.label}{sh.force_closed ? ' · forced' : ''}</span>}
-                            {(done[sh.id] || sh.confirmed_by) && <span className="block text-gray-400 text-xs mt-0.5">by {done[sh.id] || sh.confirmed_by}</span>}
+                              ? <span className={`inline-block text-xs rounded-md border px-2 py-0.5 whitespace-nowrap ${SHIFT_STATE.confirmed.cls}`}>{w('state_confirmed')}</span>
+                              : <span className={`inline-block text-xs rounded-md border px-2 py-0.5 whitespace-nowrap ${st.cls}`}>{w(`state_${sh.state}`)}{sh.force_closed ? w('forced') : ''}</span>}
+                            {(done[sh.id] || sh.confirmed_by) && <span className="block text-gray-400 text-xs mt-0.5">{w('byName', { name: done[sh.id] || sh.confirmed_by })}</span>}
                             {sh.state === 'awaiting' && done[sh.id] === undefined && canConfirm && (
                               <button data-testid="overview-confirm" onClick={(e) => { e.stopPropagation(); setConfirming(sh); }}
-                                className="block mt-1 text-xs font-semibold text-action-400 hover:text-action-300">Confirm</button>
+                                className="block mt-1 text-xs font-semibold text-action-400 hover:text-action-300">{c('confirm')}</button>
                             )}
                           </td>
                         </tr>
@@ -354,12 +403,12 @@ function BranchShiftsAndTills({ day, currency, when = 'today' }: { day: BranchDa
                           <tr>
                             <td colSpan={8} className="pb-3 pt-1">
                               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs bg-gray-800/60 rounded-lg px-3 py-2">
-                                <span className="text-gray-400">Opening float <span className="text-white tabular-nums">{fmt(sh.opening_float, currency)}</span></span>
+                                <span className="text-gray-400">{w('openingFloat')} <span className="text-white tabular-nums" dir="ltr">{fmt(sh.opening_float, currency)}</span></span>
                                 {sh.by_method.length === 0
-                                  ? <span className="text-gray-400">No payments</span>
+                                  ? <span className="text-gray-400">{w('noPayments')}</span>
                                   : sh.by_method.map(m => (
-                                    <span key={m.method} className="text-gray-300 capitalize"><MethodDot method={m.method} />{m.method.replace(/_/g, ' ')}{' '}
-                                      <span className="text-white tabular-nums">{fmt(m.amount, currency)}</span></span>
+                                    <span key={m.method} className="text-gray-300 capitalize"><MethodDot method={m.method} />{methodName(m.method)}{' '}
+                                      <span className="text-white tabular-nums" dir="ltr">{fmt(m.amount, currency)}</span></span>
                                   ))}
                               </div>
                             </td>
@@ -402,28 +451,32 @@ function StaffPerformance({ day, currency, when }: { day: BranchDay; currency: s
   const total = rows.reduce((t, r) => t + r.revenue, 0);
   const shown = (id: string) => all || openRows.includes(id);
   const toggle = (id: string) => setOpenRows((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const methodName = useMethodName();
+  const whenW = useWhenWords();
   return (
-    <Section title="Staff performance" sub={when}>
+    <Section title={w('staffPerformance')} sub={whenW.say(when)}>
       {rows.length === 0 ? (
-        <p className="text-gray-500 text-sm">{when === 'today' ? 'No sales yet today.' : 'No sales that day.'}</p>
+        <p className="text-gray-500 text-sm">{when === 'today' ? w('noSalesToday') : w('noSalesThatDay')}</p>
       ) : (
         <div data-testid="overview-staff">
           <div className="flex justify-end mb-2">
             <button type="button" onClick={() => { setAll((v) => !v); setOpenRows([]); }} data-testid="overview-staff-all"
               className="text-xs rounded-lg border border-gray-800 px-2.5 py-1 text-gray-400 hover:text-white hover:border-gray-600">
-              {all ? 'Hide payment methods' : 'Payment methods for everyone'}
+              {all ? w('hidePaymentMethods') : w('paymentMethodsEveryone')}
             </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-gray-500 uppercase tracking-wide border-b border-gray-800">
-                  <th className="py-2 pr-3 font-medium">#</th>
-                  <th className="py-2 pr-3 font-medium">Staff</th>
-                  <th className="py-2 pr-3 font-medium text-right">Orders</th>
-                  <th className="py-2 pr-3 font-medium text-right">Sales</th>
-                  <th className="py-2 pr-3 font-medium text-right">Avg order</th>
-                  <th className="py-2 pr-3 font-medium text-right">Share</th>
+                <tr className="text-start text-xs text-gray-500 uppercase tracking-wide border-b border-gray-800">
+                  <th className="py-2 pe-3 font-medium text-start">#</th>
+                  <th className="py-2 pe-3 font-medium text-start">{c('staff')}</th>
+                  <th className="py-2 pe-3 font-medium text-end">{c('orders')}</th>
+                  <th className="py-2 pe-3 font-medium text-end">{w('colSales')}</th>
+                  <th className="py-2 pe-3 font-medium text-end">{w('colAvgOrder')}</th>
+                  <th className="py-2 pe-3 font-medium text-end">{w('colShare')}</th>
                   <th className="py-2 font-medium" />
                 </tr>
               </thead>
@@ -433,24 +486,24 @@ function StaffPerformance({ day, currency, when }: { day: BranchDay; currency: s
                   return (
                     <Fragment key={r.id || 'unknown'}>
                       <tr>
-                        <td className="py-2 pr-3 text-gray-400 tabular-nums">{i + 1}</td>
-                        <td className="py-2 pr-3 text-white">{r.name}</td>
-                        <td className="py-2 pr-3 text-right text-gray-200 tabular-nums">{r.orders}</td>
-                        <td className="py-2 pr-3 text-right text-white font-medium tabular-nums">{fmt(r.revenue, currency)}</td>
-                        <td className="py-2 pr-3 text-right text-gray-300 tabular-nums">{fmt(r.avg, currency)}</td>
-                        <td className="py-2 pr-3">
+                        <td className="py-2 pe-3 text-gray-400 tabular-nums">{i + 1}</td>
+                        <td className="py-2 pe-3 text-white">{r.name}</td>
+                        <td className="py-2 pe-3 text-end text-gray-200 tabular-nums">{r.orders}</td>
+                        <td className="py-2 pe-3 text-end text-white font-medium tabular-nums" dir="ltr">{fmt(r.revenue, currency)}</td>
+                        <td className="py-2 pe-3 text-end text-gray-300 tabular-nums" dir="ltr">{fmt(r.avg, currency)}</td>
+                        <td className="py-2 pe-3">
                           <div className="flex items-center justify-end gap-2">
                             <div className="w-16 h-1 bg-gray-800 rounded-full overflow-hidden">
                               <div className="h-full bg-action-500 rounded-full" style={{ width: `${share}%` }} />
                             </div>
-                            <span className="text-xs text-gray-400 tabular-nums w-10 text-right">{share.toFixed(1)}%</span>
+                            <span className="text-xs text-gray-400 tabular-nums w-10 text-end">{share.toFixed(1)}%</span>
                           </div>
                         </td>
-                        <td className="py-2 text-right">
+                        <td className="py-2 text-end">
                           {r.by_method.length > 0 && !all && (
                             <button type="button" onClick={() => toggle(r.id)} data-testid="overview-staff-methods"
                               className="text-xs font-semibold text-action-400 hover:text-action-300 whitespace-nowrap">
-                              {shown(r.id) ? 'Hide' : 'Payment methods'}
+                              {shown(r.id) ? w('hide') : w('paymentMethods')}
                             </button>
                           )}
                         </td>
@@ -462,8 +515,8 @@ function StaffPerformance({ day, currency, when }: { day: BranchDay; currency: s
                             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs bg-gray-800/60 rounded-lg px-3 py-2">
                               {r.by_method.map((m) => (
                                 <span key={m.method} className="text-gray-300 capitalize">
-                                  <MethodDot method={m.method} />{m.method === 'unpaid' ? 'not paid' : m.method.replace(/_/g, ' ')}{' '}
-                                  <span className="text-white tabular-nums">{fmt(m.amount, currency)}</span>
+                                  <MethodDot method={m.method} />{methodName(m.method)}{' '}
+                                  <span className="text-white tabular-nums" dir="ltr">{fmt(m.amount, currency)}</span>
                                 </span>
                               ))}
                             </div>
@@ -492,29 +545,32 @@ function OverviewForDay({ render }: { render: (date: string | null) => React.Rea
   const [reload, setReload] = useState(0);
   const [updated, setUpdated] = useState(() => new Date());
   useEffect(() => { setUpdated(new Date()); }, [date, reload]);
+  usePageLanguage();   // a manager page: the Overview (every business type) turns the page to the language
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const whenW = useWhenWords();
   const today = todayYmd();
-  const when = dayWord(date);
+  const when = whenW.say(dayWord(date));
   const step = 'rounded-lg border border-gray-800 bg-gray-900 px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:border-gray-600';
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div className="flex flex-wrap items-center gap-2" data-testid="overview-date">
-          <button type="button" onClick={() => setDate((d) => stepDay(d, -1))} aria-label="The day before" className={step}>‹</button>
+          <button type="button" onClick={() => setDate((d) => stepDay(d, -1))} aria-label={w('dayBefore')} className={`${step} rtl:rotate-180`}>‹</button>
           <input type="date" value={date ?? today} max={today} data-testid="overview-date-input"
             onChange={(e) => setDate(e.target.value && e.target.value < today ? e.target.value : null)}
             className="rounded-lg border border-gray-800 bg-gray-900 px-3 py-1.5 text-sm text-white [color-scheme:dark]" />
-          <button type="button" onClick={() => setDate((d) => stepDay(d, 1))} disabled={date === null} aria-label="The day after"
-            className={`${step} disabled:opacity-30`}>›</button>
+          <button type="button" onClick={() => setDate((d) => stepDay(d, 1))} disabled={date === null} aria-label={w('dayAfter')}
+            className={`${step} disabled:opacity-30 rtl:rotate-180`}>›</button>
           {date !== null && (
             <button type="button" onClick={() => setDate(null)} data-testid="overview-date-today"
-              className="rounded-lg border border-gray-800 px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:border-gray-600">Back to today</button>
+              className="rounded-lg border border-gray-800 px-3 py-1.5 text-sm text-gray-300 hover:text-white hover:border-gray-600">{w('backToToday')}</button>
           )}
-          <span className="text-sm text-gray-500 ml-1">Showing <span className="text-white font-medium">{when}</span></span>
+          <span className="text-sm text-gray-500 ms-1">{w('showing')} <span className="text-white font-medium">{when}</span></span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-gray-500 tabular-nums">Updated {hhmm(updated.toISOString())}</span>
+          <span className="text-xs text-gray-500 tabular-nums">{w('updated', { time: hhmm(updated.toISOString()) })}</span>
           <button type="button" onClick={() => setReload((n) => n + 1)} data-testid="overview-refresh"
-            className="text-xs text-gray-500 hover:text-white border border-gray-800 rounded-lg px-3 py-1.5 transition-colors">↻ Refresh</button>
+            className="text-xs text-gray-500 hover:text-white border border-gray-800 rounded-lg px-3 py-1.5 transition-colors">{w('refresh')}</button>
         </div>
       </div>
       <Fragment key={reload}>{render(date)}</Fragment>
@@ -553,7 +609,6 @@ function useDayBefore(date: string | null): BranchDay | null {
 function comparable(day: BranchDay | null | undefined, prev: BranchDay | null): any {
   return day && prev && day.source === prev.source ? prev.summary : null;
 }
-const vsWord = (when: string) => (when === 'today' ? 'yesterday' : 'the day before');
 
 /** The web's live row: the day's sales by hour (two columns) beside the shifts open now. */
 function LiveRow({ day, currency, when }: { day: BranchDay | null; currency: string; when: string }) {
@@ -568,21 +623,23 @@ function LiveRow({ day, currency, when }: { day: BranchDay | null; currency: str
 /** The web's "Open shifts": who is on, since when, and their float — from the day's shift report (every till). */
 function OpenShifts({ day, currency }: { day: BranchDay | null; currency: string }) {
   const open = (day?.shifts ?? []).filter((sh) => sh.state === 'open');
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const timeAgo = useTimeAgo();
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col gap-2" data-testid="overview-open-shifts">
       <div className="flex items-center justify-between">
-        <span className="text-white text-sm font-medium">Open shifts</span>
+        <span className="text-white text-sm font-medium">{w('openShifts')}</span>
         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${open.length > 0
           ? SHIFT_STATE.open.cls
           : 'bg-gray-800 text-gray-500 border-gray-700'}`}>{open.length}</span>
       </div>
       {open.length === 0
-        ? <p className="text-gray-500 text-xs">No open shifts right now.</p>
+        ? <p className="text-gray-500 text-xs">{w('noOpenShifts')}</p>
         : open.map((sh) => (
           <div key={sh.id} className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-white text-xs font-medium truncate">{sh.cashier}<span className="text-gray-500 font-normal"> · {sh.till}</span></p>
-              <p className="text-gray-500 text-[10px]">opened {timeAgo(sh.opened_at)} · float {fmt(sh.opening_float, currency)}</p>
+              <p className="text-gray-500 text-[10px]">{w('openedFloat', { ago: timeAgo(sh.opened_at), amount: fmt(sh.opening_float, currency) })}</p>
             </div>
             <span className="w-1.5 h-1.5 rounded-full bg-blue-400 flex-shrink-0" />
           </div>
@@ -600,12 +657,14 @@ function LowStock({ link }: { link: { label: string; onClick: () => void } | nul
     return () => { live = false; };
   }, []);
   const low = (rows ?? []).filter((r) => r.quantity <= r.low_stock_threshold).sort((a, b) => a.quantity - b.quantity).slice(0, 5);
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   return (
-    <Section title="Low stock" link={link} testid="overview-low-stock">
+    <Section title={w('lowStock')} link={link} testid="overview-low-stock">
       {rows === null
-        ? <p className="text-gray-500 text-sm">Loading…</p>
+        ? <p className="text-gray-500 text-sm">{c('loading')}</p>
         : low.length === 0
-          ? <p className="text-gray-500 text-sm flex items-center gap-2"><span className={GOOD_TEXT}>✓</span> All stock healthy.</p>
+          ? <p className="text-gray-500 text-sm flex items-center gap-2"><span className={GOOD_TEXT}>✓</span> {w('allStockHealthy')}</p>
           : (
             <div className="flex flex-col divide-y divide-gray-800">
               {low.map((r) => {
@@ -616,12 +675,12 @@ function LowStock({ link }: { link: { label: string; onClick: () => void } | nul
                       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${critical ? 'bg-red-500' : 'bg-amber-400'}`} />
                       <div className="min-w-0">
                         <p className="text-white text-sm truncate">{r.product_name}</p>
-                        <p className="text-gray-500 text-xs">threshold: {r.low_stock_threshold}</p>
+                        <p className="text-gray-500 text-xs">{w('thresholdColon', { n: r.low_stock_threshold })}</p>
                       </div>
                     </div>
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 border ${critical
                       ? 'bg-red-500/10 text-red-400 border-red-500/20'
-                      : 'bg-amber-400/10 text-amber-400 border-amber-400/20'}`}>{r.quantity} left</span>
+                      : 'bg-amber-400/10 text-amber-400 border-amber-400/20'}`}>{w('qtyLeft', { qty: r.quantity })}</span>
                   </div>
                 );
               })}
@@ -634,6 +693,9 @@ function LowStock({ link }: { link: { label: string; onClick: () => void } | nul
 // ── Overview Tab — Restaurant ─────────────────────────────────────────────────
 function RestaurantOverview({ currency, date = null, linkTo, showLowStock = false }: OverviewProps) {
   const when = dayWord(date);   // A441: the day shown — 'today' unless the manager picked another
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const whenW = useWhenWords();
+  const whenSaid = whenW.say(when);
   const [sales,    setSales]    = useState<any>(null);
   const [topItems, setTopItems] = useState<any[]>([]);
   const [tables,   setTables]   = useState<any[]>([]);
@@ -670,45 +732,45 @@ function RestaurantOverview({ currency, date = null, linkTo, showLowStock = fals
 
   const s = sales?.summary;
   const p = comparable(sales, prev);
-  const vs = vsWord(when);
+  const vs = whenW.vs(when);
 
   return (
     <div className="space-y-4">
       <ScopeLine day={sales} />
       {/* KPIs — the web's row: revenue (accent) and orders against the day before, average, and VAT (A357: once) */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <KpiCard label={`Revenue ${when}`}   value={fmt(s?.totalRevenue ?? 0, currency)} delta={p && deltaOf(s?.totalRevenue ?? 0, p.totalRevenue)} vs={vs} accent />
-        <KpiCard label={`Orders ${when}`}    value={String(s?.totalOrders ?? 0)} delta={p && deltaOf(s?.totalOrders ?? 0, p.totalOrders)} vs={vs} tone="sky" />
-        <KpiCard label="Avg order"       value={fmt(s?.avgOrderValue ?? 0, currency)} tone="violet" />
-        <KpiCard label="VAT collected"   value={fmt(s?.totalVat ?? 0, currency)} tone="amber" />
+        <KpiCard label={w('revenueWhen', { when: whenSaid })} value={fmt(s?.totalRevenue ?? 0, currency)} delta={p && deltaOf(s?.totalRevenue ?? 0, p.totalRevenue)} vs={vs} accent />
+        <KpiCard label={w('ordersWhen', { when: whenSaid })} value={String(s?.totalOrders ?? 0)} delta={p && deltaOf(s?.totalOrders ?? 0, p.totalOrders)} vs={vs} tone="sky" />
+        <KpiCard label={w('avgOrder')} value={fmt(s?.avgOrderValue ?? 0, currency)} tone="violet" />
+        <KpiCard label={w('vatCollected')} value={fmt(s?.totalVat ?? 0, currency)} tone="amber" />
       </div>
       <MoneyStrip s={s} currency={currency} hideVat />
 
       <LiveRow day={sales} currency={currency} when={when} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Section title="Payment methods" sub={when}>
+        <Section title={w('paymentMethods')} sub={whenSaid}>
           <PaymentMix methods={sales?.paymentMethods} currency={currency}
-            empty={when === 'today' ? 'No payments yet today.' : 'No payments that day.'} />
+            empty={when === 'today' ? w('noPaymentsToday') : w('noPaymentsThatDay')} />
         </Section>
 
         {/* Top items */}
-        <Section title="Top sellers" sub={`${when}${sales && sales.source !== 'cloud' && !sales.localCoversBranch ? ' (this POS)' : ''}`}
-          link={linkOf(linkTo, 'items', 'item mix →')}>
-          <TopSellers items={topItems} currency={currency} empty={when === 'today' ? 'No sales yet today.' : 'No sales that day.'} />
+        <Section title={w('topSellers')} sub={sales && sales.source !== 'cloud' && !sales.localCoversBranch ? w('thisPosOnly', { when: whenSaid }) : whenSaid}
+          link={linkOf(linkTo, 'items', w('itemMixArrow'))}>
+          <TopSellers items={topItems} currency={currency} empty={when === 'today' ? w('noSalesToday') : w('noSalesThatDay')} />
         </Section>
       </div>
 
       {(showLowStock || tables.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {showLowStock && <LowStock link={linkOf(linkTo, 'stock', 'manage →')} />}
+          {showLowStock && <LowStock link={linkOf(linkTo, 'stock', w('manageArrow'))} />}
           {tables.length > 0 && (
-            <Section title="Tables" sub={`${tables.length} configured`} className={showLowStock ? '' : 'lg:col-span-2'}>
+            <Section title={w('tables')} sub={w('configured', { count: tables.length })} className={showLowStock ? '' : 'lg:col-span-2'}>
               <div className={`grid gap-2 ${showLowStock ? 'grid-cols-3 xl:grid-cols-4' : 'grid-cols-4 sm:grid-cols-6 lg:grid-cols-8'}`}>
                 {tables.map(t => (
                   <div key={t.id} className="bg-gray-800 rounded-lg p-2 text-center">
                     <p className="text-white text-sm font-medium truncate">{t.name}</p>
-                    <p className="text-gray-500 text-[10px] mt-0.5">{t.capacity} seats</p>
+                    <p className="text-gray-500 text-[10px] mt-0.5">{w('seats', { count: t.capacity })}</p>
                   </div>
                 ))}
               </div>
@@ -724,6 +786,11 @@ function RestaurantOverview({ currency, date = null, linkTo, showLowStock = fals
 // ── Overview Tab — Petrol ─────────────────────────────────────────────────────
 function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }: OverviewProps) {
   const when = dayWord(date);   // A441: the day shown — 'today' unless the manager picked another
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const whenW = useWhenWords();
+  const whenSaid = whenW.say(when);
+  const pumpWord = usePumpWord();
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [fuel,    setFuel]    = useState<any>(null);
   const [pumps,   setPumps]   = useState<any[]>([]);
   const [sales,   setSales]   = useState<any>(null);
@@ -761,32 +828,32 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
     <div className="space-y-4">
       <ScopeLine day={sales} />
       {when !== 'today' && (
-        <p className="text-xs text-gray-500" data-testid="overview-pumps-today-only">Pumps, litres and fuel grades show for today only — the sales, payments, shifts and staff below are {when}'s.</p>
+        <p className="text-xs text-gray-500" data-testid="overview-pumps-today-only">{w('pumpsTodayOnly', { when: whenSaid })}</p>
       )}
       {/* Pump monitor — first, as on the web */}
       {when === 'today' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-testid="overview-pump-monitor">
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-gray-800">
             <div className="flex items-center gap-2">
-              <span className="text-white text-sm font-medium">Pump Monitor</span>
-              <span className="text-xs text-gray-500">today</span>
+              <span className="text-white text-sm font-medium">{w('pumpMonitor')}</span>
+              <span className="text-xs text-gray-500">{w('todayLower')}</span>
             </div>
             {pumps.length > 0 && (
               <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500 tabular-nums">
-                <span>{fmt(pumpRevenue, currency)} today</span>
-                <span>{fmtL(pumpLitres)} sold</span>
+                <span>{w('amountToday', { amount: fmt(pumpRevenue, currency) })}</span>
+                <span>{w('litresSoldN', { litres: fmtL(pumpLitres) })}</span>
               </div>
             )}
           </div>
           {pumps.length === 0
-            ? <p className="text-gray-500 text-sm px-5 py-4">No pumps configured. Add pumps in server settings.</p>
+            ? <p className="text-gray-500 text-sm px-5 py-4">{w('noPumps')}</p>
             : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-800">
-                      {['Pump', 'Grade', 'Sold today', 'Revenue', 'Status'].map(h => (
-                        <th key={h} className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 whitespace-nowrap">{h}</th>
+                      {[w('colPump'), w('colGrade'), w('colSoldToday'), w('colRevenue'), c('status')].map((h, i) => (
+                        <th key={i} className="px-4 py-2.5 text-start text-xs font-medium text-gray-500 whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -803,14 +870,14 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
                             pu.pump_status === 'idle'       ? 'bg-green-500/15 text-green-400' :
                             pu.pump_status === 'error'      ? 'bg-red-500/15 text-red-400' :
                                                               'bg-gray-700 text-gray-400'
-                          }`}>{pu.pump_status ?? 'idle'}</span>
+                          }`}>{pumpWord(pu.pump_status ?? 'idle')}</span>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-gray-700">
-                      <td colSpan={2} className="px-4 py-2.5 text-xs text-gray-500 font-medium">Totals</td>
+                      <td colSpan={2} className="px-4 py-2.5 text-xs text-gray-500 font-medium">{w('totals')}</td>
                       <td className="px-4 py-2.5 text-xs font-semibold text-amber-400 tabular-nums">{fmtL(pumpLitres)}</td>
                       <td className={`px-4 py-2.5 text-xs font-semibold ${GOOD_TEXT} tabular-nums`}>{fmt(pumpRevenue, currency)}</td>
                       <td />
@@ -824,10 +891,10 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
 
       {/* KPIs */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <KpiCard label={`Revenue ${when}`}     value={fmt((when === 'today' ? f?.totalRevenue : sales?.summary?.totalRevenue) ?? 0, currency)} delta={p && deltaOf(sales?.summary?.totalRevenue ?? 0, p.totalRevenue)} vs={vsWord(when)} accent />
-        <KpiCard label="Litres sold"        value={fmtL(f?.totalLitres ?? 0)} tone="amber" />
-        <KpiCard label="Transactions"       value={String(f?.totalTransactions ?? 0)} tone="sky" />
-        <KpiCard label="Avg per transaction"
+        <KpiCard label={w('revenueWhen', { when: whenSaid })} value={fmt((when === 'today' ? f?.totalRevenue : sales?.summary?.totalRevenue) ?? 0, currency)} delta={p && deltaOf(sales?.summary?.totalRevenue ?? 0, p.totalRevenue)} vs={whenW.vs(when)} accent />
+        <KpiCard label={w('litresSold')}        value={fmtL(f?.totalLitres ?? 0)} tone="amber" />
+        <KpiCard label={w('transactions')}       value={String(f?.totalTransactions ?? 0)} tone="sky" />
+        <KpiCard label={w('avgPerTransaction')}
           value={f?.totalTransactions > 0
             ? fmt((f.totalRevenue / f.totalTransactions), currency)
             : '—'} tone="violet" />
@@ -837,14 +904,14 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
       <LiveRow day={sales} currency={currency} when={when} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Section title="Payment methods" sub={when}>
+        <Section title={w('paymentMethods')} sub={whenSaid}>
           <PaymentMix methods={sales?.paymentMethods} currency={currency}
-            empty={when === 'today' ? 'No payments yet today.' : 'No payments that day.'} />
+            empty={when === 'today' ? w('noPaymentsToday') : w('noPaymentsThatDay')} />
         </Section>
 
         {/* Grade breakdown — the web's "Top grades" */}
         {when === 'today' && (fuel?.grades?.length ?? 0) > 0 && (
-          <Section title="By fuel grade" sub="today">
+          <Section title={w('byFuelGrade')} sub={w('todayLower')}>
             <div className="flex flex-col divide-y divide-gray-800">
               {(fuel.grades as any[]).map((g: any) => {
                 const maxRev = fuel.grades[0]?.revenue ?? 1;
@@ -854,8 +921,8 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
                     <div className="flex-1 h-1 bg-gray-800 rounded-full overflow-hidden">
                       <div className="h-full bg-amber-400 rounded-full" style={{ width: `${Math.round((g.revenue / maxRev) * 100)}%` }} />
                     </div>
-                    <span className="text-gray-500 text-xs tabular-nums w-20 text-right">{fmtL(g.litres)}</span>
-                    <span className="text-white text-sm font-medium tabular-nums w-28 text-right">{fmt(g.revenue, currency)}</span>
+                    <span className="text-gray-500 text-xs tabular-nums w-20 text-end" dir="ltr">{fmtL(g.litres)}</span>
+                    <span className="text-white text-sm font-medium tabular-nums w-28 text-end" dir="ltr">{fmt(g.revenue, currency)}</span>
                   </div>
                 );
               })}
@@ -866,7 +933,7 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
 
       {showLowStock && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <LowStock link={linkOf(linkTo, 'stock', 'manage →')} />
+          <LowStock link={linkOf(linkTo, 'stock', w('manageArrow'))} />
         </div>
       )}
       <BranchShiftsAndTills day={sales} currency={currency} when={when} />
@@ -877,6 +944,9 @@ function PetrolOverview({ currency, date = null, linkTo, showLowStock = false }:
 // ── Overview Tab — Retail / default ──────────────────────────────────────────
 function RetailOverview({ currency, date = null, linkTo, showLowStock = false }: OverviewProps) {
   const when = dayWord(date);   // A441: the day shown — 'today' unless the manager picked another
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const whenW = useWhenWords();
+  const whenSaid = whenW.say(when);
   const [sales,    setSales]    = useState<any>(null);
   const [topItems, setTopItems] = useState<any[]>([]);
   const [loading,  setLoading]  = useState(true);
@@ -903,36 +973,36 @@ function RetailOverview({ currency, date = null, linkTo, showLowStock = false }:
   if (loading) return <Spinner />;
   const s = sales?.summary;
   const p = comparable(sales, prev);
-  const vs = vsWord(when);
+  const vs = whenW.vs(when);
 
   return (
     <div className="space-y-4">
       <ScopeLine day={sales} />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <KpiCard label={`Revenue ${when}`}  value={fmt(s?.totalRevenue ?? 0, currency)} delta={p && deltaOf(s?.totalRevenue ?? 0, p.totalRevenue)} vs={vs} accent />
-        <KpiCard label={`Orders ${when}`}   value={String(s?.totalOrders ?? 0)} delta={p && deltaOf(s?.totalOrders ?? 0, p.totalOrders)} vs={vs} tone="sky" />
-        <KpiCard label="Avg order"      value={fmt(s?.avgOrderValue ?? 0, currency)} tone="violet" />
-        <KpiCard label="VAT collected"  value={fmt(s?.totalVat ?? 0, currency)} tone="amber" />
+        <KpiCard label={w('revenueWhen', { when: whenSaid })} value={fmt(s?.totalRevenue ?? 0, currency)} delta={p && deltaOf(s?.totalRevenue ?? 0, p.totalRevenue)} vs={vs} accent />
+        <KpiCard label={w('ordersWhen', { when: whenSaid })} value={String(s?.totalOrders ?? 0)} delta={p && deltaOf(s?.totalOrders ?? 0, p.totalOrders)} vs={vs} tone="sky" />
+        <KpiCard label={w('avgOrder')} value={fmt(s?.avgOrderValue ?? 0, currency)} tone="violet" />
+        <KpiCard label={w('vatCollected')} value={fmt(s?.totalVat ?? 0, currency)} tone="amber" />
       </div>
       <MoneyStrip s={s} currency={currency} hideVat />
 
       <LiveRow day={sales} currency={currency} when={when} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Section title="Payment methods" sub={when}>
+        <Section title={w('paymentMethods')} sub={whenSaid}>
           <PaymentMix methods={sales?.paymentMethods} currency={currency}
-            empty={when === 'today' ? 'No payments yet today.' : 'No payments that day.'} />
+            empty={when === 'today' ? w('noPaymentsToday') : w('noPaymentsThatDay')} />
         </Section>
 
-        <Section title="Top sellers" sub={`${when}${sales && sales.source !== 'cloud' && !sales.localCoversBranch ? ' (this POS)' : ''}`}
-          link={linkOf(linkTo, 'items', 'item mix →')}>
-          <TopSellers items={topItems} currency={currency} empty={when === 'today' ? 'No sales yet today.' : 'No sales that day.'} />
+        <Section title={w('topSellers')} sub={sales && sales.source !== 'cloud' && !sales.localCoversBranch ? w('thisPosOnly', { when: whenSaid }) : whenSaid}
+          link={linkOf(linkTo, 'items', w('itemMixArrow'))}>
+          <TopSellers items={topItems} currency={currency} empty={when === 'today' ? w('noSalesToday') : w('noSalesThatDay')} />
         </Section>
       </div>
 
       {showLowStock && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <LowStock link={linkOf(linkTo, 'stock', 'manage →')} />
+          <LowStock link={linkOf(linkTo, 'stock', w('manageArrow'))} />
         </div>
       )}
       <BranchShiftsAndTills day={sales} currency={currency} when={when} />
@@ -946,6 +1016,8 @@ function RetailOverview({ currency, date = null, linkTo, showLowStock = false }:
 function PaymentMix({ methods, currency, empty }: { methods: Record<string, number> | null | undefined; currency: string; empty: string }) {
   const rows = Object.entries(methods ?? {}).map(([m, a]) => [m, Number(a) || 0] as const).sort(([, a], [, b]) => b - a);
   const total = rows.reduce((a, [, v]) => a + v, 0);
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const methodName = useMethodName();
   if (rows.length === 0) return <p className="text-gray-500 text-sm">{empty}</p>;
   const R = 15.915;   // circumference 100: dash lengths are percentages
   let at = 0;
@@ -963,7 +1035,7 @@ function PaymentMix({ methods, currency, empty }: { methods: Record<string, numb
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[10px] uppercase tracking-wider text-gray-500">Paid</span>
+          <span className="text-[10px] uppercase tracking-wider text-gray-500">{w('paid')}</span>
           <span className="text-xs font-semibold text-white tabular-nums">{Math.round(total).toLocaleString('en-KE')}</span>
         </div>
       </div>
@@ -973,8 +1045,8 @@ function PaymentMix({ methods, currency, empty }: { methods: Record<string, numb
           return (
             <div key={method}>
               <div className="flex justify-between text-sm mb-1 gap-2">
-                <span className="text-gray-300 capitalize truncate"><MethodDot method={method} />{method.replace(/_/g, ' ')}</span>
-                <span className="text-white font-medium tabular-nums whitespace-nowrap">{fmt(amount, currency)} <span className="text-gray-500 font-normal text-xs">{pct}%</span></span>
+                <span className="text-gray-300 capitalize truncate"><MethodDot method={method} />{methodName(method)}</span>
+                <span className="text-white font-medium tabular-nums whitespace-nowrap" dir="ltr">{fmt(amount, currency)} <span className="text-gray-500 font-normal text-xs">{pct}%</span></span>
               </div>
               <div className="h-1 bg-gray-800 rounded-full overflow-hidden">
                 <div className="h-full rounded-full" style={{ width: `${pct}%`, background: methodColour(method).dot }} />
@@ -989,6 +1061,7 @@ function PaymentMix({ methods, currency, empty }: { methods: Record<string, numb
 
 /** The day's best sellers, as the web lists them — rank, name, units, revenue — with a thin bar against the top one. */
 function TopSellers({ items, currency, empty }: { items: any[]; currency: string; empty: string }) {
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
   if (items.length === 0) return <p className="text-gray-500 text-sm">{empty}</p>;
   const top = Math.max(...items.map((p) => Number(p.revenue) || 0), 1);
   return (
@@ -1000,12 +1073,12 @@ function TopSellers({ items, currency, empty }: { items: any[]; currency: string
               <span className="text-gray-500 text-xs w-4 flex-shrink-0 tabular-nums">{i + 1}</span>
               <div className="min-w-0">
                 <p className="text-white text-sm truncate">{p.name}</p>
-                <p className="text-gray-500 text-xs">{Number(p.qty).toFixed(0)} sold</p>
+                <p className="text-gray-500 text-xs">{w('qtySold', { qty: Number(p.qty).toFixed(0) })}</p>
               </div>
             </div>
-            <span className="text-white text-sm font-medium flex-shrink-0 tabular-nums">{fmt(Number(p.revenue), currency)}</span>
+            <span className="text-white text-sm font-medium flex-shrink-0 tabular-nums" dir="ltr">{fmt(Number(p.revenue), currency)}</span>
           </div>
-          <div className="ml-6 mt-1.5 h-1 bg-gray-800 rounded-full overflow-hidden">
+          <div className="ms-6 mt-1.5 h-1 bg-gray-800 rounded-full overflow-hidden">
             <div className="h-full rounded-full bg-action-500/70" style={{ width: `${Math.round(((Number(p.revenue) || 0) / top) * 100)}%` }} />
           </div>
         </div>
@@ -1023,19 +1096,21 @@ function HourlyChart({ hourly, currency, when }: { hourly: { hour: number; reven
   const peakHour = hourly.length ? hourly.reduce((b, h) => h.revenue > b.revenue ? h : b, hourly[0]) : null;
   const shown = hover !== null ? hourly.find(r => r.hour === hover) ?? { hour: hover, revenue: 0, orders: 0 } : peakHour;
   const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+  const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const whenW = useWhenWords();
 
   return (
-    <Section title="Hourly sales" sub={when} className="lg:col-span-2" testid="overview-hourly"
+    <Section title={w('hourlySales')} sub={whenW.say(when)} className="lg:col-span-2" testid="overview-hourly"
       right={shown && (
-        <div className="text-right ml-auto" data-testid="overview-hourly-readout">
-          <p className="text-white text-sm font-semibold tabular-nums">{fmt(shown.revenue, currency)}</p>
-          <p className="text-gray-500 text-xs tabular-nums">{hover === null ? 'Peak ' : ''}{hh(shown.hour)} · {shown.orders} orders</p>
+        <div className="text-end ms-auto" data-testid="overview-hourly-readout">
+          <p className="text-white text-sm font-semibold tabular-nums" dir="ltr">{fmt(shown.revenue, currency)}</p>
+          <p className="text-gray-500 text-xs tabular-nums">{w(hover === null ? 'peakAt' : 'hourAt', { hour: hh(shown.hour), orders: shown.orders })}</p>
         </div>
       )}>
       {hourly.length === 0
-        ? <p className="text-gray-500 text-sm">{when === 'today' ? 'No sales yet today.' : 'No sales that day.'}</p>
+        ? <p className="text-gray-500 text-sm">{when === 'today' ? w('noSalesToday') : w('noSalesThatDay')}</p>
         : (
-          <div>
+          <div dir="ltr">
             <div className="flex items-end gap-1 h-36">
               {Array.from({ length: 24 }, (_, h) => {
                 const row  = hourly.find(r => r.hour === h);
@@ -1056,7 +1131,7 @@ function HourlyChart({ hourly, currency, when }: { hourly: { hour: number; reven
             <div className="flex justify-between mt-1">
               {[0, 3, 6, 9, 12, 15, 18, 21].map(h => <span key={h} className="text-[10px] text-gray-600 tabular-nums">{hh(h)}</span>)}
             </div>
-            <p className="mt-1 text-[10px] text-gray-600">Point at a bar for its hour</p>
+            <p className="mt-1 text-[10px] text-gray-600" dir="auto">{w('pointAtBar')}</p>
           </div>
         )}
     </Section>
@@ -1093,6 +1168,14 @@ function SegmentedSelector<T extends string>({ options, value, onChange }: {
 // A351: Orders, Item Mix, Current shift and Shift report are the tabs of the Sales page (lib/managerNav.ts); before
 // that A105 had put them in pairs under Orders and Shift.
 function OrdersTab({ currency, rights = { void: false, refund: false } }: { currency: string; rights?: ReverseRights }) {
+  usePageLanguage();
+  const w = useWords(DAILY_MGR_SALES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const timeAgo = useTimeAgo();
+  const methodName = useMethodName();
+  // Stored values stay English; their words are shown (an unknown one as it came).
+  const statusWord = (s: string) => (s === 'completed' || s === 'voided' || s === 'pending' || s === 'refunded' ? w(`status_${s}`) : s);
+  const typeWord = (t: string) => (t === 'dine_in' || t === 'takeaway' || t === 'delivery' || t === 'retail' ? w(`type_${t}`) : t.replace(/_/g, ' '));
   const [orders,  setOrders]  = useState<any[]>([]);
   // A444: the order opened here — its items, Reprint and Void / Refund (this till's or, from the cloud, any till's).
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -1114,7 +1197,7 @@ function OrdersTab({ currency, rights = { void: false, refund: false } }: { curr
       try { return { list: await posApi.manager.branchOrders({ ...r, limit: 500 }), note: '' }; }
       catch { /* offline or the cloud did not answer — fall through to this till's own list */ }
       return { list: await posApi.manager.recentOrders({ ...r, limit: 500 }),
-               note: 'The cloud could not be reached — showing this POS only.' };
+               note: w('cloudUnreachable') };
     }
     return { list: await posApi.manager.recentOrders({ ...r, limit: 500 }), note: '' };
   };
@@ -1146,39 +1229,39 @@ function OrdersTab({ currency, rights = { void: false, refund: false } }: { curr
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-white">Orders</h2>
+          <h2 className="text-lg font-bold text-white">{w('orders')}</h2>
           <p className="text-gray-300 text-sm">
-            {loading ? 'Loading…' : `${orders.length} order${orders.length === 1 ? '' : 's'} · ${fmt(rangeTotal, currency)}`}
-            {orders.length === 500 && <span className="text-amber-400"> · showing first 500, download for all</span>}
+            {loading ? c('loading') : w('ordersSummary', { count: orders.length, amount: fmt(rangeTotal, currency) })}
+            {orders.length === 500 && <span className="text-amber-400">{w('first500')}</span>}
           </p>
         </div>
         <button onClick={() => load(range)}
           className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white border border-gray-700 rounded-lg px-3 py-1.5 transition-colors">
-          <Icon d={I.refresh} size={14} /> Refresh
+          <Icon d={I.refresh} size={14} /> {w('refresh')}
         </button>
       </div>
 
       <SegmentedSelector
-        options={[{ key: 'till', label: 'This POS' }, { key: 'branch', label: 'All points of sale at this branch' }]}
+        options={[{ key: 'till', label: w('thisPosTab') }, { key: 'branch', label: w('allPosTab') }]}
         value={scope}
         onChange={v => setScope(v)}
       />
 
       <ReportRangeBar value={range} onChange={setRange} exportKind="orders" showDailyReport
-        scopeOverride={scope === 'branch' && !scopeNote ? 'All points of sale at this branch — read from the cloud' : null} />
+        scopeOverride={scope === 'branch' && !scopeNote ? w('allPosCloud') : null} />
       {scopeNote && <p data-testid="branch-offline" className="text-[11px] text-amber-400/80">⚠ {scopeNote}</p>}
 
       {loading && <Spinner />}
 
       {!loading && orders.length === 0
-        ? <div className="text-center py-12 text-gray-300">No orders in this date range.</div>
+        ? <div className="text-center py-12 text-gray-300">{w('noOrdersRange')}</div>
         : loading ? null : (
           <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-700">
-                  {['Order #', 'Time', 'Type', 'Payment', 'Total', 'Status'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-300">{h}</th>
+                  {[w('colOrderNo'), w('colTime'), c('type'), w('colPayment'), c('total'), c('status')].map((h, i) => (
+                    <th key={i} className="px-4 py-3 text-start text-xs font-medium text-gray-300">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -1186,30 +1269,30 @@ function OrdersTab({ currency, rights = { void: false, refund: false } }: { curr
                 {ordersPaged.items.map(o => {
                   const method = o.payments?.[0]?.method ?? '—';
                   return (
-                    <tr key={o.id} data-testid="manager-order-row" onClick={() => setDetailId(o.id)} title="See the items in this order"
+                    <tr key={o.id} data-testid="manager-order-row" onClick={() => setDetailId(o.id)} title={w('seeItems')}
                       className="hover:bg-gray-700/30 transition-colors cursor-pointer">
                       <td className="px-4 py-3 font-mono text-xs text-gray-300">
                         {o.order_number}
                         {o.origin === 'web' && (
-                          <span className="ml-1.5 font-sans text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400"
-                            title="Rung on the web POS on this desktop POS's drawer">web</span>
+                          <span className="ms-1.5 font-sans text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400"
+                            title={w('webTagTitle')}>{w('webTag')}</span>
                         )}
                         {scope === 'branch' && !scopeNote && o.this_till && (
-                          <span className="ml-1.5 font-sans text-[10px] text-gray-400">this POS</span>
+                          <span className="ms-1.5 font-sans text-[10px] text-gray-400">{w('thisPos')}</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">{timeAgo(o.created_at)}</td>
-                      <td className="px-4 py-3 text-gray-300 capitalize">{(o.order_type ?? 'retail').replace(/_/g, ' ')}</td>
-                      <td className="px-4 py-3 text-gray-300 capitalize"><MethodDot method={method} />{method.replace(/_/g, ' ')}</td>
-                      <td className="px-4 py-3 font-semibold text-white tabular-nums">{fmt(Number(o.total), currency)}</td>
+                      <td className="px-4 py-3 text-gray-300 capitalize">{typeWord(o.order_type ?? 'retail')}</td>
+                      <td className="px-4 py-3 text-gray-300 capitalize"><MethodDot method={method} />{method === '—' ? method : methodName(method)}</td>
+                      <td className="px-4 py-3 font-semibold text-white tabular-nums" dir="ltr">{fmt(Number(o.total), currency)}</td>
                       <td className="px-4 py-3">
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                           o.status === 'completed' ? 'bg-green-500/15 text-green-400' :
                           o.status === 'voided'    ? 'bg-red-500/15 text-red-400' :
                                                      'bg-gray-700 text-gray-400'
-                        }`}>{o.status}</span>
+                        }`}>{statusWord(o.status)}</span>
                         {o.sync_status === 'pending' && (
-                          <span className="ml-1.5 text-[10px] text-amber-400">not synced</span>
+                          <span className="ms-1.5 text-[10px] text-amber-400">{w('notSynced')}</span>
                         )}
                       </td>
                     </tr>
@@ -1231,6 +1314,11 @@ function OrdersTab({ currency, rights = { void: false, refund: false } }: { curr
 
 // ── Shift Tab ─────────────────────────────────────────────────────────────────
 function ShiftTab({ currency }: { currency: string }) {
+  usePageLanguage();
+  const w = useWords(DAILY_MGR_SALES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const timeAgo = useTimeAgo();
+  const methodName = useMethodName();
   const [report,  setReport]  = useState<ZReport | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -1245,8 +1333,8 @@ function ShiftTab({ currency }: { currency: string }) {
   if (!report) {
     return (
       <div className="text-center py-16">
-        <p className="text-gray-400 font-medium">No open shift</p>
-        <p className="text-gray-400 text-sm mt-1">A cashier must open a shift from the POS to see shift data here.</p>
+        <p className="text-gray-400 font-medium">{w('noOpenShift')}</p>
+        <p className="text-gray-400 text-sm mt-1">{w('openFromPos')}</p>
       </div>
     );
   }
@@ -1256,37 +1344,36 @@ function ShiftTab({ currency }: { currency: string }) {
   return (
     <div className="space-y-4 max-w-2xl">
       <div>
-        <h2 className="text-lg font-bold text-white">Current Shift</h2>
+        <h2 className="text-lg font-bold text-white">{w('currentShift')}</h2>
         <p className="text-gray-300 text-sm">
-          {shift.cashier_name} · opened {timeAgo(shift.opened_at)}
+          {w('cashierOpened', { name: shift.cashier_name, ago: timeAgo(shift.opened_at) })}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <KpiCard label="Gross sales"   value={fmt(totals.grossSales, currency)} accent />
-        <KpiCard label="Orders"        value={String(totals.orderCount)} />
-        <KpiCard label="Opening float" value={fmt(shift.opening_float, currency)} />
-        <KpiCard label="Expected cash" value={fmt(totals.expectedCash, currency)} />
+        <KpiCard label={w('grossSales')}   value={fmt(totals.grossSales, currency)} accent />
+        <KpiCard label={c('orders')}        value={String(totals.orderCount)} />
+        <KpiCard label={w('openingFloat')} value={fmt(shift.opening_float, currency)} />
+        <KpiCard label={w('expectedCash')} value={fmt(totals.expectedCash, currency)} />
       </div>
       {(totals as any).foreign?.orders > 0 && (
         <p data-testid="foreign-note" className="text-gray-300 text-xs">
-          Includes {(totals as any).foreign.orders} web POS sale{(totals as any).foreign.orders !== 1 ? 's' : ''} on this drawer
-          not yet downloaded to this POS — they appear in Orders within about 20 seconds when online.
+          {w('foreignNote', { count: (totals as any).foreign.orders })}
         </p>
       )}
 
       {/* Payment split */}
-      <Card title="Sales by payment method">
+      <Card title={w('salesByMethod')}>
         {byMethod.length === 0
-          ? <p className="text-gray-300 text-sm">No payments yet this shift.</p>
+          ? <p className="text-gray-300 text-sm">{w('noPaymentsShift')}</p>
           : (
             <div className="divide-y divide-gray-700">
               {byMethod.map(m => (
                 <div key={m.method} className="flex items-center justify-between py-2.5">
-                  <span className="text-gray-300 capitalize text-sm"><MethodDot method={m.method} />{m.method.replace(/_/g, ' ')}</span>
-                  <div className="text-right">
-                    <p className="text-white font-semibold tabular-nums text-sm">{fmt(m.amount, currency)}</p>
-                    <p className="text-gray-300 text-xs">{m.orders} order{m.orders !== 1 ? 's' : ''}</p>
+                  <span className="text-gray-300 capitalize text-sm"><MethodDot method={m.method} />{methodName(m.method)}</span>
+                  <div className="text-end">
+                    <p className="text-white font-semibold tabular-nums text-sm" dir="ltr">{fmt(m.amount, currency)}</p>
+                    <p className="text-gray-300 text-xs">{w('ordersN', { count: m.orders })}</p>
                   </div>
                 </div>
               ))}
@@ -1297,7 +1384,7 @@ function ShiftTab({ currency }: { currency: string }) {
       {totals.voidCount > 0 && (
         <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3">
           <Icon d={I.warning} size={16} cls="text-red-400 flex-shrink-0" />
-          <p className="text-red-400 text-sm">{totals.voidCount} void{totals.voidCount !== 1 ? 's' : ''} this shift</p>
+          <p className="text-red-400 text-sm">{w('voidsShift', { count: totals.voidCount })}</p>
         </div>
       )}
     </div>
@@ -1311,6 +1398,9 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
   // A433 (owner, 2026-10-10: "under sales report it should cover all tills when logged in as the manager"): every till's
   // shifts from the cloud too. This till's own are read from its own records (offline as well); another till's Z-report
   // comes from the cloud. A shift awaiting a manager can be confirmed here.
+  usePageLanguage();
+  const w = useWords(DAILY_MGR_SALES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [shifts,   setShifts]   = useState<ShiftSummary[]>([]);
   const [branch,   setBranch]   = useState<BranchShiftListRow[] | null>(null);
   const [branchNote, setBranchNote] = useState('');
@@ -1329,9 +1419,9 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
     posApi.shift.history().then(setShifts).catch(() => setShifts([]));
     posApi.manager.branchShifts()
       .then(r => { setBranch(r); setBranchNote(''); })
-      .catch(() => { setBranch(null); setBranchNote("Shifts on other points of sale need the cloud — showing this POS's only."); });
+      .catch(() => { setBranch(null); setBranchNote(w('otherPosNeedCloud')); });
     posApi.shift.canConfirm().then(v => setCanConfirm(v === true)).catch(() => setCanConfirm(false));
-  }, [reloadKey]);
+  }, [reloadKey]);   // eslint-disable-line react-hooks/exhaustive-deps -- w: words
 
   // This till holds it → its own record; anything else → the cloud.
   const local = new Set(shifts.map(x => x.id));
@@ -1349,7 +1439,7 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
           .catch(() => ({ id: x.id, till: x.till, this_till: false, report: null })));
       Promise.all([mine, ...others]).then(([m, ...rest]) => {
         if (!on) return;
-        const ownTill = open.find(x => x.this_till)?.till ?? 'This POS';
+        const ownTill = open.find(x => x.this_till)?.till ?? w('thisPosTab');
         const list = [...(m ? [{ id: (m as ZReport).shift.id, till: ownTill, this_till: true, report: m as ZReport }] : []), ...rest];
         setLive(list);
         setReport(list.length === 1 ? list[0].report : null);
@@ -1370,7 +1460,7 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
     // ESC/POS, like every other document. The HTML route printed roughly a third
     // of this report and stopped — see lib/printShiftReport.ts.
     const r = await printShiftReport(which);
-    if (!r.ok) setPrintMsg(r.error ?? 'Could not print the shift report.');
+    if (!r.ok) setPrintMsg(r.error ?? w('couldNotPrint'));
   };
 
   const when = (iso: string | null) =>
@@ -1379,12 +1469,12 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
   const options = branch
     ? branch.filter(x => !(x.this_till && x.status === 'open')).map(x => ({
         id: x.id,
-        label: `${x.till}${x.this_till ? ' (this)' : ''} · ${when(x.opened_at)} → ${x.status === 'open' ? 'open' : when(x.closed_at)} · ${x.cashier_name ?? 'Cashier'}`
-          + `${x.status === 'closed_unreconciled' ? ' · force-closed' : ''}${x.awaiting ? ' · awaiting manager' : ''}`,
+        label: `${x.till}${x.this_till ? w('thisMark') : ''} · ${when(x.opened_at)} → ${x.status === 'open' ? w('open') : when(x.closed_at)} · ${x.cashier_name ?? c('cashier')}`
+          + `${x.status === 'closed_unreconciled' ? w('forceClosed') : ''}${x.awaiting ? w('awaitingManager') : ''}`,
       }))
     : shifts.filter(x => x.status !== 'open').map(x => ({
         id: x.id,
-        label: `${when(x.opened_at)} → ${when(x.closed_at)} · ${x.cashier_name ?? 'Cashier'}${x.status === 'closed_unreconciled' ? ' · force-closed' : ''}`,
+        label: `${when(x.opened_at)} → ${when(x.closed_at)} · ${x.cashier_name ?? c('cashier')}${x.status === 'closed_unreconciled' ? w('forceClosed') : ''}`,
       }));
   const awaiting = !!selected && report?.confirmation?.status === 'awaiting';
 
@@ -1392,54 +1482,54 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-lg font-bold text-white">Shift Report</h2>
+          <h2 className="text-lg font-bold text-white">{w('shiftReport')}</h2>
           <p className="text-gray-300 text-sm">
-            {selected ? 'Z-report of a shift' : `Live — ${live.length} running shift${live.length === 1 ? '' : 's'}, not closed Z-reports`}
-            {branch ? ' · every POS at this branch' : ''}
+            {selected ? w('zOfShift') : w('liveRunning', { count: live.length })}
+            {branch ? w('everyPos') : ''}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <select data-testid="shift-picker" value={selected ?? ''} onChange={e => setSelected(e.target.value || null)}
             className="bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2 max-w-full">
-            <option value="">Running shifts — every POS (live)</option>
+            <option value="">{w('runningEveryPos')}</option>
             {options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
           {awaiting && canConfirm && (
             <button data-testid="zreport-confirm" onClick={() => setConfirming(true)}
               className="px-4 py-2 bg-action-500 hover:bg-action-400 text-gray-950 text-sm font-bold rounded-xl transition-colors">
-              Confirm this shift
+              {w('confirmShift')}
             </button>
           )}
           <button onClick={() => void handlePrint()} disabled={!report}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-medium rounded-xl transition-colors">
-            Print report
+            {w('printReport')}
           </button>
         </div>
       </div>
       {branchNote && <p className="text-amber-300 text-xs" data-testid="zreport-scope-note">{branchNote}</p>}
-      {options.length === 0 && <p className="text-gray-400 text-xs">No closed shifts yet.</p>}
+      {options.length === 0 && <p className="text-gray-400 text-xs">{w('noClosedShifts')}</p>}
 
       {loading ? <Spinner /> : !selected && live.length > 1 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start" data-testid="live-zreports">
           {live.map(l => (
             <div key={l.id} className="bg-white rounded-xl p-4">
               <div className="flex items-center justify-between mb-2 gap-2">
-                <span className="text-gray-900 text-sm font-bold">{l.till}{l.this_till ? ' (this POS)' : ''}</span>
+                <span className="text-gray-900 text-sm font-bold">{l.till}{l.this_till ? w('thisPosMark') : ''}</span>
                 <button onClick={() => void handlePrint(l.report)} disabled={!l.report}
-                  className="px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-medium rounded-lg">Print</button>
+                  className="px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-medium rounded-lg">{c('print')}</button>
               </div>
               {l.report ? <ZReportView report={l.report} />
-                : <p className="text-gray-500 text-sm">Could not be loaded — it needs the cloud.</p>}
+                : <p className="text-gray-500 text-sm">{w('couldNotLoadCloud')}</p>}
             </div>
           ))}
           {printMsg && <p className="text-amber-400 text-xs">⚠ {printMsg}</p>}
         </div>
       ) : !report ? (
         <div className="text-center py-16">
-          <p className="text-gray-400 font-medium">{selected ? 'That shift could not be loaded' : 'No open shift'}</p>
+          <p className="text-gray-400 font-medium">{selected ? w('shiftNotLoaded') : w('noOpenShift')}</p>
           <p className="text-gray-400 text-sm mt-1">
-            {selected ? (remote(selected) ? "Another POS's shift needs the cloud — check the connection, or choose another." : 'Choose another shift above.')
-              : 'Open a shift from the POS, or choose a previous shift above.'}
+            {selected ? (remote(selected) ? w('otherPosCloud') : w('chooseAnother'))
+              : w('openOrChoose')}
           </p>
         </div>
       ) : (
@@ -1470,6 +1560,10 @@ function ZReportTab({ businessName, currency }: { businessName: string; currency
 // Owner (2026-09-27): "I should be able to see expenses". Cash this till's drawers paid out, by date range —
 // the same rows the shift report deducts. Recorded from the POS (Shift → Expenses); this screen only reads.
 function ExpensesTab({ currency, canAddType, canRecord = false }: { currency: string; canAddType: boolean; canRecord?: boolean }) {
+  usePageLanguage();
+  const w = useWords(DAILY_EXPENSES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
   const [range, setRange] = useState<ReportRangeArg>({ preset: 'today' });
   const [data, setData] = useState<{ rows: ExpenseRow[]; total: number; label: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1492,7 +1586,7 @@ function ExpensesTab({ currency, canAddType, canRecord = false }: { currency: st
   const [method, setMethod] = useState('');
   const [payer, setPayer] = useState('');
   const methods = [...new Set(all.map((e) => e.payment_method || 'cash'))].sort();
-  const payers = [...new Map(all.filter((e) => e.paid_by).map((e) => [e.paid_by as string, e.paid_by_name ?? 'Unknown'])).entries()];
+  const payers = [...new Map(all.filter((e) => e.paid_by).map((e) => [e.paid_by as string, e.paid_by_name ?? w('unknown')])).entries()];
   const rows = all.filter((e) => (!method || (e.payment_method || 'cash') === method) && (!payer || e.paid_by === payer));
   const filtered = !!(method || payer);
   const shownTotal = rows.reduce((a, e) => a + Number(e.amount || 0), 0);
@@ -1510,15 +1604,15 @@ function ExpensesTab({ currency, canAddType, canRecord = false }: { currency: st
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-white">Expenses</h2>
+          <h2 className="text-lg font-bold text-white">{w('title')}</h2>
           <p className="text-gray-300 text-sm" data-testid="expenses-summary">
-            {loading ? 'Loading…' : `${rows.length} expense${rows.length === 1 ? '' : 's'} · ${fmt(shownTotal, currency)} paid out${filtered ? ` (of ${fmt(data?.total ?? 0, currency)})` : ''}`}
+            {loading ? c('loading') : `${w('summary', { count: rows.length, amount: fmt(shownTotal, currency) })}${filtered ? w('summaryOf', { amount: fmt(data?.total ?? 0, currency) }) : ''}`}
           </p>
         </div>
         {!recording && canRecord && (
           <button data-testid="record-expense" onClick={() => { setRecording(true); setSaved(''); }}
             className="shrink-0 px-3 py-2 rounded-lg bg-action-500 hover:bg-action-400 text-gray-950 text-sm font-semibold">
-            + Record expense
+            {w('recordExpenseBtn')}
           </button>
         )}
       </div>
@@ -1533,35 +1627,35 @@ function ExpensesTab({ currency, canAddType, canRecord = false }: { currency: st
       {all.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <select data-testid="expense-filter-method" value={method} onChange={(e) => setMethod(e.target.value)} className={selectCls}>
-            <option value="">All payment methods</option>
-            {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+            <option value="">{w('allMethods')}</option>
+            {methods.map((m) => <option key={m} value={m}>{mw.name(m, methodLabel(m))}</option>)}
           </select>
           <select data-testid="expense-filter-payer" value={payer} onChange={(e) => setPayer(e.target.value)} className={selectCls}>
-            <option value="">Everyone who paid</option>
+            <option value="">{w('everyonePaid')}</option>
             {payers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
-          {filtered && <button onClick={() => { setMethod(''); setPayer(''); }} className="text-sm text-gray-300 hover:text-white underline">Clear</button>}
+          {filtered && <button onClick={() => { setMethod(''); setPayer(''); }} className="text-sm text-gray-300 hover:text-white underline">{c('clear')}</button>}
         </div>
       )}
       {filtered && rows.length > 0 && (
         <div data-testid="expense-method-subtotals" className="flex flex-wrap gap-2">
           {byMethod.map(([m, amt]) => (
             <div key={m} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm">
-              <span className="text-gray-300">{methodLabel(m)}</span>
-              <span className="ml-2 font-semibold text-white tabular-nums">{fmt(amt, currency)}</span>
+              <span className="text-gray-300">{mw.name(m, methodLabel(m))}</span>
+              <span className="ms-2 font-semibold text-white tabular-nums" dir="ltr">{fmt(amt, currency)}</span>
             </div>
           ))}
         </div>
       )}
       {loading ? <Spinner /> : rows.length === 0 ? (
-        <div className="text-center py-12 text-gray-300">{filtered ? 'No expenses match these filters.' : 'No expenses in this date range. Record one with + Record expense, or from the POS: Shift → Expenses.'}</div>
+        <div className="text-center py-12 text-gray-300">{filtered ? w('noMatchDot') : w('noneInRange')}</div>
       ) : (
         <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-700">
-                {['When', 'Description', 'Type', 'Paid with', 'Paid by', 'Amount'].map(h => (
-                  <th key={h} className={`px-4 py-3 text-xs font-medium text-gray-300 ${h === 'Amount' ? 'text-right' : 'text-left'}`}>{h}</th>
+                {[w('colWhen'), c('description'), c('type'), w('colPaidWithLower'), w('colPaidByLower'), c('amount')].map((h, i) => (
+                  <th key={i} className={`px-4 py-3 text-xs font-medium text-gray-300 ${i === 5 ? 'text-end' : 'text-start'}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -1573,19 +1667,19 @@ function ExpensesTab({ currency, canAddType, canRecord = false }: { currency: st
                   </td>
                   <td className="px-4 py-3 text-gray-200">
                     {e.description}
-                    {e.sync_status !== 'synced' && <span className="ml-1.5 text-[10px] text-amber-400">not synced</span>}
+                    {e.sync_status !== 'synced' && <span className="ms-1.5 text-[10px] text-amber-400">{w('notSynced')}</span>}
                   </td>
                   <td className="px-4 py-3 text-gray-300">{e.expense_type_name ?? '—'}</td>
-                  <td className="px-4 py-3 text-gray-300">{methodLabel(e.payment_method || 'cash')}</td>
+                  <td className="px-4 py-3 text-gray-300">{mw.name(e.payment_method || 'cash', methodLabel(e.payment_method || 'cash'))}</td>
                   <td className="px-4 py-3 text-gray-300">{e.paid_by_name ?? '—'}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-white tabular-nums">{fmt(e.amount, currency)}</td>
+                  <td className="px-4 py-3 text-end font-semibold text-white tabular-nums" dir="ltr">{fmt(e.amount, currency)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="border-t border-gray-700">
-                <td colSpan={5} className="px-4 py-3 text-gray-300 font-medium">{filtered ? 'Total (filtered)' : 'Total'}</td>
-                <td className="px-4 py-3 text-right font-bold text-white tabular-nums">{fmt(shownTotal, currency)}</td>
+                <td colSpan={5} className="px-4 py-3 text-gray-300 font-medium">{filtered ? w('totalFiltered') : c('total')}</td>
+                <td className="px-4 py-3 text-end font-bold text-white tabular-nums" dir="ltr">{fmt(shownTotal, currency)}</td>
               </tr>
             </tfoot>
           </table>
@@ -1598,6 +1692,9 @@ function ExpensesTab({ currency, canAddType, canRecord = false }: { currency: st
 
 // ── Stock Tab ─────────────────────────────────────────────────────────────────
 function StockTab({ currency }: { currency: string }) {
+  usePageLanguage();
+  const w = useWords(DAILY_MGR_SALES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [stock,   setStock]   = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter,  setFilter]  = useState<'all' | 'low'>('all');
@@ -1623,8 +1720,8 @@ function StockTab({ currency }: { currency: string }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h2 className="text-lg font-bold text-white">Stock Levels</h2>
-          <p className="text-gray-300 text-sm">{stock.length} products · {low.length} low or critical</p>
+          <h2 className="text-lg font-bold text-white">{w('stockLevels')}</h2>
+          <p className="text-gray-300 text-sm">{w('stockSummary', { products: stock.length, low: low.length })}</p>
         </div>
         <div className="flex gap-1 bg-gray-800 border border-gray-700 rounded-lg p-1">
           {(['all', 'low'] as const).map(f => (
@@ -1632,7 +1729,7 @@ function StockTab({ currency }: { currency: string }) {
               className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                 filter === f ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'
               }`}>
-              {f === 'all' ? `All (${stock.length})` : `Low stock (${low.length})`}
+              {f === 'all' ? w('allN', { count: stock.length }) : w('lowN', { count: low.length })}
             </button>
           ))}
         </div>
@@ -1640,15 +1737,15 @@ function StockTab({ currency }: { currency: string }) {
 
       {visible.length === 0
         ? <div className="text-center py-12 text-gray-300">
-            {filter === 'low' ? 'All stock is healthy.' : 'No products found in local storage.'}
+            {filter === 'low' ? w('allHealthy') : w('noLocalProducts')}
           </div>
         : (
           <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-700">
-                  {['Product', 'Category', 'Qty', 'Threshold', 'Status'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-300">{h}</th>
+                  {[w('colProduct'), c('category'), c('qty'), w('colThreshold'), c('status')].map((h, i) => (
+                    <th key={i} className="px-4 py-3 text-start text-xs font-medium text-gray-300">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -1666,10 +1763,10 @@ function StockTab({ currency }: { currency: string }) {
                       <td className="px-4 py-2.5 text-gray-300 tabular-nums">{s.low_stock_threshold}</td>
                       <td className="px-4 py-2.5">
                         {critical
-                          ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium">Critical</span>
+                          ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium">{w('critical')}</span>
                           : isLow
-                          ? <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-medium">Low</span>
-                          : <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/10 text-green-400">OK</span>}
+                          ? <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-medium">{w('low')}</span>
+                          : <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/10 text-green-400">{w('ok')}</span>}
                       </td>
                     </tr>
                   );
@@ -1685,6 +1782,9 @@ function StockTab({ currency }: { currency: string }) {
 
 // ── Top Items Tab (restaurant extra) ─────────────────────────────────────────
 function TopItemsTab({ currency }: { currency: string }) {
+  usePageLanguage();
+  const w = useWords(DAILY_MGR_SALES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [items,   setItems]   = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   // A296: Item Mix was hard-wired to today. Give it the same range control as the
@@ -1705,20 +1805,20 @@ function TopItemsTab({ currency }: { currency: string }) {
       .then(d => {
         if (!live) return;
         setItems(d.topProducts ?? []);
-        setScopeLine(d.source === 'cloud' ? 'All points of sale at this branch'
-          : d.localCoversBranch ? 'What this branch server holds' : `This POS only${d.fallbackReason ? ` — ${d.fallbackReason}` : ''}`);
+        setScopeLine(d.source === 'cloud' ? w('allPos')
+          : d.localCoversBranch ? w('branchServerHolds') : d.fallbackReason ? w('thisPosOnlyWhy', { reason: d.fallbackReason }) : w('thisPosOnly'));
       })
       .catch(() => {}).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [range.preset, range.from, range.to]);
+  }, [range.preset, range.from, range.to]);   // eslint-disable-line react-hooks/exhaustive-deps -- w: words
 
   const totalRev = items.reduce((s, i) => s + Number(i.revenue), 0);
 
   return (
     <div className="space-y-3">
       <div>
-        <h2 className="text-lg font-bold text-white">Item Mix</h2>
-        <p className="text-gray-300 text-sm" data-testid="item-mix-scope">{scopeLine || 'Top sellers'} · {fmt(totalRev, currency)} total</p>
+        <h2 className="text-lg font-bold text-white">{w('itemMix')}</h2>
+        <p className="text-gray-300 text-sm" data-testid="item-mix-scope">{scopeLine || w('topSellers')} · {w('amountTotal', { amount: fmt(totalRev, currency) })}</p>
       </div>
 
       <ReportRangeBar value={range} onChange={setRange} exportKind="products" />
@@ -1726,14 +1826,14 @@ function TopItemsTab({ currency }: { currency: string }) {
       {loading && <Spinner />}
 
       {!loading && (items.length === 0
-        ? <div className="text-center py-12 text-gray-300">No sales in this date range.</div>
+        ? <div className="text-center py-12 text-gray-300">{w('noSalesRange')}</div>
         : (
           <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-700">
-                  {['#', 'Item', 'Qty sold', 'Revenue', '% of total'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-300">{h}</th>
+                  {['#', w('colItem'), w('colQtySold'), w('colRevenue'), w('colPctTotal')].map((h, i) => (
+                    <th key={i} className="px-4 py-3 text-start text-xs font-medium text-gray-300">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -1780,6 +1880,9 @@ interface Props {
 
 // ── Prices Tab — branch price management (manager = branch authority) ─────────
 function PricesTab({ currency }: { currency: string }) {
+  usePageLanguage();
+  const w = useWords(DAILY_MGR_SALES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [rows,    setRows]    = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [query,   setQuery]   = useState('');
@@ -1828,33 +1931,33 @@ function PricesTab({ currency }: { currency: string }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h2 className="text-lg font-bold text-white">Branch Prices</h2>
+          <h2 className="text-lg font-bold text-white">{w('branchPrices')}</h2>
           <p className="text-gray-300 text-sm">
-            {rows.length} products · {overrides} with a branch price
+            {w('pricesSummary', { products: rows.length, overrides })}
           </p>
         </div>
         <input
           value={query} onChange={e => setQuery(e.target.value)}
-          placeholder="Search products…"
+          placeholder={w('searchProducts')}
           className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 w-56"
         />
       </div>
 
       <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl px-4 py-3 text-sm text-blue-200">
-        Prices set here apply to <span className="font-semibold">this branch</span> and take effect on this
-        device immediately. A blank override uses the default price. Changes are queued to sync to the
-        cloud when web access is on.
+        {w('pricesNote', { branch: '\u0000' }).split('\u0000').map((part, i) => (
+          <Fragment key={i}>{i > 0 && <span className="font-semibold">{w('thisBranch')}</span>}{part}</Fragment>
+        ))}
       </div>
 
       {visible.length === 0
-        ? <div className="text-center py-12 text-gray-300">No matching products.</div>
+        ? <div className="text-center py-12 text-gray-300">{w('noMatching')}</div>
         : (
           <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-700">
-                  {['Product', 'Category', 'Default', 'Branch price', ''].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-300">{h}</th>
+                  {[w('colProduct'), c('category'), w('colDefault'), w('colBranchPrice'), ''].map((h, i) => (
+                    <th key={i} className="px-4 py-3 text-start text-xs font-medium text-gray-300">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -1867,7 +1970,7 @@ function PricesTab({ currency }: { currency: string }) {
                       <td className="px-4 py-2.5 text-white font-medium">
                         {r.product_name}
                         {r.pending && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 align-middle">unsynced</span>
+                          <span className="ms-2 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 align-middle">{w('unsynced')}</span>
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-gray-400">{r.category_name ?? '—'}</td>
@@ -1890,14 +1993,14 @@ function PricesTab({ currency }: { currency: string }) {
                             onClick={() => save(r)}
                             disabled={busy === r.product_id || draft === undefined || draft === ''}
                             className="px-3 py-1 rounded-md text-xs font-medium bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                            Save
+                            {c('save')}
                           </button>
                           {hasOverride && (
                             <button
                               onClick={() => clearOverride(r)}
                               disabled={busy === r.product_id}
                               className="px-3 py-1 rounded-md text-xs font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-40 transition-colors">
-                              Clear
+                              {c('clear')}
                             </button>
                           )}
                         </div>
@@ -1939,6 +2042,9 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
 
   // A363: a neutral "Last synced" — information, not an alarm (the red notice on the POS is for refusals only).
   const [lastSynced, setLastSynced] = useState<string | null | undefined>(undefined);
+  const nwSync = useWords(OFFICE_NAV_WORDS);   // multilingual phase 4: "today 22:05" in the person's language
+  const syncedWords = useMemo(() => ({ never: nwSync('syncedNever'), today: (time: string) => nwSync('syncedToday', { time }),
+    yesterday: (time: string) => nwSync('syncedYesterday', { time }) }), [nwSync]);
   useEffect(() => {
     const read = () => posApi.sync.status().then(st => setLastSynced(st.lastSyncedAt ?? null)).catch(() => {});
     read();
@@ -2052,7 +2158,11 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
   //  - Stock inventory.view (web POS on and something stock-tracked, A346) · Wastage inventory.waste · Transfers
   //    inventory.transfer (both with the online licence, A460).
   const words = businessTerms(flags.mode);   // A573
-  const nav = relabelCatalogue(buildManagerNav({
+  // Multilingual phase 4: the sidebar and the tabs in the person's own back-office language (OfficeLanguages); the nav's
+  // identity is its keys, so only the labels change.
+  const nw = useWords(OFFICE_NAV_WORDS);
+  const shownTerms = businessTerms(flags.mode, useWords(TERMS_WORDS));
+  const nav = localiseNav(relabelCatalogue(buildManagerNav({
     isRestaurant: flags.isRestaurant,
     canOverview: has('reports.overview'),
     canOrders: has('orders.view_all'),
@@ -2078,7 +2188,7 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
     canLabels: hasAny('menu.edit', 'inventory.view'),   // A571: barcode labels
     canAttendance: has('attendance.view'),   // owner 2026-12-16: the branch attendance report (owner/partners always hold it)
     attendanceEnabled,   // the business's attendance flag this POS heard
-  }), words.catalogue);   // A573: "Menu" / "Products"
+  }), words.catalogue), nw, shownTerms.catalogue, branchRequests);   // A573: "Menu" / "Products"; phase 4: in the person's language
   const GROUP_ICON: Record<GroupKey, string> = {
     overview: I.overview, sales: I.orders, expenses: I.expenses, close: I.shift,
     menu: I.menu, settings: I.receipt, stock: I.stock, attendance: I.shift,   // clock — attendance
@@ -2105,7 +2215,7 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
   const overviewLink: LinkTo = (tab) => (groupOf(nav, tab) ? () => openTab(tab) : undefined);   // A468
 
   const renderNothing = () => (
-    <p className="text-sm text-gray-300" data-testid="manager-nothing">Nothing here is open to your role. Use Open POS, or ask the owner (Settings › Roles and permissions).</p>
+    <p className="text-sm text-gray-300" data-testid="manager-nothing">{nw('nothingForRole')}</p>
   );
   function renderContent() {
     // A490: a page the person does not have is never drawn (a stale `active`, an Overview link).
@@ -2158,7 +2268,7 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
       // already requires the attendance flag + attendance.view.
       case 'attendance': return online ? <AttendanceReportPage currency={currency} /> : <RetailOverview currency={currency} />;
       default:        return nav.length ? <RetailOverview currency={currency} /> : (
-        <p className="text-sm text-gray-300" data-testid="manager-nothing">Nothing here is open to your role. Use Open POS, or ask the owner (Settings › Roles and permissions).</p>
+        <p className="text-sm text-gray-300" data-testid="manager-nothing">{nw('nothingForRole')}</p>
       );
     }
   }
@@ -2168,7 +2278,7 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
 
       {/* Sidebar */}
       {/* A326: tinted by the business's brand colour (or theme) when themes are ON; the fallback IS gray-900, so OFF is unchanged. */}
-      <aside style={{ backgroundColor: 'var(--sidebar-tint, #111827)' }} className={`flex flex-col bg-gray-900 border-r border-gray-800 transition-all duration-200 flex-shrink-0 ${sidebarOpen ? 'w-52' : 'w-16'}`}>
+      <aside style={{ backgroundColor: 'var(--sidebar-tint, #111827)' }} className={`flex flex-col bg-gray-900 border-e border-gray-800 transition-all duration-200 flex-shrink-0 ${sidebarOpen ? 'w-52' : 'w-16'}`}>
         {/* Header */}
         <div className={`flex items-center gap-3 border-b border-gray-800 flex-shrink-0 ${brandLogoSrc ? 'px-3 h-20' : 'px-4 h-16'}`}>
           {brandLogoSrc ? (
@@ -2187,7 +2297,7 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
           {sidebarOpen && (
             <div className="min-w-0">
               <p className="text-sm font-bold text-white truncate">{businessName}</p>
-              <p className="text-xs text-gray-300 truncate capitalize">{staff.role ?? 'Manager'} · {staff.branchName ?? 'Branch'}</p>
+              <p className="text-xs text-gray-300 truncate capitalize">{nw('roleAtBranch', { role: staff.role ?? nw('managerFallback'), branch: staff.branchName ?? nw('branchFallback') })}</p>
             </div>
           )}
         </div>
@@ -2212,28 +2322,33 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
         <div className="border-t border-gray-800 p-3 space-y-1 flex-shrink-0">
           {/* A519: someone whose role cannot sell (a Storekeeper, an Accountant) sees the button disabled, with why. */}
           <button onClick={onOpenPOS} disabled={!onOpenPOS} data-testid="manager-open-pos"
-            title={!onOpenPOS ? SELL_REFUSAL : !sidebarOpen ? 'Open POS' : undefined}
+            title={!onOpenPOS ? nw('sellRefusal') : !sidebarOpen ? nw('openPos') : undefined}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors ${onOpenPOS ? 'text-gray-400 hover:bg-gray-800 hover:text-white' : 'text-gray-600 cursor-not-allowed'}`}>
             <Icon d={I.pos} size={18} cls="flex-shrink-0" />
-            {sidebarOpen && <span>Open POS</span>}
+            {sidebarOpen && <span>{nw('openPos')}</span>}
           </button>
           {onHelp && (
             <button onClick={onHelp} data-testid="manager-help"
-              title={!sidebarOpen ? 'Help' : undefined}
+              title={!sidebarOpen ? nw('help') : undefined}
               className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
               <span className="w-[18px] text-center flex-shrink-0 font-bold">?</span>
-              {sidebarOpen && <span>Help</span>}
+              {sidebarOpen && <span>{nw('help')}</span>}
             </button>
           )}
           {/* This ends the STAFF shift and returns to the PIN pad — it was
               labelled "Sign out", which reads like it signs the business out.
               The owner sign-out below is the one that actually does that. */}
           <button onClick={onLogout}
-            title={!sidebarOpen ? 'Lock POS' : undefined}
+            title={!sidebarOpen ? nw('lockPos') : undefined}
             className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-gray-200 hover:bg-gray-800 hover:text-white transition-colors">
             <Icon d={I.logout} size={18} cls="flex-shrink-0" />
-            {sidebarOpen && <span>Lock POS</span>}
+            {sidebarOpen && <span>{nw('lockPos')}</span>}
           </button>
+          {/* Multilingual phase 4: English ⇄ the business's second language for THIS person's back office (nothing without one). */}
+          {sidebarOpen && (
+            <LanguageToggle testId="manager-language-toggle"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-gray-400 hover:bg-gray-800 hover:text-white transition-colors" />
+          )}
           {/* The running build, where someone on the phone can read it out.
               Three tills are updated by hand and drift; "which version are you
               on?" is the first question of any support call and there was
@@ -2251,19 +2366,19 @@ export default function ManagerPage({ business, staff, onOpenPOS, onLogout, onHe
         {/* Topbar */}
         <header className="flex items-center justify-between px-6 h-16 bg-gray-900 border-b border-gray-800 flex-shrink-0">
           <div className="flex items-center gap-4">
-            <button onClick={() => setSidebarOpen(o => !o)}
+            <button onClick={() => setSidebarOpen(o => !o)} aria-label={nw('toggleSidebar')}
               className="text-gray-300 hover:text-white transition-colors">
               <Icon d={I.menu} size={20} />
             </button>
             <h1 className="text-base font-semibold text-white">
-              {activeGroup?.label ?? 'Overview'}
+              {activeGroup?.label ?? nw('overview')}
             </h1>
           </div>
-          <div className="text-right">
-            <p className="text-sm font-medium text-white">{staff.staff?.name ?? 'Manager'}</p>
-            <p className="text-xs text-gray-300 capitalize">{staff.role} · {staff.branchName}</p>
+          <div className="text-end">
+            <p className="text-sm font-medium text-white">{staff.staff?.name ?? nw('managerFallback')}</p>
+            <p className="text-xs text-gray-300 capitalize">{nw('roleAtBranch', { role: staff.role ?? '', branch: staff.branchName ?? '' })}</p>
             {lastSynced !== undefined && (
-              <p data-testid="last-synced" className="text-[11px] text-gray-400">Last synced: {lastSyncedLabel(lastSynced)}</p>
+              <p data-testid="last-synced" className="text-[11px] text-gray-400">{nw('lastSynced', { when: lastSyncedLabel(lastSynced, new Date(), syncedWords) })}</p>
             )}
           </div>
         </header>

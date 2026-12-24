@@ -7,7 +7,11 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { useTerm } from '../../lib/terminology';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_COMBOS_WORDS } from '@zaptill/core/words/office/catalogue/combos';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { businessTerms } from '@zaptill/core/businessTerms';
 import { api } from '../../lib/api';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money } from '../../lib/format';
@@ -54,8 +58,14 @@ interface ComboForm {
 const BLANK: ComboForm = { name: '', name_second: '', description: '', combo_price: '', category_id: '', items: [] };
 
 export default function CombosPage() {
-  const currency = useBusiness().business?.currency ?? 'KES';
-  const { term, lower } = useTerm();
+  const { business } = useBusiness();
+  const currency = business?.currency ?? 'KES';
+  usePageLanguage();
+  const w = useWords(CATALOGUE_COMBOS_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
+  const terms = businessTerms(business?.type, useWords(TERMS_WORDS));   // A573, shown only
+  const term = (k: 'combos') => terms[k];
+  const lower = (k: 'combos') => terms[k].toLowerCase();
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const { second } = useSecondLanguageName();   // multilingual phase 3
   const [combos,     setCombos]     = useState<Combo[]>([]);
@@ -106,9 +116,9 @@ export default function CombosPage() {
   }
 
   async function save() {
-    if (!form.name.trim())   { setError('Name is required'); return; }
-    if (!form.combo_price || Number(form.combo_price) <= 0) { setError('Price is required'); return; }
-    if (form.items.length === 0) { setError('Add at least one item to the combo'); return; }
+    if (!form.name.trim())   { setError(w('nameRequired')); return; }
+    if (!form.combo_price || Number(form.combo_price) <= 0) { setError(w('priceRequired')); return; }
+    if (form.items.length === 0) { setError(w('addOneItem')); return; }
     setSaving(true); setError('');
     try {
       if (editing) {
@@ -125,7 +135,7 @@ export default function CombosPage() {
         });
       }
       setShowForm(false); await load();
-    } catch (e: any) { setError(e.message ?? 'Failed to save'); }
+    } catch (e: any) { setError(e.message ?? w('failedSave')); }
     finally { setSaving(false); }
   }
 
@@ -138,10 +148,10 @@ export default function CombosPage() {
 
   async function remove(id: string) {
     showConfirm({
-      title: 'Delete combo?',
-      message: 'This cannot be undone.',
+      title: w('deleteTitle'),
+      message: cw('cannotUndo'),
       intent: 'destructive',
-      confirmLabel: 'Delete',
+      confirmLabel: cw('delete'),
       onConfirm: async () => {
         await api.delete(`/api/combos/${id}`);
         setCombos(prev => prev.filter(c => c.id !== id));
@@ -186,27 +196,27 @@ export default function CombosPage() {
       <div className="px-4 sm:px-6 pt-6 pb-4 border-b border-gray-800 flex-shrink-0 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-white text-2xl font-bold">{term('combos')}</h1>
-          <p className="text-gray-500 text-sm mt-1">Bundle products into set meals at a fixed price</p>
+          <p className="text-gray-500 text-sm mt-1">{w('intro')}</p>
         </div>
         <button onClick={openCreate}
           className="px-4 py-2 bg-swift-strong hover:bg-swift-deep text-white text-sm font-bold rounded-lg transition-colors">
-          + New combo
+          {w('newCombo')}
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mb-4">
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${lower('combos')}…`}
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={w('searchWhat', { what: lower('combos') })}
             className="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-swift" />
         </div>
 
         {loading ? (
-          <div className="text-center py-16 text-gray-500 text-sm">Loading…</div>
+          <div className="text-center py-16 text-gray-500 text-sm">{cw('loading')}</div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-4xl mb-3">🍱</p>
-            <p className="text-gray-400 text-sm mb-1">No combos yet.</p>
-            <p className="text-gray-600 text-xs">Create a combo meal to bundle products at a fixed price.</p>
+            <p className="text-gray-400 text-sm mb-1">{w('noneYet')}</p>
+            <p className="text-gray-600 text-xs">{w('createHint')}</p>
           </div>
         ) : (<>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -224,23 +234,23 @@ export default function CombosPage() {
                         {c.description && <p className="text-gray-500 text-xs mt-0.5 line-clamp-1">{c.description}</p>}
                       </div>
                       {c.status === 'active'
-                        ? <span className="text-[10px] text-green-400 font-semibold flex-shrink-0">● Active</span>
-                        : <span className="text-[10px] text-gray-600 font-semibold flex-shrink-0">Inactive</span>}
+                        ? <span className="text-[10px] text-green-400 font-semibold flex-shrink-0">{w('activeDot')}</span>
+                        : <span className="text-[10px] text-gray-600 font-semibold flex-shrink-0">{cw('inactive')}</span>}
                     </div>
                     <div className="space-y-1.5 mb-3">
                       {c.combo_items.sort((a, b) => a.sort_order - b.sort_order).map(i => (
                         <div key={i.id} className="flex items-center gap-2 text-xs">
-                          <span className="text-gray-600">{i.quantity}×</span>
+                          <span className="text-gray-600" dir="ltr">{i.quantity}×</span>
                           <span className="text-gray-300 flex-1">{i.product.name}</span>
-                          <span className="text-gray-600">{money(i.product.price * i.quantity, currency)}</span>
+                          <span className="text-gray-600" dir="ltr">{money(i.product.price * i.quantity, currency)}</span>
                         </div>
                       ))}
                     </div>
                     <div className="border-t border-gray-800 pt-3 flex items-center justify-between">
                       <div>
-                        <p className="text-white font-bold text-lg">{money(c.combo_price, currency)}</p>
+                        <p className="text-white font-bold text-lg" dir="ltr">{money(c.combo_price, currency)}</p>
                         {saving > 0 && (
-                          <p className="text-green-400 text-xs">Save {money(saving, currency)} vs individual</p>
+                          <p className="text-green-400 text-xs">{w('saveVs', { amount: money(saving, currency) })}</p>
                         )}
                       </div>
                     </div>
@@ -248,15 +258,15 @@ export default function CombosPage() {
                   <div className="flex border-t border-gray-800">
                     <button onClick={() => toggle(c)}
                       className="flex-1 py-2.5 text-xs text-gray-400 hover:text-white hover:bg-gray-800 transition-colors">
-                      {c.status === 'active' ? 'Deactivate' : 'Activate'}
+                      {c.status === 'active' ? w('deactivate') : w('activate')}
                     </button>
                     <button onClick={() => openEdit(c)}
-                      className="flex-1 py-2.5 text-xs text-swift-text hover:bg-gray-800 transition-colors border-l border-gray-800">
-                      Edit
+                      className="flex-1 py-2.5 text-xs text-swift-text hover:bg-gray-800 transition-colors border-s border-gray-800">
+                      {cw('edit')}
                     </button>
                     <button onClick={() => remove(c.id)}
-                      className="flex-1 py-2.5 text-xs text-red-400 hover:bg-gray-800 transition-colors border-l border-gray-800">
-                      Delete
+                      className="flex-1 py-2.5 text-xs text-red-400 hover:bg-gray-800 transition-colors border-s border-gray-800">
+                      {cw('delete')}
                     </button>
                   </div>
                 </div>
@@ -272,48 +282,48 @@ export default function CombosPage() {
         <div className="fixed inset-0 bg-black/70 flex items-end sm:items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl shadow-2xl max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-800 flex-shrink-0">
-              <h3 className="text-white font-bold text-lg">{editing ? 'Edit combo' : 'New combo meal'}</h3>
+              <h3 className="text-white font-bold text-lg">{editing ? w('editCombo') : w('newComboMeal')}</h3>
               <button onClick={() => setShowForm(false)} className="text-gray-500 hover:text-white text-xl">✕</button>
             </div>
 
             <div className="flex-1 overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-gray-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-0 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-gray-800">
                 {/* Left: combo details */}
                 <div className="px-6 py-5 space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Combo name *</label>
+                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('comboName')}</label>
                     <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                      placeholder="e.g. Chicken Meal Deal, Family Combo"
+                      placeholder={w('egName')}
                       className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift" />
                   </div>
                   <SecondNameField value={form.name_second} onChange={(v) => setForm(f => ({ ...f, name_second: v }))}
                     englishName={form.name} testId="combo-name-second" />
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Description</label>
+                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{cw('description')}</label>
                     <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                      placeholder="What's in this combo?"
+                      placeholder={w('whatsIn')}
                       rows={2}
                       className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift resize-none" />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Combo price *</label>
+                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('comboPrice')}</label>
                     <input type="number" min={0} step={0.01} value={form.combo_price}
                       onChange={e => setForm(f => ({ ...f, combo_price: e.target.value }))}
                       placeholder="0.00"
                       className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift" />
                     {saving_ > 0 && comboPrice > 0 && (
                       <p className={`text-xs mt-1.5 ${savingAmount > 0 ? 'text-green-400' : 'text-amber-400'}`}>
-                        Individual total: {money(saving_, currency)}
-                        {savingAmount > 0 ? ` · customer saves ${money(savingAmount, currency)}` : ` · combo is ${money(-savingAmount, currency)} more`}
+                        {w('individualTotal', { amount: money(saving_, currency) })}
+                        {savingAmount > 0 ? w('customerSaves', { amount: money(savingAmount, currency) }) : w('comboMore', { amount: money(-savingAmount, currency) })}
                       </p>
                     )}
                   </div>
                   {!editing && categories.length > 0 && (
                     <div>
-                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Category (optional)</label>
+                      <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('categoryOptional')}</label>
                       <select value={form.category_id} onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
                         className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift">
-                        <option value="">— None —</option>
+                        <option value="">{w('noneOption')}</option>
                         {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </select>
                     </div>
@@ -322,11 +332,11 @@ export default function CombosPage() {
                   {/* Selected items */}
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                      Items in combo ({form.items.length})
+                      {w('itemsInCombo', { count: form.items.length })}
                     </label>
                     {form.items.length === 0 ? (
                       <p className="text-gray-600 text-xs py-3 text-center border border-dashed border-gray-800 rounded-lg">
-                        Select products from the right →
+                        {w('selectFromRight')}
                       </p>
                     ) : (
                       <div className="space-y-2">
@@ -343,9 +353,9 @@ export default function CombosPage() {
                                 <button onClick={() => changeQty(item.product_id, item.quantity + 1)}
                                   className="w-5 h-5 text-gray-400 hover:text-white bg-gray-700 rounded text-xs flex items-center justify-center">+</button>
                               </div>
-                              <span className="text-gray-500 text-xs w-20 text-right">{money(p.price * item.quantity, currency)}</span>
+                              <span className="text-gray-500 text-xs w-20 text-end" dir="ltr">{money(p.price * item.quantity, currency)}</span>
                               <button onClick={() => removeItem(item.product_id)}
-                                className="text-gray-600 hover:text-red-400 text-xs ml-1">✕</button>
+                                className="text-gray-600 hover:text-red-400 text-xs ms-1">✕</button>
                             </div>
                           );
                         })}
@@ -356,15 +366,15 @@ export default function CombosPage() {
 
                 {/* Right: product picker */}
                 <div className="px-6 py-5">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Add products</label>
-                  <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">{w('addProducts')}</label>
+                  <div className="space-y-1 max-h-72 overflow-y-auto pe-1">
                     {availableProducts.length === 0
-                      ? <p className="text-gray-600 text-xs text-center py-4">All products added</p>
+                      ? <p className="text-gray-600 text-xs text-center py-4">{w('allAdded')}</p>
                       : availableProducts.map(p => (
                           <button key={p.id} onClick={() => addItem(p.id)}
-                            className="w-full flex items-center justify-between text-left px-3 py-2 rounded-lg hover:bg-gray-800 transition-colors group">
+                            className="w-full flex items-center justify-between text-start px-3 py-2 rounded-lg hover:bg-gray-800 transition-colors group">
                             <span className="text-gray-300 text-xs group-hover:text-white truncate">{p.name}</span>
-                            <span className="text-gray-500 text-xs flex-shrink-0 ml-2">{money(p.price, currency)}</span>
+                            <span className="text-gray-500 text-xs flex-shrink-0 ms-2" dir="ltr">{money(p.price, currency)}</span>
                           </button>
                         ))
                     }
@@ -377,11 +387,11 @@ export default function CombosPage() {
               {error && <p className="text-red-400 text-sm flex-1">{error}</p>}
               <button onClick={() => setShowForm(false)}
                 className="px-5 py-2.5 border border-gray-700 rounded-lg text-gray-400 text-sm hover:border-gray-600 transition-colors">
-                Cancel
+                {cw('cancel')}
               </button>
               <button onClick={save} disabled={saving}
                 className="px-5 py-2.5 bg-swift-strong hover:bg-swift-deep disabled:opacity-40 rounded-lg text-white text-sm font-bold transition-colors">
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Create combo'}
+                {saving ? cw('saving') : editing ? cw('saveChanges') : w('createCombo')}
               </button>
             </div>
           </div>

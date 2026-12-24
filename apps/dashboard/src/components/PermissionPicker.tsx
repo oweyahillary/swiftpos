@@ -17,7 +17,34 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PERMISSIONS, PERMISSION_GROUPS, PERSONAL_KEYS, parentOf, partsOf, permissionKind, permissionsForType, type PermissionKind } from '@zaptill/core/permissions';
-import { permissionWords, permissionGroupWords } from '@zaptill/core/businessTerms';   // A573
+import { permissionWords, permissionGroupWords, isFoodService } from '@zaptill/core/businessTerms';   // A573
+import { useI18n, useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { BASE_LANGUAGE } from '@zaptill/core/languages';
+import type { Say } from '@zaptill/core/words/define';
+import { SETTINGS_PERMISSIONS_WORDS } from '@zaptill/core/words/office/settings/permissions';
+import { SETTINGS_PICKER_WORDS } from '@zaptill/core/words/office/settings/picker';
+
+type PermWords = typeof SETTINGS_PERMISSIONS_WORDS.en;
+const PERM_EN: Readonly<Record<string, string>> = SETTINGS_PERMISSIONS_WORDS.en as Readonly<Record<string, unknown>> as Readonly<Record<string, string>>;
+const camel = (s: string) => s.replace(/[._]([a-z])/g, (_m, c: string) => c.toUpperCase());
+
+/**
+ * Multilingual phase 4: a key's or a group's words in the page's language, by the permission KEY (the stored keys and the
+ * catalogue stay English). A shop reads its own wording where it differs (`…Shop`); the front-of-house group says what
+ * this establishment has. A key the list does not know (a newer cloud) keeps the cloud's English.
+ */
+function translatedWords(say: Say<PermWords>, base: string, businessType: string | null | undefined): { label: string; description: string } | null {
+  const shop = !isFoodService(businessType);
+  const pick = shop && PERM_EN[`${base}Shop`] ? `${base}Shop` : base;
+  if (!PERM_EN[pick]) return null;
+  return { label: say(pick as keyof PermWords), description: say(`${pick}Note` as keyof PermWords) };
+}
+function frontVariant(businessType: string | null | undefined): string {
+  if (isFoodService(businessType)) return 'groupFrontFood';
+  if (businessType === 'parking') return 'groupFrontParking';
+  if (businessType === 'petrol_station') return 'groupFrontFuel';
+  return 'groupFront';
+}
 
 export interface CatalogueKey {
   key: string; label: string; description: string; group: string; surface: 'web' | 'till' | 'both';
@@ -57,10 +84,15 @@ export function usePermissionCatalogue(client: Client, businessType?: string | n
     });
     return () => { live = false; };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps — the client is a new object every render (POSAuthContext)
+  const { lang } = useI18n();
+  const say = useWords(SETTINGS_PERMISSIONS_WORDS);
+  const english = lang === BASE_LANGUAGE;
   const worded = useMemo(() => ({
-    keys: keys.map((k) => ({ ...k, ...permissionWords(businessType, k.key, k.label, k.description) })),
-    groups: groups.map((g) => ({ ...g, ...permissionGroupWords(businessType, g.id, g.label, g.description) })),
-  }), [keys, groups, businessType]);
+    keys: keys.map((k) => ({ ...k, ...permissionWords(businessType, k.key, k.label, k.description),
+      ...(english ? null : translatedWords(say, camel(k.key), businessType)) })),
+    groups: groups.map((g) => ({ ...g, ...permissionGroupWords(businessType, g.id, g.label, g.description),
+      ...(english ? null : translatedWords(say, g.id === 'front' ? frontVariant(businessType) : `group${g.id.charAt(0).toUpperCase()}${g.id.slice(1)}`, null)) })),
+  }), [keys, groups, businessType, english, say]);
   return { ...worded, loading };
 }
 
@@ -167,7 +199,9 @@ function TriCheckbox({ checked, indeterminate, disabled, onChange, label }: {
 }
 
 function SurfaceBadges({ surface }: { surface: CatalogueKey['surface'] }) {
-  const tags = surface === 'both' ? ['Web', 'POS'] : surface === 'till' ? ['POS'] : ['Web'];
+  const w = useWords(SETTINGS_PICKER_WORDS);
+  const web = w('web');
+  const tags = surface === 'both' ? [web, 'POS'] : surface === 'till' ? ['POS'] : [web];
   return (
     <span className="inline-flex gap-1 flex-shrink-0">
       {tags.map((t) => (
@@ -189,6 +223,8 @@ export default function PermissionPicker({ keys, groups, checked, onChange, base
   /** Every group starts open (a test, a short read-only list). */
   defaultOpen?: boolean;
 }) {
+  const w = useWords(SETTINGS_PICKER_WORDS);
+  const KIND_WORDS = { see: ['kindSee', 'kindSeeHint'], do: ['kindDo', 'kindDoHint'], approve: ['kindApprove', 'kindApproveHint'] } as const;
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const needle = q.trim().toLowerCase();
@@ -246,21 +282,21 @@ export default function PermissionPicker({ keys, groups, checked, onChange, base
     const id = `${idPrefix}-${k.key}`;
     return (
       <label htmlFor={id} data-testid={part ? `${idPrefix}-part-${k.key}` : undefined}
-        className={`flex gap-3 py-2.5 pr-3 sm:pr-4 ${part ? 'pl-8 sm:pl-11' : 'pl-3 sm:pl-4'} ${readOnly || allOn ? '' : 'cursor-pointer hover:bg-gray-800/40'}`}>
+        className={`flex gap-3 py-2.5 pe-3 sm:pe-4 ${part ? 'ps-8 sm:ps-11' : 'ps-3 sm:ps-4'} ${readOnly || allOn ? '' : 'cursor-pointer hover:bg-gray-800/40'}`}>
         <input id={id} type="checkbox" checked={on} disabled={readOnly || allOn} onChange={() => toggle(k.key)}
           className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer accent-swift-strong disabled:cursor-default" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {part && <span className="text-[10px] font-medium uppercase tracking-wide text-gray-500">includes</span>}
+            {part && <span className="text-[10px] font-medium uppercase tracking-wide text-gray-500">{w('includes')}</span>}
             <span className={`break-words text-sm ${on ? 'text-white' : 'text-gray-300'}`}>{k.label}</span>
             <SurfaceBadges surface={k.surface} />
             {isPersonal(k) && (
-              <span data-testid={`${idPrefix}-personal-${k.key}`} title="Shows or sets personal data: phone numbers, e-mails, PINs or pay"
-                className="rounded-full bg-rose-500/15 px-2 py-px text-[10px] font-medium text-rose-300">Personal data</span>
+              <span data-testid={`${idPrefix}-personal-${k.key}`} title={w('personalHint')}
+                className="rounded-full bg-rose-500/15 px-2 py-px text-[10px] font-medium text-rose-300">{w('personal')}</span>
             )}
             {diff && (
               <span className={`rounded-full px-2 py-px text-[10px] font-medium ${diff === 'added' ? 'bg-purple-500/15 text-purple-300' : 'bg-amber-500/15 text-amber-300'}`}>
-                {diff === 'added' ? 'Added for this person' : 'Taken away for this person'}
+                {diff === 'added' ? w('added') : w('takenAway')}
               </span>
             )}
           </span>
@@ -272,10 +308,10 @@ export default function PermissionPicker({ keys, groups, checked, onChange, base
 
   return (
     <div className="space-y-3">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search permissions…" type="search"
-        aria-label="Search permissions" data-testid={`${idPrefix}-search`}
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={w('searchDots')} type="search"
+        aria-label={w('search')} data-testid={`${idPrefix}-search`}
         className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-swift focus:outline-none" />
-      {allOn && <p className="text-xs text-gray-400">Everything — the owner's role. It cannot be changed.</p>}
+      {allOn && <p className="text-xs text-gray-400">{w('everything')}</p>}
 
       {order.map((gid) => {
         const all = byGroup.get(gid) ?? [];
@@ -290,19 +326,19 @@ export default function PermissionPicker({ keys, groups, checked, onChange, base
           <section key={gid} className="overflow-hidden rounded-xl border border-gray-700" data-testid={`${idPrefix}-group-${gid}`}>
             <div className="flex items-start gap-3 bg-gray-800/50 px-3 py-2.5 sm:px-4">
               <span className="pt-0.5">
-                <TriCheckbox label={`All of ${g.label}`} checked={visOn === list.length} indeterminate={visOn > 0}
+                <TriCheckbox label={w('allOf', { group: g.label })} checked={visOn === list.length} indeterminate={visOn > 0}
                   disabled={readOnly || allOn} onChange={() => toggleGroup(list)} />
               </span>
               <button type="button" onClick={() => setOpen((o) => ({ ...o, [gid]: !o[gid] }))} aria-expanded={expanded}
-                className="flex min-w-0 flex-1 items-start justify-between gap-3 text-left">
+                className="flex min-w-0 flex-1 items-start justify-between gap-3 text-start">
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-white">{g.label}</span>
                   {g.description && <span className="block text-xs text-gray-500">{g.description}</span>}
                 </span>
                 <span className="flex flex-shrink-0 flex-col items-end gap-0.5">
-                  <span className="whitespace-nowrap text-xs text-gray-400" data-testid={`${idPrefix}-summary-${gid}`}>{groupSummary(onCount, all.length, g.label)}</span>
-                  {changed > 0 && <span className="whitespace-nowrap text-[11px] text-purple-300">{changed} changed for this person</span>}
-                  {!needle && !defaultOpen && <span className="text-[10px] text-gray-500">{expanded ? 'Hide ▲' : 'Show ▼'}</span>}
+                  <span className="whitespace-nowrap text-xs text-gray-400" data-testid={`${idPrefix}-summary-${gid}`}>{w('groupSummary', { on: onCount, total: all.length, label: g.label.toLowerCase() })}</span>
+                  {changed > 0 && <span className="whitespace-nowrap text-[11px] text-purple-300">{w('changedN', { count: changed })}</span>}
+                  {!needle && !defaultOpen && <span className="text-[10px] text-gray-500">{expanded ? w('hide') : w('show')}</span>}
                 </span>
               </button>
             </div>
@@ -311,7 +347,7 @@ export default function PermissionPicker({ keys, groups, checked, onChange, base
               return (
                 <div key={kind} data-testid={`${idPrefix}-kind-${gid}-${kind}`} className="border-t border-gray-800">
                   <p className="bg-gray-900/60 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400 sm:px-4">
-                    {sec.label} <span className="font-normal normal-case tracking-normal text-gray-600">· {sec.hint}</span>
+                    {w(KIND_WORDS[sec.kind][0])} <span className="font-normal normal-case tracking-normal text-gray-600">· {w(KIND_WORDS[sec.kind][1])}</span>
                   </p>
                   <ul className="divide-y divide-gray-800">
                     {rows.map(({ key: k, parts }) => (
@@ -332,7 +368,7 @@ export default function PermissionPicker({ keys, groups, checked, onChange, base
         );
       })}
       {needle && order.every((gid) => !(byGroup.get(gid) ?? []).some(hit)) && (
-        <p className="py-4 text-center text-sm text-gray-500">No permission matches “{q.trim()}”.</p>
+        <p className="py-4 text-center text-sm text-gray-500">{w('noMatch', { q: q.trim() })}</p>
       )}
     </div>
   );

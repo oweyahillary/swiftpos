@@ -179,7 +179,7 @@ const run = async () => {
     ok('ShopPos mounts the away notice', /<AwayNotice branchName=/.test(shop));
 
     const fleet = read('apps/dashboard/src/pages/FleetPage.tsx');
-    ok('FleetPage shows the away badge and a disable toggle', /Away from branch server/.test(fleet) && /setDisabled\(d\.id, !d\.disabled/.test(fleet));
+    ok('FleetPage shows the away badge and a disable toggle', /\{w\('awayBadge'\)\}/.test(fleet) && /awayBadge: 'Away from branch server'/.test(read('packages/core/src/words/office/setup/fleet.ts')) && /setDisabled\(d\.id, !d\.disabled/.test(fleet));
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

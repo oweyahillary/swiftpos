@@ -11,6 +11,9 @@ import { useBranch } from '../../context/BranchContext';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money, litres, litres as fmtLitres, dayTime } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETUP_PETROL_WORDS } from '@zaptill/core/words/office/setup/petrol';
 
 interface Branch { id: string; name: string; }
 
@@ -56,7 +59,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       onClick={() => onChange(!checked)}
       className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none ${checked ? 'bg-swift-strong' : 'bg-gray-700'}`}
     >
-      <span className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
+      <span className={`absolute top-1 start-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
     </button>
   );
 }
@@ -69,6 +72,12 @@ const PUMP_STATUS_CLS: Record<string, string> = {
 };
 
 export default function PetrolSettingsPage() {
+  usePageLanguage();
+  const w = useWords(SETUP_PETROL_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  // A pump's status and a product's status are stored values; only their words are shown.
+  const pumpStatus = (s: string) => (s === 'idle' || s === 'dispensing' || s === 'inactive' || s === 'error' ? w(`status_${s}`) : s);
+  const productStatus = (s: string) => (s === 'active' || s === 'inactive' ? w(`productStatus_${s}`) : s);
   const currency = useBusiness().business?.currency ?? 'KES';   // A471: the business currency, not a hard-coded KES
   const { branches } = useBranch();
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
@@ -131,26 +140,26 @@ export default function PetrolSettingsPage() {
     try {
       if (editPump.id) await api.patch(`/api/pumps/${editPump.id}`, editPump);
       else await api.post('/api/pumps', editPump);
-      showToast(editPump.id ? 'Pump updated' : 'Pump created');
+      showToast(editPump.id ? w('pumpUpdated') : w('pumpCreated'));
       setEditPump(null); loadData();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save the pump');
+      showToast(e instanceof Error ? e.message : w('couldNotSavePump'));
     } finally { setSaving(false); }
   }
 
   async function deletePump(id: string) {
     showConfirm({
-      title: 'Delete pump?',
-      message: 'Fuel sales history is preserved.',
+      title: w('deletePumpTitle'),
+      message: w('deletePumpMessage'),
       intent: 'destructive',
-      confirmLabel: 'Delete',
+      confirmLabel: c('delete'),
       onConfirm: async () => {
         try {
           await api.delete(`/api/pumps/${id}`);
-          showToast('Pump deleted');
+          showToast(w('pumpDeleted'));
           loadData();
         } catch (e) {
-          showToast(e instanceof Error ? e.message : 'Could not delete the pump');
+          showToast(e instanceof Error ? e.message : w('couldNotDeletePump'));
         }
       },
     });
@@ -162,10 +171,10 @@ export default function PetrolSettingsPage() {
     try {
       if (editTank.id) await api.patch(`/api/fuel-tanks/${editTank.id}`, editTank);
       else await api.post('/api/fuel-tanks', editTank);
-      showToast(editTank.id ? 'Tank updated' : 'Tank created');
+      showToast(editTank.id ? w('tankUpdated') : w('tankCreated'));
       setEditTank(null); loadData();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save the tank');
+      showToast(e instanceof Error ? e.message : w('couldNotSaveTank'));
     } finally { setSaving(false); }
   }
 
@@ -175,10 +184,10 @@ export default function PetrolSettingsPage() {
     if (isNaN(litres) || litres <= 0) return;
     try {
       await api.post(`/api/fuel-tanks/${stockEntry.tank.id}/delivery`, { litres });
-      showToast(`Added ${litres}L to ${stockEntry.tank.name}`);
+      showToast(w('addedLitres', { litres, tank: stockEntry.tank.name }));
       setStockEntry(null); loadData();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not record the delivery');
+      showToast(e instanceof Error ? e.message : w('couldNotRecord'));
     }
   }
 
@@ -186,27 +195,27 @@ export default function PetrolSettingsPage() {
     try {
       await api.post('/api/business/settings', { key, value });
       setSettings(prev => ({ ...prev, [key]: value }));
-      showToast('Saved');
+      showToast(c('saved'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save');
+      showToast(e instanceof Error ? e.message : c('couldNotSave'));
     }
   }
 
   const lowTanks = tanks.filter(t => t.current_level <= t.reorder_level);
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: 'pumps',    label: 'Pumps' },
-    { key: 'tanks',    label: 'Wet Stock' },
-    { key: 'grades',   label: 'Fuel Grades' },
-    { key: 'history',  label: 'Stock History' },
-    { key: 'settings', label: 'Policies' },
+    { key: 'pumps',    label: w('tabPumps') },
+    { key: 'tanks',    label: w('tabTanks') },
+    { key: 'grades',   label: w('tabGrades') },
+    { key: 'history',  label: w('tabHistory') },
+    { key: 'settings', label: w('tabPolicies') },
   ];
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">
           {toast}
         </div>
       )}
@@ -214,8 +223,8 @@ export default function PetrolSettingsPage() {
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-3 mb-5">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Petrol Station Settings</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage pumps, tanks, fuel grades and station policies</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">{w('title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{w('intro')}</p>
         </div>
         <div className="flex gap-2.5">
           {tab === 'pumps' && (
@@ -223,7 +232,7 @@ export default function PetrolSettingsPage() {
               onClick={() => setEditPump({ name: '', status: 'idle', sort_order: pumps.length })}
               className="px-4 py-2 bg-swift-strong hover:bg-swift-deep text-white text-sm font-bold rounded-lg transition-colors"
             >
-              + Add Pump
+              {w('addPump')}
             </button>
           )}
           {tab === 'tanks' && (
@@ -231,7 +240,7 @@ export default function PetrolSettingsPage() {
               onClick={() => setEditTank({ name: '', capacity_litres: 10000, current_level: 0, reorder_level: 2000 })}
               className="px-4 py-2 bg-swift-strong hover:bg-swift-deep text-white text-sm font-bold rounded-lg transition-colors"
             >
-              + Add Tank
+              {w('addTank')}
             </button>
           )}
         </div>
@@ -240,10 +249,10 @@ export default function PetrolSettingsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         {[
-          { label: 'Pumps',     value: pumps.length, cls: 'text-white' },
-          { label: 'Idle',      value: pumps.filter(p => p.status === 'idle').length, cls: 'text-green-400' },
-          { label: 'Tanks',     value: tanks.length, cls: 'text-amber-400' },
-          { label: 'Low tanks', value: lowTanks.length, cls: lowTanks.length > 0 ? 'text-red-400' : 'text-green-400' },
+          { label: w('pumps'),    value: pumps.length, cls: 'text-white' },
+          { label: w('idle'),     value: pumps.filter(p => p.status === 'idle').length, cls: 'text-green-400' },
+          { label: w('tanks'),    value: tanks.length, cls: 'text-amber-400' },
+          { label: w('lowTanks'), value: lowTanks.length, cls: lowTanks.length > 0 ? 'text-red-400' : 'text-green-400' },
         ].map(st => (
           <div key={st.label} className="bg-gray-900 border border-gray-800 rounded-xl p-4">
             <div className={`text-2xl font-bold ${st.cls}`}>{st.value}</div>
@@ -255,7 +264,7 @@ export default function PetrolSettingsPage() {
       {/* Low stock alert */}
       {lowTanks.length > 0 && (
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg px-4 py-2.5 text-sm text-red-300 mb-4">
-          ⚠ {lowTanks.length} tank{lowTanks.length > 1 ? 's' : ''} below reorder level:{' '}
+          {w('belowReorder', { count: lowTanks.length })}{' '}
           {lowTanks.map(t => t.name).join(', ')}
         </div>
       )}
@@ -279,7 +288,7 @@ export default function PetrolSettingsPage() {
       {tab === 'pumps' && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
           {pumps.length === 0 ? (
-            <div className="col-span-full text-center text-gray-500 text-sm py-16">No pumps configured yet</div>
+            <div className="col-span-full text-center text-gray-500 text-sm py-16">{w('noPumps')}</div>
           ) : pumps.map(pump => {
             const product = fuelProducts.find(fp => fp.id === pump.fuel_product_id);
             const assignedTank = tanks.find(t => t.id === pump.tank_id);
@@ -291,26 +300,26 @@ export default function PetrolSettingsPage() {
                   <div>
                     <div className="text-base font-bold text-white">{pump.name}</div>
                     <div className="text-xs mt-0.5" style={{ color: product ? gradeColour(product.name) : '#64748b' }}>
-                      {product ? product.name : 'No grade assigned'}
+                      {product ? product.name : w('noGrade')}
                     </div>
                     {assignedTank && (
                       <div className="text-xs text-gray-500 mt-0.5">
-                        Tank: {assignedTank.name} ({litres(assignedTank.current_level, 0)})
+                        {w('tankLine', { tank: assignedTank.name, litres: litres(assignedTank.current_level, 0) })}
                       </div>
                     )}
                     {needsTankLink && (
                       <div className="text-xs text-amber-400 mt-0.5">
-                        ⚠ Multiple {product?.name} tanks — assign a specific tank
+                        {w('multipleTanks', { grade: product?.name ?? '' })}
                       </div>
                     )}
                   </div>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${PUMP_STATUS_CLS[pump.status] ?? 'bg-gray-700/50 text-gray-400'}`}>
-                    {pump.status}
+                    {pumpStatus(pump.status)}
                   </span>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => setEditPump({ ...pump })} className="px-2.5 py-1 text-xs text-swift-text border border-gray-700 rounded-md hover:border-swift/50 transition-colors">Edit</button>
-                  <button onClick={() => deletePump(pump.id)} className="px-2.5 py-1 text-xs text-red-400 border border-red-500/20 rounded-md hover:bg-red-500/5 transition-colors">Delete</button>
+                  <button onClick={() => setEditPump({ ...pump })} className="px-2.5 py-1 text-xs text-swift-text border border-gray-700 rounded-md hover:border-swift/50 transition-colors">{c('edit')}</button>
+                  <button onClick={() => deletePump(pump.id)} className="px-2.5 py-1 text-xs text-red-400 border border-red-500/20 rounded-md hover:bg-red-500/5 transition-colors">{c('delete')}</button>
                 </div>
               </div>
             );
@@ -322,7 +331,7 @@ export default function PetrolSettingsPage() {
       {tab === 'tanks' && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-4">
           {tanks.length === 0 ? (
-            <div className="col-span-full text-center text-gray-500 text-sm py-16">No tanks configured yet</div>
+            <div className="col-span-full text-center text-gray-500 text-sm py-16">{w('noTanks')}</div>
           ) : tanks.map(tank => {
             const product = fuelProducts.find(fp => fp.id === tank.fuel_product_id);
             const level   = pct(tank.current_level, tank.capacity_litres);
@@ -340,14 +349,14 @@ export default function PetrolSettingsPage() {
                     )}
                   </div>
                   {isLow && (
-                    <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-red-500/15 text-red-300">LOW</span>
+                    <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-red-500/15 text-red-300">{w('low')}</span>
                   )}
                 </div>
 
                 {/* Gauge bar — width is dynamic, must stay inline */}
                 <div className="mb-3">
                   <div className="flex justify-between mb-1.5">
-                    <span className="text-xs text-gray-500">{litres(tank.current_level, 0)} remaining</span>
+                    <span className="text-xs text-gray-500">{w('remaining', { litres: litres(tank.current_level, 0) })}</span>
                     <span className={`text-xs font-bold ${isLow ? 'text-red-400' : 'text-white'}`}>{level}%</span>
                   </div>
                   <div className="h-2 bg-gray-950 rounded-full overflow-hidden">
@@ -360,16 +369,16 @@ export default function PetrolSettingsPage() {
                   <div className="relative h-1 mt-0.5">
                     <div
                       className="absolute top-0 w-0.5 h-1 bg-red-500 rounded-sm"
-                      style={{ left: `${reorderPct}%` }}
+                      style={{ insetInlineStart: `${reorderPct}%` }}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 mb-3">
                   {[
-                    { label: 'Capacity', val: litres(tank.capacity_litres, 0) },
-                    { label: 'Current',  val: litres(tank.current_level, 0) },
-                    { label: 'Reorder',  val: litres(tank.reorder_level, 0) },
+                    { label: w('capacity'), val: litres(tank.capacity_litres, 0) },
+                    { label: w('current'),  val: litres(tank.current_level, 0) },
+                    { label: w('reorder'),  val: litres(tank.reorder_level, 0) },
                   ].map(({ label, val }) => (
                     <div key={label} className="text-center">
                       <div className="text-xs font-bold text-white">{val}</div>
@@ -379,8 +388,8 @@ export default function PetrolSettingsPage() {
                 </div>
 
                 <div className="flex gap-2">
-                  <button onClick={() => setEditTank({ ...tank })} className="flex-1 px-2.5 py-1.5 text-xs text-swift-text border border-gray-700 rounded-md hover:border-swift/50 transition-colors">Edit</button>
-                  <button onClick={() => setStockEntry({ tank, litres: '' })} className="flex-1 px-2.5 py-1.5 text-xs text-swift-text border border-swift/20 rounded-md hover:bg-swift/5 transition-colors">+ Delivery</button>
+                  <button onClick={() => setEditTank({ ...tank })} className="flex-1 px-2.5 py-1.5 text-xs text-swift-text border border-gray-700 rounded-md hover:border-swift/50 transition-colors">{c('edit')}</button>
+                  <button onClick={() => setStockEntry({ tank, litres: '' })} className="flex-1 px-2.5 py-1.5 text-xs text-swift-text border border-swift/20 rounded-md hover:bg-swift/5 transition-colors">{w('delivery')}</button>
                 </div>
               </div>
             );
@@ -391,22 +400,22 @@ export default function PetrolSettingsPage() {
       {/* ── FUEL GRADES ── */}
       {tab === 'grades' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <h2 className="text-base font-bold text-white mb-1">Fuel grade pricing</h2>
+          <h2 className="text-base font-bold text-white mb-1">{w('gradePricing')}</h2>
           <p className="text-sm text-gray-500 mb-4">
-            Fuel grades are managed as products with the "Is fuel" flag enabled. Go to Products to add new grades.
+            {w('gradePricingHint')}
           </p>
           <div className="overflow-x-auto"><table className="w-full">
             <thead>
               <tr className="border-b border-gray-800">
-                {['Grade', 'Price per litre', 'Unit', 'Status', ''].map((h, i) => (
-                  <th key={h} className={`px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider${i === 2 || i === 3 ? ` ${DESK}` : ''}`}>{h}</th>
+                {[w('grade'), w('pricePerLitre'), w('unit'), c('status'), ''].map((h, i) => (
+                  <th key={i} className={`px-3 py-2.5 text-start text-xs font-semibold text-gray-500 uppercase tracking-wider${i === 2 || i === 3 ? ` ${DESK}` : ''}`}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {fuelProducts.length === 0 ? (
                 <tr><td colSpan={5} className="text-center text-gray-600 py-6 text-sm">
-                  No fuel products — add products with "Is fuel" enabled in the Products page
+                  {w('noFuelProducts')}
                 </td></tr>
               ) : fuelProducts.map(fp => (
                 <Fragment key={fp.id}>
@@ -418,21 +427,21 @@ export default function PetrolSettingsPage() {
                     </div>
                     <ViewMore open={moreGrade.isOpen(fp.id)} onClick={() => moreGrade.toggle(fp.id)} />
                   </td>
-                  <td className="px-3 py-3 text-sm font-bold text-green-400">{money(fp.base_price, currency)}</td>
+                  <td className="px-3 py-3 text-sm font-bold text-green-400" dir="ltr">{money(fp.base_price, currency)}</td>
                   <td className={`px-3 py-3 text-sm text-gray-500 ${DESK}`}>{fp.fuel_unit ?? 'L'}</td>
                   <td className={`px-3 py-3 ${DESK}`}>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${fp.status === 'active' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
-                      {fp.status}
+                      {productStatus(fp.status)}
                     </span>
                   </td>
                   <td className="px-3 py-3">
-                    <a href="/dashboard/products" className="text-xs text-swift-text hover:text-swift-text-hover no-underline">Edit in Products →</a>
+                    <a href="/dashboard/products" className="text-xs text-swift-text hover:text-swift-text-hover no-underline">{w('editInProducts')}</a>
                   </td>
                 </tr>
                 <MoreRow open={moreGrade.isOpen(fp.id)} colSpan={3} items={[
-                  ['Unit', fp.fuel_unit ?? 'L'],
-                  ['Status', <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${fp.status === 'active' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
-                      {fp.status}
+                  [w('unit'), fp.fuel_unit ?? 'L'],
+                  [c('status'), <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${fp.status === 'active' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
+                      {productStatus(fp.status)}
                     </span>],
                 ]} />
                 </Fragment>
@@ -447,25 +456,25 @@ export default function PetrolSettingsPage() {
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
             <div>
-              <h2 className="text-base font-bold text-white">Stock Movement History</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Sales deductions and deliveries across all tanks</p>
+              <h2 className="text-base font-bold text-white">{w('historyTitle')}</h2>
+              <p className="text-xs text-gray-500 mt-0.5">{w('historyHint')}</p>
             </div>
             <button onClick={loadHistory} className="text-xs text-gray-400 hover:text-white border border-gray-700 rounded-lg px-3 py-1.5 transition-colors">
-              Refresh
+              {c('refresh')}
             </button>
           </div>
           {histLoading ? (
-            <div className="py-12 text-center text-gray-500 text-sm">Loading…</div>
+            <div className="py-12 text-center text-gray-500 text-sm">{c('loading')}</div>
           ) : history.length === 0 ? (
             <div className="py-12 text-center text-gray-500 text-sm">
-              No movements yet. Stock deductions appear here automatically when fuel sales are made.
+              {w('noMovements')}
             </div>
           ) : (
             <div className="overflow-x-auto"><table className="w-full">
               <thead>
                 <tr className="border-b border-gray-800">
-                  {['Date', 'Tank', 'Grade', 'Type', 'Litres', 'Level After', 'Note'].map((h, i) => (
-                    <th key={h} className={`px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider${i !== 0 && i !== 4 ? ` ${DESK}` : ''}`}>{h}</th>
+                  {[c('date'), w('tank'), w('grade'), c('type'), w('litresCol'), w('levelAfter'), w('note')].map((h, i) => (
+                    <th key={i} className={`px-4 py-3 text-start text-xs font-semibold text-gray-500 uppercase tracking-wider${i !== 0 && i !== 4 ? ` ${DESK}` : ''}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -478,7 +487,7 @@ export default function PetrolSettingsPage() {
                     <Fragment key={i}>
                     <tr className="hover:bg-gray-800/30 transition-colors">
                       <td className="px-4 py-3 text-xs text-gray-400 whitespace-nowrap">
-                        {dayTime(m.created_at)}
+                        <span dir="ltr">{dayTime(m.created_at)}</span>
                         <ViewMore open={moreHist.isOpen(String(i))} onClick={() => moreHist.toggle(String(i))} />
                       </td>
                       <td className={`px-4 py-3 text-sm text-white font-medium ${DESK}`}>{m.tank_name ?? '—'}</td>
@@ -487,10 +496,10 @@ export default function PetrolSettingsPage() {
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                           isSale ? 'bg-red-500/10 text-red-400' : isDelivery ? 'bg-green-500/10 text-green-400' : 'bg-gray-700 text-gray-400'
                         }`}>
-                          {isSale ? '▼ Sale' : isDelivery ? '▲ Delivery' : m.movement_type}
+                          {isSale ? w('sale') : isDelivery ? w('deliveryIn') : m.movement_type}
                         </span>
                       </td>
-                      <td className={`px-4 py-3 text-sm font-semibold tabular-nums ${isSale ? 'text-red-400' : 'text-green-400'}`}>
+                      <td className={`px-4 py-3 text-sm font-semibold tabular-nums ${isSale ? 'text-red-400' : 'text-green-400'}`} dir="ltr">
                         {isSale ? '−' : '+'}{fmtLitres(litres)}
                       </td>
                       <td className={`px-4 py-3 text-sm tabular-nums text-gray-300 ${DESK}`}>
@@ -499,15 +508,15 @@ export default function PetrolSettingsPage() {
                       <td className={`px-4 py-3 text-xs text-gray-500 max-w-[180px] truncate ${DESK}`}>{m.notes ?? '—'}</td>
                     </tr>
                     <MoreRow open={moreHist.isOpen(String(i))} colSpan={2} items={[
-                      ['Tank', m.tank_name ?? '—'],
-                      ['Grade', m.product_name ?? '—'],
-                      ['Type', <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
+                      [w('tank'), m.tank_name ?? '—'],
+                      [w('grade'), m.product_name ?? '—'],
+                      [c('type'), <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                           isSale ? 'bg-red-500/10 text-red-400' : isDelivery ? 'bg-green-500/10 text-green-400' : 'bg-gray-700 text-gray-400'
                         }`}>
-                          {isSale ? '▼ Sale' : isDelivery ? '▲ Delivery' : m.movement_type}
+                          {isSale ? w('sale') : isDelivery ? w('deliveryIn') : m.movement_type}
                         </span>],
-                      ['Level After', fmtLitres(m.quantity_after, 0, '—')],
-                      ['Note', m.notes ?? '—'],
+                      [w('levelAfter'), fmtLitres(m.quantity_after, 0, '—')],
+                      [w('note'), m.notes ?? '—'],
                     ]} />
                     </Fragment>
                   );
@@ -521,11 +530,11 @@ export default function PetrolSettingsPage() {
       {/* ── POLICIES ── */}
       {tab === 'settings' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <h2 className="text-base font-bold text-white mb-4">Station policies</h2>
+          <h2 className="text-base font-bold text-white mb-4">{w('policies')}</h2>
           {[
-            { key: 'fuel_show_litres_dispensed',    label: 'Show litres dispensed on receipt',      type: 'toggle' },
-            { key: 'fuel_require_attendant_name',   label: 'Require attendant name on fuel sale',   type: 'toggle' },
-            { key: 'fuel_auto_print_receipt',       label: 'Auto-print receipt after fuel payment', type: 'toggle' },
+            { key: 'fuel_show_litres_dispensed',    label: w('showLitres'),    type: 'toggle' },
+            { key: 'fuel_require_attendant_name',   label: w('attendantName'), type: 'toggle' },
+            { key: 'fuel_auto_print_receipt',       label: w('autoPrint'),     type: 'toggle' },
           ].map(setting => (
             <div key={setting.key} className="flex items-center justify-between py-3.5 border-b border-gray-800 last:border-0">
               <div className="text-sm font-medium text-gray-200">{setting.label}</div>
@@ -536,14 +545,14 @@ export default function PetrolSettingsPage() {
             </div>
           ))}
           <div className="flex items-center justify-between py-3.5">
-            <div className="text-sm font-medium text-gray-200">Fuel unit on receipts</div>
+            <div className="text-sm font-medium text-gray-200">{w('fuelUnit')}</div>
             <select
               className="bg-gray-950 border border-gray-700 rounded-lg text-white px-3 py-2 text-sm"
               value={settings['fuel_unit_display'] ?? 'L'}
               onChange={e => saveSetting('fuel_unit_display', e.target.value)}
             >
-              <option value="L">Litres (L)</option>
-              <option value="gal">Gallons (gal)</option>
+              <option value="L">{w('litresL')}</option>
+              <option value="gal">{w('gallons')}</option>
             </select>
           </div>
         </div>
@@ -554,30 +563,30 @@ export default function PetrolSettingsPage() {
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-base font-bold text-white">{editPump.id ? `Edit ${editPump.name}` : 'Add pump'}</h3>
+              <h3 className="text-base font-bold text-white">{editPump.id ? w('editName', { name: editPump.name ?? '' }) : w('addPumpTitle')}</h3>
               <button onClick={() => setEditPump(null)} className="w-7 h-7 bg-gray-800 hover:bg-gray-700 border-none rounded-md text-gray-400 text-sm cursor-pointer">✕</button>
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Pump name *</label>
-              <input className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none" placeholder="e.g. Pump 1, Pump A"
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('pumpName')}</label>
+              <input className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none" placeholder={w('pumpNameExample')}
                 value={editPump.name ?? ''} onChange={e => setEditPump(p => ({ ...p!, name: e.target.value }))} />
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Assigned fuel grade</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('assignedGrade')}</label>
               <select className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                 value={editPump.fuel_product_id ?? ''} onChange={e => setEditPump(p => ({ ...p!, fuel_product_id: e.target.value || undefined, tank_id: undefined }))}>
-                <option value="">Multi-grade / select at dispense</option>
+                <option value="">{w('multiGrade')}</option>
                 {fuelProducts.map(fp => <option key={fp.id} value={fp.id}>{fp.name}</option>)}
               </select>
             </div>
             <div className="mb-4">
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-                Assigned tank
-                <span className="ml-1.5 text-gray-600 font-normal normal-case">— required when you have multiple tanks of the same grade</span>
+                {w('assignedTank')}
+                <span className="ms-1.5 text-gray-600 font-normal normal-case">{w('assignedTankHint')}</span>
               </label>
               <select className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                 value={editPump.tank_id ?? ''} onChange={e => setEditPump(p => ({ ...p!, tank_id: e.target.value || undefined }))}>
-                <option value="">Auto (match by fuel grade)</option>
+                <option value="">{w('autoTank')}</option>
                 {tanks
                   .filter(t => !editPump.fuel_product_id || t.fuel_product_id === editPump.fuel_product_id)
                   .map(t => (
@@ -588,28 +597,28 @@ export default function PetrolSettingsPage() {
               </select>
               {!editPump.tank_id && editPump.fuel_product_id && tanks.filter(t => t.fuel_product_id === editPump.fuel_product_id).length > 1 && (
                 <p className="text-amber-400 text-xs mt-1.5">
-                  ⚠ Multiple tanks have this grade — assign a specific tank so deductions go to the right one.
+                  {w('multipleGradeWarn')}
                 </p>
               )}
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Status</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{c('status')}</label>
               <select className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                 value={editPump.status ?? 'idle'} onChange={e => setEditPump(p => ({ ...p!, status: e.target.value as Pump['status'] }))}>
-                <option value="idle">Idle (available)</option>
-                <option value="inactive">Inactive (out of service)</option>
-                <option value="error">Error (needs attention)</option>
+                <option value="idle">{w('idleAvailable')}</option>
+                <option value="inactive">{w('inactiveOut')}</option>
+                <option value="error">{w('errorAttention')}</option>
               </select>
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Display order</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('displayOrder')}</label>
               <input type="number" min={0} className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none"
                 value={editPump.sort_order ?? 0} onChange={e => setEditPump(p => ({ ...p!, sort_order: Number(e.target.value) }))} />
             </div>
             <div className="flex gap-2.5 mt-5">
-              <button onClick={() => setEditPump(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">Cancel</button>
+              <button onClick={() => setEditPump(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">{c('cancel')}</button>
               <button onClick={savePump} disabled={saving} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep disabled:opacity-50 border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">
-                {saving ? 'Saving…' : editPump.id ? 'Save' : 'Create pump'}
+                {saving ? c('saving') : editPump.id ? c('save') : w('createPump')}
               </button>
             </div>
           </div>
@@ -621,36 +630,36 @@ export default function PetrolSettingsPage() {
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-base font-bold text-white">{editTank.id ? `Edit ${editTank.name}` : 'Add tank'}</h3>
+              <h3 className="text-base font-bold text-white">{editTank.id ? w('editName', { name: editTank.name ?? '' }) : w('addTankTitle')}</h3>
               <button onClick={() => setEditTank(null)} className="w-7 h-7 bg-gray-800 hover:bg-gray-700 border-none rounded-md text-gray-400 text-sm cursor-pointer">✕</button>
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Branch (optional)</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('branchOptional')}</label>
               <select className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                 value={(editTank as any).branch_id ?? ''}
                 onChange={e => setEditTank(p => ({ ...p!, branch_id: e.target.value || null }))}>
-                <option value="">All branches (business-wide)</option>
+                <option value="">{w('allBranchesWide')}</option>
                 {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Tank name *</label>
-              <input className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none" placeholder="e.g. Tank A — Diesel"
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('tankName')}</label>
+              <input className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none" placeholder={w('tankNameExample')}
                 value={editTank.name ?? ''} onChange={e => setEditTank(p => ({ ...p!, name: e.target.value }))} />
             </div>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Fuel grade *</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('fuelGrade')}</label>
               <select className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                 value={editTank.fuel_product_id ?? ''} onChange={e => setEditTank(p => ({ ...p!, fuel_product_id: e.target.value }))}>
-                <option value="">Select grade…</option>
+                <option value="">{w('selectGrade')}</option>
                 {fuelProducts.map(fp => <option key={fp.id} value={fp.id}>{fp.name}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                { label: 'Capacity (L)', field: 'capacity_litres' as const },
-                { label: 'Current (L)',  field: 'current_level' as const },
-                { label: 'Reorder (L)', field: 'reorder_level' as const },
+                { label: w('capacityL'), field: 'capacity_litres' as const },
+                { label: w('currentL'),  field: 'current_level' as const },
+                { label: w('reorderL'),  field: 'reorder_level' as const },
               ].map(({ label, field }) => (
                 <div key={field} className="mb-4">
                   <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{label}</label>
@@ -660,9 +669,9 @@ export default function PetrolSettingsPage() {
               ))}
             </div>
             <div className="flex gap-2.5 mt-2">
-              <button onClick={() => setEditTank(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">Cancel</button>
+              <button onClick={() => setEditTank(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">{c('cancel')}</button>
               <button onClick={saveTank} disabled={saving || !editTank.fuel_product_id} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep disabled:opacity-50 border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">
-                {saving ? 'Saving…' : editTank.id ? 'Save' : 'Create tank'}
+                {saving ? c('saving') : editTank.id ? c('save') : w('createTank')}
               </button>
             </div>
           </div>
@@ -674,27 +683,27 @@ export default function PetrolSettingsPage() {
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-base font-bold text-white">Record delivery — {stockEntry.tank.name}</h3>
+              <h3 className="text-base font-bold text-white">{w('recordDeliveryTitle', { tank: stockEntry.tank.name })}</h3>
               <button onClick={() => setStockEntry(null)} className="w-7 h-7 bg-gray-800 hover:bg-gray-700 border-none rounded-md text-gray-400 text-sm cursor-pointer">✕</button>
             </div>
             <p className="text-sm text-gray-500 mb-4">
-              Current level: {litres(stockEntry.tank.current_level, 0)} of {litres(stockEntry.tank.capacity_litres, 0)} capacity
+              {w('currentLevel', { level: litres(stockEntry.tank.current_level, 0), capacity: litres(stockEntry.tank.capacity_litres, 0) })}
             </p>
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Litres delivered *</label>
-              <input type="number" min={0} step={100} autoFocus placeholder="e.g. 5000"
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('litresDelivered')}</label>
+              <input type="number" min={0} step={100} autoFocus placeholder={w('example', { value: '5000' })}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none"
                 value={stockEntry.litres} onChange={e => setStockEntry(p => p ? { ...p, litres: e.target.value } : p)} />
             </div>
             {stockEntry.litres && (
               <p className="text-sm text-green-400 mb-4">
-                New level after delivery:{' '}
+                {w('newLevel')}{' '}
                 {litres(Math.min(stockEntry.tank.current_level + parseFloat(stockEntry.litres || '0'), stockEntry.tank.capacity_litres), 0)}
               </p>
             )}
             <div className="flex gap-2.5">
-              <button onClick={() => setStockEntry(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">Cancel</button>
-              <button onClick={recordDelivery} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">Record delivery</button>
+              <button onClick={() => setStockEntry(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">{c('cancel')}</button>
+              <button onClick={recordDelivery} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">{w('recordDelivery')}</button>
             </div>
           </div>
         </div>

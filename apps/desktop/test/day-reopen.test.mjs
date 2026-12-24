@@ -123,7 +123,8 @@ ok('an unclosed earlier day still blocks a new shift (a manager must close it)',
 
 const tab = fs.readFileSync(path.join(here, '..', 'src/renderer/pages/DayCloseTab.tsx'), 'utf8');
 ok('the Day Close screen says it is a cash-up and a later shift reopens the day',
-  /data-testid="day-close-cashup"[^>]*>\s*This is a cash-up\. A shift opened later today reopens the day/.test(tab));
+  /data-testid="day-close-cashup"[^>]*>\s*\{w\('cashUp'\)\}/.test(tab)
+  && /cashUp: 'This is a cash-up\. A shift opened later today reopens the day/.test(fs.readFileSync(path.join(here, '..', '..', '..', 'packages/core/src/words/office/daily/dayClose.ts'), 'utf8')));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

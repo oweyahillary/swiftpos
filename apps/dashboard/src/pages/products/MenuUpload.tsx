@@ -17,15 +17,28 @@ import { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { api } from '../../lib/api';
 import { useBranch } from '../../context/BranchContext';
-import { useTerm } from '../../lib/terminology';   // A573
+import { useBusiness } from '../../context/BusinessContext';
+import { businessTerms } from '@zaptill/core/businessTerms';   // A573
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4: the screen's words (the template and its columns stay English)
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_BULK_WORDS } from '@zaptill/core/words/office/catalogue/bulk';
+import { CATALOGUE_PRODUCTS_WORDS } from '@zaptill/core/words/office/catalogue/products';
+import type { Say } from '@zaptill/core/words/define';
 import { languageColumn, mapSecondNameColumns } from '@zaptill/core/menuImportNames';   // multilingual round 2: the language columns
 import { useSecondLanguageName } from './SecondNameField';
 
 type Tab = 'ingredients' | 'products' | 'upgrades' | 'recipe';
 const ORDER: Tab[] = ['ingredients', 'products', 'upgrades', 'recipe'];
-const LABEL: Record<Tab, string> = {
-  ingredients: 'Ingredients', products: 'Products', upgrades: 'Upgrades & Spices', recipe: 'Recipe',
-};
+/** Each tab's shown name (CATALOGUE_BULK_WORDS keys); the workbook's sheet names stay English (MATCH reads them). */
+const LABEL = {
+  ingredients: 'tabIngredients', products: 'tabProducts', upgrades: 'tabUpgrades', recipe: 'tabRecipe',
+} as const satisfies Record<Tab, string>;
+type Words = Say<typeof CATALOGUE_BULK_WORDS.en>;
+/** The template workbook's own words: a file people fill in and the cloud reads, so it stays English. */
+const SHEET = {
+  titleFood: 'ZapTill — Restaurant menu upload template', titleShop: 'ZapTill — Product upload template',
+  readMe: 'Read me', products: 'Products', upgrades: 'Upgrades & Spices', recipe: 'Recipe', ingredients: 'Ingredients',
+} as const;
 const MATCH: Record<Tab, (n: string) => boolean> = {
   ingredients: n => n.includes('ingredient'),
   products:    n => n.includes('product'),
@@ -63,17 +76,17 @@ const nameKey = (s: string) => s.normalize('NFKC').replace(/[​-‍⁠﻿]/g, '
  * one category naming different menus: the first wins and the later row is an error — the server refuses it the same
  * way. A menu with no category in its row is checked by the server (the product's own category is used there).
  */
-function menuClashes(rows: Record<string, any>[]): { row: number; error: string }[] {
+function menuClashes(rows: Record<string, any>[], words: Words): { row: number; error: string }[] {
   const e: { row: number; error: string }[] = [];
   const first = new Map<string, { row: number; key: string; label: string }>();
   rows.forEach((r, i) => {
     const menu = val(r, 'menu'), cat = val(r, 'category_name', 'category');
     if (!menu || !cat) return;
     const key = isDelete(menu) ? '' : nameKey(menu);
-    if (key.length > 60) { e.push({ row: i + 2, error: 'a menu name is at most 60 characters' }); return; }
+    if (key.length > 60) { e.push({ row: i + 2, error: words('menuTooLong') }); return; }
     const had = first.get(nameKey(cat));
     if (!had) first.set(nameKey(cat), { row: i + 2, key, label: menu });
-    else if (had.key !== key) e.push({ row: i + 2, error: `menu "${menu}" clashes with row ${had.row} ("${had.label}") — one menu per category` });
+    else if (had.key !== key) e.push({ row: i + 2, error: words('menuClash', { menu, row: had.row, label: had.label }) });
   });
   return e;
 }
@@ -91,27 +104,27 @@ function normSheet(ws: XLSX.WorkSheet): Record<string, any>[] {
 
 // Light structural checks that mirror the server's required fields, so obvious
 // mistakes surface before anything is written.
-function validate(tab: Tab, rows: Record<string, any>[]): { row: number; error: string }[] {
+function validate(tab: Tab, rows: Record<string, any>[], words: Words): { row: number; error: string }[] {
   const e: { row: number; error: string }[] = [];
   rows.forEach((r, i) => {
     const rn = i + 2; // +1 header, +1 to 1-based
-    if (tab === 'products' && !val(r, 'name')) e.push({ row: rn, error: 'name is required' });
+    if (tab === 'products' && !val(r, 'name')) e.push({ row: rn, error: words('nameRequired') });
     if (tab === 'ingredients') {
-      if (!val(r, 'name')) e.push({ row: rn, error: 'name is required' });
-      else if (!val(r, 'unit')) e.push({ row: rn, error: 'unit is required' });
+      if (!val(r, 'name')) e.push({ row: rn, error: words('nameRequired') });
+      else if (!val(r, 'unit')) e.push({ row: rn, error: words('unitRequired') });
     }
     if (tab === 'upgrades') {
-      if (!val(r, 'product', 'apply_to_product', 'name')) e.push({ row: rn, error: 'product is required' });
-      else if (!val(r, 'group')) e.push({ row: rn, error: 'group is required' });
+      if (!val(r, 'product', 'apply_to_product', 'name')) e.push({ row: rn, error: words('productRequired') });
+      else if (!val(r, 'group')) e.push({ row: rn, error: words('groupRequired') });
     }
     if (tab === 'recipe') {
       const ing = val(r, 'ingredient');
-      if (!val(r, 'product', 'name')) e.push({ row: rn, error: 'product is required' });
+      if (!val(r, 'product', 'name')) e.push({ row: rn, error: words('productRequired') });
       else if (ing && !isDelete(ing) && val(r, 'quantity_per_serving', 'quantity', 'qty') === '')
-        e.push({ row: rn, error: `quantity is required for ${ing}` });
+        e.push({ row: rn, error: words('quantityRequired', { name: ing }) });
     }
   });
-  if (tab === 'products') e.push(...menuClashes(rows));   // A542
+  if (tab === 'products') e.push(...menuClashes(rows, words));   // A542
   return e;
 }
 
@@ -123,9 +136,14 @@ export default function MenuUpload({
   onToast?: (m: string) => void;
 }) {
   const { activeBranchId } = useBranch();
-  const { isFood, terms } = useTerm();   // A573: "Menu upload" at a restaurant, "Product upload" at a shop
+  const { business } = useBusiness();
+  const terms = businessTerms(business?.type);   // A573: the template's help stays English (a file people fill in)
+  const isFood = terms.food;
   const group = terms.menu.toLowerCase();   // A575: "menu" / "department" / "group" in the template's help
-  const uploadName = isFood ? 'Menu upload' : 'Product upload';
+  const w = useWords(CATALOGUE_BULK_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const pw = useWords(CATALOGUE_PRODUCTS_WORDS);
+  const uploadName = isFood ? pw('menuUpload') : pw('productUpload');   // "Menu upload" at a restaurant, "Product upload" at a shop
   const { second, languageName } = useSecondLanguageName();   // multilingual round 2: the business's second language in force
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [preview, setPreview] = useState<Record<Tab, TabPreview> | null>(null);
@@ -138,7 +156,7 @@ export default function MenuUpload({
   function downloadTemplate() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      [isFood ? 'ZapTill — Restaurant menu upload template' : 'ZapTill — Product upload template'],
+      [isFood ? SHEET.titleFood : SHEET.titleShop],
       [''],
       ['ONE upload for everything: products, upgrades & spices, recipes, ingredients. Fill any tabs.'],
       ['• Matched by NAME and UPDATED — never duplicated. Add plu_code for a stable key so you can rename freely.'],
@@ -161,7 +179,7 @@ export default function MenuUpload({
         ['• Keep the English name too: it is how the item is matched, reported, and shown on a POS reading English. Blank = leave that name alone; DELETE = clear it.'],
         ['• A category\'s or menu\'s name only needs to be on one of its rows.'],
       ] : []),
-    ]), 'Read me');
+    ]), SHEET.readMe);
     const ex = second ? (SECOND_EXAMPLES[second] ?? { name: '', category: '', menu: '', group: '', options: ['', ''] as [string, string] }) : null;
     const productHead = ['name', 'category', 'price', 'cost_price', 'description', 'sold_by', 'unit_label', 'pieces_per_unit',
       'track_stock', 'source', 'is_kitchen', 'tax_type', 'kra_item_class_code', 'reorder_level', 'plu_code', 'barcode', 'status', 'show_days', 'menu'];
@@ -170,7 +188,7 @@ export default function MenuUpload({
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(second && ex ? [
       [...productHead, languageColumn('name', second), languageColumn('category', second), languageColumn('menu', second)],
       [...productRow, ex.name, ex.category, ex.menu],
-    ] : [productHead, productRow]), 'Products');
+    ] : [productHead, productRow]), SHEET.products);
     const upgradeRows: (string | number)[][] = [
       ['Soda', 'Drink size', 'upgrade', '350ml', 0, 'baseline — must be 0'],
       ['Soda', 'Drink size', 'upgrade', '1.25L', 130, ''],
@@ -181,15 +199,15 @@ export default function MenuUpload({
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(second && ex ? [
       ['product', 'group', 'type', 'option', 'price_added', 'notes', languageColumn('group', second), languageColumn('option', second)],
       ...upgradeRows.map((r, i) => [...r, i === 0 ? ex.group : '', i < 2 ? ex.options[i] : '']),
-    ] : [['product', 'group', 'type', 'option', 'price_added', 'notes'], ...upgradeRows]), 'Upgrades & Spices');
+    ] : [['product', 'group', 'type', 'option', 'price_added', 'notes'], ...upgradeRows]), SHEET.upgrades);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['product', 'ingredient', 'quantity_per_serving', 'unit', 'notes'],
       ['Crispy Chicken Burger', 'Chicken Fillet', 1, 'pc', ''],
-    ]), 'Recipe');
+    ]), SHEET.recipe);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['name', 'category', 'unit', 'unit_cost', 'reorder_level', 'is_packaging', 'notes'],
       ['Chicken Fillet', 'Meat', 'pc', 70, 40, 'no', ''],
-    ]), 'Ingredients');
+    ]), SHEET.ingredients);
     XLSX.writeFile(wb, 'zaptill-restaurant-import-template.xlsx');
   }
 
@@ -216,10 +234,10 @@ export default function MenuUpload({
           fileErrors[t] = m.errors.map((error) => ({ row: 1, error }));
         }
         const pv = {} as Record<Tab, TabPreview>;
-        for (const t of ORDER) pv[t] = { rows: out[t].length, errors: [...fileErrors[t], ...validate(t, out[t])] };
+        for (const t of ORDER) pv[t] = { rows: out[t].length, errors: [...fileErrors[t], ...validate(t, out[t], w)] };
         setParsed(out); setPreview(pv);
-        if (ORDER.every(t => out[t].length === 0)) setMsg('No recognisable tabs found (Products, Upgrades & Spices, Recipe, Ingredients).');
-      } catch (err: any) { setMsg(`Could not read the file: ${err?.message ?? err}`); setParsed(null); setPreview(null); }
+        if (ORDER.every(t => out[t].length === 0)) setMsg(w('noTabs'));
+      } catch (err: any) { setMsg(w('couldNotRead', { error: String(err?.message ?? err) })); setParsed(null); setPreview(null); }
     };
     reader.readAsArrayBuffer(file);
   }
@@ -230,7 +248,7 @@ export default function MenuUpload({
 
   async function apply() {
     if (!parsed) return;
-    if (needsBranch) { setMsg('Ingredients carry per-branch opening stock — pick a specific branch in the top bar first.'); return; }
+    if (needsBranch) { setMsg(w('needsBranch')); return; }
     setBusy(true); setMsg('');
     const res = {} as Record<Tab, TabResult>;
     try {
@@ -243,9 +261,9 @@ export default function MenuUpload({
         else if (t === 'recipe')   res[t] = await api.post('/api/recipes/bulk', { rows });
       }
       setResults(res);
-      onToast?.(`${uploadName} applied`);
+      onToast?.(w('applied', { name: uploadName }));
       onDone?.();
-    } catch (e: any) { setMsg(e?.message ?? 'Upload failed'); }
+    } catch (e: any) { setMsg(e?.message ?? w('uploadFailed')); }
     finally { setBusy(false); }
   }
 
@@ -255,9 +273,9 @@ export default function MenuUpload({
         <div className="p-5 border-b border-gray-800 flex items-start justify-between">
           <div>
             <h2 className="text-base font-bold text-white">{uploadName}</h2>
-            <p className="text-sm text-gray-500">One workbook — products, upgrades, recipes and ingredients.</p>
+            <p className="text-sm text-gray-500">{w('oneWorkbook')}</p>
           </div>
-          <button onClick={downloadTemplate} className="text-sm text-swift-text hover:text-swift-text-hover whitespace-nowrap">↓ Template</button>
+          <button onClick={downloadTemplate} className="text-sm text-swift-text hover:text-swift-text-hover whitespace-nowrap">{w('template')}</button>
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
@@ -265,7 +283,7 @@ export default function MenuUpload({
             <input ref={fileRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
             <button onClick={() => fileRef.current?.click()}
                     className="w-full border border-dashed border-gray-700 rounded-lg py-6 text-sm text-gray-400 hover:border-swift hover:text-white transition-colors">
-              {fileName ? `📄 ${fileName} — choose another` : 'Choose an .xlsx workbook'}
+              {fileName ? w('chooseAnother', { name: fileName }) : w('chooseWorkbook')}
             </button>
           </div>
 
@@ -274,18 +292,18 @@ export default function MenuUpload({
           {preview && !results && (
             <div className="border border-gray-800 rounded-lg overflow-hidden">
               <div className="px-3 py-2 text-xs text-gray-400 bg-gray-800/40 border-b border-gray-800">
-                {totalRows} row{totalRows === 1 ? '' : 's'} across {ORDER.filter(t => preview[t].rows > 0).length} tab(s){totalErrs ? ` · ${totalErrs} to fix` : ''}
+                {w('rowsAcross', { count: totalRows, tabs: ORDER.filter(t => preview[t].rows > 0).length })}{totalErrs ? w('toFix', { count: totalErrs }) : ''}
               </div>
               <table className="w-full text-sm">
                 <tbody>
                   {ORDER.map(t => (
                     <tr key={t} className="border-b border-gray-800/60">
-                      <td className="px-3 py-2 text-gray-200">{LABEL[t]}</td>
-                      <td className="px-3 py-2 text-right text-gray-400">{preview[t].rows || '—'}</td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-gray-200">{w(LABEL[t])}</td>
+                      <td className="px-3 py-2 text-end text-gray-400">{preview[t].rows || '—'}</td>
+                      <td className="px-3 py-2 text-end">
                         {preview[t].errors.length
-                          ? <span className="text-red-400">{preview[t].errors.length} error{preview[t].errors.length === 1 ? '' : 's'}</span>
-                          : preview[t].rows ? <span className="text-green-400">ok</span> : <span className="text-gray-600">—</span>}
+                          ? <span className="text-red-400">{w('errorsN', { count: preview[t].errors.length })}</span>
+                          : preview[t].rows ? <span className="text-green-400">{w('ok')}</span> : <span className="text-gray-600">—</span>}
                       </td>
                     </tr>
                   ))}
@@ -294,16 +312,16 @@ export default function MenuUpload({
               {totalErrs > 0 && (
                 <div className="px-3 py-2 text-xs text-red-300 bg-red-500/5 border-t border-gray-800 max-h-28 overflow-y-auto">
                   {ORDER.flatMap(t => preview[t].errors.slice(0, 5).map((er, i) =>
-                    <div key={t + i}>{LABEL[t]} row {er.row}: {er.error}</div>))}
+                    <div key={t + i}>{w('tabRowError', { tab: w(LABEL[t]), row: er.row, error: er.error })}</div>))}
                 </div>
               )}
-              {needsBranch && <div className="px-3 py-2 text-xs text-amber-300 border-t border-gray-800">Pick a specific branch in the top bar — ingredients opening stock is per-branch.</div>}
+              {needsBranch && <div className="px-3 py-2 text-xs text-amber-300 border-t border-gray-800">{w('pickBranch')}</div>}
             </div>
           )}
 
           {results && (
             <div className="border border-gray-800 rounded-lg overflow-hidden">
-              <div className="px-3 py-2 text-xs text-gray-400 bg-gray-800/40 border-b border-gray-800">Applied</div>
+              <div className="px-3 py-2 text-xs text-gray-400 bg-gray-800/40 border-b border-gray-800">{w('appliedHead')}</div>
               <table className="w-full text-sm">
                 <tbody>
                   {ORDER.filter(t => results[t]).map(t => {
@@ -313,30 +331,30 @@ export default function MenuUpload({
                     return (
                       <tr key={t} className="border-b border-gray-800/60">
                         <td className="px-3 py-2 text-gray-200">
-                          {LABEL[t]}
+                          {w(LABEL[t])}
                           {!!r.created_names?.length && (
                             <span className="block text-[11px] text-amber-300" data-testid="upload-new-names">
-                              New: {r.created_names.slice(0, 12).join(', ')}{r.created_names.length > 12 ? ` … +${r.created_names.length - 12}` : ''}
+                              {w('newNames', { names: r.created_names.slice(0, 12).join(', ') })}{r.created_names.length > 12 ? ` … +${r.created_names.length - 12}` : ''}
                             </span>
                           )}
-                          {!!r.merged && <span className="block text-[11px] text-gray-400">{r.merged} duplicate group{r.merged === 1 ? '' : 's'} from an earlier upload removed</span>}
+                          {!!r.merged && <span className="block text-[11px] text-gray-400">{w('duplicateGroups', { count: r.merged })}</span>}
                           {/* A542: the menu column's outcome */}
                           {(!!r.menus_created?.length || !!r.categories_moved) && (
                             <span className="block text-[11px] text-gray-400" data-testid="upload-menus">
-                              {r.categories_moved ?? 0} categor{r.categories_moved === 1 ? 'y' : 'ies'} moved to a menu{r.menus_created?.length ? ` · new menus: ${r.menus_created.join(', ')}` : ''}
+                              {w('categoriesMoved', { count: r.categories_moved ?? 0 })}{r.menus_created?.length ? w('newMenus', { names: r.menus_created.join(', ') }) : ''}
                             </span>
                           )}
                           {!!r.second_names && (r.second_names.products + r.second_names.categories + r.second_names.menus) > 0 && (
                             <span className="block text-[11px] text-gray-400" data-testid="upload-second-names">
-                              {languageName} names: {r.second_names.products} products · {r.second_names.categories} categories · {r.second_names.menus} menus
+                              {w('secondNames', { language: languageName, products: r.second_names.products, categories: r.second_names.categories, menus: r.second_names.menus })}
                             </span>
                           )}
                           {(r.errors ?? []).concat(r.menu_errors ?? []).slice(0, 5).map((er: any, k: number) => (
-                            <span key={k} className="block text-[11px] text-red-300">row {er.row}: {er.error}</span>
+                            <span key={k} className="block text-[11px] text-red-300">{w('rowLower', { row: er.row, error: er.error })}</span>
                           ))}
                         </td>
-                        <td className="px-3 py-2 text-right text-green-400" data-testid="upload-counts">{added} added · {updated} updated</td>
-                        <td className="px-3 py-2 text-right">{errs ? <span className="text-red-400">{errs} skipped</span> : <span className="text-gray-600">—</span>}</td>
+                        <td className="px-3 py-2 text-end text-green-400" data-testid="upload-counts">{w('addedUpdated', { added, updated })}</td>
+                        <td className="px-3 py-2 text-end">{errs ? <span className="text-red-400">{w('nSkippedPlain', { count: errs })}</span> : <span className="text-gray-600">—</span>}</td>
                       </tr>
                     );
                   })}
@@ -348,12 +366,12 @@ export default function MenuUpload({
 
         <div className="p-5 border-t border-gray-800 flex justify-end gap-2">
           <button onClick={onClose} disabled={busy} className="px-4 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-800">
-            {results ? 'Close' : 'Cancel'}
+            {results ? c('close') : c('cancel')}
           </button>
           {preview && !results && (
             <button onClick={apply} disabled={busy || totalRows === 0 || needsBranch}
                     className="px-4 py-2 rounded-lg text-sm font-semibold bg-swift hover:bg-swift-light text-gray-950 disabled:opacity-50">
-              {busy ? 'Applying…' : `Apply ${totalRows} row${totalRows === 1 ? '' : 's'}`}
+              {busy ? w('applying') : w('applyRows', { count: totalRows })}
             </button>
           )}
         </div>

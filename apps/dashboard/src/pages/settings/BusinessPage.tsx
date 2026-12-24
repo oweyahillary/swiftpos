@@ -10,6 +10,9 @@ import MinimartSettingsPage from './MinimartSettingsPage';
 import ParkingSettingsPage from './ParkingSettingsPage';
 import PetrolSettingsPage from './PetrolSettingsPage';
 import { businessTerms, foodAreas, isFoodService } from '@zaptill/core/businessTerms';   // A573
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { SETTINGS_SECTIONS_WORDS } from '@zaptill/core/words/office/settings/sections';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
 
 // Settings › Business (register A133).
 // One vertical-neutral home for company-level settings. The vertical-specific
@@ -36,35 +39,38 @@ export function useBusinessTabs() {
 export function useBusinessGroups(): SettingsGroup[] {
   const { business } = useBusiness();
   const { can, isOwner } = usePermissions();   // A550: a partner sees the POS options only with settings.pos (the owner holds '*')
-  const setupLabel = businessTerms(business?.type).setupLabel;   // A573: Restaurant setup / Retail setup / … (lib/businessTerms.ts)
+  const w = useWords(SETTINGS_SECTIONS_WORDS);
+  const setupLabel = businessTerms(business?.type, useWords(TERMS_WORDS)).setupLabel;   // A573: Restaurant setup / Retail setup / … (lib/businessTerms.ts)
   const webhooks = isOwner || can('settings.webhooks');   // A595 D3
   return [
-    { title: 'Your business', tabs: [
-      { to: 'profile',      label: 'Profile' },
-      { to: 'branding',     label: 'Branding' },
-      { to: 'branches',     label: 'Branches' },
+    { title: w('yourBusiness'), tabs: [
+      { to: 'profile',      label: w('profile') },
+      { to: 'branding',     label: w('branding') },
+      { to: 'branches',     label: w('branches') },
     ] },
-    { title: 'Selling', tabs: [
-      { to: 'payments',     label: 'Payments' },
-      ...(can('settings.pos') ? [{ to: 'pos-options',  label: 'POS options' }] : []),    // A491: the owner's now (was the admin portal's)
-      { to: 'voids-refunds', label: 'Voids, refunds & delivery' },   // 0.6.30 (A336 stage 3): the owner's rules; 0.6.33 + free delivery
-      ...(isOwner ? [{ to: 'credit-approvals', label: 'Credit approvals' }] : []),   // A585: who approves sales on account — the owner's
-      ...(isOwner ? [{ to: 'loss-alerts',  label: 'Loss prevention' }] : []),   // A576: the watch list's switches — the owner's
+    { title: w('selling'), tabs: [
+      { to: 'payments',     label: w('payments') },
+      ...(can('settings.pos') ? [{ to: 'pos-options',  label: w('posOptions') }] : []),    // A491: the owner's now (was the admin portal's)
+      { to: 'voids-refunds', label: w('voidsRefunds') },   // 0.6.30 (A336 stage 3): the owner's rules; 0.6.33 + free delivery
+      ...(isOwner ? [{ to: 'credit-approvals', label: w('creditApprovals') }] : []),   // A585: who approves sales on account — the owner's
+      ...(isOwner ? [{ to: 'loss-alerts',  label: w('lossPrevention') }] : []),   // A576: the watch list's switches — the owner's
       // A577: weighing-scale barcodes — a shop's feature; a restaurant or café doesn't weigh and label goods, so it is hidden there.
-      ...(can('settings.business') && !isFoodService(business?.type) ? [{ to: 'scale-labels', label: 'Scale labels' }] : []),
+      ...(can('settings.business') && !isFoodService(business?.type) ? [{ to: 'scale-labels', label: w('scaleLabels') }] : []),
     ] },
-    { title: 'Setup', tabs: [{ to: 'setup', label: setupLabel }] },
-    { title: 'Integrations', tabs: [
-      ...(isOwner ? [{ to: 'integrations/mpesa', label: 'M-Pesa (STK push)' }] : []),   // A618: the Daraja details are the owner's
-      { to: 'integrations/kra', label: 'KRA eTIMS' },
-      ...(webhooks ? [{ to: 'integrations/webhooks', label: 'Webhooks' }] : []),
+    { title: w('setup'), tabs: [{ to: 'setup', label: setupLabel }] },
+    { title: w('integrations'), tabs: [
+      ...(isOwner ? [{ to: 'integrations/mpesa', label: w('mpesaStk') }] : []),   // A618: the Daraja details are the owner's
+      { to: 'integrations/kra', label: w('kraEtims') },
+      ...(webhooks ? [{ to: 'integrations/webhooks', label: w('webhooks') }] : []),
     ] },
   ].filter((g) => g.tabs.length > 0);
 }
 
 export default function BusinessPage() {
+  usePageLanguage();
+  const w = useWords(SETTINGS_SECTIONS_WORDS);
   const groups = useBusinessGroups();
-  return <SettingsSection title="Business" tabs={groups.flatMap((g) => g.tabs)} groups={groups} />;
+  return <SettingsSection title={w('business')} tabs={groups.flatMap((g) => g.tabs)} groups={groups} />;
 }
 
 // Vertical setup tab — renders the right settings page for the business type.
@@ -94,7 +100,8 @@ export function IntegrationsIndexRoute() {
 // A620: Integrations › Webhooks — outbound webhooks (A595 D3: the owner's, or someone given settings.webhooks).
 export function WebhooksRoute() {
   const { can, isOwner } = usePermissions();
-  if (!(isOwner || can('settings.webhooks'))) return <p className="p-6 text-sm text-gray-500">Only the owner manages webhooks.</p>;
+  const w = useWords(SETTINGS_SECTIONS_WORDS);
+  if (!(isOwner || can('settings.webhooks'))) return <p className="p-6 text-sm text-gray-500">{w('onlyOwnerWebhooks')}</p>;
   return <div className="p-4 sm:p-6"><WebhooksTab /></div>;
 }
 
@@ -102,7 +109,8 @@ export function WebhooksRoute() {
 // payment notifications per branch (payments made to the Till number / Paybill, listed on the POS).
 export function MpesaRoute() {
   const { isOwner } = usePermissions();
-  if (!isOwner) return <p className="p-6 text-sm text-gray-500">Only the owner manages the M-Pesa details.</p>;
+  const w = useWords(SETTINGS_SECTIONS_WORDS);
+  if (!isOwner) return <p className="p-6 text-sm text-gray-500">{w('onlyOwnerMpesa')}</p>;
   return (
     <div className="max-w-3xl p-4 sm:p-6 space-y-8">
       <MpesaStkSettings />

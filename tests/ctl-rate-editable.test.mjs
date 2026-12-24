@@ -35,7 +35,8 @@ ok('server validates ctl_rate 0..100 (mirrors vat_rate)',
 ok('Business Profile type carries ctl_rate',
    /ctl_rate:\s*number\s*\|\s*null/.test(form));
 ok('Business Profile form exposes a ctl_rate field',
-   /key:\s*'ctl_rate'/.test(form) && /Catering\/Tourism Levy/.test(form));
+   // Multilingual phase 4: the label is a word (office.settings.profile ctlRate).
+   /key:\s*'ctl_rate', label: 'ctlRate'/.test(form) && /ctlRate: 'Catering\/Tourism Levy/.test(fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/profile.ts'), 'utf8')));
 ok('Business Profile save payload sends ctl_rate',
    /ctl_rate:\s*record\.ctl_rate/.test(form));
 ok('receipt already renders the CTL line (downstream present)',

@@ -248,7 +248,9 @@ try {
   const bundleDir = fs.mkdtempSync(path.join(DASH, 'node_modules', '.a594-'));
   try {
     await dreq('esbuild').build({ entryPoints: [path.join(DASH, 'src/components/ExpectedCashBreakdown.tsx')], bundle: true, format: 'esm',
-      platform: 'node', outfile: path.join(bundleDir, 'b.mjs'), logLevel: 'silent', jsx: 'automatic', external: ['react', 'react-dom', 'react/jsx-runtime'] });
+      platform: 'node', outfile: path.join(bundleDir, 'b.mjs'), logLevel: 'silent', jsx: 'automatic', external: ['react', 'react-dom', 'react/jsx-runtime'],
+      // multilingual phase 4: the breakdown reads its words (@zaptill/ui/i18n, which reads @zaptill/core) — from the sources
+      alias: { '@zaptill/core': path.join(ROOT, 'packages/core/src'), '@zaptill/ui': path.join(ROOT, 'packages/ui/src') }, });
     const B = await import(pathToFileURL(path.join(bundleDir, 'b.mjs')).href);
     const React = dreq('react'); const { renderToStaticMarkup } = dreq('react-dom/server');
     const b = { opening_float: 1000, cash_sales: 4450, cash_in: 9900, cash_out: 0, expenses: 0, expected: 15350, movements: [

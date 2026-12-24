@@ -39,7 +39,8 @@ ok('A22: the fleet view shows a loud split-brain badge', () => {
   const s = r(FLEET);
   assert.match(s, /servingConflict\?: boolean/);                    // type carries it
   assert.match(s, /d\.servingConflict &&/);                         // conditional render
-  assert.match(s, /Split-brain/);                                   // the loud text
+  assert.match(s, /\{w\('splitBrain'\)\}/);                         // the loud text, from its word list
+  assert.match(r('packages/core/src/words/office/setup/fleet.ts'), /splitBrain: 'Split-brain/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

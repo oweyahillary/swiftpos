@@ -285,7 +285,7 @@ console.log('\nF4 — Close Branch lists the points of sale that matter\n');
   // A521 (#3): "Forget this till" is "Revoke this till" (same channel, named for what it does — the key goes), beside
   // "Hide from Close Branch" (keeps the key). Intent kept: a small way off the list on a stale till row.
   ok('the screen: a small "Revoke this till" (was "Forget") and "Hide from Close Branch" on a stale till row; the same day-closed rule',
-    /Revoke this POS/.test(tab) && /Hide from Close Branch/.test(tab) && /posApi\.branchClose\.forgetTill\(/.test(tab)
+    /b\('revokePos'\)/.test(tab) && /b\('hideFromClose'\)/.test(tab) && /posApi\.branchClose\.forgetTill\(/.test(tab)
     // A520: the day-closed rule moved to the server (branchClose.assessBranchClose) — the screen shows its blockers.
     && /st\.day_open === false && !st\.open_drawer\) continue;/.test(read('src/main/branchClose.ts')) && /ov\.close\?\.blockers/.test(tab));
   ok('the bridge carries it', /'branchClose:forgetTill'/.test(read('src/main/preload.ts')) && /'branchClose:forgetTill'/.test(read('src/main/ipcSchemas.ts')));

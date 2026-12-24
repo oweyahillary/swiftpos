@@ -67,7 +67,8 @@ ok('main is the containing block: `relative`, so an absolutely placed element (s
 
 ok('the sr-only header of the "Items without a cost" table sits in a positioned cell', () => {
   const list = between(areas, 'function NoCostList(', '\n}\n');
-  const th = list.match(/<th className=\{`([^`]*)`\}><span className="sr-only">Set its cost<\/span><\/th>/);
+  // multilingual phase 4: the header's words come from the reports area's list (w('setItsCost'))
+  const th = list.match(/<th className=\{`([^`]*)`\}><span className="sr-only">\{w\('setItsCost'\)\}<\/span><\/th>/);
   assert.ok(th, 'the "Set its cost" header cell');
   assert.match(th[1], /\brelative\b/, 'the header cell is relative');
   // every other sr-only in the analytics areas is inside a positioned element on the same line
@@ -77,13 +78,13 @@ ok('the sr-only header of the "Items without a cost" table sits in a positioned 
 ok('area error panel: a failed area says so in its own panel with Retry (not only at the top of the page)', () => {
   assert.match(page, /const \[areaError, setAreaError\] = useState<Record<string, string>>\(\{\}\);/);
   assert.match(page, /const \[retry, setRetry\] = useState\(0\);/);
-  assert.match(page, /if \(err\?\.code === 'ANALYTICS_OFF'\) \{ fail\(e\); return; \}\s*\n\s*setAreaError\(\(a\) => \(\{ \.\.\.a, \[tabKey\]: err\?\.message \|\| 'This area could not be loaded\.' \}\)\);/,
+  assert.match(page, /if \(err\?\.code === 'ANALYTICS_OFF'\) \{ fail\(e\); return; \}\s*\n\s*setAreaError\(\(a\) => \(\{ \.\.\.a, \[tabKey\]: err\?\.message \|\| c\('couldNotLoad'\) \}\)\);/,   // multilingual phase 4: the shared "could not load" word
     'a failure other than ANALYTICS_OFF goes to the area, not the page');
   const panel = between(page, '{!current ? (', ': forbidden ?');
   assert.match(panel, /areaError\[tabKey\] && !busy/, 'shown once the load has finished');
   assert.match(panel, /data-testid="analytics-area-error"/);
-  assert.match(panel, /<button type="button" onClick=\{\(\) => setRetry\(\(n\) => n \+ 1\)\}[^>]*>Retry<\/button>/, 'a Retry button');
-  assert.match(panel, />Loading…<\/p>/, 'otherwise the Loading line');
+  assert.match(panel, /<button type="button" onClick=\{\(\) => setRetry\(\(n\) => n \+ 1\)\}[^>]*>\{c\('retry'\)\}<\/button>/, 'a Retry button');
+  assert.match(panel, />\{c\('loading'\)\}<\/p>/, 'otherwise the Loading line');
 });
 
 ok('Retry reloads: the area effect clears the error and re-runs on retry', () => {

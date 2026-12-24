@@ -103,7 +103,7 @@ peer('dev-T3', state({ terminal: { code: 'T3', name: 'Left' }, business_date: '2
   ok('…they are "not connected" — their day closes when they next connect',
     ov.close.held.map((h) => h.label).sort().join('|') === 'Center (T2)|Left (T3)', JSON.stringify(ov.close.held));
   ok('…the screen shows the server\'s rule (no blocker list of its own) and the "not connected" line',
-    /ov\.close\?\.blockers/.test(read('src/renderer/pages/BranchCloseTab.tsx')) && /not connected; its day/.test(read('src/renderer/pages/BranchCloseTab.tsx'))
+    /ov\.close\?\.blockers/.test(read('src/renderer/pages/BranchCloseTab.tsx')) && /b\('heldNote'\)/.test(read('src/renderer/pages/BranchCloseTab.tsx'))
     && !/has not been heard from in the last 2 minutes/.test(read('src/renderer/pages/BranchCloseTab.tsx')));
   const r = await H['branchClose:closeBranch'](null, { totals_confirmed: true });
   ok('Close Branch closes: each unheard till gets a close that waits for it',
@@ -123,7 +123,7 @@ peer('dev-T3', state({ terminal: { code: 'T3', name: 'Left' }, business_date: '2
   const t3 = ov2.tills.find((t) => t.device_id === 'dev-T3');
   ok('the card: its close is pending and waits for the till (the screen says "not connected — its day closes when it next connects")',
     t3.instruction.status === 'pending' && t3.instruction.payload.wait_for_till === true
-    && /not connected — its day closes when it next connects/.test(read('src/renderer/pages/BranchCloseTab.tsx')));
+    && /data-testid="closes-on-connect">\{b\('closesOnConnect'\)\}/.test(read('src/renderer/pages/BranchCloseTab.tsx')));
   const again = await H['branchClose:closeBranch'](null, { totals_confirmed: true });
   ok('the next evening\'s close is not held by it either — a newer close replaces the waiting one (one per till)',
     again.ok === true && db.prepare(`SELECT count(*) AS n FROM node_instructions WHERE device_id = 'dev-T3' AND kind = 'close_day' AND status = 'pending'`).get().n === 1, JSON.stringify(again));
@@ -214,7 +214,7 @@ console.log('\nThe server used as a till — its own shift closes first\n');
     ov.close.self_drawer?.shift_id === sh.id && ov.close.blockers.some((b) => /^This terminal \(branch server\): close its shift first \(Mary's drawer is open\)/.test(b)), JSON.stringify(ov.close));
   const tab = read('src/renderer/pages/BranchCloseTab.tsx');
   ok('…the screen offers "Close this terminal\'s shift" — the shift close everyone knows (ShiftPanel)',
-    /This terminal: close its shift first/.test(tab) && /Close this terminal's shift/.test(tab) && /<ShiftPanel /.test(tab));
+    /b\('selfFirst'\)/.test(tab) && /b\('closeOwnShift'\)/.test(tab) && /<ShiftPanel /.test(tab));
   S.closeShift(2500, undefined, null, {});
   const ov2 = await H['branchClose:overview'](null);
   ok('…closed, it waits for confirmation like any till\'s', !ov2.close.self_drawer && ov2.close.blockers.some((b) => /This terminal \(branch server\): 1 shift not confirmed yet/.test(b)), JSON.stringify(ov2.close));
@@ -261,7 +261,7 @@ console.log('\nThe cash totals — 3 shifts × 2,500 float\n');
   ok('the KRUNCH figures reproduced: 6 shifts, Expected 13,590, Confirmed 21,090, over 7,500 = the floats left in drawers opened at 0',
     c2.expected === 13590 && c2.confirmed === 21090 && c2.variance === 7500 && T2.shifts.all === 6, JSON.stringify(c2));
   const tab = read('src/renderer/pages/BranchCloseTab.tsx');
-  ok('…the screen names those shifts ("opened with a float of 0 and counted … over")', /opened with a float of 0 and counted/.test(tab) && /data-testid="float-over"/.test(tab));
+  ok('…the screen names those shifts ("opened with a float of 0 and counted … over")', /b\('floatOverLine'/.test(tab) && /data-testid="float-over"/.test(tab));
   ok('…and a blank opening float is no longer opened as 0 (ShiftPanel, like the Open drawer box)',
     /openingFloat\.trim\(\) === ''/.test(read('src/renderer/pages/ShiftPanel.tsx')) && !/posApi\.shift\.open\(Number\(openingFloat\) \|\| 0\)/.test(read('src/renderer/pages/ShiftPanel.tsx')));
 }
@@ -309,7 +309,7 @@ console.log('\nChanges not taken by the cloud — the manager can read and clear
   const r = await H['manage:dismissRefusedChanges'](null);
   const after = (await H['manage:changeStates'](null)).filter((x) => x.state === 'refused');
   ok('a refused change lists its reason; "Clear refused" removes it', before.length === 1 && before[0].message === 'That name is taken' && r.ok && r.cleared === 1 && after.length === 0, JSON.stringify({ before, r }));
-  ok('…the banner says what they are and offers the clear', /Clear refused/.test(read('src/renderer/components/TillChangesNotice.tsx')) && /the cloud's value stands/.test(read('src/renderer/components/TillChangesNotice.tsx')));
+  ok('…the banner says what they are and offers the clear', /w\('clearRefused'\)/.test(read('src/renderer/components/TillChangesNotice.tsx')) && /w\('refusedNote'\)/.test(read('src/renderer/components/TillChangesNotice.tsx')));
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

@@ -79,7 +79,7 @@ const branch = read('apps/desktop/src/renderer/pages/BranchCloseTab.tsx');
 const web = read('apps/dashboard/src/components/ShiftConfirmations.tsx');
 for (const [name, src] of [['the till\'s confirm', modal], ['the web\'s Shift confirmations', web]]) {
   ok(`${name} shows the lines from the shared cashLines, when the view carries them`,
-    /\{view\.cash && \(/.test(src) && /cashLines\(view\.cash\)\.map\(/.test(src) && /data-testid="confirm-cash"/.test(src) && /'not keyed in'/.test(src));
+    /\{view\.cash && \(/.test(src) && /cashLines\(view\.cash\)\.map\(/.test(src) && /data-testid="confirm-cash"/.test(src) && /w\('notKeyedIn'\)/.test(src));
 }
 ok('the branch server\'s Close Branch confirm shows them too — and leaves the cashier line out for a till that does not send it',
   /cashLines\(\{ opening_float: fl, cash_sales: sold,/.test(branch) && /\.filter\(\(l\) => l\.key !== 'cashier' \|\| keyed !== undefined\)/.test(branch));

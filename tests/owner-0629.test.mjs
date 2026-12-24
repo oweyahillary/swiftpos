@@ -36,12 +36,12 @@ await ok('one table at confirm — cashier, shift open–close; per method: cash
     const s = read(p);
     assert.match(s, /data-testid="confirm-head"/, p);
     assert.match(s, /data-testid="confirm-table"/, p);
-    assert.match(s, />(Cashier|\{w\('cashier'\)\})<\/th>\}/, p);   // the web POS: its words (multilingual 2b)
-    assert.match(s, />(Manager( \(\{currency\}\))?|\{w\('managerCol', \{ currency \}\)\})<\/th>/, p);
+    assert.match(s, />(Cashier|\{w\('cashier'\)\}|\{w\('colCashier'\)\})<\/th>\}/, p);   // the web POS: its words (multilingual 2b); the back office's (phase 4)
+    assert.match(s, />(Manager( \(\{currency\}\))?|\{w\('managerCol', \{ currency \}\)\}|\{w\('colManager(Cur)?'(, \{ currency \})?\)\})<\/th>/, p);
     assert.match(s, /data-testid=\{`reason-\$\{(c|m)\}`\}/, p);
   }
   const till = read('apps/desktop/src/renderer/components/ConfirmShiftModal.tsx');
-  assert.match(till, /\{when\(openedAt\)\} – \{closedAt \? when\(closedAt\) : 'open'\}/);
+  assert.match(till, /\{when\(openedAt\)\} – \{closedAt \? when\(closedAt\) : w\('open'\)\}/);   // multilingual phase 4: 'open' is a word
   assert.match(read('apps/desktop/src/renderer/pages/DayCloseTab.tsx'), /openedAt=\{confirmingShift\.opened_at\} closedAt=\{confirmingShift\.closed_at\}/);
   assert.match(read('apps/desktop/src/renderer/pages/ShiftPanel.tsx'), /openedAt=\{finalReport\.shift\.opened_at\} closedAt=\{finalReport\.shift\.closed_at\}/);
 });

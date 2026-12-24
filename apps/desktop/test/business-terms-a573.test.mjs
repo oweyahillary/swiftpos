@@ -90,11 +90,14 @@ try {
     && pos.includes('`${chosenMenuName} ${words.menu.toLowerCase()}`'));
   const mp = src('renderer/pages/ManagerPage.tsx');
   ok('the Manager screen: the sidebar, the catalogue page and the import in the business\'s words',
-    mp.includes('const words = businessTerms(flags.mode);') && mp.includes('const nav = relabelCatalogue(buildManagerNav({')
-    && /\}\), words\.catalogue\);/.test(mp) && mp.includes('title={words.catalogue} />') && mp.includes('what={words.importWhat} />'));
+    mp.includes('const words = businessTerms(flags.mode);') && mp.includes('const nav = localiseNav(relabelCatalogue(buildManagerNav({')
+    && /\}\), words\.catalogue\), nw, shownTerms\.catalogue, branchRequests\);/.test(mp) && mp.includes('title={words.catalogue} />') && mp.includes('what={words.importWhat} />'));
   ok('MenuWorkbench and ImportTab show what they are told ("Menu" / "menu" when not)',
-    src('renderer/pages/MenuWorkbench.tsx').includes('<h2 className="text-lg font-bold text-white">{title}</h2>')
-    && src('renderer/pages/ManageTabs.tsx').includes('Import {what} from a spreadsheet'));
+    // multilingual phase 4: "Menu" / "menu" when not told are the catalogue word list's (menu, menuWord)
+    src('renderer/pages/MenuWorkbench.tsx').includes("<h2 className=\"text-lg font-bold text-white\">{title ?? w('menu')}</h2>")
+    && src('renderer/pages/ManageTabs.tsx').includes("const what = whatProp ?? w('menuWord');")
+    && src('renderer/pages/ManageTabs.tsx').includes("{w('importFromSheet', { what })}")
+    && fs.readFileSync(path.join(here, '../../../packages/core/src/words/office/catalogue/manage.ts'), 'utf8').includes("importFromSheet: 'Import {what} from a spreadsheet',"));
 } finally {
   try { fs.rmSync(bundleDir, { recursive: true, force: true }); } catch { /* */ }
 }

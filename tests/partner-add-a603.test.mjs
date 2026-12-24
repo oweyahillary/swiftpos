@@ -318,7 +318,7 @@ try {
   const tab = read('apps/dashboard/src/pages/settings/StaffTab.tsx');
   const ts = createRequire(path.join(ROOT, 'apps/dashboard/package.json'))('typescript');
   const src = tab.slice(tab.indexOf('export const PARTNER_VALUE'), tab.indexOf('// A423:'));
-  const js = ts.transpileModule(`${src.replace(/export /g, '')}\nmodule.exports = { PARTNER_VALUE, PARTNER_HINT, withPartnerOption, isPartnerAccess };`,
+  const js = ts.transpileModule(`${src.replace(/export /g, '')}\nmodule.exports = { PARTNER_VALUE, withPartnerOption, isPartnerAccess };`,
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const D = (() => { const m = { exports: {} }; new Function('module', 'exports', js)(m, m.exports); return m.exports; })();
   const LIST = ['Accountant', 'Auditor', 'Cashier', 'Finance Manager', 'General Manager', 'Kitchen', 'Kitchen Manager', 'Manager',
@@ -343,8 +343,9 @@ try {
     assert.match(tab, /\{picker\.options\.map\(r => <option/);
   });
   await ok('the hint under the field, word for word, and the e-mail required for a partner', () => {
-    assert.equal(D.PARTNER_HINT, 'Full rights like the owner at the branches you tick, and a password sign-in to this web dashboard. Never the owner\'s own settings.');
-    assert.match(tab, /\{isPartner && <p [^>]*data-testid="staff-partner-hint">\{PARTNER_HINT\}<\/p>\}/);
+    // Multilingual phase 4: the hint is a word (office.settings.staff partnerHint), its English word for word.
+    assert.ok(read('packages/core/src/words/office/settings/staff.ts').includes(`partnerHint: "Full rights like the owner at the branches you tick, and a password sign-in to this web dashboard. Never the owner's own settings.",`));
+    assert.match(tab, /\{isPartner && <p [^>]*data-testid="staff-partner-hint">\{w\('partnerHint'\)\}<\/p>\}/);
     assert.match(tab, /if \(isPartner && !email\.trim\(\)\.includes\('@'\)\)/);
     assert.match(tab, /partner: true,/);
     assert.doesNotMatch(tab, /\btill\b/i, 'POS, never till');

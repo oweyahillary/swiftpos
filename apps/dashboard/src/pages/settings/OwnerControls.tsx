@@ -22,6 +22,22 @@ import { OUT_OF_STOCK_MODES, type OutOfStockMode } from '@zaptill/core/stockGate
 import { dateShort } from '../../lib/format';
 import { foodAreas } from '@zaptill/core/businessTerms';   // A573
 import BranchPaymentMethods from './BranchPaymentMethods';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import type { WordOf } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_POS_OPTIONS_WORDS } from '@zaptill/core/words/office/settings/posOptions';
+
+type OptionWord = WordOf<typeof SETTINGS_POS_OPTIONS_WORDS>;
+/** Multilingual phase 4: each switch's words on this screen, by key (posOptionWords stays the English, shared with the
+ *  admin portal). */
+const OPTION_WORD: Record<PosOptionKey, [OptionWord, OptionWord]> = {
+  web_pos: ['webPos', 'webPosNote'], delivery_fee: ['deliveryFee', 'deliveryFeeNote'], pay_later_tabs: ['payLaterTabs', 'payLaterTabsNote'],
+  pay_before_kitchen: ['payBeforeKitchen', 'payBeforeKitchenNote'], login_codes: ['loginCodes', 'loginCodesNote'],
+  approval_pin: ['approvalPin', 'approvalPinNote'], rooms: ['rooms', 'roomsNote'],
+};
+const MODE_WORD: Record<OutOfStockMode, [OptionWord, OptionWord]> = {
+  sell: ['modeSell', 'modeSellNote'], sold_out: ['modeSoldOut', 'modeSoldOutNote'], hide: ['modeHide', 'modeHideNote'],
+};
 
 /** The switches the owner sets here (the admin portal shows them read-only). A594: + approval_pin (was the admin portal's). */
 // Owner, 2026-11-04: + rooms (Charge to room only for a business with rooms; any business type — a lodge's shop too).
@@ -62,12 +78,13 @@ export function posOptionWords(key: PosOptionKey): { label: string; description:
 }
 
 export function useControls() {
+  const w = useWords(SETTINGS_POS_OPTIONS_WORDS);
   const [data, setData] = useState<Controls | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try { setData(await api.get<Controls>('/api/controls')); setError(''); }
-    catch (e: any) { setError(e?.message ?? 'Could not load these settings'); }
-  }, []);
+    catch (e: any) { setError(e?.message ?? w('couldNotLoad')); }
+  }, [w]);
   useEffect(() => { void load(); }, [load]);
   return { data, setData, error, setError, reload: load };
 }
@@ -76,7 +93,7 @@ function Switch({ on, onClick, label, disabled, testid }: { on: boolean; onClick
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick} disabled={disabled} data-testid={testid}
       className={`relative w-10 h-6 rounded-full flex-shrink-0 transition-colors disabled:opacity-50 ${on ? 'bg-swift-strong' : 'bg-gray-700'}`}>
-      <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${on ? 'left-5' : 'left-1'}`} />
+      <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${on ? 'start-5' : 'start-1'}`} />
     </button>
   );
 }
@@ -92,6 +109,8 @@ const card = 'rounded-xl border border-gray-800 bg-gray-900';
 interface PhonePosRole { id: string; name: string; is_owner_role: boolean; sells: boolean; enabled: boolean; }
 
 export function PhonePosRolesCard() {
+  const w = useWords(SETTINGS_POS_OPTIONS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [roles, setRoles] = useState<PhonePosRole[] | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -100,7 +119,7 @@ export function PhonePosRolesCard() {
     let live = true;
     api.get<{ roles: PhonePosRole[] }>('/api/controls/phone-pos')
       .then((d) => { if (live) setRoles(d?.roles ?? []); })
-      .catch((e: any) => { if (live) setErr(e?.message ?? 'Could not load the roles'); });
+      .catch((e: any) => { if (live) setErr(e?.message ?? w('couldNotLoadRoles')); });
     return () => { live = false; };
   }, []);
 
@@ -110,30 +129,28 @@ export function PhonePosRolesCard() {
     const next = roles.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
     setRoles(next); setErr(''); setSaved(''); setBusy(true);
     const map = Object.fromEntries(next.map((r) => [r.id, r.enabled]));
-    try { await api.put('/api/controls/phone-pos', { map }); setSaved('Saved — each phone follows on the next sign-in.'); }
-    catch (e: any) { setErr(e?.message ?? 'Could not save'); setRoles(prev); }
+    try { await api.put('/api/controls/phone-pos', { map }); setSaved(w('phoneSaved')); }
+    catch (e: any) { setErr(e?.message ?? w('couldNotSave')); setRoles(prev); }
     finally { setBusy(false); }
   };
 
   return (
     <div className={`${card} px-4 py-3`} data-testid="phone-pos-roles">
-      <div className="text-sm font-medium text-white">Open POS on the phone app</div>
+      <div className="text-sm font-medium text-white">{w('phoneTitle')}</div>
       <div className="mt-0.5 text-xs leading-relaxed text-gray-400">
-        Who sees the “Open POS” shortcut in the owner / manager phone app. Turn it off for the roles that only view reports
-        (the owner and senior management). This does not change the web browser dashboard or the desktop POS, and the POS
-        still checks the Sell permission.
+        {w('phoneNote')}
       </div>
-      {!roles && !err && <p className="mt-3 text-sm text-gray-500">Loading…</p>}
+      {!roles && !err && <p className="mt-3 text-sm text-gray-500">{c('loading')}</p>}
       {roles && (
         <div className="mt-3 divide-y divide-gray-800 rounded-lg border border-gray-800">
           {roles.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-4 px-3 py-2.5">
               <div className="min-w-0">
-                <span className="text-sm text-white capitalize">{r.name || 'Role'}</span>
-                {r.is_owner_role && <span className="ml-2 text-[10px] uppercase tracking-wide rounded border border-gray-600 px-1.5 py-px text-gray-400">Owner</span>}
-                {!r.sells && !r.is_owner_role && <span className="ml-2 text-[11px] text-gray-500">does not sell</span>}
+                <span className="text-sm text-white capitalize">{r.name || w('role')}</span>
+                {r.is_owner_role && <span className="ms-2 text-[10px] uppercase tracking-wide rounded border border-gray-600 px-1.5 py-px text-gray-400">{w('owner')}</span>}
+                {!r.sells && !r.is_owner_role && <span className="ms-2 text-[11px] text-gray-500">{w('doesNotSell')}</span>}
               </div>
-              <Switch on={r.enabled} onClick={() => void flip(r.id)} label={`Open POS on the phone for ${r.name}`}
+              <Switch on={r.enabled} onClick={() => void flip(r.id)} label={w('phoneFor', { name: r.name })}
                 disabled={busy} testid={`phone-pos-${r.id}`} />
             </div>
           ))}
@@ -148,6 +165,9 @@ export function PhonePosRolesCard() {
 // ── POS options ───────────────────────────────────────────────────────────────
 
 export function PosOptionsTab() {
+  usePageLanguage();
+  const ow = useWords(SETTINGS_POS_OPTIONS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const { business } = useBusiness();
   const { isOwner } = usePermissions();   // A550: sign-in codes are the owner's alone (the cloud refuses anyone else)
   const currency = (business as { currency?: string } | null)?.currency || 'KES';
@@ -163,7 +183,7 @@ export function PosOptionsTab() {
     setBusy(key); setError(''); setMsg('');
     setData({ ...data, pos: { ...data.pos, [key]: next } });
     try { await api.put(`/api/controls/pos/${key}`, { enabled: next }); }
-    catch (e: any) { setError(e?.message ?? 'Could not save'); await reload(); }
+    catch (e: any) { setError(e?.message ?? ow('couldNotSave')); await reload(); }
     finally { setBusy(null); }
   };
 
@@ -173,40 +193,40 @@ export function PosOptionsTab() {
     setBusy('stock'); setError(''); setMsg('');
     setData({ ...data, stock: { when_zero: mode } });
     try { await api.put('/api/controls/stock-zero', { mode }); }
-    catch (e: any) { setError(e?.message ?? 'Could not save'); await reload(); }
+    catch (e: any) { setError(e?.message ?? ow('couldNotSave')); await reload(); }
     finally { setBusy(null); }
   };
 
   const saveLoyalty = async (patch: { enabled?: boolean; earn_rate?: number }) => {
     if (!data?.loyalty) return;
-    if (patch.earn_rate !== undefined && !(patch.earn_rate > 0 && patch.earn_rate <= 1000)) { setError('Enter an earn rate above 0.'); return; }
+    if (patch.earn_rate !== undefined && !(patch.earn_rate > 0 && patch.earn_rate <= 1000)) { setError(ow('earnRateInvalid')); return; }
     setBusy('loyalty'); setError(''); setMsg('');
     setData({ ...data, loyalty: { ...data.loyalty, ...patch } });
-    try { await api.put('/api/controls/loyalty', patch); if (patch.earn_rate !== undefined) setMsg('Earn rate saved.'); }
-    catch (e: any) { setError(e?.message ?? 'Could not save'); await reload(); }
+    try { await api.put('/api/controls/loyalty', patch); if (patch.earn_rate !== undefined) setMsg(ow('earnRateSaved')); }
+    catch (e: any) { setError(e?.message ?? ow('couldNotSave')); await reload(); }
     finally { setBusy(null); }
   };
 
   return (
     <div className="p-4 sm:p-6 max-w-2xl space-y-4" data-testid="pos-options">
       <div>
-        <h2 className="text-lg font-semibold text-white">POS options</h2>
-        <p className="text-sm text-gray-400">How the desktop POS and the web POS work for this business. Each desktop POS follows on its next sync.</p>
+        <h2 className="text-lg font-semibold text-white">{ow('title')}</h2>
+        <p className="text-sm text-gray-400">{ow('intro')}</p>
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
-      {!data && !error && <p className="text-sm text-gray-500">Loading…</p>}
+      {!data && !error && <p className="text-sm text-gray-500">{c('loading')}</p>}
 
       {data?.pos && (
         <div className={`${card} divide-y divide-gray-800`}>
           {POS_OPTION_KEYS.filter((key) => posOptionShown(key, business?.type, !!data.pos![key])).map((key) => {
-            const w = posOptionWords(key);
+            const [labelWord, noteWord] = OPTION_WORD[key];
             return (
               <div key={key} className="flex items-start justify-between gap-4 px-4 py-3">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-white">{w.label}</div>
-                  {w.description && <div className="mt-0.5 text-xs leading-relaxed text-gray-400">{w.description}</div>}
+                  <div className="text-sm font-medium text-white">{ow(labelWord)}</div>
+                  <div className="mt-0.5 text-xs leading-relaxed text-gray-400">{ow(noteWord)}</div>
                 </div>
-                <Switch on={!!data.pos![key]} onClick={() => void flip(key)} label={w.label}
+                <Switch on={!!data.pos![key]} onClick={() => void flip(key)} label={ow(labelWord)}
                   disabled={busy === key || (OWNER_ONLY_POS_OPTION_KEYS.includes(key) && !isOwner)} testid={`pos-option-${key}`} />
               </div>
             );
@@ -219,17 +239,17 @@ export function PosOptionsTab() {
 
       {data?.stock && (
         <fieldset className={`${card} px-4 py-3`} data-testid="stock-zero-options" disabled={busy === 'stock'}>
-          <legend className="sr-only">When an item's stock reaches zero</legend>
-          <div className="text-sm font-medium text-white">When an item's stock reaches zero</div>
-          <div className="mt-0.5 text-xs leading-relaxed text-gray-400">For items that track stock, at each branch. Items that do not track stock are always sold.</div>
+          <legend className="sr-only">{ow('stockZero')}</legend>
+          <div className="text-sm font-medium text-white">{ow('stockZero')}</div>
+          <div className="mt-0.5 text-xs leading-relaxed text-gray-400">{ow('stockZeroNote')}</div>
           <div className="mt-3 space-y-2">
             {OUT_OF_STOCK_MODES.map((m) => (
               <label key={m.mode} className={`flex items-start gap-3 rounded-lg border px-3 py-2 cursor-pointer ${data.stock!.when_zero === m.mode ? 'border-swift-strong bg-gray-800/60' : 'border-gray-800 hover:border-gray-700'}`}>
                 <input type="radio" name="stock-zero" value={m.mode} checked={data.stock!.when_zero === m.mode}
                   onChange={() => void saveStockZero(m.mode)} className="mt-1 accent-current" data-testid={`stock-zero-${m.mode}`} />
                 <span className="min-w-0">
-                  <span className="block text-sm text-white">{m.label}</span>
-                  <span className="block text-xs leading-relaxed text-gray-400">{m.description}</span>
+                  <span className="block text-sm text-white">{ow(MODE_WORD[m.mode][0])}</span>
+                  <span className="block text-xs leading-relaxed text-gray-400">{ow(MODE_WORD[m.mode][1])}</span>
                 </span>
               </label>
             ))}
@@ -241,27 +261,27 @@ export function PosOptionsTab() {
         <div className={`${card} px-4 py-3 space-y-3`} data-testid="loyalty-options">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-sm font-medium text-white">Loyalty points</div>
-              <div className="mt-0.5 text-xs leading-relaxed text-gray-400">Customers earn points on what they pay and spend them at the POS.</div>
+              <div className="text-sm font-medium text-white">{ow('loyalty')}</div>
+              <div className="mt-0.5 text-xs leading-relaxed text-gray-400">{ow('loyaltyNote')}</div>
             </div>
-            <Switch on={data.loyalty.enabled} onClick={() => void saveLoyalty({ enabled: !data.loyalty!.enabled })} label="Loyalty points"
+            <Switch on={data.loyalty.enabled} onClick={() => void saveLoyalty({ enabled: !data.loyalty!.enabled })} label={ow('loyalty')}
               disabled={busy === 'loyalty'} testid="loyalty-enabled" />
           </div>
           {data.loyalty.enabled && (
             <div className="flex flex-wrap items-end gap-2">
-              <label className="text-xs text-gray-400">Points for every {currency} 10 spent
-                <input type="number" min={0} step="0.1" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)}
+              <label className="text-xs text-gray-400">{ow('earnRate', { currency })}
+                <input type="number" min={0} step="0.1" inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)}
                   className="mt-1 block w-28 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white focus:border-swift focus:outline-none" />
               </label>
               <button type="button" onClick={() => void saveLoyalty({ earn_rate: Number(rate) })}
                 disabled={busy === 'loyalty' || Number(rate) === data.loyalty.earn_rate}
-                className="rounded-lg bg-swift px-4 py-2 text-sm font-semibold text-gray-950 hover:bg-swift-light disabled:opacity-40">Save</button>
+                className="rounded-lg bg-swift px-4 py-2 text-sm font-semibold text-gray-950 hover:bg-swift-light disabled:opacity-40">{c('save')}</button>
               {msg && <span className="text-xs text-gray-400">{msg}</span>}
             </div>
           )}
         </div>
       )}
-      <p className="text-xs text-gray-500">Who may see every cashier's sales, move money in or out of a drawer, or reprint receipts is set per role — Settings › Users and access › Roles and permissions.</p>
+      <p className="text-xs text-gray-500">{ow('rolesNote')}</p>
     </div>
   );
 }
@@ -269,6 +289,7 @@ export function PosOptionsTab() {
 // ── Payments: the business-wide list ─────────────────────────────────────────
 
 export function BusinessPaymentMethods() {
+  const w = useWords(SETTINGS_POS_OPTIONS_WORDS);
   const { data, setData, error, setError } = useControls();
   const [saved, setSaved] = useState('');
   if (error) return <p className="text-sm text-red-400">{error}</p>;
@@ -279,8 +300,8 @@ export function BusinessPaymentMethods() {
     setError(''); setSaved('');
     const before = data;
     setData({ ...data, payments: { enabled: JSON.parse(v) } });
-    try { await api.post('/api/business/settings', { key: PAYMENT_METHODS_ENABLED_KEY, value: v }); setSaved('Saved — the points of sale follow on their next sync.'); }
-    catch (e: any) { setData(before); setError(e?.message ?? 'Could not save'); }
+    try { await api.post('/api/business/settings', { key: PAYMENT_METHODS_ENABLED_KEY, value: v }); setSaved(w('paymentsSaved')); }
+    catch (e: any) { setData(before); setError(e?.message ?? w('couldNotSave')); }
   };
   return (
     <div className={`${card} p-4`}>

@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { usePermissions } from '../context/PermissionsContext';
 import { useBranch } from '../context/BranchContext';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { REPORTS_WATCH_WORDS } from '@zaptill/core/words/office/reports/watch';
 
 // A576 — the Watch list: loss-prevention alerts for the owner and managers (reports.voids), never on a till.
 //
@@ -18,10 +22,13 @@ export interface WatchAlert {
 }
 export interface WatchList { alerts: WatchAlert[]; total: number; top: number; ready: boolean }
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export function dayLabel(a: Pick<WatchAlert, 'period' | 'business_date'>): string {
+type WatchSay = Say<typeof REPORTS_WATCH_WORDS.en>;
+const MON = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12'] as const;
+/** "7 days to 23 Oct" / "23 Oct" — in the screen's words (`tr`, English by default). */
+export function dayLabel(a: Pick<WatchAlert, 'period' | 'business_date'>, tr: WatchSay = inEnglish(REPORTS_WATCH_WORDS)): string {
   const [, m, d] = a.business_date.split('-').map(Number);
-  return a.period === 'week' ? `7 days to ${d} ${MON[m - 1]}` : `${d} ${MON[m - 1]}`;
+  const month = tr(MON[m - 1]);
+  return a.period === 'week' ? tr('weekTo', { day: d, month }) : tr('dayMonth', { day: d, month });
 }
 
 export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }: {
@@ -29,26 +36,26 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
   /** The manager portal: the dashboard's report links are not theirs — the portal's Reports page is. */
   portal?: boolean;
 }) {
+  const w = useWords(REPORTS_WATCH_WORDS);
   const shown = data.alerts.slice(0, data.top || 10);
   return (
     <div className="p-4 sm:p-6 w-full max-w-4xl" data-testid="watch-list">
       <div className="mb-5">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Watch list</h1>
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{w('title')}</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-          Unusual patterns from the last 7 days, most worth a look first. A warning to look into, not a finding — there is often
-          a simple reason.
+          {w('intro')}
         </p>
       </div>
 
       {!data.ready && (
         <p className="text-sm text-amber-600 dark:text-amber-400" data-testid="watch-not-ready">
-          The watch list starts once the cloud update (migration 166) is in place.
+          {w('notReady')}
         </p>
       )}
 
       {data.ready && shown.length === 0 && (
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 text-sm text-gray-600 dark:text-gray-300" data-testid="watch-empty">
-          Nothing unusual in the last 7 days.
+          {w('empty')}
         </div>
       )}
 
@@ -60,16 +67,16 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400 mb-1">
                   <span className="font-medium text-gray-700 dark:text-gray-200">{a.label}</span>
-                  <span aria-hidden="true">·</span><span>{dayLabel(a)}</span>
+                  <span aria-hidden="true">·</span><span>{dayLabel(a, w)}</span>
                   {a.branch_name && <><span aria-hidden="true">·</span><span>{a.branch_name}</span></>}
                 </div>
                 <p className="text-sm text-gray-900 dark:text-gray-100">{a.message}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  {a.link && !portal && <Link to={a.link} className="text-sm font-medium text-swift-text hover:underline">See the list →</Link>}
+                  {a.link && !portal && <Link to={a.link} className="text-sm font-medium text-swift-text hover:underline">{w('seeList')}</Link>}
                   {onDismiss && (
                     <button type="button" onClick={() => onDismiss(a.id)} disabled={busy === a.id}
                       className="text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 disabled:opacity-50">
-                      {busy === a.id ? 'Saving…' : 'Looked into'}
+                      {busy === a.id ? w('saving') : w('lookedInto')}
                     </button>
                   )}
                 </div>
@@ -80,14 +87,14 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
       )}
 
       {data.total > shown.length && (
-        <p className="text-xs text-gray-500 mt-3">Showing the {shown.length} most worth a look of {data.total}. Mark one looked into to see the next.</p>
+        <p className="text-xs text-gray-500 mt-3">{w('showing', { shown: shown.length, total: data.total })}</p>
       )}
 
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-6">
         {isOwner
-          ? <>Which patterns, the amounts and who is told: <Link to="/dashboard/settings/business/loss-alerts" className="text-swift-text hover:underline">Settings › Business › Loss prevention</Link>.</>
-          : `The owner chooses which patterns are watched and who is told.${portal ? ' The lists behind them: Reports › Voids & Exceptions.' : ''}`}
-        {' '}Only the owner and managers see this — never the POS.
+          ? <>{w('ownerChoose')} <Link to="/dashboard/settings/business/loss-alerts" className="text-swift-text hover:underline">{w('settingsLink')}</Link>.</>
+          : <>{w('ownerChooses')}{portal ? ` ${w('portalLists')}` : ''}</>}
+        {' '}{w('onlyOwner')}
       </p>
     </div>
   );
@@ -101,10 +108,11 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
  */
 export const LOSS_OFF_CODE = 'LOSS_ALERTS_OFF';
 export function WatchListLocked({ message }: { message?: string }) {
+  const w = useWords(REPORTS_WATCH_WORDS);
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 max-w-xl m-4 sm:m-6" data-testid="watch-list-locked">
-      <p className="text-xs font-bold uppercase tracking-wider text-swift-text">ZapTill Premium</p>
-      <h2 className="text-lg font-bold text-white mt-1">{message || 'The Watch list is part of ZapTill Premium — contact ZapTill to enable it.'}</h2>
+      <p className="text-xs font-bold uppercase tracking-wider text-swift-text">{w('premium')}</p>
+      <h2 className="text-lg font-bold text-white mt-1">{message || w('locked')}</h2>
     </div>
   );
 }
@@ -119,6 +127,8 @@ export interface WatchClient {
  * providers) shows it with its own session: a manager who signs in there with reports.voids sees their branch's alerts.
  */
 export function WatchListPanel({ client = api, isOwner, reloadKey, portal = false }: { client?: WatchClient; isOwner: boolean; reloadKey?: string | null; portal?: boolean }) {
+  const w = useWords(REPORTS_WATCH_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [data, setData] = useState<WatchList | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -132,21 +142,21 @@ export function WatchListPanel({ client = api, isOwner, reloadKey, portal = fals
     try { setData(await clientRef.current.get<WatchList>('/api/loss-alerts')); }
     catch (e: any) {
       if (e?.code === LOSS_OFF_CODE) { setLocked(e?.message ?? ''); return; }   // A580: premium only
-      setError(e?.message ?? 'Could not load the watch list');
+      setError(e?.message ?? w('couldNotLoad'));
     }
-  }, []);
+  }, [w]);
   useEffect(() => { load(); }, [load, reloadKey]);
 
   const dismiss = async (id: string) => {
     setBusy(id);
     try { await clientRef.current.patch(`/api/loss-alerts/${id}/dismiss`, {}); await load(); }
-    catch (e: any) { setError(e?.message ?? 'Could not save'); }
+    catch (e: any) { setError(e?.message ?? w('couldNotSave')); }
     finally { setBusy(null); }
   };
 
   if (locked !== null) return <WatchListLocked message={locked} />;
   if (error && !data) return <div className="p-6 text-sm text-red-500">{error}</div>;
-  if (!data) return <div className="p-6 text-sm text-gray-500">Loading…</div>;
+  if (!data) return <div className="p-6 text-sm text-gray-500">{c('loading')}</div>;
   return (
     <>
       {error && <div className="px-6 pt-4 text-sm text-red-500">{error}</div>}
@@ -157,6 +167,7 @@ export function WatchListPanel({ client = api, isOwner, reloadKey, portal = fals
 
 /** Dashboard › Watch list (the owner, partners): the branch picked reloads it. */
 export default function WatchListPage() {
+  usePageLanguage();
   const { isOwner } = usePermissions();
   const { activeBranchId } = useBranch();
   return <WatchListPanel isOwner={isOwner} reloadKey={activeBranchId} />;

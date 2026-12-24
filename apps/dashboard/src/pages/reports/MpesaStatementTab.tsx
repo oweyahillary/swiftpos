@@ -12,13 +12,17 @@ import { api } from '../../lib/api';
 import { dateTime, money } from '../../lib/format';
 import { matchStatement, type MpesaSale, type PosOnlyReason, type StatementCheck, type StatementRead } from '@zaptill/core/mpesaStatement';
 import { readStatementFile, StatementPasswordError } from '../../lib/statementFile';
+import { useWords } from '@zaptill/ui/i18n';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { REPORTS_MPESA_WORDS } from '@zaptill/core/words/office/reports/mpesa';
 
 interface Props { branchId: string; currency: string }
 
-const WHY: Record<PosOnlyReason, string> = {
-  no_code: 'No M-Pesa code on the sale',
-  unknown_code: 'Its code is not on the statement',
-  code_used_twice: 'Its code is already on another sale',
+/** Why a sale has no money on the statement — the reason's words (REPORTS_MPESA_WORDS). */
+const WHY: Record<PosOnlyReason, 'whyNoCode' | 'whyUnknownCode' | 'whyCodeUsedTwice'> = {
+  no_code: 'whyNoCode',
+  unknown_code: 'whyUnknownCode',
+  code_used_twice: 'whyCodeUsedTwice',
 };
 
 type Stage =
@@ -32,8 +36,8 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-gray-500 border-b border-gray-200 dark:border-gray-700">
-            {head.map((h) => <th key={h} className="py-2 pr-3 whitespace-nowrap">{h}</th>)}
+          <tr className="text-start text-gray-500 border-b border-gray-200 dark:border-gray-700">
+            {head.map((h) => <th key={h} className="py-2 pe-3 whitespace-nowrap">{h}</th>)}
           </tr>
         </thead>
         <tbody>{children}</tbody>
@@ -42,14 +46,15 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
   );
 }
 const row = 'border-b border-gray-100 dark:border-gray-800 text-gray-800 dark:text-gray-200';
-const cell = 'py-2 pr-3';
+const cell = 'py-2 pe-3';
 
 function Section({ title, count, note, children }: { title: string; count: number; note: string; children: ReactNode }) {
+  const w = useWords(REPORTS_MPESA_WORDS);
   return (
     <section className="space-y-2">
       <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{title} · {count}</h3>
       <p className="text-xs text-gray-500 dark:text-gray-400">{note}</p>
-      {count === 0 ? <p className="text-sm text-gray-500">None.</p> : children}
+      {count === 0 ? <p className="text-sm text-gray-500">{w('none')}</p> : children}
     </section>
   );
 }
@@ -59,12 +64,13 @@ const saleCells = (s: MpesaSale, currency: string) => (
     <td className={`${cell} whitespace-nowrap`}>{dateTime(s.at)}</td>
     <td className={cell}>{s.order_number || '—'}</td>
     <td className={cell}>{s.cashier ?? '—'}{s.branch ? <span className="text-gray-400"> · {s.branch}</span> : null}</td>
-    <td className={`${cell} font-semibold whitespace-nowrap`}>{money(s.amount, currency)}</td>
+    <td className={`${cell} font-semibold whitespace-nowrap`} dir="ltr">{money(s.amount, currency)}</td>
     <td className={`${cell} font-mono`}>{s.reference || '—'}</td>
   </>
 );
 
 export default function MpesaStatementTab({ branchId, currency }: Props) {
+  const w = useWords(REPORTS_MPESA_WORDS);
   const [stage, setStage] = useState<Stage>({ kind: 'idle' });
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -74,7 +80,7 @@ export default function MpesaStatementTab({ branchId, currency }: Props) {
     try {
       const read = await readStatementFile(file, pw);
       if (!read.lines.length || !read.from || !read.to) {
-        setError('No M-Pesa transactions were found in this file. Upload the M-Pesa statement itself (Excel, CSV or PDF).');
+        setError(w('noTransactions'));
         setStage({ kind: 'idle' }); return;
       }
       const q = new URLSearchParams({ from: read.from, to: read.to });
@@ -84,7 +90,7 @@ export default function MpesaStatementTab({ branchId, currency }: Props) {
       setPassword('');
     } catch (e: any) {
       if (e instanceof StatementPasswordError) { setStage({ kind: 'password', file, wrong: e.wrong }); return; }
-      setError(e?.message ?? 'The statement could not be read.');
+      setError(e?.message ?? w('couldNotRead'));
       setStage({ kind: 'idle' });
     }
   };
@@ -99,23 +105,21 @@ export default function MpesaStatementTab({ branchId, currency }: Props) {
     <div className="space-y-5" data-testid="mpesa-statement">
       <div className="space-y-2">
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Upload your M-Pesa statement — the Excel or CSV from the M-PESA Org Portal, or the PDF from the M-PESA business
-          app — to see it against the sales your POS recorded as M-Pesa. The file is read on this computer and is not
-          uploaded. Up to 31 days at a time.
+          {w('statementIntro')}
         </p>
-        {!branchId && <p className="text-xs text-amber-600">Each Till number or Paybill has its own statement: pick its branch above.</p>}
+        {!branchId && <p className="text-xs text-amber-600">{w('pickBranch')}</p>}
         <label className="inline-flex items-center gap-2 cursor-pointer rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:border-swift">
           <input type="file" accept=".xlsx,.xls,.csv,.pdf" className="hidden" onChange={pick} disabled={stage.kind === 'busy'} data-testid="statement-file" />
-          {stage.kind === 'busy' ? 'Reading the statement…' : 'Choose the statement file'}
+          {stage.kind === 'busy' ? w('reading') : w('chooseFile')}
         </label>
         {stage.kind === 'password' && (
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void check(stage.file, password); }}>
             <span className="text-sm text-gray-700 dark:text-gray-200">
-              {stage.wrong ? 'That password did not open it. Try again:' : 'This statement has a password (sent to you with it):'}
+              {stage.wrong ? w('wrongPassword') : w('needsPassword')}
             </span>
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus
               className="rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1 text-sm" data-testid="statement-password" />
-            <button type="submit" disabled={!password} className="rounded-lg bg-swift-strong px-3 py-1 text-sm text-white disabled:opacity-40">Open</button>
+            <button type="submit" disabled={!password} className="rounded-lg bg-swift-strong px-3 py-1 text-sm text-white disabled:opacity-40">{w('open')}</button>
           </form>
         )}
         {error && <p className="text-sm text-red-500">{error}</p>}
@@ -127,49 +131,48 @@ export default function MpesaStatementTab({ branchId, currency }: Props) {
 }
 
 function Result({ read, check, currency }: { read: StatementRead; check: StatementCheck; currency: string }) {
+  const w = useWords(REPORTS_MPESA_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const t = check.totals;
   const tile = (label: string, value: string, tone = 'text-gray-900 dark:text-gray-100') => (
     <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
       <p className="text-xs text-gray-500">{label}</p>
-      <p className={`text-base font-semibold ${tone}`}>{value}</p>
+      <p className={`text-base font-semibold ${tone}`} dir="ltr">{value}</p>
     </div>
   );
   return (
     <div className="space-y-6">
       <p className="text-sm text-gray-700 dark:text-gray-200">
-        Statement {read.from} to {read.to} · {read.lines.length} transactions
-        {read.skipped ? <span className="text-gray-400"> · {read.skipped} rows were not transactions</span> : null}
+        {w('statementLine', { from: read.from, to: read.to, count: read.lines.length })}
+        {read.skipped ? <span className="text-gray-400"> · {w('skippedRows', { count: read.skipped })}</span> : null}
       </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {tile('Money in on the statement', money(t.statementIn, currency))}
-        {tile('Sales recorded as M-Pesa', money(t.posMpesa, currency))}
-        {tile('Matched', `${check.matched.length} · ${money(t.matched, currency)}`)}
-        {tile('Sales with no money', `${check.posOnly.length} · ${money(t.posOnly, currency)}`, check.posOnly.length ? 'text-red-600' : undefined)}
-        {tile('To look at', String(check.amountDiffers.length + check.likely.length), check.amountDiffers.length + check.likely.length ? 'text-amber-600' : undefined)}
-        {tile('Money in with no sale', `${check.statementOnly.length} · ${money(t.statementOnly, currency)}`)}
+        {tile(w('moneyInStatement'), money(t.statementIn, currency))}
+        {tile(w('salesAsMpesa'), money(t.posMpesa, currency))}
+        {tile(w('matched'), `${check.matched.length} · ${money(t.matched, currency)}`)}
+        {tile(w('salesNoMoney'), `${check.posOnly.length} · ${money(t.posOnly, currency)}`, check.posOnly.length ? 'text-red-600' : undefined)}
+        {tile(w('toLookAt'), String(check.amountDiffers.length + check.likely.length), check.amountDiffers.length + check.likely.length ? 'text-amber-600' : undefined)}
+        {tile(w('moneyNoSale'), `${check.statementOnly.length} · ${money(t.statementOnly, currency)}`)}
       </div>
 
-      <Section title="Sales with no money on the statement" count={check.posOnly.length}
-        note="Recorded as M-Pesa on the POS, but no payment on the statement matches — a mistyped code, or no payment was made.">
-        <Table head={['Sale time', 'Sale', 'Cashier', 'Amount', 'Code on the sale', 'Why']}>
+      <Section title={w('salesNoMoneyTitle')} count={check.posOnly.length} note={w('salesNoMoneyNote')}>
+        <Table head={[w('saleTime'), w('sale'), c('cashier'), c('amount'), w('codeOnSale'), w('why')]}>
           {check.posOnly.map((p, i) => (
-            <tr key={`${p.sale.order_number}-${i}`} className={row}>{saleCells(p.sale, currency)}<td className={cell}>{WHY[p.reason]}</td></tr>
+            <tr key={`${p.sale.order_number}-${i}`} className={row}>{saleCells(p.sale, currency)}<td className={cell}>{w(WHY[p.reason])}</td></tr>
           ))}
         </Table>
       </Section>
 
-      <Section title="Amount differs" count={check.amountDiffers.length}
-        note="The statement's code is on a sale, but the sale's M-Pesa amount is not what was paid.">
-        <Table head={['Sale time', 'Sale', 'Cashier', 'Sale amount', 'Code', 'Paid (statement)']}>
+      <Section title={w('amountDiffers')} count={check.amountDiffers.length} note={w('amountDiffersNote')}>
+        <Table head={[w('saleTime'), w('sale'), c('cashier'), w('saleAmount'), w('code'), w('paidStatement')]}>
           {check.amountDiffers.map(({ sale, line }) => (
-            <tr key={line.code} className={row}>{saleCells(sale, currency)}<td className={`${cell} font-semibold`}>{money(line.paidIn, currency)}</td></tr>
+            <tr key={line.code} className={row}>{saleCells(sale, currency)}<td className={`${cell} font-semibold`} dir="ltr">{money(line.paidIn, currency)}</td></tr>
           ))}
         </Table>
       </Section>
 
-      <Section title="Likely the same payment" count={check.likely.length}
-        note={`The sale has no code or a code not on the statement, and the same amount came in within 15 minutes — check the code.`}>
-        <Table head={['Sale time', 'Sale', 'Cashier', 'Amount', 'Code on the sale', 'Statement code', 'Paid at', 'From']}>
+      <Section title={w('likely')} count={check.likely.length} note={w('likelyNote')}>
+        <Table head={[w('saleTime'), w('sale'), c('cashier'), c('amount'), w('codeOnSale'), w('statementCode'), w('paidAt'), w('from')]}>
           {check.likely.map(({ sale, line }) => (
             <tr key={line.code} className={row}>
               {saleCells(sale, currency)}
@@ -181,14 +184,13 @@ function Result({ read, check, currency }: { read: StatementRead; check: Stateme
         </Table>
       </Section>
 
-      <Section title="Money in with no sale" count={check.statementOnly.length}
-        note="On the statement, but on no sale for these days — a sale not rung, or money that was not a sale (a deposit, a transfer).">
-        <Table head={['Paid at', 'Code', 'Amount', 'From']}>
+      <Section title={w('moneyNoSale')} count={check.statementOnly.length} note={w('moneyNoSaleNote')}>
+        <Table head={[w('paidAt'), w('code'), c('amount'), w('from')]}>
           {check.statementOnly.map((l) => (
             <tr key={l.code} className={row}>
               <td className={`${cell} whitespace-nowrap`}>{l.at ? dateTime(l.at) : '—'}</td>
               <td className={`${cell} font-mono`}>{l.code}</td>
-              <td className={`${cell} font-semibold whitespace-nowrap`}>{money(l.paidIn, currency)}</td>
+              <td className={`${cell} font-semibold whitespace-nowrap`} dir="ltr">{money(l.paidIn, currency)}</td>
               <td className={cell}>{l.party || l.details || '—'}</td>
             </tr>
           ))}
@@ -196,9 +198,9 @@ function Result({ read, check, currency }: { read: StatementRead; check: Stateme
       </Section>
 
       <details>
-        <summary className="cursor-pointer text-sm font-semibold text-gray-800 dark:text-gray-100">Matched · {check.matched.length}</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-gray-800 dark:text-gray-100">{w('matched')} · {check.matched.length}</summary>
         <div className="mt-2">
-          <Table head={['Sale time', 'Sale', 'Cashier', 'Amount', 'Code']}>
+          <Table head={[w('saleTime'), w('sale'), c('cashier'), c('amount'), w('code')]}>
             {check.matched.map(({ sale, line }) => <tr key={line.code} className={row}>{saleCells(sale, currency)}</tr>)}
           </Table>
         </div>

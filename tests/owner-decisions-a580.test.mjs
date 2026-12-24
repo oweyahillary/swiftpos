@@ -311,7 +311,8 @@ try {
     assert.match(page, /if \(e\?\.code === LOSS_OFF_CODE\) \{ setLocked\(e\?\.message \?\? ''\); return; \}/);
     assert.match(page, /if \(locked !== null\) return <WatchListLocked message=\{locked\} \/>;/);
     assert.match(tab, /if \(e\?\.code === LOSS_OFF_CODE\) setLocked\(e\?\.message \?\? ''\);/);
-    assert.match(tab, /if \(!isOwner\) return <div[^>]*>Only the owner can change loss-prevention alerts\.<\/div>;\s*\n\s*if \(locked !== null\) return <WatchListLocked/, 'owner-only first, then the premium note');
+    assert.match(tab, /if \(!isOwner\) return <div[^>]*>\{w\('ownerOnly'\)\}<\/div>;\s*\n\s*if \(locked !== null\) return <WatchListLocked/, 'owner-only first, then the premium note');
+    assert.match(read('packages/core/src/words/office/setup/lossAlerts.ts'), /ownerOnly: 'Only the owner can change loss-prevention alerts\.'/);
     // A608 (2026-10-29): the web manager portal is retired — its checks are gone; "the portal uses the same
     // panel" pinned ManagerDashboard.tsx; the dashboard's WatchListPage (above) is the web's only Watch list now.
   });

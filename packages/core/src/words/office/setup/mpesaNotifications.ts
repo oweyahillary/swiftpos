@@ -1,0 +1,27 @@
+/** office.setup.mpesaNotifications — M-Pesa payment notifications per branch (Settings › Integrations › M-Pesa). English here; Arabic and Kiswahili in messages/office/setup.{ar,sw}.ts. */
+import { defineWords } from '../../define';
+export const SETUP_MPESA_NOTIFY_WORDS = defineWords('office.setup.mpesaNotifications', {
+  live: 'Live',
+  sandbox: 'Sandbox',
+  saveStkFirst: 'Save the M-Pesa (STK push) details for this branch first — Safaricom is asked with them.',
+  notRegistered: 'Not registered with Safaricom yet.',
+  registeredFor: 'Registered for {code} ({env}) on {when}.',
+  wentWrong: 'Something went wrong',
+  savedRegister: 'Saved — now register with Safaricom.',
+  offHere: 'Payment notifications are off for this branch.',
+  willReport: 'Safaricom will report payments to {code} ({env}).',
+  testSent: 'Test payment of {amount} sent — it shows on this branch\'s POS in a few seconds.',
+  title: 'Payment notifications',
+  storeNumber: 'Buy Goods store number (head office shortcode — not the Buy Goods number on the receipt; blank: {fallback})',
+  theStkShortcode: 'the STK shortcode',
+  lastAnswer: 'Safaricom\'s last answer: {error}',
+  registerAgain: 'Register again',
+  register: 'Register with Safaricom',
+  sendTest: 'Send a test payment (sandbox)',
+  couldNotLoad: 'Could not load the payment notifications',
+  loading: 'Loading payment notifications…',
+  intro: 'When a customer pays the branch\'s Buy Goods number or Paybill themselves, the POS lists the payment and the cashier taps it to put it on the bill — no phone number needed. Needs internet on the POS.',
+  notLicensed: 'Payment notifications are part of the ZapTill online licence — contact ZapTill to enable it.',
+  needsMigration: 'Payment notifications need the latest database update (migration 188).',
+  onePlace: 'Safaricom reports a number\'s payments to ONE place. If your bank or accounting system already receives payment notifications for this Paybill or Buy Goods number, registering here stops theirs — check with them first.',
+});

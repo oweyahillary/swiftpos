@@ -49,7 +49,8 @@ ok('server: the log carries reason + authorizer + refunded amount', () => {
 ok('client: a Refunds tab calls the refunds report', () => {
   assert.match(page, /api\.get<RefundsReport>\(`\/api\/reports\/refunds/,
     'RefundsTab must fetch /api/reports/refunds');
-  assert.match(page, /\{ id: 'refunds',\s*label: 'Refunds' \}/, 'Refunds must be in TAB_LIST');
+  assert.match(page, /\{ id: 'refunds',\s*label: 'tab_refunds' \}/, 'Refunds must be in TAB_LIST');   // multilingual phase 4: a word key
+  assert.match(fs.readFileSync(path.join(root, 'packages/core/src/words/office/reports/page.ts'), 'utf8'), /tab_refunds: 'Refunds'/);
   // The report bodies are one switch, renderBody(tab), that the desktop tabs and the owner phone's list both call.
   assert.match(page, /tab === 'refunds'\s*&&\s*<RefundsTab/, 'the switch must render RefundsTab');
   assert.match(page, /\{renderBody\(activeTab\)\}/, 'the desktop tabs must render the shared switch');
@@ -59,7 +60,8 @@ ok('client: a Refunds tab calls the refunds report', () => {
 ok('client: an Inventory tab renders the existing inventory endpoint', () => {
   assert.match(page, /api\.get<InventoryReport>\(`\/api\/reports\/inventory/,
     'InventoryTab must fetch /api/reports/inventory');
-  assert.match(page, /\{ id: 'inventory',\s*label: 'Inventory' \}/, 'Inventory must be in TAB_LIST');
+  assert.match(page, /\{ id: 'inventory',\s*label: 'tab_inventory' \}/, 'Inventory must be in TAB_LIST');   // multilingual phase 4: a word key
+  assert.match(fs.readFileSync(path.join(root, 'packages/core/src/words/office/reports/page.ts'), 'utf8'), /tab_inventory: 'Inventory'/);
   // The report bodies are one switch, renderBody(tab), that the desktop tabs and the owner phone's list both call.
   assert.match(page, /tab === 'inventory'\s*&&\s*<InventoryTab/, 'the switch must render InventoryTab');
   assert.match(page, /\{renderBody\(activeTab\)\}/, 'the desktop tabs must render the shared switch');
@@ -76,7 +78,8 @@ ok('client: the Exports hub covers all five requested formats', () => {
     'each export must fetch /api/reports/export/<key> via the authed downloadFile, not window.open');
   assert.doesNotMatch(page, /window\.open\(`\$\{API_URL\}\/api\/reports\/export/,
     'the untokened window.open export path (401) must stay gone');
-  assert.match(page, /\{ id: 'exports',\s*label: 'Exports' \}/, 'Exports must be in TAB_LIST');
+  assert.match(page, /\{ id: 'exports',\s*label: 'tab_exports' \}/, 'Exports must be in TAB_LIST');   // multilingual phase 4: a word key
+  assert.match(fs.readFileSync(path.join(root, 'packages/core/src/words/office/reports/page.ts'), 'utf8'), /tab_exports: 'Exports'/);
 });
 
 console.log(`\n${fail ? '== ' + fail + ' FAILED ==' : 'all green'}  (${pass} passed)`);

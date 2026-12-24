@@ -6,20 +6,25 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { usePermissions } from '../context/PermissionsContext';
-import { trialNotice, type TrialAnswer } from '../lib/cloudTrialNotice';
+import { trialNotice, noticeDate, type TrialAnswer } from '../lib/cloudTrialNotice';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 export default function CloudTrialNotice() {
   const { isOwner, isPartner } = usePermissions();
-  const [text, setText] = useState<string | null>(null);
+  const w = useWords(DAILY_PARTS_WORDS);
+  const [trial, setTrial] = useState<TrialAnswer | null>(null);
   useEffect(() => {
-    if (!isOwner || isPartner) { setText(null); return; }
+    if (!isOwner || isPartner) { setTrial(null); return; }
     let live = true;
     api.get<{ trial: TrialAnswer | null }>('/api/business/cloud-trial')
-      .then((r) => { if (live) setText(trialNotice(r?.trial)); })
+      .then((r) => { if (live) setTrial(r?.trial ?? null); })
       .catch(() => {});
     return () => { live = false; };
   }, [isOwner, isPartner]);
-  if (!text) return null;
+  // lib/cloudTrialNotice decides whether a line shows; the line is said in the person's language.
+  if (!trial || !trialNotice(trial)) return null;
+  const text = w(trial.phase === 'active' ? 'trialEndsOn' : 'trialEndedOn', { date: noticeDate(trial.ends_at) });
   return (
     <div data-testid="cloud-trial-notice" role="status"
       className="mx-3 mt-3 md:mx-6 px-3 py-2 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400 text-xs">

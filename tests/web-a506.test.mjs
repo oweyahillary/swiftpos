@@ -120,8 +120,10 @@ ok('Expiry offers batch edits only when told (canEditBatches)', () => {
 });
 ok('a QR order refusal (429 / unknown item) is shown in the cart, not as "Menu unavailable"', () => {
   const q = read('apps/dashboard/src/pages/QRMenuPage.tsx');
-  assert.match(q, /setOrderError\(e\.message \?\? 'Failed to place order/);
-  assert.doesNotMatch(q, /setError\(e\.message \?\? 'Failed to place order/);
+  // multilingual phase 4: the fallback is the catalogue word list's (orderFailed)
+  assert.match(q, /setOrderError\(e\.message \?\? w\('orderFailed'\)\)/);
+  assert.doesNotMatch(q, /setError\(e\.message \?\? w\('orderFailed'\)\)/);
+  assert.match(read('packages/core/src/words/office/catalogue/qrmenu.ts'), /orderFailed: 'Failed to place order/);
   assert.match(q, /if \(!res\.ok \|\| data\.error\) throw/);
 });
 ok('the KDS shows the cloud\'s reason (KDS_TOKEN_REVOKED) and re-pair only for a token problem; a refused move is undone', () => {
@@ -134,7 +136,8 @@ ok('Promotions and Staff say a refusal (load, switch, delete, deactivate, activa
   const pr = read('apps/dashboard/src/pages/PromotionsPage.tsx');
   assert.doesNotMatch(pr, /catch \{ \/\* silent \*\/ \}/);
   assert.match(pr, /data-testid="promotions-error"/);
-  assert.match(staff, /catch \(e: any\) \{ setListError\(e\?\.message \?\? 'Could not deactivate'\); \}/);
+  assert.match(staff, /catch \(e: any\) \{ setListError\(e\?\.message \?\? w\('couldNotDeactivate'\)\); \}/);   // multilingual phase 4
+  assert.match(read('packages/core/src/words/office/settings/staff.ts'), /couldNotDeactivate: 'Could not deactivate',/);
   assert.match(staff, /data-testid="staff-error"/);
 });
 

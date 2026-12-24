@@ -9,6 +9,10 @@ import { transferDocSpec } from '../../lib/documentSpecs';
 import { dateShort } from '../../lib/format';
 import { receiptSeed, receiptLines } from '../../lib/transferReceipt';   // A608 part 3
 import { businessTerms } from '@zaptill/core/businessTerms';   // A608 part 3
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4 (the printed notes stay English)
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_TRANSFERS_WORDS } from '@zaptill/core/words/office/catalogue/transfers';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
 
 interface Product { id: string; name: string; }
 interface Branch  { id: string; name: string; }
@@ -35,14 +39,21 @@ interface Transfer {
   stock_transfer_items: TransferItem[];
 }
 
-const STATUS_CONFIG: Record<string, { label: string; cls: string }> = {
-  pending:    { label: 'Pending',    cls: 'bg-gray-700 text-gray-300' },
-  in_transit: { label: 'In Transit', cls: 'bg-blue-500/10 text-blue-400' },
-  received:   { label: 'Received',   cls: 'bg-green-500/10 text-green-400' },
-  cancelled:  { label: 'Cancelled',  cls: 'bg-red-500/10 text-red-400' },
+// label = a CATALOGUE_TRANSFERS_WORDS key (the status stays its English value)
+const STATUS_CONFIG: Record<string, { label: keyof typeof CATALOGUE_TRANSFERS_WORDS.en; cls: string }> = {
+  pending:    { label: 'statusPending',   cls: 'bg-gray-700 text-gray-300' },
+  in_transit: { label: 'statusInTransit', cls: 'bg-blue-500/10 text-blue-400' },
+  received:   { label: 'statusReceived',  cls: 'bg-green-500/10 text-green-400' },
+  cancelled:  { label: 'statusCancelled', cls: 'bg-red-500/10 text-red-400' },
 };
+/** The printed despatch / received note stays English — its line name falls back to this. */
+const PRINT_ITEM = 'Item';
 
 export default function StockTransfersPage() {
+  usePageLanguage();
+  const w = useWords(CATALOGUE_TRANSFERS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const termWords = useWords(TERMS_WORDS);
   const { user } = useAuth();
   const { business } = useBusiness();
 
@@ -55,7 +66,7 @@ export default function StockTransfersPage() {
       from: t.from_branch_name, to: t.to_branch_name, status: t.status, received: t.status === 'received',
       business: business ?? { name: 'ZapTill' },
       lines: t.stock_transfer_items.map(it => ({
-        name: it.products?.name ?? 'Item', sent: Number(it.quantity) || 0, received: it.quantity_received,
+        name: it.products?.name ?? PRINT_ITEM, sent: Number(it.quantity) || 0, received: it.quantity_received,
       })),
       note: t.receipt_note || t.notes || undefined,
     }));
@@ -95,7 +106,7 @@ export default function StockTransfersPage() {
   const [rxError, setRxError]   = useState('');
   const [rxBusy, setRxBusy]     = useState(false);
   const [rxSameUser, setRxSameUser] = useState(false);   // A203: they despatched it — receiving is recorded as an override
-  const words = businessTerms(business?.type);
+  const words = businessTerms(business?.type, termWords);   // A573 words, shown only
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -156,9 +167,9 @@ export default function StockTransfersPage() {
       if (e?.code === 'same_user_receipt' && !allowSameUser) {
         // Open the in-app modal; the user completes the override there (no native
         // dialog to block the page / tests). The modal calls advance(t, status, true).
-        setSameUserPrompt({ t, status, msg: e?.message ?? 'You despatched this transfer.' });
+        setSameUserPrompt({ t, status, msg: e?.message ?? w('youDespatched') });
       } else {
-        setActionErr({ id: t.id, msg: e?.message ?? 'Could not update the transfer' });
+        setActionErr({ id: t.id, msg: e?.message ?? w('couldNotUpdate') });
       }
     } finally {
       setActioningId(null);
@@ -186,7 +197,7 @@ export default function StockTransfersPage() {
       from: t.from_branch_name, to: t.to_branch_name, status: 'received', received: true,
       business: business ?? { name: 'ZapTill' },
       lines: t.stock_transfer_items.map(it => ({
-        name: it.products?.name ?? 'Item', sent: Number(it.quantity) || 0, received: receivedById[it.product_id] ?? 0,
+        name: it.products?.name ?? PRINT_ITEM, sent: Number(it.quantity) || 0, received: receivedById[it.product_id] ?? 0,
       })),
       note: note || undefined,
     }));
@@ -214,8 +225,8 @@ export default function StockTransfersPage() {
       await load();
     } catch (e: any) {
       // A203: the cloud knows who despatched it — say so, and the next Confirm records the override.
-      if (e?.code === 'same_user_receipt' && !rxSameUser) { setRxSameUser(true); setRxError(e?.message ?? 'You despatched this transfer.'); }
-      else setRxError(e?.message ?? 'Could not receive the transfer');
+      if (e?.code === 'same_user_receipt' && !rxSameUser) { setRxSameUser(true); setRxError(e?.message ?? w('youDespatched')); }
+      else setRxError(e?.message ?? w('couldNotReceive'));
     } finally { setRxBusy(false); }
   };
   const removeLine = (i: number) => setLines(l => l.filter((_, idx) => idx !== i));
@@ -223,10 +234,10 @@ export default function StockTransfersPage() {
     setLines(l => l.map((item, idx) => idx === i ? { ...item, [field]: val } : item));
 
   const create = async () => {
-    if (!form.from_branch_id || !form.to_branch_id) { setCreateError('Select both branches'); return; }
-    if (form.from_branch_id === form.to_branch_id) { setCreateError('Branches must be different'); return; }
+    if (!form.from_branch_id || !form.to_branch_id) { setCreateError(w('selectBoth')); return; }
+    if (form.from_branch_id === form.to_branch_id) { setCreateError(w('mustDiffer')); return; }
     const valid = lines.filter(l => l.product_id && Number(l.quantity) > 0);
-    if (!valid.length) { setCreateError('Add at least one item with a quantity'); return; }
+    if (!valid.length) { setCreateError(w('addOneItem')); return; }
 
     setCreating(true); setCreateError('');
     try {
@@ -241,7 +252,7 @@ export default function StockTransfersPage() {
       setLines([{ product_id: '', quantity: '' }]);
       await load();
     } catch (e: any) {
-      setCreateError(e?.message ?? 'Transfer failed');
+      setCreateError(e?.message ?? w('transferFailed'));
     } finally {
       setCreating(false);
     }
@@ -253,26 +264,26 @@ export default function StockTransfersPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-white">Stock Transfers</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Move stock between branches</p>
+          <h1 className="text-xl font-bold text-white">{w('title')}</h1>
+          <p className="text-gray-500 text-sm mt-0.5">{w('sub')}</p>
         </div>
         <button
           onClick={() => { setCreateError(''); setShowCreate(true); }}
           className="flex items-center gap-2 bg-swift hover:bg-swift-light text-black font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
         >
-          + New Transfer
+          {w('newTransfer')}
         </button>
       </div>
 
       {/* Transfer list */}
       <div className="space-y-2">
         {loading ? (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 sm:p-12 text-center text-gray-500 text-sm">Loading…</div>
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 sm:p-12 text-center text-gray-500 text-sm">{c('loading')}</div>
         ) : transfers.length === 0 ? (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 sm:p-12 text-center">
             <p className="text-3xl mb-3">🔄</p>
-            <p className="text-white font-medium mb-1">No transfers yet</p>
-            <p className="text-gray-500 text-sm">Create a transfer to move stock between branches</p>
+            <p className="text-white font-medium mb-1">{w('noTransfers')}</p>
+            <p className="text-gray-500 text-sm">{w('createHelp')}</p>
           </div>
         ) : transfers.map(t => {
           const st = STATUS_CONFIG[t.status];
@@ -288,7 +299,7 @@ export default function StockTransfersPage() {
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${st.cls}`}>
-                    {st.label}
+                    {w(st.label)}
                   </span>
                   <div className="min-w-0">
                     <p className="text-white font-semibold text-sm">{t.transfer_number}</p>
@@ -300,9 +311,9 @@ export default function StockTransfersPage() {
                 <div className="flex flex-wrap items-center gap-3 sm:flex-shrink-0">
                   <button onClick={(e) => { e.stopPropagation(); printTransferDoc(t); }}
                     className="text-xs font-medium px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors">
-                    Print
+                    {w('print')}
                   </button>
-                  <span className="text-gray-400 text-xs">{t.stock_transfer_items.length} item{t.stock_transfer_items.length !== 1 ? 's' : ''}</span>
+                  <span className="text-gray-400 text-xs">{w('nItems', { count: t.stock_transfer_items.length })}</span>
                   <span className="text-gray-500 text-xs">{dateShort(t.created_at)}</span>
                   <span className="text-gray-600 text-xs">{isOpen ? '▲' : '▼'}</span>
                 </div>
@@ -314,9 +325,9 @@ export default function StockTransfersPage() {
                     <table className="w-full text-xs mt-3">
                       <thead>
                         <tr className="text-gray-500 uppercase tracking-wide">
-                          <th className="text-left pb-2">Product</th>
-                          <th className="text-right pb-2">Sent</th>
-                          <th className="text-right pb-2">Received</th>
+                          <th className="text-start pb-2">{words.product}</th>
+                          <th className="text-end pb-2">{w('sent')}</th>
+                          <th className="text-end pb-2">{w('received')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -326,8 +337,8 @@ export default function StockTransfersPage() {
                           return (
                             <tr key={i} className="border-t border-gray-800/50">
                               <td className="py-1.5 text-gray-300">{item.products?.name ?? item.product_id}</td>
-                              <td className="py-1.5 text-white text-right font-medium">{item.quantity}</td>
-                              <td className={`py-1.5 text-right font-medium ${rec == null ? 'text-gray-600' : short ? 'text-amber-400' : 'text-white'}`}>
+                              <td className="py-1.5 text-white text-end font-medium" dir="ltr">{item.quantity}</td>
+                              <td dir="ltr" className={`py-1.5 text-end font-medium ${rec == null ? 'text-gray-600' : short ? 'text-amber-400' : 'text-white'}`}>
                                 {rec == null ? '—' : rec}
                               </td>
                             </tr>
@@ -336,8 +347,8 @@ export default function StockTransfersPage() {
                       </tbody>
                     </table>
                   </div>
-                  {t.notes && <p className="text-gray-500 text-xs mt-3 italic">Despatch note: {t.notes}</p>}
-                  {t.receipt_note && <p className="text-amber-400/90 text-xs mt-1 italic">Receipt note: {t.receipt_note}</p>}
+                  {t.notes && <p className="text-gray-500 text-xs mt-3 italic">{w('despatchNote', { note: t.notes })}</p>}
+                  {t.receipt_note && <p className="text-amber-400/90 text-xs mt-1 italic">{w('receiptNote', { note: t.receipt_note })}</p>}
 
                   {(t.status === 'pending' || t.status === 'in_transit') && (
                     <div className="flex items-center gap-2 mt-4">
@@ -346,20 +357,20 @@ export default function StockTransfersPage() {
                           disabled={actioningId === t.id}
                           onClick={() => advance(t, 'in_transit')}
                           className="text-xs font-medium px-3 py-1.5 rounded-lg bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white transition-colors"
-                        >Mark in transit</button>
+                        >{w('markInTransit')}</button>
                       )}
                       {t.status === 'in_transit' && (
                         <button
                           disabled={actioningId === t.id}
                           onClick={() => markReceived(t)}
                           className="text-xs font-medium px-3 py-1.5 rounded-lg bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white transition-colors"
-                        >Mark received</button>
+                        >{w('markReceived')}</button>
                       )}
                       <button
                         disabled={actioningId === t.id}
                         onClick={() => setCancelPrompt({ t, reason: '' })}
                         className="text-xs px-3 py-1.5 rounded-lg border border-gray-700 text-gray-400 hover:border-gray-600 hover:text-gray-200 disabled:opacity-40 transition-colors"
-                      >Cancel</button>
+                      >{c('cancel')}</button>
                     </div>
                   )}
                   {actionErr?.id === t.id && (
@@ -378,43 +389,43 @@ export default function StockTransfersPage() {
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-800 flex-shrink-0">
               <div className="min-w-0">
-                <h2 className="text-white font-semibold text-base">Receive {rxTarget.transfer_number}</h2>
-                <p className="text-gray-500 text-xs mt-0.5">From {rxTarget.from_branch_name} to {rxTarget.to_branch_name} — enter what arrived</p>
+                <h2 className="text-white font-semibold text-base">{w('receiveX', { number: rxTarget.transfer_number })}</h2>
+                <p className="text-gray-500 text-xs mt-0.5">{w('fromToEnter', { from: rxTarget.from_branch_name, to: rxTarget.to_branch_name })}</p>
               </div>
               <button onClick={() => setRxTarget(null)} disabled={rxBusy} className="text-gray-500 hover:text-white text-lg">✕</button>
             </div>
             <div className="overflow-auto flex-1 px-6 py-5 space-y-3">
               <div className="grid grid-cols-[1fr_auto_auto] gap-2 items-center text-[10px] uppercase tracking-wider text-gray-500">
-                <span>{words.product}</span><span className="text-right w-14">Sent</span><span className="text-right w-20 pr-1">Received</span>
+                <span>{words.product}</span><span className="text-end w-14">{w('sent')}</span><span className="text-end w-20 pe-1">{w('received')}</span>
               </div>
               {rxTarget.stock_transfer_items.map((it, i) => (
                 <div key={i} className="grid grid-cols-[1fr_auto_auto] gap-2 items-center text-sm">
-                  <span className="text-gray-300 min-w-0 truncate">{it.products?.name ?? 'Item'}</span>
-                  <span className="text-gray-400 tabular-nums text-right w-14">{it.quantity}</span>
+                  <span className="text-gray-300 min-w-0 truncate">{it.products?.name ?? w('item')}</span>
+                  <span className="text-gray-400 tabular-nums text-end w-14" dir="ltr">{it.quantity}</span>
                   <input type="number" min={0} max={it.quantity} step="any" data-testid="transfer-received-qty"
                     value={rxLines[it.product_id] ?? ''}
                     onChange={e => setRxLines(prev => ({ ...prev, [it.product_id]: e.target.value }))}
-                    className="w-20 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-white text-sm text-right outline-none focus:border-swift" />
+                    dir="ltr" className="w-20 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-white text-sm text-end outline-none focus:border-swift" />
                 </div>
               ))}
               <textarea value={rxNote} onChange={e => setRxNote(e.target.value)} rows={2} data-testid="transfer-receipt-note"
-                placeholder="Note (optional) — e.g. 2 short, one carton damaged in transit"
+                placeholder={w('rxNotePlaceholder')}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm outline-none focus:border-swift" />
               {rxSameUser && (
-                <p className="text-amber-400 text-xs">You despatched this transfer, so ideally someone else confirms it arrived. Proceeding is recorded on the transfer.</p>
+                <p className="text-amber-400 text-xs">{w('sameUserNote')}</p>
               )}
               {rxError && <p className="text-red-400 text-xs" data-testid="transfer-receive-error">{rxError}</p>}
             </div>
             <div className="flex flex-wrap gap-2 justify-end px-6 py-4 border-t border-gray-800">
               <button onClick={() => setRxTarget(null)} disabled={rxBusy}
-                className="text-xs px-3 py-1.5 rounded-lg text-gray-400 hover:text-white disabled:opacity-40 transition-colors">Cancel</button>
+                className="text-xs px-3 py-1.5 rounded-lg text-gray-400 hover:text-white disabled:opacity-40 transition-colors">{c('cancel')}</button>
               <button onClick={() => void submitReceipt(false)} disabled={rxBusy}
                 className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 disabled:opacity-40 text-gray-200 transition-colors">
-                {rxBusy ? 'Receiving…' : 'Confirm received'}
+                {rxBusy ? w('receiving') : w('confirmReceived')}
               </button>
               <button onClick={() => void submitReceipt(true)} disabled={rxBusy}
                 className="text-xs font-medium px-3 py-1.5 rounded-lg bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white transition-colors">
-                {rxBusy ? 'Receiving…' : 'Confirm & print'}
+                {rxBusy ? w('receiving') : w('confirmPrint')}
               </button>
             </div>
           </div>
@@ -426,33 +437,33 @@ export default function StockTransfersPage() {
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-800 flex-shrink-0">
-              <h2 className="text-white font-semibold text-base">New Stock Transfer</h2>
+              <h2 className="text-white font-semibold text-base">{w('newStockTransfer')}</h2>
               <button onClick={() => setShowCreate(false)} className="text-gray-500 hover:text-white text-lg">✕</button>
             </div>
 
             <div className="overflow-auto flex-1 px-6 py-5 space-y-4">
-              <p className="text-gray-400 text-sm">Stock is transferred immediately. Ensure the sending branch has sufficient quantity.</p>
+              <p className="text-gray-400 text-sm">{w('immediateHelp')}</p>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1.5">From Branch *</label>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1.5">{w('fromBranch')}</label>
                   <select
                     className="w-full bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2.5 outline-none focus:border-swift"
                     value={form.from_branch_id}
                     onChange={e => setForm(f => ({ ...f, from_branch_id: e.target.value }))}
                   >
-                    <option value="">Select…</option>
+                    <option value="">{w('select')}</option>
                     {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1.5">To Branch *</label>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1.5">{w('toBranch')}</label>
                   <select
                     className="w-full bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2.5 outline-none focus:border-swift"
                     value={form.to_branch_id}
                     onChange={e => setForm(f => ({ ...f, to_branch_id: e.target.value }))}
                   >
-                    <option value="">Select…</option>
+                    <option value="">{w('select')}</option>
                     {branches
                       .filter(b => b.id !== form.from_branch_id)
                       .map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -463,14 +474,14 @@ export default function StockTransfersPage() {
               {/* Line items */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs text-gray-500 uppercase tracking-wide">Items *</label>
-                  <button onClick={addLine} className="text-xs text-swift-text hover:text-swift-text-hover">+ Add row</button>
+                  <label className="text-xs text-gray-500 uppercase tracking-wide">{w('items')}</label>
+                  <button onClick={addLine} className="text-xs text-swift-text hover:text-swift-text-hover">{w('addRow')}</button>
                 </div>
 
                 <div className="space-y-2">
                   <div className="grid grid-cols-12 gap-2 text-xs text-gray-500 uppercase tracking-wide px-1">
-                    <span className="col-span-7 sm:col-span-8">Product</span>
-                    <span className="col-span-4 sm:col-span-3 text-right">Quantity</span>
+                    <span className="col-span-7 sm:col-span-8">{words.product}</span>
+                    <span className="col-span-4 sm:col-span-3 text-end">{w('quantity')}</span>
                     <span className="col-span-1"></span>
                   </div>
                   {lines.map((line, i) => (
@@ -481,7 +492,7 @@ export default function StockTransfersPage() {
                           value={line.product_id}
                           onChange={e => updateLine(i, 'product_id', e.target.value)}
                         >
-                          <option value="">Select product…</option>
+                          <option value="">{w('selectProduct', { product: words.product.toLowerCase() })}</option>
                           {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </select>
                       </div>
@@ -489,7 +500,7 @@ export default function StockTransfersPage() {
                         <input
                           type="number"
                           min="1"
-                          className="w-full bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-2 py-2 outline-none focus:border-swift text-right"
+                          dir="ltr" className="w-full bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-2 py-2 outline-none focus:border-swift text-end"
                           value={line.quantity}
                           onChange={e => updateLine(i, 'quantity', e.target.value)}
                           placeholder="0"
@@ -506,12 +517,12 @@ export default function StockTransfersPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1.5">Notes</label>
+                <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1.5">{w('notes')}</label>
                 <input
                   className="w-full bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2.5 outline-none focus:border-swift"
                   value={form.notes}
                   onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-                  placeholder="Reason for transfer…"
+                  placeholder={w('reasonPlaceholder')}
                 />
               </div>
 
@@ -523,14 +534,14 @@ export default function StockTransfersPage() {
                 onClick={() => setShowCreate(false)}
                 className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium py-2.5 rounded-lg transition-colors"
               >
-                Cancel
+                {c('cancel')}
               </button>
               <button
                 onClick={create}
                 disabled={creating}
                 className="flex-1 bg-swift hover:bg-swift-light disabled:opacity-50 text-black font-semibold text-sm py-2.5 rounded-lg transition-colors"
               >
-                {creating ? 'Transferring…' : 'Transfer Stock'}
+                {creating ? w('transferring') : w('transferStock')}
               </button>
             </div>
           </div>
@@ -539,17 +550,17 @@ export default function StockTransfersPage() {
       {sameUserPrompt && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <h3 className="text-white font-semibold text-lg mb-2">Confirm your own despatch?</h3>
+            <h3 className="text-white font-semibold text-lg mb-2">{w('confirmOwn')}</h3>
             <p className="text-gray-400 text-sm mb-5">{sameUserPrompt.msg}</p>
             <div className="flex gap-3">
               <button
                 onClick={() => setSameUserPrompt(null)}
                 className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium py-2.5 rounded-lg transition-colors"
-              >Not now</button>
+              >{w('notNow')}</button>
               <button
                 onClick={() => { const p = sameUserPrompt; setSameUserPrompt(null); void advance(p.t, p.status, true); }}
                 className="flex-1 bg-swift hover:bg-swift-light text-black font-semibold text-sm py-2.5 rounded-lg transition-colors"
-              >Proceed &amp; record</button>
+              >{w('proceedRecord')}</button>
             </div>
           </div>
         </div>
@@ -559,28 +570,25 @@ export default function StockTransfersPage() {
       {cancelPrompt && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <h3 className="text-white font-semibold text-lg mb-2">Cancel this transfer?</h3>
-            <p className="text-gray-400 text-sm mb-4">
-              Nothing is moved back — reverse settled stock with an adjustment instead.
-              A reason is required and recorded on the transfer.
-            </p>
+            <h3 className="text-white font-semibold text-lg mb-2">{w('cancelAsk')}</h3>
+            <p className="text-gray-400 text-sm mb-4">{w('cancelHelp')}</p>
             <textarea
               autoFocus
               value={cancelPrompt.reason}
               onChange={e => setCancelPrompt(p => p ? { ...p, reason: e.target.value } : p)}
-              placeholder="Reason for cancelling (e.g. duplicate transfer, sent in error)"
+              placeholder={w('cancelReasonPlaceholder')}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gray-500 resize-none h-20 mb-4"
             />
             <div className="flex gap-3">
               <button
                 onClick={() => setCancelPrompt(null)}
                 className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium py-2.5 rounded-lg transition-colors"
-              >Keep transfer</button>
+              >{w('keepTransfer')}</button>
               <button
                 disabled={!cancelPrompt.reason.trim()}
                 onClick={() => { const p = cancelPrompt; setCancelPrompt(null); void advance(p.t, 'cancelled', false, p.reason.trim()); }}
                 className="flex-1 bg-red-500 hover:bg-red-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm py-2.5 rounded-lg transition-colors"
-              >Cancel transfer</button>
+              >{w('cancelTransfer')}</button>
             </div>
           </div>
         </div>

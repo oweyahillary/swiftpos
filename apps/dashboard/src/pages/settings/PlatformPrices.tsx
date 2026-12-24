@@ -15,18 +15,24 @@ import {
   PLATFORM_METHODS, PLATFORM_PRICES_KEY, PLATFORM_ROUNDING_KEY, PLATFORM_ROUNDINGS, cleanRules, cleanRounding,
   platformUnitPrice, rulesSettingValue, type PlatformRounding, type PlatformRule, type UpliftKind,
 } from '@zaptill/core/platformPrices';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { SETUP_PLATFORM_PRICES_WORDS } from '@zaptill/core/words/office/setup/platformPrices';
+import type { Say } from '@zaptill/core/words/define';
+
+type PW = Say<typeof SETUP_PLATFORM_PRICES_WORDS.en>;
 
 type Draft = Record<string, { kind: UpliftKind; value: string }>;
 
 const draftOf = (rules: Record<string, PlatformRule>): Draft =>
   Object.fromEntries(PLATFORM_METHODS.map((c) => [c, { kind: rules[c]?.kind ?? 'percent', value: rules[c] ? String(rules[c].value) : '' }]));
 
-const nameOf = (code: string) => PAYMENT_CATALOGUE.find((m) => m.code === code)?.name ?? code;
+const nameOf = (code: string) => PAYMENT_CATALOGUE.find((m) => m.code === code)?.name ?? code;   // its English; the screen says mw.name(code, …)
 
 /** "1,000 → 1,150" for the rule as typed, at the business's rounding. */
-function example(d: { kind: UpliftKind; value: string }, rounding: PlatformRounding): string {
+function example(d: { kind: UpliftKind; value: string }, rounding: PlatformRounding, w: PW): string {
   const v = Number(d.value);
-  if (!(v > 0)) return 'normal prices';
+  if (!(v > 0)) return w('normalPrices');
   const to = platformUnitPrice({ unit: 1000 }, { kind: d.kind, value: v }, rounding);
   return `1,000 → ${to.toLocaleString('en-KE', { maximumFractionDigits: 2 })}`;
 }
@@ -43,6 +49,9 @@ export function PlatformPricesEditor({ value, fallback, platforms, rounding, sco
   scope: 'business' | 'branch';
   onSave: (stored: string | null) => void | Promise<void>;
 }) {
+  const w = useWords(SETUP_PLATFORM_PRICES_WORDS);
+  const mw = useMethodWords();
+  const label = (c: string) => mw.name(c, nameOf(c));
   const own = value !== undefined;
   const shown = cleanRules(own ? value : fallback);
   const [draft, setDraft] = useState<Draft>(() => draftOf(shown));
@@ -54,7 +63,7 @@ export function PlatformPricesEditor({ value, fallback, platforms, rounding, sco
   const save = () => {
     const rules = Object.fromEntries(list.map((c) => [c, { kind: draft[c].kind, value: draft[c].value.trim() }]));
     const stored = rulesSettingValue(rules);
-    if (stored === null) { setError('A percentage up to 500, or an amount per item.'); return; }
+    if (stored === null) { setError(w('badRule')); return; }
     setError('');
     void onSave(stored);
   };
@@ -63,42 +72,43 @@ export function PlatformPricesEditor({ value, fallback, platforms, rounding, sco
     <div className={scope === 'branch' ? 'border-t border-gray-800 pt-4 mt-4' : ''} data-testid={`platform-prices-${scope}`}>
       <div className="flex items-center justify-between mb-2">
         <div>
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Delivery platform prices</div>
+          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{w('title')}</div>
           <div className="text-xs text-gray-600 mt-0.5">
-            {scope === 'business' ? 'Every branch uses these unless it sets its own. Blank = normal prices.'
-              : own ? 'Set for this branch' : 'Using the business default — change any to set this branch\'s own'}
+            {scope === 'business' ? w('businessHelp')
+              : own ? w('setHere') : w('usingDefault')}
           </div>
         </div>
         {scope === 'branch' && own && (
-          <button type="button" onClick={() => void onSave(null)} className="text-xs text-gray-400 hover:text-white underline">Back to the default</button>
+          <button type="button" onClick={() => void onSave(null)} className="text-xs text-gray-400 hover:text-white underline">{w('backToDefault')}</button>
         )}
       </div>
       <div className="space-y-1.5">
         {list.map((c) => (
           <div key={c} className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="w-28 text-gray-300 truncate">{nameOf(c)}</span>
+            <span className="w-28 text-gray-300 truncate">{label(c)}</span>
             <select value={draft[c].kind} onChange={(e) => setDraft({ ...draft, [c]: { ...draft[c], kind: e.target.value as UpliftKind } })}
-              className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-gray-200 text-xs" aria-label={`${nameOf(c)}: how`}>
+              className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-gray-200 text-xs" aria-label={w('how', { name: label(c) })}>
               <option value="percent">+ %</option>
-              <option value="amount">+ amount per item</option>
+              <option value="amount">{w('amountPerItem')}</option>
             </select>
             <input type="number" min="0" inputMode="decimal" value={draft[c].value} placeholder="0"
               onChange={(e) => setDraft({ ...draft, [c]: { ...draft[c], value: e.target.value } })}
-              className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-white text-xs" aria-label={`${nameOf(c)}: by`} />
-            <span className="text-xs text-gray-500">{example(draft[c], rounding)}</span>
+              className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-white text-xs" aria-label={w('by', { name: label(c) })} />
+            <span className="text-xs text-gray-500" dir="ltr">{example(draft[c], rounding, w)}</span>
           </div>
         ))}
       </div>
       {error && <p className="text-xs text-red-400 mt-1">{error}</p>}
       <button type="button" onClick={save} data-testid={`platform-prices-save-${scope}`}
-        className="mt-2 text-xs bg-gray-800 hover:bg-gray-700 text-white rounded-lg px-3 py-1.5">Save platform prices</button>
-      <p className="text-xs text-gray-600 mt-2">An item's own platform price (Products › an item) wins over these. The receipt shows the platform price only.</p>
+        className="mt-2 text-xs bg-gray-800 hover:bg-gray-700 text-white rounded-lg px-3 py-1.5">{w('save')}</button>
+      <p className="text-xs text-gray-600 mt-2">{w('itemWins')}</p>
     </div>
   );
 }
 
 /** The business-wide rules and the rounding (Payment methods page) — every platform (any branch may switch one on). */
 export function BusinessPlatformPrices() {
+  const w = useWords(SETUP_PLATFORM_PRICES_WORDS);
   const [settings, setSettings] = useState<Record<string, string> | null>(null);
   const [msg, setMsg] = useState('');
   useEffect(() => {
@@ -115,20 +125,20 @@ export function BusinessPlatformPrices() {
     try {
       const r = await api.post<{ value: string }>('/api/business/settings', { key, value });
       setSettings({ ...settings, [key]: r?.value ?? value });
-      setMsg('Saved — the points of sale follow on their next sync.');
-    } catch (e: any) { setMsg(e?.message ?? 'Could not save'); }
+      setMsg(w('savedSync'));
+    } catch (e: any) { setMsg(e?.message ?? w('couldNotSave')); }
   };
   return (
     <div className="rounded-xl border border-gray-800 bg-gray-900 p-4 space-y-3">
       <PlatformPricesEditor scope="business" value={settings[PLATFORM_PRICES_KEY]} platforms={[...PLATFORM_METHODS]} rounding={rounding}
         onSave={(v) => save(PLATFORM_PRICES_KEY, v ?? '{}')} />
       <label className="flex flex-wrap items-center gap-2 text-sm text-gray-300">
-        Round platform prices
+        {w('round')}
         <select value={rounding} onChange={(e) => void save(PLATFORM_ROUNDING_KEY, e.target.value)} data-testid="platform-rounding"
           className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-gray-200 text-xs">
-          {PLATFORM_ROUNDINGS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          {PLATFORM_ROUNDINGS.map((r) => <option key={r.id} value={r.id}>{w(`round_${r.id}`)}</option>)}
         </select>
-        <span className="text-xs text-gray-500">— each item's platform price, for every branch</span>
+        <span className="text-xs text-gray-500">{w('roundHelp')}</span>
       </label>
       {msg && <p className="text-xs text-gray-400">{msg}</p>}
     </div>

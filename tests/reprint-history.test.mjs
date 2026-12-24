@@ -34,8 +34,12 @@ ok('PO page can reprint a stored GRN', () => {
   assert.match(po, /printDocument\(grnDocSpec\(/);
 });
 ok('PO detail lists GRNs with a Reprint button', () => {
-  assert.match(po, /Goods received notes/);
-  assert.match(po, /onClick=\{\(\) => printStoredGRN\(g\)\}/);
+  // multilingual phase 4: the heading and button are the catalogue word list's (grns, reprint); the printed GRN stays English
+  assert.match(po, /\{w\('grns'\)\}/);
+  assert.match(po, /onClick=\{\(\) => printStoredGRN\(g\)\}[^>]*>\{w\('reprint'\)\}/);
+  const words = fs.readFileSync(path.join(root, 'packages/core/src/words/office/catalogue/purchases.ts'), 'utf8');
+  assert.match(words, /grns: 'Goods received notes',/);
+  assert.match(words, /reprint: 'Reprint',/);
 });
 
 console.log(`\n${fail ? '== ' + fail + ' FAILED ==' : 'all green'}  (${pass} passed)`);

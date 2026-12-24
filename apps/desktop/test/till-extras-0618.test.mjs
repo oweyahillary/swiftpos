@@ -113,8 +113,8 @@ ok('A358: the manager\'s Expenses page lists the types and has "+ Add type" (Shi
 ok('A357: VAT shown once — the strip hides VAT where a "VAT collected" box sits above, and hides itself when empty', () => {
   const mp = read('src/renderer/pages/ManagerPage.tsx');
   assert.equal((mp.match(/<MoneyStrip s=\{s\} currency=\{currency\} hideVat \/>/g) || []).length, 2);
-  assert.equal((mp.match(/KpiCard label="VAT collected"/g) || []).length, 2);
-  assert.match(mp, /\{!hideVat && item\('VAT', s\.totalVat \?\? 0\)\}/);
+  assert.equal((mp.match(/KpiCard label=\{w\('vatCollected'\)\}/g) || []).length, 2);
+  assert.match(mp, /\{!hideVat && item\(w\('vat'\), s\.totalVat \?\? 0\)\}/);
   assert.match(mp, /if \(hideVat && !extras\) return null;/);
   assert.match(mp, /<MoneyStrip s=\{sales\?\.summary\} currency=\{currency\} \/>/, 'the layout without a VAT box keeps VAT in its strip');
 });

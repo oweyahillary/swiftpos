@@ -45,7 +45,7 @@ ok('it counts each method beside what the shift expects, and closes counted (POS
   /client\.get<any>\(`\/api\/shifts\/\$\{shift\.id\}\/zreport`\)/.test(close)
   && /client\.post\(`\/api\/shifts\/\$\{shift\.id\}\/close`, \{ closing_float: cash, declared_methods: others, notes:/.test(close));
 ok('…a cash difference needs a note (the cloud\'s own rule, asked before sending)', /if \(cashOff && !note\.trim\(\)\)/.test(close));
-ok('force-close stays — for a drawer nobody can count', /Force close/.test(own));
+ok('force-close stays — for a drawer nobody can count', /w\('forceClose'\)/.test(own) && /forceClose: 'Force close',/.test(read('packages/core/src/words/office/daily/shifts.ts')));   // multilingual phase 4: a word
 
 console.log('\nA closed drawer cascades to the web POS\n');
 ok('the web POS learns within 20 s that its drawer was closed elsewhere, and asks for a new shift',

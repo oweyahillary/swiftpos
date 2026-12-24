@@ -8,6 +8,9 @@ import { api } from '../../lib/api';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETUP_PARKING_WORDS } from '@zaptill/core/words/office/setup/parking';
 
 interface Bay {
   id: string; name: string; sort_order: number;
@@ -20,7 +23,7 @@ interface BizSetting { key: string; value: string; }
 
 type Tab = 'bays' | 'rates' | 'settings';
 
-const VEHICLE_TYPES = ['car', 'suv', 'truck', 'motorbike', 'minibus'];
+const VEHICLE_TYPES = ['car', 'suv', 'truck', 'motorbike', 'minibus'] as const;   // the stored keys (parking_rate_<type>); words 'vehicle_<type>'
 
 const STATUS_MAP: Record<string, string> = {
   active:   'bg-green-500/10 border-green-500/30 text-green-400',
@@ -35,9 +38,10 @@ const STATUS_BORDER: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
+  const w = useWords(SETUP_PARKING_WORDS);
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${STATUS_MAP[status] ?? 'bg-gray-700/50 text-gray-400 border-gray-600/30'}`}>
-      {status}
+      {status === 'active' || status === 'reserved' || status === 'blocked' ? w(`status_${status}`) : status}
     </span>
   );
 }
@@ -51,7 +55,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       onClick={() => onChange(!checked)}
       className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none ${checked ? 'bg-swift-strong' : 'bg-gray-700'}`}
     >
-      <span className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
+      <span className={`absolute top-1 start-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
     </button>
   );
 }
@@ -62,6 +66,9 @@ const EMPTY_BAY: Partial<Bay> = {
 };
 
 export default function ParkingSettingsPage() {
+  usePageLanguage();
+  const w = useWords(SETUP_PARKING_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const currency = useBusiness().business?.currency ?? 'KES';   // A471: the business currency, not a hard-coded KES
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const [tab, setTab]           = useState<Tab>('bays');
@@ -99,27 +106,27 @@ export default function ParkingSettingsPage() {
       } else {
         await api.post('/api/tables', { ...editBay, slot_type: 'parking_bay' });
       }
-      showToast(editBay.id ? 'Bay updated' : 'Bay created');
+      showToast(editBay.id ? w('bayUpdated') : w('bayCreated'));
       setEditBay(null);
       loadData();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save the bay');
+      showToast(e instanceof Error ? e.message : w('couldNotSaveBay'));
     } finally { setSaving(false); }
   }
 
   async function deleteBay(id: string) {
     showConfirm({
-      title: 'Delete bay?',
-      message: 'This cannot be undone.',
+      title: w('deleteTitle'),
+      message: c('cannotUndo'),
       intent: 'destructive',
-      confirmLabel: 'Delete',
+      confirmLabel: c('delete'),
       onConfirm: async () => {
         try {
           await api.delete(`/api/tables/${id}`);
-          showToast('Bay deleted');
+          showToast(w('bayDeleted'));
           loadData();
         } catch (e) {
-          showToast(e instanceof Error ? e.message : 'Could not delete the bay');
+          showToast(e instanceof Error ? e.message : w('couldNotDeleteBay'));
         }
       },
     });
@@ -129,9 +136,9 @@ export default function ParkingSettingsPage() {
     try {
       await api.post('/api/business/settings', { key, value });
       setSettings(prev => ({ ...prev, [key]: value }));
-      showToast('Saved');
+      showToast(c('saved'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save');
+      showToast(e instanceof Error ? e.message : c('couldNotSave'));
     }
   }
 
@@ -144,16 +151,16 @@ export default function ParkingSettingsPage() {
   };
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: 'bays',     label: '🅿️ Bay Map' },
-    { key: 'rates',    label: '💰 Rates & Zones' },
-    { key: 'settings', label: '⚙️ Policies' },
+    { key: 'bays',     label: w('tabBays') },
+    { key: 'rates',    label: w('tabRates') },
+    { key: 'settings', label: w('tabPolicies') },
   ];
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">
           {toast}
         </div>
       )}
@@ -161,24 +168,24 @@ export default function ParkingSettingsPage() {
       {/* Header */}
       <div className="flex items-start justify-between flex-wrap gap-3 mb-5">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Parking Settings</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage bays, zones, rates and parking policies</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">{w('title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{w('intro')}</p>
         </div>
         <button
           onClick={() => setEditBay({ ...EMPTY_BAY })}
           className="px-4 py-2 bg-swift-strong hover:bg-swift-deep text-white text-sm font-bold rounded-lg transition-colors"
         >
-          + Add Bay
+          {w('addBay')}
         </button>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {[
-          { label: 'Total bays', value: stats.total, cls: 'text-white' },
-          { label: 'Active',     value: stats.active,   cls: 'text-green-400' },
-          { label: 'Reserved',   value: stats.reserved, cls: 'text-violet-400' },
-          { label: 'Blocked',    value: stats.blocked,  cls: 'text-gray-400' },
+          { label: w('totalBays'),       value: stats.total, cls: 'text-white' },
+          { label: w('status_active'),   value: stats.active,   cls: 'text-green-400' },
+          { label: w('status_reserved'), value: stats.reserved, cls: 'text-violet-400' },
+          { label: w('status_blocked'),  value: stats.blocked,  cls: 'text-gray-400' },
         ].map(st => (
           <div key={st.label} className="bg-gray-900 border border-gray-800 rounded-xl p-4">
             <div className={`text-2xl font-bold ${st.cls}`}>{st.value}</div>
@@ -206,22 +213,22 @@ export default function ParkingSettingsPage() {
       {tab === 'bays' && (
         <div>
           {loading ? (
-            <div className="text-center text-gray-500 text-sm py-10">Loading bays…</div>
+            <div className="text-center text-gray-500 text-sm py-10">{w('loadingBays')}</div>
           ) : bays.length === 0 ? (
             <div className="text-center py-16">
               <div className="text-4xl mb-3">🅿️</div>
-              <div className="text-gray-500 text-sm">No bays yet — add your first bay to get started</div>
+              <div className="text-gray-500 text-sm">{w('noBays')}</div>
               <button
                 onClick={() => setEditBay({ ...EMPTY_BAY })}
                 className="mt-4 px-4 py-2 bg-swift-strong hover:bg-swift-deep text-white text-sm font-bold rounded-lg transition-colors"
               >
-                + Add first bay
+                {w('addFirstBay')}
               </button>
             </div>
           ) : (
             zones.map(zone => (
               <div key={zone} className="mb-6">
-                <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">{zone}</div>
+                <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3">{zone === 'Main' ? w('mainZone') : zone}</div>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
                   {bays.filter(b => (b.zone || 'Main') === zone).map(bay => (
                     <div
@@ -232,19 +239,19 @@ export default function ParkingSettingsPage() {
                         <div className="text-base font-bold text-white">{bay.name}</div>
                         <StatusBadge status={bay.bay_status ?? 'active'} />
                       </div>
-                      <div className="text-xs text-gray-500 my-2">Rate: {money(bay.rate_per_hour, currency, { blank: '—' })}/hr</div>
+                      <div className="text-xs text-gray-500 my-2">{w('rate', { amount: money(bay.rate_per_hour, currency, { blank: '—' }) })}</div>
                       <div className="flex gap-2 mt-2">
                         <button
                           onClick={() => setEditBay({ ...bay })}
                           className="px-2.5 py-1 text-xs text-swift-text border border-gray-700 rounded-md hover:border-swift/50 hover:bg-swift/5 transition-colors"
                         >
-                          Edit
+                          {c('edit')}
                         </button>
                         <button
                           onClick={() => deleteBay(bay.id)}
                           className="px-2.5 py-1 text-xs text-red-400 border border-red-500/20 rounded-md hover:bg-red-500/5 transition-colors"
                         >
-                          Delete
+                          {c('delete')}
                         </button>
                       </div>
                     </div>
@@ -259,12 +266,12 @@ export default function ParkingSettingsPage() {
       {/* ── RATES & ZONES ── */}
       {tab === 'rates' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <h2 className="text-base font-bold text-white mb-4">Default parking rates</h2>
+          <h2 className="text-base font-bold text-white mb-4">{w('defaultRates')}</h2>
 
           <div className="flex items-center justify-between py-3.5 border-b border-gray-800">
             <div>
-              <div className="text-sm font-medium text-gray-200">Default rate per hour (KES)</div>
-              <div className="text-xs text-gray-500 mt-0.5">Applied to new bays and sessions when no bay-specific rate is set</div>
+              <div className="text-sm font-medium text-gray-200">{w('defaultRate')}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{w('defaultRateHint')}</div>
             </div>
             <input
               type="number" min={0} step={50}
@@ -276,43 +283,43 @@ export default function ParkingSettingsPage() {
 
           <div className="flex items-center justify-between py-3.5 border-b border-gray-800">
             <div>
-              <div className="text-sm font-medium text-gray-200">Minimum billing period</div>
-              <div className="text-xs text-gray-500 mt-0.5">Minimum hours billed even for short stays</div>
+              <div className="text-sm font-medium text-gray-200">{w('minBilling')}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{w('minBillingHint')}</div>
             </div>
             <select
               className="bg-gray-950 border border-gray-700 rounded-lg text-white px-3 py-2 text-sm"
               value={settings['parking_min_hours'] ?? '1'}
               onChange={e => saveSetting('parking_min_hours', e.target.value)}
             >
-              <option value="0.5">30 minutes</option>
-              <option value="1">1 hour (default)</option>
-              <option value="2">2 hours</option>
+              <option value="0.5">{w('min30')}</option>
+              <option value="1">{w('min1h')}</option>
+              <option value="2">{w('min2h')}</option>
             </select>
           </div>
 
           <div className="flex items-center justify-between py-3.5 border-b border-gray-800">
             <div>
-              <div className="text-sm font-medium text-gray-200">Billing rounding</div>
-              <div className="text-xs text-gray-500 mt-0.5">How partial hours are billed</div>
+              <div className="text-sm font-medium text-gray-200">{w('rounding')}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{w('roundingHint')}</div>
             </div>
             <select
               className="bg-gray-950 border border-gray-700 rounded-lg text-white px-3 py-2 text-sm"
               value={settings['parking_billing_mode'] ?? 'ceil'}
               onChange={e => saveSetting('parking_billing_mode', e.target.value)}
             >
-              <option value="ceil">Round up (ceiling) — default</option>
-              <option value="round">Round to nearest hour</option>
-              <option value="exact">Exact (pro-rata minutes)</option>
+              <option value="ceil">{w('roundCeil')}</option>
+              <option value="round">{w('roundNearest')}</option>
+              <option value="exact">{w('roundExact')}</option>
             </select>
           </div>
 
-          <h2 className="text-base font-bold text-white mt-6 mb-1">Vehicle type rates</h2>
-          <p className="text-xs text-gray-500 mb-4">Set a rate per vehicle type. Leave blank to use default rate.</p>
+          <h2 className="text-base font-bold text-white mt-6 mb-1">{w('vehicleRates')}</h2>
+          <p className="text-xs text-gray-500 mb-4">{w('vehicleRatesHint')}</p>
           {VEHICLE_TYPES.map(vt => (
             <div key={vt} className="flex items-center justify-between py-3.5 border-b border-gray-800 last:border-0">
-              <div className="text-sm font-medium text-gray-200 capitalize">{vt}</div>
+              <div className="text-sm font-medium text-gray-200">{w(`vehicle_${vt}`)}</div>
               <input
-                type="number" min={0} step={50} placeholder="Default"
+                type="number" min={0} step={50} placeholder={w('default')}
                 className="w-28 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none"
                 value={settings[`parking_rate_${vt}`] ?? ''}
                 onChange={e => saveSetting(`parking_rate_${vt}`, e.target.value)}
@@ -325,12 +332,12 @@ export default function ParkingSettingsPage() {
       {/* ── POLICIES ── */}
       {tab === 'settings' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <h2 className="text-base font-bold text-white mb-4">Parking policies</h2>
+          <h2 className="text-base font-bold text-white mb-4">{w('policies')}</h2>
 
           <div className="flex items-center justify-between py-3.5 border-b border-gray-800">
             <div>
-              <div className="text-sm font-medium text-gray-200">Overstay threshold (hours)</div>
-              <div className="text-xs text-gray-500 mt-0.5">Bays open longer than this are highlighted as overstay</div>
+              <div className="text-sm font-medium text-gray-200">{w('overstay')}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{w('overstayHint')}</div>
             </div>
             <input type="number" min={1} step={1}
               className="w-20 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none"
@@ -340,8 +347,8 @@ export default function ParkingSettingsPage() {
 
           <div className="flex items-center justify-between py-3.5 border-b border-gray-800">
             <div>
-              <div className="text-sm font-medium text-gray-200">Grace period (minutes)</div>
-              <div className="text-xs text-gray-500 mt-0.5">Free time after payment before re-entry triggers a new session</div>
+              <div className="text-sm font-medium text-gray-200">{w('grace')}</div>
+              <div className="text-xs text-gray-500 mt-0.5">{w('graceHint')}</div>
             </div>
             <input type="number" min={0} step={5}
               className="w-20 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none"
@@ -350,8 +357,8 @@ export default function ParkingSettingsPage() {
           </div>
 
           {[
-            { key: 'parking_print_ticket', label: 'Print parking ticket on session open', hint: 'Automatically print a ticket when a parking session is created' },
-            { key: 'parking_receipt_plate', label: 'Show vehicle plate on receipt', hint: '', defaultTrue: true },
+            { key: 'parking_print_ticket', label: w('printTicket'), hint: w('printTicketHint') },
+            { key: 'parking_receipt_plate', label: w('plateOnReceipt'), hint: '', defaultTrue: true },
           ].map(({ key, label, hint, defaultTrue }) => (
             <div key={key} className="flex items-center justify-between py-3.5 border-b border-gray-800 last:border-0">
               <div>
@@ -372,15 +379,15 @@ export default function ParkingSettingsPage() {
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-base font-bold text-white">{editBay.id ? `Edit ${editBay.name}` : 'Add new bay'}</h3>
+              <h3 className="text-base font-bold text-white">{editBay.id ? w('editBay', { name: editBay.name ?? '' }) : w('addNewBay')}</h3>
               <button onClick={() => setEditBay(null)} className="w-7 h-7 bg-gray-800 hover:bg-gray-700 border-none rounded-md text-gray-400 text-sm cursor-pointer">✕</button>
             </div>
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Bay name / number *</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('bayName')}</label>
               <input
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-gray-600"
-                placeholder="e.g. A1, Bay 12, Rooftop-3"
+                placeholder={w('bayNameExample')}
                 value={editBay.name ?? ''}
                 onChange={e => setEditBay(p => ({ ...p!, name: e.target.value }))}
               />
@@ -388,22 +395,22 @@ export default function ParkingSettingsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="mb-4">
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Status</label>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{c('status')}</label>
                 <select
                   className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                   value={editBay.bay_status ?? 'active'}
                   onChange={e => setEditBay(p => ({ ...p!, bay_status: e.target.value as Bay['bay_status'] }))}
                 >
-                  <option value="active">Active</option>
-                  <option value="reserved">Reserved</option>
-                  <option value="blocked">Blocked / Out of service</option>
+                  <option value="active">{w('status_active')}</option>
+                  <option value="reserved">{w('status_reserved')}</option>
+                  <option value="blocked">{w('blockedOut')}</option>
                 </select>
               </div>
               <div className="mb-4">
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Zone / section</label>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('zone')}</label>
                 <input
                   className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none"
-                  placeholder="e.g. Ground, Rooftop"
+                  placeholder={w('zoneExample')}
                   value={editBay.zone ?? ''}
                   onChange={e => setEditBay(p => ({ ...p!, zone: e.target.value }))}
                 />
@@ -411,7 +418,7 @@ export default function ParkingSettingsPage() {
             </div>
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Rate per hour (KES) — leave blank for default</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('bayRate')}</label>
               <input
                 type="number" min={0} step={50}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none"
@@ -422,7 +429,7 @@ export default function ParkingSettingsPage() {
             </div>
 
             <div className="mb-4">
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Display order</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('displayOrder')}</label>
               <input
                 type="number" min={0}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none"
@@ -432,9 +439,9 @@ export default function ParkingSettingsPage() {
             </div>
 
             <div className="flex gap-2.5 mt-5">
-              <button onClick={() => setEditBay(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">Cancel</button>
+              <button onClick={() => setEditBay(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">{c('cancel')}</button>
               <button onClick={saveBay} disabled={saving} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep disabled:opacity-50 border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">
-                {saving ? 'Saving…' : editBay.id ? 'Save changes' : 'Create bay'}
+                {saving ? c('saving') : editBay.id ? c('saveChanges') : w('createBay')}
               </button>
             </div>
           </div>

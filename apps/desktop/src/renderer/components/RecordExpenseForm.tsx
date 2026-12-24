@@ -18,10 +18,17 @@
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import { methodLabel } from '@zaptill/core/paymentCatalogue';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { DAILY_EXPENSES_WORDS } from '@zaptill/core/words/office/daily/expenses';
 
 const input = 'w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gray-500';
 
 export default function RecordExpenseForm({ currency, onSaved, onCancel }: { currency: string; onSaved: (msg: string) => void; onCancel: () => void }) {
+  const w = useWords(DAILY_EXPENSES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [methods, setMethods] = useState<string[]>(['cash', 'mpesa', 'card']);
   const [catId, setCatId] = useState('');
@@ -48,15 +55,15 @@ export default function RecordExpenseForm({ currency, onSaved, onCancel }: { cur
       const ov = await posApi.branchClose.overview();
       if ('error' in ov) return;
       setDrawers(ov.tills.filter((t) => !t.is_self).flatMap((t) => (t.state?.shifts ?? []).filter((sh) => sh.state === 'open').map((sh) => {
-        const n = t.state?.terminal?.name?.trim() || (t.state?.terminal?.code ? `POS ${t.state.terminal.code}` : `Terminal ${t.device_id.slice(0, 8)}`);
+        const n = t.state?.terminal?.name?.trim() || (t.state?.terminal?.code ? w('posCode', { code: t.state.terminal.code }) : w('terminalId', { id: t.device_id.slice(0, 8) }));
         return { key: `${t.device_id}:${sh.id}`, device_id: t.device_id, shift_id: sh.id, label: `${n} — ${sh.cashier_name}` };
       })));
     }).catch(() => {});
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- w: words, read once
 
   const save = async () => {
-    if (!desc.trim()) { setError('Description is required.'); return; }
-    if (!(Number(amount) > 0)) { setError('Enter an amount greater than zero.'); return; }
+    if (!desc.trim()) { setError(w('descRequiredDot')); return; }
+    if (!(Number(amount) > 0)) { setError(w('amountAboveZero')); return; }
     setBusy(true); setError('');
     try {
       const target = isServer && drawer !== NONE ? drawers.find((d) => d.key === drawer) : undefined;
@@ -64,8 +71,8 @@ export default function RecordExpenseForm({ currency, onSaved, onCancel }: { cur
         // A465: another till's drawer — that till records it (within ~15 s).
         const r = await posApi.branchClose.shiftMoney({ device_id: target.device_id, shift_id: target.shift_id, kind: 'expense', amount: Number(amount),
           description: desc.trim(), expense_category_id: catId || undefined, category_name: categories.find((c) => c.id === catId)?.name, payment_method: method });
-        if (!r.ok) { setError(r.error ?? 'Could not save the expense.'); return; }
-        onSaved(`Expense sent to ${target.label} — that POS records it within about 15 seconds.`);
+        if (!r.ok) { setError(r.error ?? w('couldNotSave')); return; }
+        onSaved(w('sentToDrawer', { drawer: target.label }));
         return;
       }
       const saved = await posApi.expense.create({
@@ -74,61 +81,61 @@ export default function RecordExpenseForm({ currency, onSaved, onCancel }: { cur
         payment_method: method,
         ...(isServer && drawer === NONE ? { no_drawer: true } : {}),
       });
-      onSaved(`Expense saved${saved?.approvedBy ? ` — approved by ${saved.approvedBy}` : ''}. It syncs on the next connection.`);
-    } catch (e: any) { setError(e?.message ?? 'Could not save the expense.'); }
+      onSaved(saved?.approvedBy ? w('savedApprovedSyncs', { name: saved.approvedBy }) : w('savedSyncs'));
+    } catch (e: any) { setError(e?.message ?? w('couldNotSave')); }
     finally { setBusy(false); }
   };
 
   return (
     <div data-testid="record-expense-form" className="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-3 max-w-xl">
-      <h3 className="text-white font-semibold">Record expense</h3>
+      <h3 className="text-white font-semibold">{w('recordExpense')}</h3>
       <label className="block space-y-1">
-        <span className="text-xs text-gray-400">Type</span>
+        <span className="text-xs text-gray-400">{c('type')}</span>
         <select className={input} value={catId} onChange={(e) => setCatId(e.target.value)}>
-          <option value="">No type</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="">{w('noType')}</option>
+          {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
         </select>
       </label>
       <label className="block space-y-1">
-        <span className="text-xs text-gray-400">Description</span>
-        <input className={input} value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Gas refill" />
+        <span className="text-xs text-gray-400">{c('description')}</span>
+        <input className={input} value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder={w('descPlaceholderGas')} />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1">
-          <span className="text-xs text-gray-400">Amount ({currency})</span>
+          <span className="text-xs text-gray-400">{w('amountIn', { currency })}</span>
           <input className={input} type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs text-gray-400">Paid with</span>
+          <span className="text-xs text-gray-400">{w('colPaidWithLower')}</span>
           <select className={input} value={method} onChange={(e) => setMethod(e.target.value)}>
-            {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+            {methods.map((m) => <option key={m} value={m}>{mw.name(m, methodLabel(m))}</option>)}
           </select>
         </label>
       </div>
       {isServer && (drawers.length > 0 || shiftOpen) && (
         <label className="block space-y-1" data-testid="record-expense-which-drawer">
-          <span className="text-xs text-gray-400">Which drawer</span>
+          <span className="text-xs text-gray-400">{w('whichDrawer')}</span>
           <select className={input} value={drawer} onChange={(e) => setDrawer(e.target.value)}>
-            <option value="">{shiftOpen ? 'This terminal\'s drawer' : 'Not from a drawer'}</option>
-            {shiftOpen && <option value={NONE}>Not from a drawer</option>}
+            <option value="">{shiftOpen ? w('thisTerminalDrawer') : w('notFromDrawer')}</option>
+            {shiftOpen && <option value={NONE}>{w('notFromDrawer')}</option>}
             {drawers.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
           </select>
         </label>
       )}
       <p data-testid="record-expense-drawer" className="text-xs text-gray-400">
-        {method !== 'cash' ? 'Not cash — no drawer is affected.'
-          : drawer === NONE ? 'Recorded as paid outside any drawer — no drawer\'s expected cash changes.'
-          : drawer ? 'Cash comes out of that drawer — its POS records it and its expected cash goes down.'
-          : shiftOpen ? 'Cash comes out of this POS\'s drawer (its shift is open) — the shift\'s expected cash goes down.'
-          : 'No shift is open on this POS — recorded as cash paid outside any drawer.'}
+        {method !== 'cash' ? w('drawerNotCash')
+          : drawer === NONE ? w('drawerNone')
+          : drawer ? w('drawerOther')
+          : shiftOpen ? w('drawerThis')
+          : w('drawerNoShift')}
       </p>
       {error && <p className="text-sm text-red-300">{error}</p>}
       <div className="flex gap-2">
         <button data-testid="record-expense-save" onClick={save} disabled={busy}
           className="px-4 py-2 rounded-lg bg-action-500 hover:bg-action-400 text-gray-950 text-sm font-semibold disabled:opacity-50">
-          {busy ? 'Saving…' : 'Save expense'}
+          {busy ? c('saving') : w('saveExpense')}
         </button>
-        <button onClick={onCancel} disabled={busy} className="px-4 py-2 rounded-lg border border-gray-600 text-gray-200 text-sm">Cancel</button>
+        <button onClick={onCancel} disabled={busy} className="px-4 py-2 rounded-lg border border-gray-600 text-gray-200 text-sm">{c('cancel')}</button>
       </div>
     </div>
   );

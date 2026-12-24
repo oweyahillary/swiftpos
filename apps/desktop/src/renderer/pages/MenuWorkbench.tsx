@@ -30,7 +30,10 @@ import { posApi, type OfflineManage } from '../lib/posApi';
 import ChoicesEditor from '../components/ChoicesEditor';
 import { useOnlineLicence } from '../lib/onlineLicence';   // A460
 import Pager, { usePageSize } from '../components/Pager';   // A472
-import { useI18n } from '@zaptill/ui/i18n';   // multilingual phase 3: the second language in force
+import { useI18n, useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 3: the second language in force
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_WORKBENCH_WORDS } from '@zaptill/core/words/office/catalogue/workbench';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
 import { dirOf } from '@zaptill/core/languages';
 import type { MessageKey } from '@zaptill/core/messages/index';
 import { paginate } from '@zaptill/core/paginate';
@@ -59,18 +62,22 @@ interface Props {
   canEdit?: boolean;
   /** A490: menu.prices — the inline price. Without it the price is read-only. Absent: allowed. */
   canPrices?: boolean;
-  /** A573: the page's name — "Menu" at a restaurant or café, "Products" at a shop (shared/businessTerms.ts). */
+  /** A573: the page's name — "Menu" at a restaurant or café, "Products" at a shop (shared/businessTerms.ts). Absent: "Menu". */
   title?: string;
 }
 
-export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, canPrices = true, title = 'Menu' }: Props) {
+export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, canPrices = true, title }: Props) {
+  usePageLanguage();
+  const w = useWords(CATALOGUE_WORKBENCH_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const termWords = useWords(TERMS_WORDS);
   const [businessType, setBusinessType] = useState<string | null>(null);   // A573: Set Meals vs Combos, kitchen vs order ticket
   useEffect(() => {
     let live = true;
     posApi.config.get().then((c: any) => { if (live) setBusinessType(c?.business_type ?? null); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  const terms = businessTerms(businessType);
+  const terms = businessTerms(businessType, termWords);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [comboItems, setComboItems] = useState<Record<string, any[]>>({});
@@ -103,7 +110,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
     // into "no menu items", which reads as an empty menu rather than a failure.
     let loadError = '';
     let [p, c, combos] = await Promise.all([
-      posApi.manage.listProducts().catch(e => { loadError = e?.message ?? 'Could not load products'; return null; }),
+      posApi.manage.listProducts().catch(e => { loadError = e?.message ?? w('couldNotLoad'); return null; }),
       posApi.manage.listCategories().catch(() => null),
       posApi.manage.listCombos().catch(() => null),
     ]);
@@ -138,13 +145,13 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
       setComboItems(map);
     }
     setLoading(false);
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- w only changes with the language; a reload is not wanted then
 
   useEffect(() => { void load(); }, [load]);
 
   const catName = useCallback(
-    (id: string | null) => categories.find(c => c.id === id)?.name ?? 'Uncategorised',
-    [categories],
+    (id: string | null) => categories.find(cat => cat.id === id)?.name ?? w('uncategorised'),
+    [categories, w],
   );
 
   const isCombo = useCallback(
@@ -163,11 +170,11 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
   }, [products, search, catFilter]);
 
   const typeCounts = useMemo(() => ([
-    { key: 'all'    as TypeFilter, label: 'All',     count: scoped.length },
-    { key: 'single' as TypeFilter, label: 'Items',   count: scoped.filter(p => !isCombo(p)).length },
+    { key: 'all'    as TypeFilter, label: w('all'),     count: scoped.length },
+    { key: 'single' as TypeFilter, label: w('items'),   count: scoped.filter(p => !isCombo(p)).length },
     { key: 'combo'  as TypeFilter, label: terms.combos,  count: scoped.filter(p => isCombo(p)).length },
-    { key: 'review' as TypeFilter, label: 'Review',  count: scoped.filter(p => needsReview.has(p.id)).length },
-  ]), [scoped, isCombo, needsReview, terms.combos]);
+    { key: 'review' as TypeFilter, label: w('review'),  count: scoped.filter(p => needsReview.has(p.id)).length },
+  ]), [scoped, isCombo, needsReview, terms.combos, w]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -192,7 +199,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
     if (raw === undefined) return;
     const value = Number(raw);
     if (!Number.isFinite(value) || value < 0) {
-      setError(`"${raw}" is not a valid price`);
+      setError(w('notValidPrice', { value: raw }));
       return;
     }
     if (value === Number(p.base_price)) {          // nothing changed, do not call
@@ -207,7 +214,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
       setFlash(`${p.name} → ${currency} ${value.toFixed(2)}`);
       setTimeout(() => setFlash(''), 2500);
     } catch (e: any) {
-      setError(e?.message ?? 'Could not save the price');
+      setError(e?.message ?? w('couldNotSavePrice'));
     } finally { setSavingId(null); }
   };
 
@@ -226,21 +233,21 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-white">{title}</h2>
+          <h2 className="text-lg font-bold text-white">{title ?? w('menu')}</h2>
           <p className="text-gray-400 text-sm">
-            Every item in one place — prices, contents, choices and extras.
+            {w('sub')}
           </p>
         </div>
         <div className="flex gap-2">
           {onOpenImport && !offline && canEdit && (
             <button onClick={onOpenImport}
               className="text-xs text-gray-300 hover:text-white border border-gray-700 rounded-lg px-3 py-1.5 transition-colors">
-              Import / export
+              {w('importExport')}
             </button>
           )}
           <button onClick={load}
             className="text-xs text-gray-400 hover:text-white border border-gray-700 rounded-lg px-3 py-1.5 transition-colors">
-            Refresh
+            {w('refresh')}
           </button>
         </div>
       </div>
@@ -250,12 +257,12 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
           <div className="flex-1">
             <p className="text-sm text-amber-300">{offline.message}</p>
             <p className="text-xs text-gray-300 mt-1">
-              Showing the menu saved on this POS — read-only. The POS sells from this menu.
+              {w('offlineSaved')}
             </p>
           </div>
           <button onClick={load}
             className="text-xs text-gray-300 hover:text-white border border-gray-700 rounded-lg px-3 py-1.5 transition-colors">
-            Try again
+            {w('tryAgain')}
           </button>
         </div>
       )}
@@ -266,7 +273,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
       )}
       {flash && (
         <div className="bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2">
-          <p className="text-sm text-green-300">Saved · {flash}</p>
+          <p className="text-sm text-green-300">{w('savedX', { what: flash })}</p>
         </div>
       )}
 
@@ -276,12 +283,12 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search items…"
+          placeholder={w('search')}
           className={`${input} flex-1 min-w-[180px]`}
         />
         <select value={catFilter} onChange={e => setCatFilter(e.target.value)} className={input}>
-          <option value="all">All categories</option>
-          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="all">{w('allCategories')}</option>
+          {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
         </select>
         <div className="flex rounded-lg overflow-hidden border border-gray-700">
           {/* Each button carries its own count.
@@ -296,7 +303,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
             <button
               key={key}
               disabled={count === 0 && key !== 'all'}
-              title={count === 0 && key !== 'all' ? `No ${label.toLowerCase()} in this menu` : undefined}
+              title={count === 0 && key !== 'all' ? w('noneOf', { what: label.toLowerCase() }) : undefined}
               onClick={() => setTypeFilter(key)}
               className={`px-3 py-2 text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                 typeFilter === key ? 'bg-action-500/10 text-action-400'
@@ -311,7 +318,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
       </div>
 
       <p className="text-xs text-gray-500">
-        {loading ? 'Loading…' : `${filtered.length} of ${products.length} items`}
+        {loading ? c('loading') : w('ofItems', { shown: filtered.length, total: products.length })}
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -319,18 +326,17 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
         <div className="lg:col-span-3 border border-gray-800 rounded-xl overflow-hidden">
           {filtered.length === 0 && !loading ? (
             <div className="text-center py-10 px-4">
-              <p className="text-sm text-gray-400">Nothing matches those filters.</p>
+              <p className="text-sm text-gray-400">{w('nothingMatches')}</p>
               {/* Name the filter responsible. "Nothing matches" leaves the reader
                   to work out which of three controls did it. */}
               {typeFilter === 'combo' && (
                 <p className="text-xs text-gray-500 mt-1">
-                  No {terms.combos.toLowerCase()} yet — a {terms.combo.toLowerCase()} is an item with components, added under
-                  "Comes with".
+                  {w('noCombosYet', { combos: terms.combos.toLowerCase(), combo: terms.combo.toLowerCase() })}
                 </p>
               )}
               {typeFilter === 'review' && (
                 <p className="text-xs text-gray-500 mt-1">
-                  Nothing needs review. Every choice group is classified.
+                  {w('nothingReview')}
                 </p>
               )}
             </div>
@@ -338,9 +344,9 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
             <table className="w-full text-sm">
               <thead className="bg-gray-800/60">
                 <tr>
-                  <th className="px-3 py-2 text-left text-xs text-gray-400 font-medium">Item</th>
-                  <th className="px-3 py-2 text-left text-xs text-gray-400 font-medium">Category</th>
-                  <th className="px-3 py-2 text-right text-xs text-gray-400 font-medium">Price</th>
+                  <th className="px-3 py-2 text-start text-xs text-gray-400 font-medium">{w('item')}</th>
+                  <th className="px-3 py-2 text-start text-xs text-gray-400 font-medium">{c('category')}</th>
+                  <th className="px-3 py-2 text-end text-xs text-gray-400 font-medium">{c('price')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
@@ -355,20 +361,20 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
                       <td className="px-3 py-2 cursor-pointer" onClick={() => setSelected(p.id)}>
                         <span className="text-white">{p.name}</span>
                         {isCombo(p) && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300">
+                          <span className="ms-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300">
                             {terms.combo.toLowerCase()}
                           </span>
                         )}
                         {needsReview.has(p.id) && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                            review
+                          <span className="ms-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                            {w('reviewTag')}
                           </span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-gray-400 cursor-pointer" onClick={() => setSelected(p.id)}>
                         {catName(p.category_id)}
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end" dir="ltr">
                         {/* Inline, because price is the edit that happens most and
                             burying it behind a panel is what created a separate
                             Prices tab in the first place. */}
@@ -399,7 +405,7 @@ export default function MenuWorkbench({ currency, onOpenImport, canEdit = true, 
         <div className="lg:col-span-2 border border-gray-800 rounded-xl p-4">
           {!sel ? (
             <p className="text-sm text-gray-500 text-center py-10">
-              Select an item to see what it comes with.
+              {w('selectItem')}
             </p>
           ) : offline || !canEdit ? (
             <SavedItemDetail
@@ -437,40 +443,42 @@ function SavedItemDetail({
   const label = 'block text-xs text-gray-400 mb-1';
   const section = 'text-xs font-semibold text-gray-300 uppercase tracking-wide';
   const online = useOnlineLicence();   // A460: combos, choices and extras only with the online licence
+  const w = useWords(CATALOGUE_WORKBENCH_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   return (
     <div className="space-y-4">
       <div>
-        <p className={label}>Name</p>
+        <p className={label}>{c('name')}</p>
         <p className="text-white">{product.name}</p>
       </div>
       <div>
-        <p className={label}>Category</p>
+        <p className={label}>{c('category')}</p>
         <p className="text-gray-300 text-sm">{catName(product.category_id)}</p>
       </div>
       <div>
-        <p className={label}>Price</p>
-        <p className="text-gray-300 text-sm tabular-nums">{currency} {Number(product.base_price ?? 0).toLocaleString()}</p>
+        <p className={label}>{c('price')}</p>
+        <p className="text-gray-300 text-sm tabular-nums" dir="ltr">{currency} {Number(product.base_price ?? 0).toLocaleString()}</p>
       </div>
       {product.description && (
         <div>
-          <p className={label}>Description</p>
+          <p className={label}>{c('description')}</p>
           <p className="text-gray-300 text-sm">{product.description}</p>
         </div>
       )}
       {online && (<>
       <div className="border-t border-gray-800 pt-3">
-        <p className={section}>Comes with</p>
+        <p className={section}>{w('comesWith')}</p>
         {components.length === 0 ? (
-          <p className="text-xs text-gray-500 mt-1">Nothing — this is a single item.</p>
+          <p className="text-xs text-gray-500 mt-1">{w('single')}</p>
         ) : (
           <ul className="mt-1 space-y-0.5">
-            {components.map((c, i) => (
-              <li key={i} className="text-sm text-gray-300">{c.quantity ?? 1} × {c.name}</li>
+            {components.map((part, i) => (
+              <li key={i} className="text-sm text-gray-300"><span dir="ltr">{part.quantity ?? 1} ×</span> {part.name}</li>
             ))}
           </ul>
         )}
       </div>
-      <p className="text-xs text-gray-400">Read-only while offline. Choices and extras are edited once the POS is online.</p>
+      <p className="text-xs text-gray-400">{w('readOnlyOffline')}</p>
       </>)}
     </div>
   );
@@ -505,6 +513,8 @@ function ItemDetail({
   const [busy, setBusy] = useState(false);
   const online = useOnlineLicence();   // A460: combos, choices and extras only with the online licence
   const [msg, setMsg] = useState('');
+  const w = useWords(CATALOGUE_WORKBENCH_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
 
   useEffect(() => {
     setName(product.name);
@@ -527,10 +537,10 @@ function ItemDetail({
         category_id: categoryId || null,
         description: description.trim() || null,
       });
-      setMsg('Saved');
+      setMsg(w('saved'));
       onSaved();
     } catch (e: any) {
-      setMsg(e?.message ?? 'Could not save');
+      setMsg(e?.message ?? w('couldNotSave'));
     } finally { setBusy(false); }
   };
 
@@ -541,7 +551,7 @@ function ItemDetail({
   return (
     <div className="space-y-4">
       <div>
-        <label className={label}>Name</label>
+        <label className={label}>{c('name')}</label>
         <input value={name} onChange={e => setName(e.target.value)} className={input} />
       </div>
 
@@ -556,21 +566,21 @@ function ItemDetail({
       )}
 
       <div>
-        <label className={label}>Category</label>
+        <label className={label}>{c('category')}</label>
         <select value={categoryId} onChange={e => setCategoryId(e.target.value)} className={input}>
-          <option value="">Uncategorised</option>
-          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="">{w('uncategorised')}</option>
+          {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
         </select>
         <p className="text-[11px] text-gray-500 mt-1">
-          Category decides where this prints — see Printers → Stations.
+          {w('categoryPrints')}
         </p>
       </div>
 
       <div>
-        <label className={label}>Description</label>
+        <label className={label}>{c('description')}</label>
         <textarea rows={2} value={description} onChange={e => setDescription(e.target.value)} className={input} />
         <p className="text-[11px] text-gray-500 mt-1">
-          Shown on {food ? 'kitchen and packing tickets' : 'the packing ticket'}, not on the customer receipt.
+          {food ? w('shownOnFood') : w('shownOnShop')}
         </p>
       </div>
 
@@ -580,20 +590,20 @@ function ItemDetail({
         className="w-full bg-action-600 hover:bg-action-500 disabled:bg-gray-700 text-white
                    rounded-lg py-2 text-sm font-medium transition-colors"
       >
-        {busy ? 'Saving…' : 'Save details'}
+        {busy ? w('saving') : w('saveDetails')}
       </button>
       {msg && <p className="text-xs text-gray-400">{msg}</p>}
 
       {online && <div className="border-t border-gray-800 pt-3 space-y-3" data-testid="premium-choices">
         <div>
-          <p className={section}>Comes with</p>
+          <p className={section}>{w('comesWith')}</p>
           {components.length === 0 ? (
-            <p className="text-xs text-gray-500 mt-1">Nothing — this is a single item.</p>
+            <p className="text-xs text-gray-500 mt-1">{w('single')}</p>
           ) : (
             <ul className="mt-1 space-y-0.5">
-              {components.map((c, i) => (
+              {components.map((part, i) => (
                 <li key={i} className="text-sm text-gray-300">
-                  {c.quantity ?? 1} × {c.name}
+                  <span dir="ltr">{part.quantity ?? 1} ×</span> {part.name}
                 </li>
               ))}
             </ul>
@@ -601,16 +611,16 @@ function ItemDetail({
         </div>
 
         <div>
-          <p className={section}>Choices &amp; upgrades</p>
+          <p className={section}>{w('choicesUpgrades')}</p>
           <div className="mt-1">
             <ChoicesEditor productId={product.id} currency={currency} onChanged={onSaved} />
           </div>
         </div>
 
         <div>
-          <p className={section}>Extras</p>
+          <p className={section}>{w('extras')}</p>
           {modifiers.length === 0 ? (
-            <p className="text-xs text-gray-500 mt-1">None.</p>
+            <p className="text-xs text-gray-500 mt-1">{w('none')}</p>
           ) : modifiers.map(g => (
             <div key={g.id} className="mt-1">
               <p className="text-sm text-gray-300">{g.name}</p>

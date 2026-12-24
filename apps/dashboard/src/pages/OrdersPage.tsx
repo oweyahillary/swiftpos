@@ -17,9 +17,22 @@ import { usePermissions } from '../context/PermissionsContext';
 import { isRefunded } from './orderRefund';
 import { reprintOrderReceipt } from '../lib/reprintReceipt';
 import OrderItems from '../components/OrderItems';   // A444
-import { parseReversalRules, DEFAULT_VOID_WINDOW_MINUTES, windowLabel } from '@zaptill/core/reversalRules';
+import { parseReversalRules, DEFAULT_VOID_WINDOW_MINUTES } from '@zaptill/core/reversalRules';
 import { DESK, useRowMore, ViewMore, MoreRow } from '../components/RowMore';   // A464
 import { money, dayTime } from '../lib/format';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { DAILY_ORDERS_WORDS } from '@zaptill/core/words/office/daily/orders';
+
+/** A date preset's English label (its identity, lib/reportPeriods) → its common word. */
+const PRESET_WORD: Record<string, 'today' | 'yesterday' | 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth'> = {
+  'Today': 'today', 'Yesterday': 'yesterday', 'This week': 'thisWeek', 'Last week': 'lastWeek', 'This month': 'thisMonth', 'Last month': 'lastMonth',
+};
+/** The "every date" choice's identity (its testid and the picked preset); shown as w('allDates'). */
+const ALL_DATES = 'All dates';
+const STATUS_WORD = { completed: 'status_completed', voided: 'status_voided', pending: 'status_pending', refunded: 'status_refunded' } as const;
+const TYPE_WORD = { dine_in: 'type_dine_in', takeaway: 'type_takeaway', delivery: 'type_delivery' } as const;
 
 /** A497: the start and end of a local calendar day ('YYYY-MM-DD'), as instants for the cloud's created_at filter. */
 function localDayStart(day: string): Date { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, 0, 0, 0, 0); }
@@ -74,6 +87,19 @@ const METHOD_ICON: Record<string, string> = { cash: '💵', mpesa: '📱', card:
 
 
 export default function OrdersPage({ currency = 'KES' }: { currency?: string }) {
+  usePageLanguage();
+  const w = useWords(DAILY_ORDERS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
+  // What is stored stays English (status, type); its word is shown — an unknown value as it came.
+  const statusWord = (s: string) => (s in STATUS_WORD ? w(STATUS_WORD[s as keyof typeof STATUS_WORD]) : s);
+  const typeWord = (t: string) => (t in TYPE_WORD ? w(TYPE_WORD[t as keyof typeof TYPE_WORD]) : t.replace(/_/g, ' '));
+  const presetWord = (label: string) => (PRESET_WORD[label] ? c(PRESET_WORD[label]) : label === ALL_DATES ? w('allDates') : label);
+  // core/reversalRules windowLabel, in words: "1 hour 30 minutes".
+  const windowWords = (minutes: number) => {
+    const h = Math.floor(minutes / 60), m = minutes % 60;
+    return [h ? w('hoursN', { count: h }) : '', m ? w('minutesN', { count: m }) : ''].filter(Boolean).join(' ') || w('minutesN', { count: 0 });
+  };
   const { can } = usePermissions();
   const allowed = can('orders.view_all');
   // A490: void and refund are separate keys (the owner, who uses this page, holds both: '*').
@@ -102,7 +128,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
     const t = reportPresets()[0];
     return { from: t.from, to: t.to };
   });
-  const [pickedPreset, setPickedPreset] = useState<string | null>('Today');   // only the clicked preset lights up
+  const [pickedPreset, setPickedPreset] = useState<string | null>(() => reportPresets()[0].label);   // only the clicked preset lights up
   const [loading, setLoading] = useState(false);
   const [reprintingId, setReprintingId] = useState<string | null>(null);
   const [reprintMsg, setReprintMsg] = useState('');
@@ -141,7 +167,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
       setCanReprint(data.can_reprint !== false);   // A444: Reprint as the cloud allows (it was offered to anyone)
       setPage(p);
     } catch (e: any) {
-      setError(e?.message ?? 'Could not load orders');
+      setError(e?.message ?? w('couldNotLoad'));
     } finally {
       setLoading(false);
     }
@@ -159,7 +185,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
       setPin('');
       load(page);
     } catch (e: any) {
-      setActionError(e?.message ?? `Could not ${action.type} the order`);
+      setActionError(e?.message ?? w(action.type === 'void' ? 'couldNotAct_void' : 'couldNotAct_refund'));
     } finally {
       setSubmitting(false);
     }
@@ -170,8 +196,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
   if (!allowed) {
     return (
       <div className="p-4 sm:p-6 text-gray-400">
-        You don't have permission to view orders. Ask an owner to enable
-        "View all orders" for your role.
+        {w('noPermission')}
       </div>
     );
   }
@@ -181,8 +206,8 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
   return (
     <div className="p-4 sm:p-6 max-w-6xl">
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-semibold text-white">Orders</h1>
-        <span className="text-sm text-gray-400">{total} order{total === 1 ? '' : 's'}</span>
+        <h1 className="text-xl font-semibold text-white">{c('orders')}</h1>
+        <span className="text-sm text-gray-400">{w('ordersN', { count: total })}</span>
       </div>
 
       <div className="flex flex-wrap gap-2 mb-4">
@@ -190,7 +215,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') load(1, search, status); }}
-          placeholder="Search order number…"
+          placeholder={w('searchPlaceholder')}
           className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 placeholder-gray-500 focus:border-swift focus:outline-none"
         />
         <select
@@ -198,15 +223,15 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
           onChange={(e) => { setStatus(e.target.value); load(1, search, e.target.value); }}
           className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 focus:border-swift focus:outline-none"
         >
-          <option value="">All statuses</option>
-          <option value="completed">Completed</option>
-          <option value="voided">Voided</option>
-          <option value="pending">Pending</option>
+          <option value="">{w('allStatuses')}</option>
+          <option value="completed">{w('status_completed')}</option>
+          <option value="voided">{w('status_voided')}</option>
+          <option value="pending">{w('status_pending')}</option>
         </select>
         <button
           onClick={() => load(1, search, status)}
           className="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-        >Search</button>
+        >{c('search')}</button>
       </div>
 
       {/* A497: the dates — Today by default; a preset, a range of days, or every date. */}
@@ -218,7 +243,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
             return (
               <button key={label} type="button" onClick={() => { setPickedPreset(r ? label : null); setRange(r); }} data-testid={`orders-preset-${label.toLowerCase().replace(/ /g, '-')}`}
                 className={`flex-shrink-0 whitespace-nowrap text-xs px-3 py-1.5 rounded-md transition-colors ${on ? 'bg-swift-strong text-white' : 'text-gray-300 hover:bg-gray-700'}`}>
-                {label}
+                {presetWord(label)}
               </button>
             );
           })}
@@ -226,11 +251,11 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
         <input type="date" value={range?.from ?? ''} max={range?.to || undefined} data-testid="orders-from"
           onChange={(e) => { const v = e.target.value; if (v) setRange((r) => ({ from: v, to: r && r.to >= v ? r.to : v })); }}
           className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-200 focus:border-swift focus:outline-none" />
-        <span className="text-gray-500 text-sm">→</span>
+        <span className="text-gray-500 text-sm rtl:rotate-180">→</span>
         <input type="date" value={range?.to ?? ''} min={range?.from || undefined} data-testid="orders-to"
           onChange={(e) => { const v = e.target.value; if (v) setRange((r) => ({ from: r && r.from <= v ? r.from : v, to: v })); }}
           className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-200 focus:border-swift focus:outline-none" />
-        {search.trim() && <span className="text-xs text-gray-400">Searching every date</span>}
+        {search.trim() && <span className="text-xs text-gray-400">{w('searchingEveryDate')}</span>}
       </div>
 
       {error && <div className="mb-3 text-sm text-red-400">{error}</div>}
@@ -244,23 +269,23 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
       <div className="border border-gray-800 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-900 text-gray-400 text-left">
+            <thead className="bg-gray-900 text-gray-400 text-start">
               <tr>
-                <th className="px-4 py-2 font-medium">Order</th>
-                <th className={`px-4 py-2 font-medium ${DESK}`}>Type</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium text-right">Total</th>
-                <th className={`px-4 py-2 font-medium ${DESK}`}>When</th>
-                <th className={`px-4 py-2 font-medium ${DESK}`}>Customer</th>
-                {canAct && <th className={`px-4 py-2 font-medium text-right ${DESK}`}>Action</th>}
+                <th className="px-4 py-2 font-medium text-start">{w('colOrder')}</th>
+                <th className={`px-4 py-2 font-medium text-start ${DESK}`}>{c('type')}</th>
+                <th className="px-4 py-2 font-medium text-start">{c('status')}</th>
+                <th className="px-4 py-2 font-medium text-end">{c('total')}</th>
+                <th className={`px-4 py-2 font-medium text-start ${DESK}`}>{w('colWhen')}</th>
+                <th className={`px-4 py-2 font-medium text-start ${DESK}`}>{w('colCustomer')}</th>
+                {canAct && <th className={`px-4 py-2 font-medium text-end ${DESK}`}>{w('colAction')}</th>}
               </tr>
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={cols} className="px-4 py-8 text-center text-gray-500">Loading…</td></tr>
+                <tr><td colSpan={cols} className="px-4 py-8 text-center text-gray-500">{c('loading')}</td></tr>
               )}
               {!loading && orders.length === 0 && (
-                <tr><td colSpan={cols} className="px-4 py-8 text-center text-gray-500">No orders found.</td></tr>
+                <tr><td colSpan={cols} className="px-4 py-8 text-center text-gray-500">{w('noOrders')}</td></tr>
               )}
               {!loading && orders.map((o) => {
                 const actionBtns = canAct ? (<>
@@ -268,13 +293,13 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
                           <button
                             onClick={() => { setAction({ order: o, type: 'void' }); setReason(''); setPin(''); setActionError(''); }}
                             className="px-3 py-1 text-xs font-medium rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 transition-colors"
-                          >Void</button>
+                          >{w('void')}</button>
                         )}
                         {canRefund && actionsFor(o, isOwner, windowMin).includes('refund') && !isRefunded(o.payments) && (
                           <button
                             onClick={() => { setAction({ order: o, type: 'refund' }); setReason(''); setPin(''); setActionError(''); }}
-                            className="ml-1 px-3 py-1 text-xs font-medium rounded-lg border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors"
-                          >Refund</button>
+                            className="ms-1 px-3 py-1 text-xs font-medium rounded-lg border border-amber-500/40 text-amber-400 hover:bg-amber-500/10 transition-colors"
+                          >{w('refund')}</button>
                         )}
                 </>) : null;
                 const hasActions = (canVoid && actionsFor(o, isOwner, windowMin).includes('void'))
@@ -288,46 +313,46 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
                     <td className="px-4 py-2 text-gray-200 font-medium">{o.order_number}
                       <ViewMore open={more.isOpen(String(o.id))} onClick={() => more.toggle(String(o.id))} />
                     </td>
-                    <td className={`px-4 py-2 text-gray-400 capitalize ${DESK}`}>{o.order_type}</td>
+                    <td className={`px-4 py-2 text-gray-400 capitalize ${DESK}`}>{typeWord(o.order_type)}</td>
                     <td className={`px-4 py-2 capitalize ${STATUS_COLOR[o.status] ?? 'text-gray-300'}`}>
-                      {o.status}
+                      {statusWord(o.status)}
                       {/* A195: a refund keeps status 'completed'; without this badge a refunded
                           sale is pixel-identical to a clean one. Amber, distinct from red 'Voided'. */}
                       {isRefunded(o.payments) && (
-                        <span className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded-full border border-amber-500/40 text-amber-400 bg-amber-500/10">
-                          Refunded
+                        <span className="ms-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded-full border border-amber-500/40 text-amber-400 bg-amber-500/10">
+                          {w('refunded')}
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right text-gray-200">{money(o.total, currency)}</td>
+                    <td className="px-4 py-2 text-end text-gray-200" dir="ltr">{money(o.total, currency)}</td>
                     <td className={`px-4 py-2 text-gray-400 ${DESK}`}>{dayTime(o.created_at)}</td>
                     <td className={`px-4 py-2 text-gray-400 ${DESK}`}>{o.customer_name ?? '—'}</td>
                     {canAct && (
-                      <td className={`px-4 py-2 text-right whitespace-nowrap ${DESK}`} onClick={(e) => e.stopPropagation()}>
+                      <td className={`px-4 py-2 text-end whitespace-nowrap ${DESK}`} onClick={(e) => e.stopPropagation()}>
                         {actionBtns}
                       </td>
                     )}
                   </tr>
                   <MoreRow open={more.isOpen(String(o.id))} colSpan={3} items={[
-                    ['Type', <span className="capitalize">{o.order_type}</span>],
-                    ['When', dayTime(o.created_at)],
-                    ['Customer', o.customer_name ?? '—'],
-                    ['Action', hasActions ? <span className="whitespace-nowrap">{actionBtns}</span> : null],
+                    [c('type'), <span className="capitalize">{typeWord(o.order_type)}</span>],
+                    [w('colWhen'), dayTime(o.created_at)],
+                    [w('colCustomer'), o.customer_name ?? '—'],
+                    [w('colAction'), hasActions ? <span className="whitespace-nowrap">{actionBtns}</span> : null],
                   ]} />
                   {expanded === o.id && (
                     <tr className="bg-gray-900/40 border-t border-gray-800">
                       <td colSpan={cols} className="px-4 py-3">
                         <div className="text-xs text-gray-400 space-y-1">
                           <OrderItems orderId={o.id} currency={currency} get={(path) => api.get(path)} />
-                          <div>Subtotal: {money(o.subtotal, currency)}
-                            {o.discount_amount > 0 && <> · Discount: {money(o.discount_amount, currency)}</>}
-                            · Total: <span className="text-gray-200">{money(o.total, currency)}</span></div>
+                          <div>{w('subtotalLine', { amount: money(o.subtotal, currency) })}
+                            {o.discount_amount > 0 && <>{w('discountLine', { amount: money(o.discount_amount, currency) })}</>}
+                            {' '}{w('totalLabel')} <span className="text-gray-200" dir="ltr">{money(o.total, currency)}</span></div>
                           <div className="flex flex-wrap gap-3 pt-1">
-                            {o.payments.length === 0 && <span>No payments recorded.</span>}
+                            {o.payments.length === 0 && <span>{w('noPayments')}</span>}
                             {o.payments.map((p, i) => (
                               <span key={i} className="text-gray-300">
-                                {METHOD_ICON[p.method] ?? '•'} {p.method} {money(p.amount, currency)}
-                                {p.status !== 'completed' && <span className="text-amber-400"> ({p.status})</span>}
+                                {METHOD_ICON[p.method] ?? '•'} {mw.name(p.method, p.method)} <span dir="ltr">{money(p.amount, currency)}</span>
+                                {p.status !== 'completed' && <span className="text-amber-400"> ({statusWord(p.status)})</span>}
                               </span>
                             ))}
                           </div>
@@ -340,7 +365,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
                               }}
                               disabled={reprintingId === o.id}
                               className="px-3 py-1 text-xs font-medium rounded-lg border border-swift/40 text-swift-text hover:bg-swift/10 transition-colors disabled:opacity-50"
-                            >{reprintingId === o.id ? 'Printing…' : 'Reprint receipt'}</button>
+                            >{reprintingId === o.id ? w('printing') : w('reprintReceipt')}</button>
                           </div>}
                         </div>
                       </td>
@@ -360,13 +385,13 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
             disabled={page <= 1}
             onClick={() => load(page - 1)}
             className="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg disabled:opacity-40 hover:bg-gray-700 transition-colors"
-          >Previous</button>
-          <span>Page {page} of {pages}</span>
+          >{c('previous')}</button>
+          <span>{w('pageOf', { page, pages })}</span>
           <button
             disabled={page >= pages}
             onClick={() => load(page + 1)}
             className="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg disabled:opacity-40 hover:bg-gray-700 transition-colors"
-          >Next</button>
+          >{c('next')}</button>
         </div>
       )}
 
@@ -379,21 +404,21 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
             className="bg-gray-900 border border-gray-800 rounded-2xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-white mb-1 capitalize">
-              {action.type} order {action.order.order_number}
+            <h2 className="text-lg font-semibold text-white mb-1">
+              {w(action.type === 'void' ? 'title_void' : 'title_refund', { number: action.order.order_number })}
             </h2>
             <p className={`text-sm mb-4 ${action.type === 'void' && ageMin(action.order.created_at) > windowMin ? 'text-amber-400' : 'text-gray-400'}`}>
               {action.type === 'void'
                 ? (ageMin(action.order.created_at) > windowMin
-                    ? `⚠️ This order is older than the ${windowLabel(windowMin)} void window — it may be from a closed, reconciled period (drawer balanced, Z-report run, possibly filed to eTIMS). Voiding removes the sale entirely and changes already-counted figures. A Refund keeps the sale on the books with a reversal — usually the safer choice for an old order.`
-                    : 'Voiding removes this sale entirely.')
-                : 'Refunding returns the money; the sale stays on the books with a reversal recorded.'}
-              {' '}A reason is required and is recorded against your name.
+                    ? w('oldVoidWarning', { window: windowWords(windowMin) })
+                    : w('voidRemoves'))
+                : w('refundReturns')}
+              {' '}{w('reasonRequired')}
             </p>
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Reason…"
+              placeholder={w('reasonPlaceholder')}
               rows={3}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 placeholder-gray-500 focus:border-swift focus:outline-none mb-3"
             />
@@ -402,7 +427,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
                 data-testid="orders-action-pin"
                 type="password" inputMode="numeric" maxLength={6} value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder={action.order.payments.length ? 'Your manager PIN' : 'Your manager PIN (not needed — nothing was paid)'}
+                placeholder={action.order.payments.length ? w('managerPin') : w('managerPinNotNeeded')}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 placeholder-gray-500 tracking-widest focus:border-swift focus:outline-none mb-3"
               />
             )}
@@ -412,12 +437,12 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
                 onClick={() => setAction(null)}
                 disabled={submitting}
                 className="px-4 py-2 text-sm text-gray-300 hover:text-white disabled:opacity-40"
-              >Cancel</button>
+              >{c('cancel')}</button>
               <button
                 onClick={submitAction}
                 disabled={submitting || !reason.trim()}
                 className={`px-4 py-2 text-sm font-semibold rounded-lg text-gray-950 disabled:opacity-40 ${action.type === 'void' ? 'bg-red-500 hover:bg-red-400' : 'bg-amber-500 hover:bg-amber-400'}`}
-              >{submitting ? 'Working…' : (action.type === 'void' ? 'Void order' : 'Refund order')}</button>
+              >{submitting ? w('working') : (action.type === 'void' ? w('voidOrder') : w('refundOrder'))}</button>
             </div>
           </div>
         </div>

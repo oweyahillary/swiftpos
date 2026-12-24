@@ -4,8 +4,9 @@
  *
  *   DashboardLanguages — the back office: the owner dashboard (and the owner phone app, which mounts it). The second
  *     language in force is read from the business's settings and the admin portal's switches; each SIGNED-IN USER keeps
- *     their own choice. The back office is not translated yet (phase 4), so the page stays English, left to right — it
- *     never calls usePageLanguage.
+ *     their own choice. Phase 4 translates the back office page by page: the chrome (sidebar, phone tabs) reads the
+ *     user's language at once, and each page whose words are moved calls usePageLanguage itself — so only a translated
+ *     page turns the whole page right to left, never one still in English.
  *
  *   PosLanguages — the web POS and the Android Shop POS (which runs the web POS's screens). Fed by /api/pos/init through
  *     rememberPosLanguages (usePOSData), cached on the device so the PIN pad shows the last-known language offline. The

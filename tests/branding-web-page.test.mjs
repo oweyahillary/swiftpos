@@ -50,7 +50,7 @@ ok('A313: bundle exports the shared raster helpers (one thresholding rule on the
   /monoRasterFromRGBA/.test(rend) && /monoRasterToString/.test(rend) && /monoRasterFromString/.test(rend));
 ok('A313: bundle carries the GS v 0 image emit (A310 rebuilt in)', /case "image"/.test(rend) && /118, 48, 0/.test(rend));
 ok('A313: page thresholds with the BUNDLED rule, not its own', /monoRasterFromRGBA\(/.test(tab) && !/threshold\s*=\s*128/.test(tab));
-ok('A313: page has the opt-in toggle', /Print logo on customer receipts/.test(tab) && /receipt_logo_enabled:/.test(tab));
+ok('A313: page has the opt-in toggle', /\{w\('printLogo'\)\}/.test(tab) && /printLogo: 'Print logo on customer receipts',/.test(r('packages/core/src/words/office/settings/branding.ts')) && /receipt_logo_enabled:/.test(tab));
 ok('A313: toggle is disabled without a logo', /checked=\{receiptLogoEnabled\}\s+disabled=\{!hasLogo\}/.test(tab));
 ok('A313: saving without a logo forces raster null + toggle off', /logo_receipt:\s*hasLogo\s*\?\s*logoReceipt\s*:\s*null/.test(tab) && /receipt_logo_enabled:\s*hasLogo\s*&&\s*receiptLogoEnabled/.test(tab));
 ok('A313: has a receipt preview drawn from the stored raster', /function ReceiptPreview/.test(tab) && /<ReceiptPreview/.test(tab) && /paintRaster\(/.test(tab));

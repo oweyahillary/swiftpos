@@ -11,8 +11,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import type { AttendanceReport } from '../lib/posApi';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { PEOPLE_ATTENDANCE_WORDS } from '@zaptill/core/words/office/people/attendance';
 
 type PresetKey = 'this_week' | 'last_week' | 'this_month' | 'last_month';
+// The English labels stay for the printout (printables stay English); the screen says them in the page language.
+const PRESET_WORD = { this_week: 'thisWeek', last_week: 'lastWeek', this_month: 'thisMonth', last_month: 'lastMonth' } as const;
 const PRESETS: Array<{ key: PresetKey; label: string }> = [
   { key: 'this_week', label: 'This week' }, { key: 'last_week', label: 'Last week' },
   { key: 'this_month', label: 'This month' }, { key: 'last_month', label: 'Last month' },
@@ -45,15 +50,22 @@ export default function AttendanceReportPage({ currency }: { currency: string })
   const [report, setReport] = useState<AttendanceReport | null>(null);
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  usePageLanguage();
+  const w = useWords(PEOPLE_ATTENDANCE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const hm = (hours: number): string => {
+    const mins = Math.max(0, Math.round(hours * 60));
+    return w('hm', { h: Math.floor(mins / 60), m: String(mins % 60).padStart(2, '0') });
+  };
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
     const r = await posApi.attendance.report(range.from, range.to).catch(() => null);
-    if (!r) { setReport(null); setError('Attendance could not be read right now.'); }
+    if (!r) { setReport(null); setError(w('couldNotRead')); }
     else if (r.ok) { setReport(r.data); }
     else { setReport(null); setError(r.error); }
     setLoading(false);
-  }, [range.from, range.to]);
+  }, [range.from, range.to, w]);
   useEffect(() => { void load(); }, [load]);
 
   const branchName = report ? (report.branches.find((b) => b.id === report.branch_id)?.name ?? null) : null;
@@ -85,58 +97,58 @@ export default function AttendanceReportPage({ currency }: { currency: string })
     <div className="text-gray-200" data-testid="attendance-report">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h2 className="text-lg font-semibold">Attendance</h2>
-          <p className="text-xs text-gray-400">{branchName ? `${branchName} · ` : ''}{periodLabel} ({range.from} to {range.to})</p>
+          <h2 className="text-lg font-semibold">{w('title')}</h2>
+          <p className="text-xs text-gray-400">{branchName ? `${branchName} · ` : ''}{c(PRESET_WORD[preset])} (<span dir="ltr">{w('rangeTo', { from: range.from, to: range.to })}</span>)</p>
         </div>
         <div className="flex items-center gap-1">
           {PRESETS.map((p) => (
             <button key={p.key} onClick={() => setPreset(p.key)} data-testid={`att-preset-${p.key}`}
-              className={`px-2 py-1 rounded text-xs ${preset === p.key ? 'bg-action-600 text-white' : 'bg-[#1e293b] text-gray-200'}`}>{p.label}</button>
+              className={`px-2 py-1 rounded text-xs ${preset === p.key ? 'bg-action-600 text-white' : 'bg-[#1e293b] text-gray-200'}`}>{c(PRESET_WORD[p.key])}</button>
           ))}
           <button onClick={print} disabled={!report || !report.people.length} data-testid="att-print"
-            className="px-2 py-1 rounded text-xs bg-[#1e293b] text-gray-200 disabled:opacity-50">Print</button>
+            className="px-2 py-1 rounded text-xs bg-[#1e293b] text-gray-200 disabled:opacity-50">{c('print')}</button>
         </div>
       </div>
 
-      {loading && <p className="text-gray-400 text-sm">Loading…</p>}
+      {loading && <p className="text-gray-400 text-sm">{c('loading')}</p>}
       {!loading && error && <p className="text-amber-300 text-sm" data-testid="att-error">{error}</p>}
 
       {!loading && !error && report && (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-            <div className={card}><div className="text-xs text-gray-400">People in</div><div className="text-xl font-semibold">{report.team.people}</div></div>
-            <div className={card}><div className="text-xs text-gray-400">Hours worked</div><div className="text-xl font-semibold">{hhmm(report.team.hours)}</div></div>
-            <div className={card}><div className="text-xs text-gray-400">Late days</div><div className="text-xl font-semibold">{report.team.lateDays}</div></div>
-            <div className={card}><div className="text-xs text-gray-400">Missed punch-outs</div><div className="text-xl font-semibold">{report.team.missedOuts}</div></div>
-            {report.payVisible && <div className={card}><div className="text-xs text-gray-400">Pay (estimate)</div><div className="text-xl font-semibold">{money(currency, report.team.pay ?? 0)}</div></div>}
+            <div className={card}><div className="text-xs text-gray-400">{w('peopleIn')}</div><div className="text-xl font-semibold">{report.team.people}</div></div>
+            <div className={card}><div className="text-xs text-gray-400">{w('hoursWorked')}</div><div className="text-xl font-semibold" dir="ltr">{hm(report.team.hours)}</div></div>
+            <div className={card}><div className="text-xs text-gray-400">{w('lateDays')}</div><div className="text-xl font-semibold">{report.team.lateDays}</div></div>
+            <div className={card}><div className="text-xs text-gray-400">{w('missedOuts')}</div><div className="text-xl font-semibold">{report.team.missedOuts}</div></div>
+            {report.payVisible && <div className={card}><div className="text-xs text-gray-400">{w('payEstimate')}</div><div className="text-xl font-semibold" dir="ltr">{money(currency, report.team.pay ?? 0)}</div></div>}
           </div>
 
           {report.people.length === 0 ? (
-            <p className="text-gray-400 text-sm" data-testid="att-empty">No attendance recorded in this period.</p>
+            <p className="text-gray-400 text-sm" data-testid="att-empty">{w('noAttendance')}</p>
           ) : (
             <div className={`${card} overflow-x-auto`}>
               <table className="w-full text-sm">
-                <thead><tr className="text-gray-400 text-xs text-left">
-                  <th className="py-1 pr-2">Name</th><th className="py-1 px-2 text-right">Days</th><th className="py-1 px-2 text-right">Hours</th>
-                  <th className="py-1 px-2 text-right">Late</th><th className="py-1 px-2 text-right">Missed out</th>
-                  {report.payVisible && <th className="py-1 pl-2 text-right">Pay</th>}
+                <thead><tr className="text-gray-400 text-xs text-start">
+                  <th className="py-1 pe-2">{c('name')}</th><th className="py-1 px-2 text-end">{w('days')}</th><th className="py-1 px-2 text-end">{w('hours')}</th>
+                  <th className="py-1 px-2 text-end">{w('late')}</th><th className="py-1 px-2 text-end">{w('missedOut')}</th>
+                  {report.payVisible && <th className="py-1 ps-2 text-end">{w('pay')}</th>}
                 </tr></thead>
                 <tbody>
                   {report.people.map((p) => (
                     <tr key={p.key} className="border-t border-[#1e293b]">
-                      <td className="py-1 pr-2">{p.name}{!p.active && <span className="text-gray-500"> · left</span>}</td>
-                      <td className="py-1 px-2 text-right">{p.totals.daysWorked}</td>
-                      <td className="py-1 px-2 text-right">{hhmm(p.totals.hours)}</td>
-                      <td className="py-1 px-2 text-right">{p.totals.lateDays ? <span className="text-amber-300">{p.totals.lateDays}</span> : '—'}</td>
-                      <td className="py-1 px-2 text-right">{p.totals.missedOuts ? <span className="text-amber-300">{p.totals.missedOuts}</span> : '—'}</td>
-                      {report.payVisible && <td className="py-1 pl-2 text-right">{p.pay ? money(currency, p.pay) : '—'}</td>}
+                      <td className="py-1 pe-2">{p.name}{!p.active && <span className="text-gray-500">{w('leftTag')}</span>}</td>
+                      <td className="py-1 px-2 text-end">{p.totals.daysWorked}</td>
+                      <td className="py-1 px-2 text-end" dir="ltr">{hm(p.totals.hours)}</td>
+                      <td className="py-1 px-2 text-end">{p.totals.lateDays ? <span className="text-amber-300">{p.totals.lateDays}</span> : '—'}</td>
+                      <td className="py-1 px-2 text-end">{p.totals.missedOuts ? <span className="text-amber-300">{p.totals.missedOuts}</span> : '—'}</td>
+                      {report.payVisible && <td className="py-1 ps-2 text-end" dir="ltr">{p.pay ? money(currency, p.pay) : '—'}</td>}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-          <p className="text-xs text-gray-500 mt-2">This is the branch summary. The full report — daily times, charts and Excel — is on the web dashboard, Attendance.</p>
+          <p className="text-xs text-gray-500 mt-2">{w('summaryNote')}</p>
         </>
       )}
     </div>

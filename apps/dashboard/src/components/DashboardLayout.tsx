@@ -20,7 +20,9 @@ import { showAttendanceNav } from '../lib/attendanceView';   // A599
 import CommandPalette from './CommandPalette';   // A627: global search (Cmd/Ctrl-K, or the Search button)
 import MobileShell from './MobileShell';   // the Android owner-phone chrome (bottom tabs + More) — web/desktop never render it
 import { NavIcon, isGroup, type NavItem, type NavGroup, type NavEntry } from './navShared';   // shared nav vocabulary (icon set + nav shape), also used by MobileShell
-import { LanguageToggle } from '@zaptill/ui/i18n';   // multilingual
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';   // multilingual
+import { OFFICE_NAV_WORDS, navLabel } from '@zaptill/core/words/office/nav';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';   // multilingual phase 4: the chrome's words
 
 // The final rendered group label the current route belongs to (labels are
 // vertical-relabelled, so this must run against the computed `nav`, not NAV).
@@ -34,11 +36,12 @@ function activeGroupLabel(nav: NavEntry[], pathname: string): string | null {
 
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
+  const w = useWords(OFFICE_NAV_WORDS);
   return (
     <button onClick={toggleTheme}
       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
       <NavIcon name={theme === 'dark' ? 'sun' : 'moon'} className="flex-shrink-0" />
-      <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+      <span>{theme === 'dark' ? w('lightMode') : w('darkMode')}</span>
     </button>
   );
 }
@@ -199,6 +202,7 @@ const TYPE_ICON: Record<string, string> = {
 
 function NavGroupItem({ group, isOpen, onToggle }: { group: NavGroup; isOpen: boolean; onToggle: () => void }) {
   const location = useLocation();
+  const w = useWords(OFFICE_NAV_WORDS);   // multilingual phase 4: the label is the entry's identity; only what shows is translated
   const hasActive = group.items.some(i =>
     location.pathname === i.to || location.pathname.startsWith(i.to + '/')
   );
@@ -211,7 +215,7 @@ function NavGroupItem({ group, isOpen, onToggle }: { group: NavGroup; isOpen: bo
         }`}>
         <div className="flex items-center gap-3">
           <NavIcon name={group.icon} className="flex-shrink-0" />
-          <span className="font-bold uppercase tracking-wider text-xs">{group.label}</span>
+          <span className="font-bold uppercase tracking-wider text-xs">{navLabel(group.label, w)}</span>
         </div>
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
           className={`transition-transform duration-200 flex-shrink-0 ${isOpen ? 'rotate-180' : ''} ${
@@ -221,7 +225,7 @@ function NavGroupItem({ group, isOpen, onToggle }: { group: NavGroup; isOpen: bo
         </svg>
       </button>
       {isOpen && (
-        <div className="mt-0.5 ml-3 pl-3 border-l border-gray-800 space-y-0.5">
+        <div className="mt-0.5 ms-3 ps-3 border-s border-gray-800 space-y-0.5">
           {group.items.map(item => (
             <NavLink key={item.to} to={item.to} title={item.hint}
               end={item.end ?? (item.to === '/dashboard'
@@ -234,10 +238,10 @@ function NavGroupItem({ group, isOpen, onToggle }: { group: NavGroup; isOpen: bo
               <NavIcon name={item.icon} className="flex-shrink-0" />
               {item.sub ? (
                 <span className="flex flex-col leading-tight min-w-0">
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{navLabel(item.label, w)}</span>
                   <span className="text-[10px] text-gray-600 truncate">{item.sub}</span>
                 </span>
-              ) : item.label}
+              ) : navLabel(item.label, w)}
             </NavLink>
           ))}
         </div>
@@ -249,6 +253,7 @@ function NavGroupItem({ group, isOpen, onToggle }: { group: NavGroup; isOpen: bo
 export default function DashboardLayout() {
   const { signOut } = useAuth();
   const { business } = useBusiness();
+  const w = useWords(OFFICE_NAV_WORDS);   // multilingual phase 4
   // A597: the shop's own look in the chrome — its logo above its name and a band in its colours. null (themes off, or
   // nothing chosen) → exactly the header as before.
   const look = useBrandLook();
@@ -293,6 +298,9 @@ export default function DashboardLayout() {
   const allowed = (v?: string[]) => !v || !known || v.includes(vertical);
   // A573: the words (Menus / Departments / Groups, Catalogue, Stock …) and the food-service areas from ONE helper.
   const words = businessTerms(vertical);
+  // Multilingual phase 4: the same terms in the user's language, for what is only SHOWN (the Menus hint's examples);
+  // `words` stays English — the menu's labels are its entries' identity and are translated as they are drawn.
+  const shownTerms = businessTerms(vertical, useWords(TERMS_WORDS));
   const isFood = foodAreas(vertical).kds;
 
   // Restaurant-friendly item relabels (food verticals only). Retail keeps the
@@ -310,17 +318,15 @@ export default function DashboardLayout() {
   // manual can expand on these later).
   const hintFor = (to: string): string | undefined => {
     switch (to) {
-      case '/dashboard/products':          return 'The items you sell';
-      case '/dashboard/menus':             return `${words.menuExamples.join(', ')} — each holds some of your categories`;
-      case '/dashboard/categories':        return isFood ? 'Groups menu items into sections' : 'Groups products into categories';
-      case '/dashboard/stock/ingredients': return 'Raw materials that deplete automatically when a dish is sold';
-      case '/dashboard/stock/counts':      return 'Count the shelf (blind); differences are reviewed before stock changes';
-      case '/dashboard/stock/wastage':     return 'What spoiled, expired or was damaged — the reason and what it cost';
-      case '/dashboard/stock/expiry':      return 'Batches and expiry dates — what expires soon, what has expired';
-      case '/dashboard/stock/other-branches': return 'How much another branch holds of an item, and asking it for some';
-      case '/dashboard/inventory':         return isFood
-        ? 'Countable packaged goods sold as-is (bottled drinks, snacks)'
-        : 'Stock on hand for each product';
+      case '/dashboard/products':          return w('hintProducts');
+      case '/dashboard/menus':             return w('hintMenus', { examples: shownTerms.menuExamples.join(', ') });
+      case '/dashboard/categories':        return isFood ? w('hintCategoriesFood') : w('hintCategoriesShop');
+      case '/dashboard/stock/ingredients': return w('hintIngredients');
+      case '/dashboard/stock/counts':      return w('hintCounts');
+      case '/dashboard/stock/wastage':     return w('hintWastage');
+      case '/dashboard/stock/expiry':      return w('hintExpiry');
+      case '/dashboard/stock/other-branches': return w('hintOtherBranches');
+      case '/dashboard/inventory':         return isFood ? w('hintInventoryFood') : w('hintInventoryShop');
       default: return undefined;
     }
   };
@@ -328,9 +334,9 @@ export default function DashboardLayout() {
   // (works on touch, unlike the hover tooltip). Kept to a couple of words.
   const subFor = (to: string): string | undefined => {
     switch (to) {
-      case '/dashboard/products':          return isFood ? 'What you sell' : undefined;
-      case '/dashboard/stock/ingredients': return 'Raw materials';
-      case '/dashboard/inventory':         return isFood ? 'Packaged goods' : undefined;
+      case '/dashboard/products':          return isFood ? w('subWhatYouSell') : undefined;
+      case '/dashboard/stock/ingredients': return w('subRawMaterials');
+      case '/dashboard/inventory':         return isFood ? w('subPackagedGoods') : undefined;
       default: return undefined;
     }
   };
@@ -510,21 +516,21 @@ export default function DashboardLayout() {
   // A609: the notification panel — a dropdown under the bell from md up; on a phone a sheet across the top of the screen
   // (12-px gutter, never wider than the screen, the list scrolls inside it), with larger type and readable greys.
   const bellPanel = (
-    <div ref={bellPanelRef} data-testid="notification-panel" role="dialog" aria-label="Notifications"
+    <div ref={bellPanelRef} data-testid="notification-panel" role="dialog" aria-label={w('notifications')}
       className={`${isPhone
         ? 'fixed inset-x-3 top-3 z-[70] max-h-[calc(100dvh-24px)]'
-        : 'absolute left-0 top-full mt-2 w-80 z-50 max-h-[min(28rem,calc(100dvh-6rem))]'} flex flex-col bg-gray-900 border border-gray-800 rounded-xl shadow-2xl overflow-hidden animate-pop-in`}>
+        : 'absolute start-0 top-full mt-2 w-80 z-50 max-h-[min(28rem,calc(100dvh-6rem))]'} flex flex-col bg-gray-900 border border-gray-800 rounded-xl shadow-2xl overflow-hidden animate-pop-in`}>
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-800 flex-shrink-0">
-        <p className="text-white text-sm font-semibold">Notifications</p>
+        <p className="text-white text-sm font-semibold">{w('notifications')}</p>
         <div className="flex items-center gap-3">
           {unreadCount > 0 && (
             <button onClick={markAllRead} className="text-sm md:text-xs font-medium text-swift-text hover:text-swift-text-hover transition-colors">
-              Mark all read
+              {w('markAllRead')}
             </button>
           )}
           {isPhone && (
-            <button onClick={() => setBellOpen(false)} aria-label="Close notifications"
-              className="-mr-1 p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800">
+            <button onClick={() => setBellOpen(false)} aria-label={w('closeNotifications')}
+              className="-me-1 p-1 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
           )}
@@ -534,7 +540,7 @@ export default function DashboardLayout() {
         {notifications.length === 0 ? (
           <div className="px-4 py-8 text-center">
             <div className="flex justify-center mb-2 text-gray-500"><NavIcon name="bell" size={28} /></div>
-            <p className="text-gray-400 text-sm">No notifications yet</p>
+            <p className="text-gray-400 text-sm">{w('noNotifications')}</p>
           </div>
         ) : notifications.map(n => (
           <div key={n.id} onClick={() => { if (!n.read_at) markRead(n.id); }}
@@ -554,7 +560,7 @@ export default function DashboardLayout() {
       <div className="px-4 py-2.5 border-t border-gray-800 flex-shrink-0">
         <button onClick={() => { setBellOpen(false); fetchNotifications(); }}
           className="text-sm md:text-xs text-gray-400 hover:text-white transition-colors">
-          Refresh
+          {w('refresh')}
         </button>
       </div>
     </div>
@@ -580,8 +586,8 @@ export default function DashboardLayout() {
     <div className="flex h-[100dvh] bg-gray-950 text-white overflow-hidden">
       {navOpen && <div className="fixed inset-0 z-30 bg-black/60 md:hidden animate-fade-in" onClick={() => setNavOpen(false)} aria-hidden />}
       <aside data-testid="dashboard-sidebar"
-        className={`fixed inset-y-0 left-0 z-40 w-64 transform transition-transform duration-200 md:static md:z-auto md:w-56 md:translate-x-0
-          ${navOpen ? 'translate-x-0' : '-translate-x-full'} flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col${look?.primary ? ' brand-sidebar' : ''}`}>
+        className={`fixed inset-y-0 start-0 z-40 w-64 transform transition-transform duration-200 md:static md:z-auto md:w-56 md:translate-x-0
+          ${navOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'} flex-shrink-0 bg-gray-900 border-e border-gray-800 flex flex-col${look?.primary ? ' brand-sidebar' : ''}`}>
 
         {band && <div aria-hidden className="h-1 flex-shrink-0" style={{ background: band }} data-testid="dashboard-brand-band" />}
         {/* Logo, name and bell on one row; the branch picker under them, full width */}
@@ -600,14 +606,14 @@ export default function DashboardLayout() {
               {business?.name ?? '…'}
             </p>
             <div className="relative flex-shrink-0" ref={bellRef}>
-              <button onClick={() => setBellOpen(p => !p)} aria-label="Notifications"
+              <button onClick={() => setBellOpen(p => !p)} aria-label={w('notifications')}
                 className="relative h-9 w-9 flex items-center justify-center text-gray-400 hover:text-white transition-colors rounded-lg hover:bg-gray-800">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                   <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                 </svg>
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-0.5">
+                  <span className="absolute -top-0.5 -end-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-0.5">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -624,7 +630,7 @@ export default function DashboardLayout() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0" aria-hidden="true">
               <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />
             </svg>
-            <span className="flex-1 text-left">Search…</span>
+            <span className="flex-1 text-start">{w('searchDots')}</span>
             <kbd className="hidden md:inline text-[10px] text-gray-500">⌘K</kbd>
           </button>
         </div>
@@ -646,13 +652,13 @@ export default function DashboardLayout() {
                 <NavIcon name={entry.icon} className="flex-shrink-0" />
                 {entry.sub ? (
                   <span className="flex flex-col leading-tight min-w-0">
-                    <span className="truncate">{entry.label}</span>
+                    <span className="truncate">{navLabel(entry.label, w)}</span>
                     <span className="text-[10px] text-gray-600 truncate">{entry.sub}</span>
                   </span>
-                ) : entry.label}
+                ) : navLabel(entry.label, w)}
                 {entry.badgeKey && (badges[entry.badgeKey] ?? 0) > 0 && (
                   <span data-testid={`nav-badge-${entry.badgeKey}`}
-                    className="ml-auto min-w-[1.25rem] px-1.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold text-center">
+                    className="ms-auto min-w-[1.25rem] px-1.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold text-center">
                     {badges[entry.badgeKey] > 99 ? '99+' : badges[entry.badgeKey]}
                   </span>
                 )}
@@ -668,14 +674,14 @@ export default function DashboardLayout() {
             className="block w-full text-start px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" />
           {/* 0.6.35 (A384): "What to do when" + who to call (the shop's tech) */}
           <NavLink to="/help" data-testid="nav-help"
-            className="block w-full text-left px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
-            Help
+            className="block w-full text-start px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
+            {w('help')}
           </NavLink>
           <button onClick={signOut}
-            className="w-full text-left px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
-            Sign out
+            className="w-full text-start px-3 py-2 text-sm text-gray-500 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
+            {w('signOut')}
           </button>
-          <p className="px-3 pt-1 text-[10px] text-gray-600 select-none">Powered by ZapTill</p>
+          <p className="px-3 pt-1 text-[10px] text-gray-600 select-none">{w('poweredBy')}</p>
           {/* 0.6.28: which release this website and the cloud run */}
           <div className="px-3"><ReleaseBadge getCloud={() => api.get('/api/version')} /></div>
         </div>
@@ -687,20 +693,20 @@ export default function DashboardLayout() {
       <main className="relative flex-1 min-w-0 overflow-y-auto flex flex-col" data-testid="dashboard-main">
         {/* A463: the phone's top bar — ☰ opens the menu; the business and its unread notifications at a glance. */}
         <div className="md:hidden sticky top-0 z-20 flex items-center gap-3 px-3 h-12 bg-gray-900 border-b border-gray-800 brand-divider">
-          <button data-testid="nav-open" onClick={() => setNavOpen(true)} aria-label="Open the menu"
-            className="p-2 -ml-1 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800">
+          <button data-testid="nav-open" onClick={() => setNavOpen(true)} aria-label={w('openMenu')}
+            className="p-2 -ms-1 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
           {look?.logo && <img src={look.logo} alt="" className={`h-7 max-w-[56px] object-contain rounded p-0.5 flex-shrink-0 ${logoChip}`} />}
           <p className="flex-1 min-w-0 truncate text-sm font-semibold text-white">{business?.name ?? 'ZapTill'}</p>
           {/* A627: search on the phone (Cmd/Ctrl-K is desktop-only). */}
           <button data-testid="nav-search-mobile" onClick={() => window.dispatchEvent(new Event('zaptill:open-search'))}
-            aria-label="Search" className="p-2 -mr-1 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800">
+            aria-label={w('search')} className="p-2 -me-1 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
           </button>
           {/* A609: opens the panel over the page (no longer through the menu drawer). */}
           {unreadCount > 0 && (
-            <button onClick={() => setBellOpen(true)} aria-label="Notifications"
+            <button onClick={() => setBellOpen(true)} aria-label={w('notifications')}
               className="min-w-[1.5rem] h-6 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold">{unreadCount > 99 ? '99+' : unreadCount}</button>
           )}
         </div>

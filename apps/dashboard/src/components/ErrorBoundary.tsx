@@ -13,6 +13,8 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { isChunkLoadError, reloadForNewBuild } from '../lib/staleBuild';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 interface Props {
   children: ReactNode;
@@ -51,39 +53,51 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.hasError) return this.props.children;
 
     if (this.state.reloading) {
-      return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400 text-sm">Loading the latest version…</div>;
+      return <ErrorWords reloading />;
     }
     if (this.props.fallback) return this.props.fallback;
 
+    return <ErrorWords error={this.state.error} onReload={this.handleReload} />;
+  }
+}
+
+/** The error screen's words, in the person's language (a class component cannot read words; this function can). */
+function ErrorWords({ reloading = false, error = null, onReload }: { reloading?: boolean; error?: Error | null; onReload?: () => void }) {
+  const w = useWords(DAILY_PARTS_WORDS);
+  if (reloading) {
+    return <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400 text-sm">{w('loadingLatest')}</div>;
+  }
     return (
       <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 max-w-md w-full text-center animate-pop-in">
           <div className="text-4xl mb-4">⚠</div>
-          <h1 className="text-white font-bold text-xl mb-2">Something went wrong</h1>
+          <h1 className="text-white font-bold text-xl mb-2">{w('somethingWentWrong')}</h1>
           <p className="text-gray-400 text-sm mb-6">
-            An unexpected error occurred. Your data is safe — please reload to continue.
+            {w('unexpectedError')}
           </p>
-          {import.meta.env.DEV && this.state.error && (
-            <pre className="text-left text-red-400 text-xs bg-gray-950 rounded-lg p-3 mb-6 overflow-auto max-h-40">
-              {this.state.error.message}
+          {import.meta.env.DEV && error && (
+            <pre className="text-start text-red-400 text-xs bg-gray-950 rounded-lg p-3 mb-6 overflow-auto max-h-40">
+              {error.message}
             </pre>
           )}
           {/* A610: one line of what broke, so a screenshot says it (no data, just the error's own words). */}
-          {!import.meta.env.DEV && this.state.error && (
+          {!import.meta.env.DEV && error && (
             <p className="text-gray-500 text-xs mb-6 break-words" data-testid="error-detail">
-              {window.location.pathname} · {(this.state.error.message || this.state.error.name || 'Error').slice(0, 160)}
+              {window.location.pathname} · {(error.message || error.name || ERROR_NAME).slice(0, 160)}
             </p>
           )}
           <button
-            onClick={this.handleReload}
+            onClick={onReload}
             className="bg-action-500 hover:bg-action-400 text-gray-950 font-bold rounded-xl px-6 py-2.5 text-sm transition-colors"
           >
-            Reload page
+            {w('reloadPage')}
           </button>
         </div>
       </div>
     );
-  }
 }
+
+/** An error with no message reads its type's name (a code word, as the browser gives it). */
+const ERROR_NAME = 'Error';
 
 export default ErrorBoundary;

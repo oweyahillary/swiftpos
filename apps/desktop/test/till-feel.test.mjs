@@ -98,7 +98,7 @@ const BUSY = [
   ['components/OpenDrawerModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('opening') : w('startSelling')}"],
   ['components/VoidModal.tsx', "{loading && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{loading\n              ? (isRefund ? w('refunding') : w('voiding'))"],
   ['components/KitchenVoidModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('voiding') : w('voidAmount', { amount: money(total) })}"],
-  ['components/ConfirmShiftModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? 'Confirming…' : 'Confirm shift'}"],
+  ['components/ConfirmShiftModal.tsx', "{busy && <span className=\"btn-spinner\" aria-hidden=\"true\" />}{busy ? w('confirming') : w('confirmShift')}"],
 ];
 const noRing = BUSY.filter(([rel, s]) => !read(`src/renderer/${rel}`).includes(s)).map(([rel]) => rel);
 ok(`Pay, open / close shift, start selling, void / refund, kitchen void and confirm shift spin while in flight${noRing.length ? ` — not: ${noRing.join(', ')}` : ''}`,

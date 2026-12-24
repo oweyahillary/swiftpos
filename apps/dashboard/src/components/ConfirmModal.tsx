@@ -26,6 +26,9 @@
 
 import { useState, useCallback } from 'react';
 import Sheet from './Sheet';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 
 export type ConfirmIntent = 'destructive' | 'warning' | 'neutral';
 
@@ -73,12 +76,14 @@ interface Props {
 
 export default function ConfirmModal({ state, onClose }: Props) {
   const [busy, setBusy] = useState(false);
+  const w = useWords(DAILY_PARTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
 
   if (!state) return null;
 
   const intent       = state.intent       ?? 'neutral';
-  const confirmLabel = state.confirmLabel ?? 'Confirm';
-  const cancelLabel  = state.cancelLabel  ?? 'Cancel';
+  const confirmLabel = state.confirmLabel ?? c('confirm');
+  const cancelLabel  = state.cancelLabel  ?? c('cancel');
 
   async function handleConfirm() {
     setBusy(true);
@@ -107,7 +112,7 @@ export default function ConfirmModal({ state, onClose }: Props) {
         </div>
 
         {/* Message */}
-        <p className="text-gray-400 text-sm leading-relaxed pl-14">
+        <p className="text-gray-400 text-sm leading-relaxed ps-14">
           {state.message}
         </p>
 
@@ -126,7 +131,7 @@ export default function ConfirmModal({ state, onClose }: Props) {
             className={`px-5 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${CONFIRM_BTN[intent]}`}
           >
             {busy && <span className="spin-dot" aria-hidden />}
-            {busy ? 'Working…' : confirmLabel}
+            {busy ? w('working') : confirmLabel}
           </button>
         </div>
     </Sheet>

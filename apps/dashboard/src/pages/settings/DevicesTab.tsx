@@ -16,6 +16,18 @@ import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import Toast from '../../components/Toast';
 import { useToast } from '../../hooks/useToast';
 import { dateShort, dateTime, relative } from '../../lib/format';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import type { WordOf } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_DEVICES_WORDS } from '@zaptill/core/words/office/settings/devices';
+
+type DeviceWord = WordOf<typeof SETTINGS_DEVICES_WORDS>;
+/** The status and device-role values stay as stored; only what is shown is a word. */
+const FILTER_WORD: Record<'all' | 'approved' | 'pending' | 'rejected', DeviceWord> = {
+  all: 'filterAll', approved: 'filterApproved', pending: 'filterPending', rejected: 'filterRejected',
+};
+const EMPTY_WORD: Record<'approved' | 'pending' | 'rejected', DeviceWord> = { approved: 'noApproved', pending: 'noPending', rejected: 'noRejected' };
+const ROLE_WORD: Record<string, DeviceWord> = { till: 'roleTill', node: 'roleNode', office: 'roleOffice' };
 
 interface DeviceUser {
   id:    string;
@@ -53,6 +65,8 @@ const STATUS_BADGE: Record<Device['status'], string> = {
 };
 
 export default function DevicesTab() {
+  const w = useWords(SETTINGS_DEVICES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [devices, setDevices]       = useState<Device[]>([]);
   const [loading, setLoading]       = useState(true);
   const [filter, setFilter]         = useState<'all' | Device['status']>('all');
@@ -67,13 +81,13 @@ export default function DevicesTab() {
   // A72: give a device a chosen name. Persists — registration never overwrites it.
   async function saveLabel(device: Device) {
     const label = editValue.trim();
-    if (!label) { showToast('Enter a device name', 'error'); return; }
+    if (!label) { showToast(w('enterName'), 'error'); return; }
     try {
       await api.patch(`/api/devices/${device.id}/label`, { label });
       setDevices(prev => prev.map(d => d.id === device.id ? { ...d, device_label: label } : d));
       setEditingId(null);
-      showToast('Device renamed', 'success');
-    } catch (e: any) { showToast(e.message ?? 'Rename failed', 'error'); }
+      showToast(w('renamed'), 'success');
+    } catch (e: any) { showToast(e.message ?? w('renameFailed'), 'error'); }
   }
 
   const load = useCallback(async () => {
@@ -87,7 +101,7 @@ export default function DevicesTab() {
       const setting = (settings ?? []).find(s => s.key === 'require_device_registration');
       setRegistrationOn(setting?.value === 'true');
     } catch (e: any) {
-      showToast(e.message ?? 'Failed to load devices', 'error');
+      showToast(e.message ?? w('loadFailed'), 'error');
     } finally {
       setLoading(false);
     }
@@ -104,9 +118,9 @@ export default function DevicesTab() {
         value: String(newVal),
       });
       setRegistrationOn(newVal);
-      showToast(newVal ? 'Device registration enabled' : 'Device registration disabled', 'success');
+      showToast(newVal ? w('registrationOn') : w('registrationOff'), 'success');
     } catch (e: any) {
-      showToast(e.message ?? 'Failed to update setting', 'error');
+      showToast(e.message ?? w('updateFailed'), 'error');
     } finally {
       setToggling(false);
     }
@@ -115,22 +129,22 @@ export default function DevicesTab() {
   async function approve(device: Device) {
     try {
       await api.patch(`/api/devices/${device.id}/approve`, {});
-      showToast(`Approved ${device.users?.name ?? 'device'}`, 'success');
+      showToast(w('approvedName', { name: device.users?.name ?? w('device') }), 'success');
       load();
     } catch (e: any) {
-      showToast(e.message ?? 'Failed to approve', 'error');
+      showToast(e.message ?? w('approveFailed'), 'error');
     }
   }
 
   async function reject(device: Device) {
     showConfirm({
-      title:        `Reject this device?`,
-      message:      `${device.users?.name ?? 'This staff member'} will not be able to log in from this device.`,
+      title:        w('rejectTitle'),
+      message:      w('rejectMessage', { name: device.users?.name ?? w('thisStaff') }),
       intent:       'warning',
-      confirmLabel: 'Reject',
+      confirmLabel: w('reject'),
       onConfirm:    async () => {
         await api.patch(`/api/devices/${device.id}/reject`, {});
-        showToast('Device rejected', 'success');
+        showToast(w('rejectedToast'), 'success');
         load();
       },
     });
@@ -138,13 +152,13 @@ export default function DevicesTab() {
 
   async function revoke(device: Device) {
     showConfirm({
-      title:        'Revoke device access?',
-      message:      `${device.users?.name ?? 'This staff member'} will be blocked from logging in on this device until re-approved.`,
+      title:        w('revokeTitle'),
+      message:      w('revokeMessage', { name: device.users?.name ?? w('thisStaff') }),
       intent:       'destructive',
-      confirmLabel: 'Revoke',
+      confirmLabel: w('revoke'),
       onConfirm:    async () => {
         await api.delete(`/api/devices/${device.id}`);
-        showToast('Device revoked', 'success');
+        showToast(w('revokedToast'), 'success');
         load();
       },
     });
@@ -168,11 +182,9 @@ export default function DevicesTab() {
       {/* ── Toggle ─────────────────────────────────────────────────────────── */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-white font-semibold text-sm">Require device registration</h3>
+          <h3 className="text-white font-semibold text-sm">{w('requireTitle')}</h3>
           <p className="text-gray-500 text-xs mt-1 max-w-sm">
-            When enabled, cashiers logging in from a new device will be blocked until you
-            approve the device here. Managers, supervisors, and the owner are never
-            restricted — only cashier-level roles require approval.
+            {w('requireExplain')}
           </p>
         </div>
         <button
@@ -187,7 +199,7 @@ export default function DevicesTab() {
         >
           <span
             className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
-              registrationOn ? 'translate-x-5' : 'translate-x-0'
+              registrationOn ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
             }`}
           />
         </button>
@@ -198,17 +210,17 @@ export default function DevicesTab() {
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 space-y-3">
           <div className="flex items-center gap-2">
             <span className="text-amber-400 text-sm font-semibold">
-              {pending.length} device{pending.length > 1 ? 's' : ''} waiting for approval
+              {w('waitingN', { count: pending.length })}
             </span>
           </div>
           {pending.map(d => (
             <div key={d.id} className="flex flex-col gap-2 py-2 border-t border-amber-500/20 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <p className="text-white text-sm font-medium truncate">
-                  {d.users?.name ?? 'Unknown staff'} · {deviceLabelShown(d.device_label) ?? 'Unknown device'}
+                  {d.users?.name ?? w('unknownStaff')} · {deviceLabelShown(d.device_label) ?? w('unknownDevice')}
                 </p>
                 <p className="text-amber-400/70 text-xs mt-0.5 truncate">
-                  {d.users?.roles?.name} · {d.ip_address ?? 'Unknown IP'} · {relative(d.requested_at)}
+                  {d.users?.roles?.name} · <span dir="ltr">{d.ip_address ?? ''}</span>{d.ip_address ? '' : w('unknownIp')} · {relative(d.requested_at)}
                 </p>
               </div>
               <div className="flex gap-2 flex-shrink-0">
@@ -216,13 +228,13 @@ export default function DevicesTab() {
                   onClick={() => reject(d)}
                   className="px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white border border-gray-700 hover:border-gray-600 rounded-lg transition-colors"
                 >
-                  Reject
+                  {w('reject')}
                 </button>
                 <button
                   onClick={() => approve(d)}
                   className="px-3 py-1.5 text-xs font-semibold text-gray-950 bg-swift hover:bg-swift-light rounded-lg transition-colors"
                 >
-                  Approve
+                  {w('approve')}
                 </button>
               </div>
             </div>
@@ -242,9 +254,9 @@ export default function DevicesTab() {
                 : 'text-gray-500 border-transparent hover:text-gray-300'
             }`}
           >
-            {f}
+            {w(FILTER_WORD[f])}
             {f !== 'all' && (
-              <span className="ml-1.5 text-xs text-gray-600">
+              <span className="ms-1.5 text-xs text-gray-600">
                 ({devices.filter(d => d.status === f).length})
               </span>
             )}
@@ -264,7 +276,7 @@ export default function DevicesTab() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-gray-600 text-sm">
-          {filter === 'all' ? 'No devices registered yet' : `No ${filter} devices`}
+          {filter === 'all' ? w('noDevices') : w(EMPTY_WORD[filter])}
         </div>
       ) : (
         <div className="space-y-2">
@@ -285,7 +297,7 @@ export default function DevicesTab() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-white text-sm font-medium">
-                    {d.users?.name ?? (d.device_id ? 'POS' : 'Unknown')}
+                    {d.users?.name ?? (d.device_id ? 'POS' : w('unknown'))}
                   </span>
                   <span className="text-gray-600 text-xs">·</span>
                   {editingId === d.id ? (
@@ -297,47 +309,47 @@ export default function DevicesTab() {
                         autoFocus
                         onKeyDown={e => { if (e.key === 'Enter') saveLabel(d); if (e.key === 'Escape') setEditingId(null); }}
                         className="bg-gray-800 border border-gray-700 rounded px-1.5 py-0.5 text-xs text-white w-44"
-                        placeholder="e.g. Front POS"
+                        placeholder={w('egFrontPos')}
                       />
-                      <button onClick={() => saveLabel(d)} className="text-swift-text hover:text-swift-text-hover text-xs font-medium">Save</button>
+                      <button onClick={() => saveLabel(d)} className="text-swift-text hover:text-swift-text-hover text-xs font-medium">{c('save')}</button>
                       <button onClick={() => setEditingId(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1">
-                      <span className="text-gray-400 text-xs">{deviceLabelShown(d.device_label) ?? 'Unnamed device'}</span>
+                      <span className="text-gray-400 text-xs">{deviceLabelShown(d.device_label) ?? w('unnamed')}</span>
                       <button
                         onClick={() => { setEditingId(d.id); setEditValue(d.device_label ?? ''); }}
                         className="text-gray-600 hover:text-gray-300 text-xs"
-                        title="Rename device — a desktop POS's own name (set on the POS) replaces this at its next sign-in"
+                        title={w('renameHint')}
                       >✎</button>
                     </span>
                   )}
                   <span className={`text-xs px-2 py-0.5 rounded-full border font-medium capitalize ${STATUS_BADGE[d.status]}`}>
-                    {d.status}
+                    {w(FILTER_WORD[d.status])}
                   </span>
                   {/* A72: staleness — a till that hasn't synced in over a day is the one to worry about */}
                   {d.status === 'approved' && d.last_sync_at &&
                     (Date.now() - new Date(d.last_sync_at).getTime()) > 24 * 60 * 60 * 1000 && (
                     <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-amber-500/15 text-amber-400 border-amber-500/30">
-                      not synced {relative(d.last_sync_at)}
+                      {w('notSynced', { when: relative(d.last_sync_at) })}
                     </span>
                   )}
                 </div>
                 <p className="text-gray-600 text-xs mt-0.5">
-                  {d.users?.roles?.name ?? (d.device_id ? 'Signs in as itself' : 'Staff')}
-                  {d.ip_address && ` · ${d.ip_address}`}
-                  {d.status === 'pending'  && ` · Requested ${relative(d.requested_at)}`}
-                  {d.status === 'approved' && ` · Last seen ${relative(d.last_seen_at)}`}
-                  {d.status === 'rejected' && ` · Rejected ${relative(d.reviewed_at)}`}
+                  {d.users?.roles?.name ?? (d.device_id ? w('signsInAsItself') : c('staff'))}
+                  {d.ip_address && <> · <span dir="ltr">{d.ip_address}</span></>}
+                  {d.status === 'pending'  && ` · ${w('requested', { when: relative(d.requested_at) })}`}
+                  {d.status === 'approved' && ` · ${w('lastSeen', { when: relative(d.last_seen_at) })}`}
+                  {d.status === 'rejected' && ` · ${w('rejectedWhen', { when: relative(d.reviewed_at) })}`}
                 </p>
                 {/* A71: device detail — branch, role, absolute last-active, version, enrolled */}
                 <div className="text-gray-500 text-xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                   {d.branch_name    && <span>📍 {d.branch_name}</span>}
-                  {d.device_role    && <span className="capitalize">{d.device_role}</span>}
-                  {d.terminal_code  && <span>Terminal {d.terminal_code}</span>}
-                  {d.status === 'approved' && <span>Last active {dateTime(d.last_seen_at, 'never')}</span>}
-                  {d.app_version    && <span>v{d.app_version}</span>}
-                  {d.created_at     && <span>Enrolled {dateShort(d.created_at)}</span>}
+                  {d.device_role    && <span className="capitalize">{ROLE_WORD[d.device_role] ? w(ROLE_WORD[d.device_role]) : d.device_role}</span>}
+                  {d.terminal_code  && <span>{w('terminal', { code: d.terminal_code })}</span>}
+                  {d.status === 'approved' && <span>{w('lastActive', { when: dateTime(d.last_seen_at, w('never')) })}</span>}
+                  {d.app_version    && <span dir="ltr">v{d.app_version}</span>}
+                  {d.created_at     && <span>{w('enrolled', { date: dateShort(d.created_at) })}</span>}
                 </div>
               </div>
               </div>
@@ -348,30 +360,30 @@ export default function DevicesTab() {
                   <>
                     <button onClick={() => reject(d)}
                       className="px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white border border-gray-700 hover:border-gray-600 rounded-lg transition-colors">
-                      Reject
+                      {w('reject')}
                     </button>
                     <button onClick={() => approve(d)}
                       className="px-3 py-1.5 text-xs font-semibold text-gray-950 bg-swift hover:bg-swift-light rounded-lg transition-colors">
-                      Approve
+                      {w('approve')}
                     </button>
                   </>
                 )}
                 {d.status === 'approved' && (
                   <button onClick={() => revoke(d)}
                     className="px-3 py-1.5 text-xs font-medium text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 rounded-lg transition-colors">
-                    Revoke
+                    {w('revoke')}
                   </button>
                 )}
                 {d.status === 'rejected' && (
                   <button onClick={() => approve(d)}
                     className="px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-white border border-gray-700 hover:border-gray-600 rounded-lg transition-colors">
-                    Approve
+                    {w('approve')}
                   </button>
                 )}
               </div>
             </div>
           ))}
-          <Pager paged={paged} noun="devices" onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
+          <Pager paged={paged} noun={w('pagerNoun')} onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
         </div>
       )}
     </div>

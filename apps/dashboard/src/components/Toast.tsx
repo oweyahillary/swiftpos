@@ -13,6 +13,8 @@
  */
 
 import type { ToastState } from '../hooks/useToast';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 interface Props {
   toast: ToastState;
@@ -34,6 +36,7 @@ const ICONS: Record<ToastState['type'], string> = {
 };
 
 export default function Toast({ toast, onDismiss }: Props) {
+  const w = useWords(DAILY_PARTS_WORDS);
   if (!toast.visible) return null;
 
   return (
@@ -54,7 +57,7 @@ export default function Toast({ toast, onDismiss }: Props) {
         <button
           onClick={onDismiss}
           className="flex-shrink-0 opacity-60 hover:opacity-100 transition-opacity"
-          aria-label="Dismiss"
+          aria-label={w('dismiss')}
         >
           ✕
         </button>

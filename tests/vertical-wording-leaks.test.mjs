@@ -28,6 +28,8 @@ let pass = 0, fail = 0;
 const ok = (n, fn) => { try { fn(); console.log(`PASS  ${n}`); pass++; } catch (e) { console.log(`FAIL  ${n}  ${e?.message ?? e}`); fail++; } };
 const has = (src, re, msg) => assert.ok(re.test(src), msg);
 const lacks = (src, re, msg) => assert.ok(!re.test(src), msg);
+/** Multilingual phase 4: a catalogue word list (packages/core/src/words/office/catalogue/<name>.ts) — where the words live now. */
+const CAT = (name) => read(`packages/core/src/words/office/catalogue/${name}.ts`);
 
 // ── packages/core: the shop override for QR ordering (no "table") ───────────────────────────────────────────────────
 ok('core: a shop reads QR ordering "at the counter", never "table or counter"', () => {
@@ -49,18 +51,24 @@ ok('core: the performance matrix is "Product performance matrix" for a shop, "Me
 // ── dashboard products ──────────────────────────────────────────────────────────────────────────────────────────────
 ok('products: Generate-barcodes help says "their products" for a shop, not "the menu"', () => {
   const s = read('apps/dashboard/src/pages/products/GenerateBarcodes.tsx');
-  has(s, /refresh their \{terms\.catalogue\.toLowerCase\(\)\}/, 'threads terms.catalogue');
-  lacks(s, /refresh the menu/, 'the bare "refresh the menu" is gone');
+  // multilingual phase 4: the help is the catalogue word list's (numberingHelp), the type's word passed in
+  has(s, /w\('numberingHelp', \{ what: terms\.catalogue\.toLowerCase\(\) \}\)/, 'threads terms.catalogue');
+  has(CAT('products'), /refresh their \{what\}/, 'the words say "refresh their {what}"');
+  lacks(s + CAT('products'), /refresh the menu/, 'the bare "refresh the menu" is gone');
 });
 ok('products: owner-phone status is "on sale" / "off sale" for a shop', () => {
   const s = read('apps/dashboard/src/pages/products/ProductsPhone.tsx');
-  has(s, /isFood \? 'on the menu' : 'on sale'/, 'status line threads isFood');
-  has(s, /isFood \? 'Take off the menu' : 'Take off sale'/, 'toggle label threads isFood');
+  has(s, /isFood \? w\('onMenu'\) : w\('onSale'\)/, 'status line threads isFood');
+  has(s, /isFood \? w\('takeOffMenu'\) : w\('takeOffSale'\)/, 'toggle label threads isFood');
+  has(CAT('products'), /onMenu: 'on the menu',[\s\S]*onSale: 'on sale',[\s\S]*takeOffMenu: 'Take off the menu',\s*takeOffSale: 'Take off sale',/, 'the words');
 });
 ok('products: per-branch line and cost help thread the type', () => {
   const s = read('apps/dashboard/src/pages/products/ProductsPage.tsx');
-  has(s, /isFood \? 'On every branch’s menu\.' : 'On sale at every branch\.'/, 'per-branch availability');
-  has(s, /COGS and the \{aw\.matrix\}/, 'cost help names the matrix per type');
+  has(s, /isFood \? w\('onEveryMenu'\) : w\('onSaleEvery'\)/, 'per-branch availability');
+  has(CAT('products'), /onEveryMenu: 'On every branch’s menu\.',\s*onSaleEvery: 'On sale at every branch\.',/, 'per-branch words');
+  has(s, /const matrixName = isFoodService\(bizType\) \? w\('matrixFood'\) : w\('matrixShop'\);/, 'the matrix is named per type');
+  has(s, /w\('setCostsHelp', \{ matrix: matrixName \}\)/, 'cost help names the matrix per type');
+  has(CAT('products'), /COGS and the \{matrix\}/, 'cost help words');
 });
 
 // ── dashboard reports ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -68,15 +76,19 @@ ok('reports: Food Cost tab is food-service only; the matrix is named per type', 
   const s = read('apps/dashboard/src/pages/ReportsPage.tsx');
   has(s, /t\.id === 'food_cost'\)\s*return foodService/, 'food_cost tab gated by isFoodService');
   has(s, /tab === 'food_cost'\s*&&\s*foodService/, 'food_cost body guarded too');
-  has(s, /t\.id === 'matrix' \? \{ \.\.\.t, label: aw\.matrix \}/, 'matrix tab label is aw.matrix');
-  has(s, /<h2[^>]*>\{aw\.matrix\}<\/h2>/, 'matrix heading is aw.matrix');
+  // multilingual phase 4: shown = said (useAnalyticsWords, the type's words in the page's language); the Excel keeps aw (English)
+  has(s, /t\.id === 'matrix' \? \{ \.\.\.t, label: said\.matrix \}/, 'matrix tab label is the type\'s matrix name');
+  has(s, /<h2[^>]*>\{said\.matrix\}<\/h2>/, 'matrix heading is the type\'s matrix name');
   has(s, /report=\{aw\.matrix\}/, 'matrix Excel sheet is aw.matrix');
 });
 ok('reports: the Voids price column reads "Catalogue price" for a shop', () => {
-  const s = read('apps/dashboard/src/pages/ReportsPage.tsx');
-  has(s, /\{terms\.catalogueGroup\} price/, 'the column header threads catalogueGroup');
-  has(s, /\$\{terms\.catalogueGroup\} price/, 'the detail-row label threads catalogueGroup');
-  has(s, /the \{terms\.catalogueGroup\.toLowerCase\(\)\} price was different/, 'the prose threads catalogueGroup');
+  // multilingual phase 4: the words are in the reports area's list ({group} = the type's catalogue group)
+  const s = read('apps/dashboard/src/pages/ReportsPage.tsx'), words = read('packages/core/src/words/office/reports/page.ts');
+  has(s, /<th[^>]*>\{w\('groupPrice', \{ group: terms\.catalogueGroup \}\)\}<\/th>/, 'the column header threads catalogueGroup');
+  has(s, /\[w\('groupPrice', \{ group: terms\.catalogueGroup \}\), fmt\.money/, 'the detail-row label threads catalogueGroup');
+  has(s, /w\('offlineNote', \{ group: terms\.catalogueGroup\.toLowerCase\(\) \}\)/, 'the prose threads catalogueGroup');
+  has(words, /groupPrice: '\{group\} price'/, 'the column\'s English');
+  has(words, /the \{group\} price was different/, 'the prose\'s English');
 });
 ok('reports: the owner-phone Matrix row title follows the per-type label', () => {
   const s = read('apps/dashboard/src/pages/reports/ReportsPhone.tsx');
@@ -86,9 +98,13 @@ ok('reports: the owner-phone Matrix row title follows the per-type label', () =>
 // ── dashboard analytics ─────────────────────────────────────────────────────────────────────────────────────────────
 ok('analytics: the Plowhorse / No-cost hints drop recipes and portions for a shop', () => {
   const s = read('apps/dashboard/src/pages/analytics/AnalyticsPage.tsx');
-  has(s, /function classMeta\(food: boolean\)/, 'CLASS_META is a function of food');
-  has(s, /check what you pay for it/, 'shop plowhorse hint');
-  has(s, /'Set a cost to see its margin\.'/, 'shop no-cost hint');
+  // multilingual phase 4: the hints are words (REPORTS_ANALYTICS_WORDS), picked by food
+  const words = read('packages/core/src/words/office/reports/analytics.ts');
+  has(s, /function classMeta\(food: boolean, w: AW/, 'CLASS_META is a function of food');
+  has(s, /food \? w\('hintPlowFood'\) : w\('hintPlowShop'\)/, 'the plowhorse hint follows the type');
+  has(s, /food \? w\('hintNoCostFood'\) : w\('hintNoCostShop'\)/, 'the no-cost hint follows the type');
+  has(words, /hintPlowShop: '[^']*check what you pay for it/, 'shop plowhorse hint');
+  has(words, /hintNoCostShop: 'Set a cost to see its margin\.'/, 'shop no-cost hint');
   has(s, /food=\{isFoodService\(businessType\)\}/, 'MenuSection is told the type');
 });
 
@@ -119,8 +135,11 @@ ok('catalogue: a restaurant reads "Set Meals", a shop "Combos" (threaded, not ha
   const s = read('apps/desktop/src/renderer/pages/MenuWorkbench.tsx');
   has(s, /label: terms\.combos/, 'type filter label threads combos');
   has(s, /\{terms\.combo\.toLowerCase\(\)\}/, 'the row badge threads combo');
-  has(s, /No \{terms\.combos\.toLowerCase\(\)\} yet — a \{terms\.combo\.toLowerCase\(\)\}/, 'the empty state threads combo');
-  has(s, /food \? 'kitchen and packing tickets' : 'the packing ticket'/, 'the description help threads food');
+  // multilingual phase 4: the words are the catalogue word list's (noCombosYet, shownOnFood / shownOnShop)
+  has(s, /w\('noCombosYet', \{ combos: terms\.combos\.toLowerCase\(\), combo: terms\.combo\.toLowerCase\(\) \}\)/, 'the empty state threads combo');
+  has(CAT('workbench'), /noCombosYet: 'No \{combos\} yet — a \{combo\} is an item/, 'the empty state words');
+  has(s, /food \? w\('shownOnFood'\) : w\('shownOnShop'\)/, 'the description help threads food');
+  has(CAT('workbench'), /shownOnFood: 'Shown on kitchen and packing tickets[\s\S]*shownOnShop: 'Shown on the packing ticket/, 'the description help words');
 });
 
 // ── desktop till wastage ────────────────────────────────────────────────────────────────────────────────────────────
@@ -139,33 +158,50 @@ ok('print stations (desktop): the kitchen kind and "cooked" wording are food-gat
 });
 ok('print stations (web): the kitchen kind is food-gated; the intro drops "menu categories"', () => {
   const s = read('apps/dashboard/src/pages/settings/StationsPage.tsx');
-  has(s, /\{isFood && <option value="kitchen">Kitchen<\/option>\}/, 'kitchen kind option gated');
-  has(s, /isFood \? ' menu categories' : ' categories'/, 'the intro threads the type');
+  // multilingual phase 4: the words are in office.settings.stations — the food intro alone says "menu categories".
+  const sw = read('packages/core/src/words/office/settings/stations.ts');
+  has(s, /\{isFood && <option value="kitchen">\{w\('kitchen'\)\}<\/option>\}/, 'kitchen kind option gated');
+  has(s, /isFood \? w\('introFood'\) : w\('introShop'\)/, 'the intro threads the type');
+  has(sw, /introFood: '[^']*menu categories/, 'the food intro says menu categories');
+  if (/introShop: '[^']*menu categories/.test(sw)) throw new Error('the shop intro says menu categories');
 });
 ok('printers (web): station types are type-aware; "Catalogue → Categories" for a shop', () => {
   const s = read('apps/dashboard/src/pages/settings/PrintersPage.tsx');
   has(s, /const stationTypes = \(food: boolean\)/, 'STATION_TYPES is a function of food');
   has(s, /stationTypes\(isFood\)/, 'called with the type');
-  has(s, /add categories in \{terms\.catalogueGroup\} → Categories first/, 'the empty state threads catalogueGroup');
-  has(s, /isFood \? 'kitchen' : 'station'/, 'the subtitle threads the type');
+  // multilingual phase 4: the words are in office.settings.printers.
+  const pw = read('packages/core/src/words/office/settings/printers.ts');
+  has(s, /w\('noCategoriesFound', \{ group: terms\.catalogueGroup \}\)/, 'the empty state threads catalogueGroup');
+  has(pw, /add categories in \{group\} → Categories first/, 'the empty state words');
+  has(s, /isFood \? w\('subtitleFood'\) : w\('subtitleShop'\)/, 'the subtitle threads the type');
+  has(pw, /subtitleShop: 'Configure receipt and station printers/, 'the shop subtitle says station');
 });
 
 // ── catalogue import (desktop): kitchen-routing prose is food-only ──────────────────────────────────────────────────
 ok('import: the cooked-to-order / kitchen column prose shows for food-service only', () => {
   const s = read('apps/desktop/src/renderer/pages/ManageTabs.tsx');
   has(s, /\{terms\.food && <>, <span className="font-mono">kitchen<\/span><\/>\}/, 'the kitchen column mention is gated');
-  has(s, /\{terms\.food && <>\{' '\}[\s\S]*cooked-to-order/, 'the cooked-to-order paragraph is gated');
+  // multilingual phase 4: the paragraph is the catalogue word list's (kitchenColHelp)
+  has(s, /\{terms\.food && <>\{' '\}\{w\('kitchenColHelp'\)\}<\/>\}/, 'the cooked-to-order paragraph is gated');
+  has(CAT('manage'), /kitchenColHelp: '"kitchen" marks the whole category as cooked-to-order/, 'the cooked-to-order words');
 });
 
 // ── offers: neutral examples for shops, not burgers / pizza ─────────────────────────────────────────────────────────
-for (const f of ['apps/dashboard/src/pages/OffersPage.tsx', 'apps/desktop/src/renderer/screens/OffersScreen.tsx']) {
-  ok(`offers (${f.includes('desktop') ? 'desktop' : 'web'}): offer examples are neutral for a shop`, () => {
-    const s = read(f);
-    has(s, /const offerKinds = \(food: boolean\)/, 'KINDS is a function of food');
-    has(s, /label: 'Bundle'/, 'a shop reads "Bundle", not "Meal deal"');
-    has(s, /cooking oil at 450 instead of 520/, 'a shop reads a shop example, not pizza');
-  });
-}
+// Multilingual phase 4: both screens read the kinds from one place (words/office/people/offersSay.ts, keys into the office
+// people list words/office/people/offers.ts), so the shop/food split is pinned there and each screen must use it.
+ok('offers: the kinds are a function of food — a shop reads "Bundle" and a shop example, not "Meal deal" / pizza', () => {
+  const say = read('packages/core/src/words/office/people/offersSay.ts');
+  const words = read('packages/core/src/words/office/people/offers.ts');
+  has(say, /export const offerKinds = \(food: boolean\)/, 'KINDS is a function of food');
+  const [food, shop] = say.split(/\n\s*: \[\n/);   // the food list, then the shop list
+  has(shop ?? '', /label: 'kindBundle', hint: 'hintMealShop'/, 'a shop reads "Bundle", not "Meal deal"');
+  has(shop ?? '', /hint: 'hintSpecialShop'/, 'a shop reads a shop example, not pizza');
+  has(food, /label: 'kindMeal', hint: 'hintMealFood'/, 'a food business reads "Meal deal"');
+  has(words, /kindBundle: 'Bundle'/, 'the word Bundle');
+  has(words, /hintSpecialShop: 'e\.g\. 2L cooking oil at 450 instead of 520'/, 'the shop example');
+});
+ok('offers (web): the form reads the kinds by the business type', () => has(read('apps/dashboard/src/pages/OffersPage.tsx'), /const KINDS = offerKinds\(isFood\);/, 'web: offerKinds(isFood)'));
+ok('offers (desktop): the form reads the kinds by the business type', () => has(read('apps/desktop/src/renderer/screens/OffersScreen.tsx'), /const KINDS = offerKinds\(isFoodService\(businessType\)\);/, 'desktop: offerKinds(isFoodService(type))'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

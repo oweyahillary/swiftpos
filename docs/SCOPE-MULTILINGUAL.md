@@ -1,7 +1,7 @@
 # SCOPE — Multilingual ZapTill (English + a second language; Arabic first)
 
 Status: **Phase 1 (foundation) BUILT** on branch `feature/multilingual` (2026-12-20), not committed, not released.
-Phase 2a (printouts), 2b (POS screens) and 3 (product names) BUILT 2026-12-20, same branch; phases 4–5 not started.
+Phase 2a (printouts), 2b (POS screens) and 3 (product names) BUILT 2026-12-20, same branch; phase 4 (back office) BUILT 2026-12-24; phase 5 not started.
 Before release: apply migration 215, the owner tests on their own printer, the client's reviewer checks the Arabic.
 
 Requested by a client (Kenya) on 2026-12-19, who wants Arabic + English. Owner direction 2026-12-19/20 (below).
@@ -150,6 +150,41 @@ Owner, 2026-12-20: "Can we translate menu items also on the receipt also".
 - Not yet: the spreadsheet menu import (MenuUpload) has no second-language column; descriptions are not translated.
 - CI test: `tests/i18n-product-names.test.mjs`.
 
+### 5.4b The back office — phase 4 (owner, 2026-12-24: "build phase 4, translate the back office")
+The web dashboard (and the owner phone app, which mounts it) and the desktop manager screens, in six parts:
+
+| Part | What | Status |
+|---|---|---|
+| 1 | Groundwork: office word lists + catalogues per area, the chrome on both back offices, the desktop manager screens' own language, per-page mirroring, the office CI suite | **BUILT** |
+| 2 | Daily: Overview, Orders / Sales, Expenses, Close Day / Branch, Shift reports, Open drawers, POS & Days (web + desktop) | **BUILT** |
+| 3 | Reports, Analytics, Watch list, Table turnover (+ desktop Item Mix, Monthly pack, Credit sales) | **BUILT** |
+| 4 | Catalogue + stock: Products, Menus, Categories, Combos, Labels, Stock, Inventory, Ingredients, POs, Suppliers, Transfers, Counts, Wastage, Expiry (web + desktop) | **BUILT** |
+| 5 | People: Attendance, Customers / Credit / CRM, Offers, Discounts, Promotions, Approvals, Reservations (+ desktop) | **BUILT** |
+| 6 | Settings (every section), Branches, Payment methods, Devices, Users and access, Help (+ desktop Settings, Printing, Staff) | **BUILT** |
+
+Not yet (follow-up): the desktop Settings sub-panels (M-Pesa, payment methods, reversal rules, category layout,
+on-screen keyboard), the desktop Help screen, and messages made by shared helpers (stock warnings, numbering preview,
+availability, attendance view).
+
+Stays English: printouts and Excel / CSV exports (they follow the printout language), sign-in, onboarding, forced password change (no language is chosen yet), the admin portal (ZapTill's,
+not the client's), the technician screens, and what the server writes (notification titles, emails — phase 5).
+
+How it is built:
+- **Words**: `packages/core/src/words/office/` — `nav.ts` (the chrome) and `common.ts` (Save, Cancel, Loading…, periods,
+  table headings: said by many pages), then one folder per area (`daily/`, `reports/`, `catalogue/`, `people/`,
+  `settings/`), each with its own lists and an `index.ts` (`<AREA>_SETS`, `<Area>Key`). Arabic and Kiswahili in
+  `messages/office/<area>.{ar,sw}.ts`, typed by the area's keys — the compiler refuses a missing word. Areas never share
+  a file, so they can be translated side by side.
+- **Two surfaces**, as before: the back office keeps each person's own choice (`surface="office"`), never the POS's. The
+  desktop manager screens now have their own provider (`OfficeLanguages`, inside `TillLanguages`) and their own toggle
+  in the manager sidebar.
+- **Mirroring page by page**: `usePageLanguage()` is a stack of claims — each translated page (and the POS) claims the
+  page; the page reads right to left only while a translated screen shows, and back to English, left to right, when the
+  last one goes. So between parts, a page still in English is never mirrored. The chrome reads the user's language at
+  once; its layout uses direction-neutral classes (`start-`/`end-`, `ms-`/`me-`, `border-s`/`border-e`, `rtl:`).
+- **Menu labels stay the identity** (the open group is remembered by its English label; the business-type relabels
+  compare it): only what is drawn goes through `navLabel()`. The desktop nav is translated by key (`localiseNav`).
+
 ### 5.5 Not in the first release
 - Server-written text (emails, daily summary, SMS) — English for now; phase 5.
 - Training videos, /learn, the public website — stay English.
@@ -160,6 +195,11 @@ Owner, 2026-12-20: "Can we translate menu items also on the receipt also".
 - `tests/i18n-screens.test.mjs` — every word list registered, Arabic plurals in all six forms, each moved screen reads
   its list on both POS, no English left showing on a moved screen (`scripts/i18n/find-screen-text.cjs`), recorded
   reasons stay English, amounts stay left-to-right.
+- `tests/i18n-office.test.mjs` (phase 4) — every office list registered under its area, every word in every language,
+  the chrome reads its words and shows no English on both back offices, every menu label has a word, the desktop nav
+  is translated by key, and each moved screen listed in `tests/i18n-office/<area>.mjs` reads its lists, shows no
+  English and (a page) turns the page. `tests/i18n-surfaces.test.mjs` refuses `usePageLanguage` on any back-office
+  file not listed there.
 
 ## 6. Phases
 
@@ -169,7 +209,7 @@ Owner, 2026-12-20: "Can we translate menu items also on the receipt also".
 | 2a | **Printouts**: receipts, kitchen and dispatch tickets in their languages (image printing for Arabic), desktop + web/Android | **BUILT** |
 | 2b | **POS screens** (desktop + web/Android POS): sale, payment, shifts, orders, tables, sign-in, M-Pesa in word lists + RTL classes | **BUILT** |
 | 3 | **Product names** in the second language: migration 215, editors (dashboard + desktop), sync (local schema 80), printouts | **BUILT** — apply migration 215 |
-| 4 | **Dashboard**: reports, products, stock, staff, settings | |
+| 4 | **Back office** (web dashboard + owner phone + desktop manager screens), in six parts (§5.4b) | **BUILT** (all six parts, 2026-12-24) |
 | 5 | Emails, SMS, alerts; more languages | |
 
 Phases 2 + 3 are what this client needs first. The client's Arabic reviewer checks phase 2's words before release.
@@ -178,10 +218,11 @@ Phases 2 + 3 are what this client needs first. The client's Arabic reviewer chec
 
 1. Admin portal → the client → POS switches → turn on **"Languages (English + a second language)"**.
 2. Dashboard → Settings → Business → **Languages**: choose Arabic; choose what screens start in; choose each printout.
-3. The sidebar (and the phone's More menu) shows **العربية** / **English** — one tap switches this user's dashboard.
-   The Languages section itself reads in Arabic; the page stays left to right (the back office is not translated yet).
+3. The sidebar (and the phone's More menu, and the desktop manager sidebar) shows **العربية** / **English** — one tap
+   switches this person's back office. The sidebar reads in Arabic at once; each page turns right to left as its words
+   are moved (phase 4, §5.4b).
 4. On the desktop till and the web POS the same button sits in the header, after the next sync. It switches that till only.
-5. The POS screens (both POS) read in the chosen language; the dashboard's back office stays English until phase 4.
+5. The POS screens (both POS) read in the chosen language; the back office follows page by page (phase 4).
 
 ## 8. Round 2: agreed with the owner, 2026-12-20
 

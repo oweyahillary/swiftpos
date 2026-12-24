@@ -89,7 +89,7 @@ console.log('\nThe screen\n');
     /data-testid="record-expense"/.test(mgr) && /<RecordExpenseForm currency=\{currency\}/.test(mgr) && /setReload\(\(n\) => n \+ 1\)/.test(mgr));
   const form = fs.readFileSync(path.join(here, '..', 'src', 'renderer', 'components', 'RecordExpenseForm.tsx'), 'utf8');
   ok('the form records through the same expense:create as the cashier\'s, and says whether the drawer is touched',
-    /posApi\.expense\.create\(\{/.test(form) && /Cash comes out of this POS\\'s drawer/.test(form) && /recorded as cash paid outside any drawer/.test(form));
+    /posApi\.expense\.create\(\{/.test(form) && /w\('drawerThis'\)/.test(form) && /w\('drawerNoShift'\)/.test(form));
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

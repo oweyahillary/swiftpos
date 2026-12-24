@@ -36,7 +36,9 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const bundleDir = fs.mkdtempSync(path.join(DASH, 'node_modules', '.a582-'));
 const bundle = (entry, out) => {
   require('esbuild').buildSync({ entryPoints: [path.join(DASH, entry)], bundle: true, format: 'esm', platform: 'node',
-    outfile: path.join(bundleDir, out), logLevel: 'silent', jsx: 'automatic', external: ['react', 'react-dom'] });
+    outfile: path.join(bundleDir, out), logLevel: 'silent', jsx: 'automatic', external: ['react', 'react-dom'],
+    // multilingual phase 4: the picker reads its words (@zaptill/ui/i18n, which reads @zaptill/core) — from the sources
+    alias: { '@zaptill/core': path.join(ROOT, 'packages/core/src'), '@zaptill/ui': path.join(ROOT, 'packages/ui/src') }, });
   return import(pathToFileURL(path.join(bundleDir, out)).href);
 };
 
@@ -55,17 +57,19 @@ try {
   const mo = options(mine);
   ok('a partner of X, Y and Z: "All my branches (3)" first, then their three', JSON.stringify(mo) === JSON.stringify([
     ['all', '🌐 All my branches (3)'], ['x', '⭐ Xenon'], ['y', 'Yarrow'], ['z', 'Zephyr']]), JSON.stringify(mo));
-  ok('…never "All Branches"', !/All Branches/.test(mine), mine);
+  ok('…never "All Branches"', !/All Branches/i.test(mine), mine);
   ok('…picked: the select shows it (activeId null → "All my branches (3)" selected)', /<option value="all" selected="">/.test(mine), mine.slice(0, 300));
   const owner = draw({ allowAll: true, allowMine: false });
-  ok('the owner: "All Branches" first, as before', options(owner)[0]?.[1] === '🌐 All Branches' && !/All my branches/.test(owner), owner);
+  ok('the owner: "All Branches" first, as before', options(owner)[0]?.[1] === '🌐 All branches' && !/All my branches/.test(owner), owner);
   const some = draw({ allowAll: false, allowMine: false, activeId: 'x' });
   ok('a partner of some who may not combine (A550): their branches only, no "all" of any kind', options(some).every(([v]) => v !== 'all'), some);
   const single = renderToStaticMarkup(React.createElement(BP.default, { branches: [LIST[0]], activeId: 'x', allowAll: false, allowMine: true,
     allLabel: 'All my branches (1)', onPick() {} }));
   ok('one branch: just it, disabled, no "all"', /disabled=""/.test(single) && options(single).length === 1, single);
   let picked = 'unset';
-  const tree = BP.default({ branches: LIST, activeId: 'y', allowAll: false, allowMine: true, allLabel: 'All my branches (3)', onPick: (v) => { picked = v; } });
+  // The picker reads its words (a hook), so it is called inside a render to get its tree.
+  let tree;
+  renderToStaticMarkup(React.createElement(() => { tree = BP.default({ branches: LIST, activeId: 'y', allowAll: false, allowMine: true, allLabel: 'All my branches (3)', onPick: (v) => { picked = v; } }); return tree; }));
   // the select inside the picker's frame (the pin and the chevron sit around it)
   const el = [tree.props.children].flat().find((c) => c && c.type === 'select');
   el.props.onChange({ target: { value: 'all' } });

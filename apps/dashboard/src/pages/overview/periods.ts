@@ -82,14 +82,29 @@ export function compareNote(p: Period): string {
   return `vs prev. ${n}d`;
 }
 
+/** A preset's word in the office's common words (words/office/common.ts) — a picked day or range shows its dates. */
+export const PRESET_WORD = { today: 'today', yesterday: 'yesterday', last7: 'last7Days', last30: 'last30Days', month: 'thisMonth' } as const;
+
+/** compareNote as a word of the Overview's list (words/office/daily/overview.ts): the key and its count. */
+export function compareWord(p: Period): { key: 'vsYesterday' | 'vsPrevDay' | 'vsPrevDays'; count: number } {
+  const n = periodDays(p);
+  if (n === 1) return { key: p.live ? 'vsYesterday' : 'vsPrevDay', count: 1 };
+  return { key: 'vsPrevDays', count: n };
+}
+
+/** The date locale for a screen language: the language's month and day names, Western digits (0–9) always. */
+export function dateLocale(lang: string): string {
+  return lang === 'ar' ? 'ar-u-nu-latn' : lang === 'sw' ? 'sw-KE' : 'en-KE';
+}
+
 /** The human date line under the money hero: a single day in full, or a range like "8 Dec – 14 Dec". */
-export function periodDateLabel(p: Period): string {
+export function periodDateLabel(p: Period, locale = 'en-KE'): string {
   if (p.from === p.to) {
-    return parseDay(p.from).toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long' });
+    return parseDay(p.from).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   }
   const from = parseDay(p.from), to = parseDay(p.to);
   const sameYear = from.getFullYear() === to.getFullYear();
   const dayMonth = (d: Date, withYear: boolean) =>
-    d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+    d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
   return `${dayMonth(from, !sameYear)} – ${dayMonth(to, !sameYear)}`;
 }

@@ -24,7 +24,10 @@ import { paginate } from '@zaptill/core/paginate';
 import { approvalPinOn } from '@zaptill/core/posFeatures';   // A562
 import { businessTerms } from '@zaptill/core/businessTerms';   // A575
 import type { CsvRow } from '../lib/csv';
-import { useI18n } from '@zaptill/ui/i18n';   // multilingual phase 3: the second language in force
+import { useI18n, useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 3: the second language in force
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_MANAGE_WORDS } from '@zaptill/core/words/office/catalogue/manage';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
 import { dirOf } from '@zaptill/core/languages';
 import type { MessageKey } from '@zaptill/core/messages/index';
 
@@ -58,13 +61,14 @@ function Banner({ kind, text }: { kind: 'ok' | 'err'; text: string }) {
  *  spaces never make "Drink size" a different group from "drink  size". */
 /** A575: this till's business type in its words (src/shared/businessTerms.ts); not read yet: a restaurant's. */
 function useTillTerms() {
+  const termWords = useWords(TERMS_WORDS);
   const [businessType, setBusinessType] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     posApi.config.get().then((c: any) => { if (live) setBusinessType(c?.business_type ?? null); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  return businessTerms(businessType);
+  return businessTerms(businessType, termWords);
 }
 
 function importNameKey(raw: unknown): string {
@@ -81,6 +85,9 @@ export function MenuTab({ currency }: { currency: string }) {
   const [editing, setEditing] = useState<any | null>(null);
   const [showNew, setShowNew] = useState(false);
   const terms = useTillTerms();   // A575
+  usePageLanguage();
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
 
   const blank = { name: '', base_price: '', category_id: '', description: '' };
   const [form, setForm] = useState<any>(blank);
@@ -93,7 +100,7 @@ export function MenuTab({ currency }: { currency: string }) {
       setCategories(Array.isArray(c) ? c : []);
       setErr('');
     } catch (e: any) {
-      setErr(e?.message ?? `Could not load the ${terms.importWhat}.`);
+      setErr(e?.message ?? w('couldNotLoadWhat', { what: terms.importWhat }));
     } finally {
       setLoading(false);
     }
@@ -104,8 +111,8 @@ export function MenuTab({ currency }: { currency: string }) {
 
   const save = async () => {
     const price = parseFloat(form.base_price);
-    if (!form.name.trim()) { setErr('Name is required.'); return; }
-    if (!Number.isFinite(price) || price < 0) { setErr('Enter a valid price.'); return; }
+    if (!form.name.trim()) { setErr(w('nameRequired')); return; }
+    if (!Number.isFinite(price) || price < 0) { setErr(w('enterValidPrice')); return; }
 
     setBusy(true); setErr('');
     try {
@@ -120,15 +127,15 @@ export function MenuTab({ currency }: { currency: string }) {
       };
       if (editing) {
         await posApi.manage.updateProduct(editing.id, payload);
-        flash(`Updated ${payload.name}`);
+        flash(w('updatedX', { name: payload.name }));
       } else {
         await posApi.manage.createProduct(payload);
-        flash(`Added ${payload.name}`);
+        flash(w('addedX', { name: payload.name }));
       }
       setEditing(null); setShowNew(false); setForm(blank);
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not save.');
+      setErr(e?.message ?? w('couldNotSave'));
     } finally {
       setBusy(false);
     }
@@ -151,12 +158,12 @@ export function MenuTab({ currency }: { currency: string }) {
     setBusy(true); setErr('');
     try {
       await posApi.manage.updateProduct(p.id, { is_kitchen: next });
-      flash(next === null ? `${p.name} follows its category again`
-          : next ? `${p.name} always goes to the kitchen`
-                 : `${p.name} never goes to the kitchen`);
+      flash(next === null ? w('followsCategoryAgain', { name: p.name })
+          : next ? w('alwaysKitchen', { name: p.name })
+                 : w('neverKitchen', { name: p.name }));
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not update.');
+      setErr(e?.message ?? w('couldNotUpdate'));
     } finally { setBusy(false); }
   };
 
@@ -165,10 +172,10 @@ export function MenuTab({ currency }: { currency: string }) {
     try {
       const next = p.status === 'active' ? 'inactive' : 'active';
       await posApi.manage.updateProduct(p.id, { status: next });
-      flash(next === 'active' ? `${p.name} ${terms.backOnSale}` : `${p.name} hidden from the POS`);
+      flash(next === 'active' ? w('nameBackOnSale', { name: p.name, backOnSale: terms.backOnSale }) : w('hiddenFromPos', { name: p.name }));
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not update.');
+      setErr(e?.message ?? w('couldNotUpdate'));
     } finally {
       setBusy(false);
     }
@@ -177,7 +184,7 @@ export function MenuTab({ currency }: { currency: string }) {
   const shown = products.filter(p =>
     !search.trim() || p.name?.toLowerCase().includes(search.trim().toLowerCase()));
 
-  if (loading) return <p className="text-gray-300 p-4">Loading {terms.importWhat}…</p>;
+  if (loading) return <p className="text-gray-300 p-4">{w('loadingWhat', { what: terms.importWhat })}</p>;
 
   return (
     <div className="p-4 max-w-3xl">
@@ -186,60 +193,60 @@ export function MenuTab({ currency }: { currency: string }) {
 
       <div className="flex gap-2 mb-4">
         <input value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search products" className={input} />
+          placeholder={w('searchProducts')} className={input} />
         <button
           onClick={() => { setShowNew(v => !v); setEditing(null); setForm(blank); }}
           className={btn}>
-          {showNew ? 'Cancel' : 'Add product'}
+          {showNew ? cw('cancel') : w('addProduct')}
         </button>
       </div>
 
       {(showNew || editing) && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-4 space-y-3">
-          <p className="text-white font-semibold">{editing ? `Edit ${editing.name}` : 'New product'}</p>
+          <p className="text-white font-semibold">{editing ? w('editX', { name: editing.name }) : w('newProduct')}</p>
           <div>
-            <label className={label}>Name</label>
+            <label className={label}>{cw('name')}</label>
             <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
-              placeholder="Chicken Burger" className={input} />
+              placeholder={w('egProductName')} className={input} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={label}>Price ({currency})</label>
-              <input value={form.base_price} inputMode="decimal"
+              <label className={label}>{w('priceIn', { currency })}</label>
+              <input value={form.base_price} inputMode="decimal" dir="ltr"
                 onChange={e => setForm({ ...form, base_price: e.target.value })}
                 placeholder="450" className={input} />
             </div>
             <div>
-              <label className={label}>Category</label>
+              <label className={label}>{cw('category')}</label>
               <select value={form.category_id}
                 onChange={e => setForm({ ...form, category_id: e.target.value })}
                 className={input}>
-                <option value="">— none —</option>
+                <option value="">{w('noneDash')}</option>
                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <label className={label}>Description</label>
+            <label className={label}>{cw('description')}</label>
             <input value={form.description}
               onChange={e => setForm({ ...form, description: e.target.value })}
-              placeholder="Chicken breast, lettuce, tomato, cheddar" className={input} />
+              placeholder={w('egDescription')} className={input} />
             <p className="text-xs text-gray-400 mt-1">
-              For a meal, list what's inside — it prints on the packing ticket.
+              {w('mealListHelp')}
             </p>
           </div>
           <div className="flex gap-2">
             <button onClick={save} disabled={busy} className={btn}>
-              {busy ? 'Saving…' : editing ? 'Save changes' : 'Add product'}
+              {busy ? cw('saving') : editing ? cw('saveChanges') : w('addProduct')}
             </button>
             <button onClick={() => { setEditing(null); setShowNew(false); setForm(blank); }}
-              className="text-gray-400 hover:text-white px-3">Cancel</button>
+              className="text-gray-400 hover:text-white px-3">{cw('cancel')}</button>
           </div>
         </div>
       )}
 
       <div className="bg-gray-900 border border-gray-800 rounded-xl divide-y divide-gray-800">
-        {shown.length === 0 && <p className="text-gray-300 p-4 text-sm">No products found.</p>}
+        {shown.length === 0 && <p className="text-gray-300 p-4 text-sm">{w('noProductsFound')}</p>}
         {shown.map(p => (
           <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
             <div className="min-w-0 flex-1">
@@ -247,16 +254,16 @@ export function MenuTab({ currency }: { currency: string }) {
                 {p.name}
               </p>
               <p className="text-xs text-gray-300">
-                {categories.find(c => c.id === p.category_id)?.name ?? 'Uncategorised'}
+                {categories.find(c => c.id === p.category_id)?.name ?? w('uncategorised')}
               </p>
             </div>
-            <span className="text-sm text-gray-300 font-mono">{currency} {Number(p.base_price).toLocaleString()}</span>
+            <span className="text-sm text-gray-300 font-mono" dir="ltr">{currency} {Number(p.base_price).toLocaleString()}</span>
             <button
               onClick={() => { setEditing(p); setShowNew(false); setForm({
                 name: p.name ?? '', base_price: String(p.base_price ?? ''),
                 category_id: p.category_id ?? '', description: p.description ?? '',
               }); }}
-              className="text-xs text-gray-400 hover:text-white px-2">Edit</button>
+              className="text-xs text-gray-400 hover:text-white px-2">{cw('edit')}</button>
             {(() => {
               const ov: boolean | null =
                 p.is_kitchen === true || p.is_kitchen === 1 ? true
@@ -267,18 +274,18 @@ export function MenuTab({ currency }: { currency: string }) {
               return (
                 <button onClick={() => cycleKitchen(p)} disabled={busy}
                   title={ov === null
-                    ? `Follows ${categories.find(c => c.id === p.category_id)?.name ?? 'its category'} — click to override`
-                    : ov ? 'Forced to the kitchen — click for never' : 'Never goes to the kitchen — click to follow the category'}
+                    ? w('followsX', { category: categories.find(c => c.id === p.category_id)?.name ?? w('itsCategory') })
+                    : ov ? w('forcedKitchen') : w('neverKitchenHelp')}
                   className={`text-xs px-2 py-0.5 rounded-md border transition-colors whitespace-nowrap ${
                     effective ? 'border-action-700 text-action-400' : 'border-gray-700 text-gray-300'
                   } ${ov !== null ? 'font-semibold' : 'opacity-80'}`}>
-                  {effective ? '🍳 Kitchen' : 'Counter'}{ov !== null ? ' ·' : ''}
+                  {effective ? w('kitchenBadge') : w('counter')}{ov !== null ? ' ·' : ''}
                 </button>
               );
             })()}
             <button onClick={() => toggleStatus(p)} disabled={busy}
               className="text-xs text-gray-300 hover:text-amber-400 px-2">
-              {p.status === 'active' ? 'Hide' : 'Show'}
+              {p.status === 'active' ? w('hide') : w('show')}
             </button>
           </div>
         ))}
@@ -297,6 +304,7 @@ export function MenuTab({ currency }: { currency: string }) {
  */
 function CategorySecondName({ category, onChanged, onError }: { category: any; onChanged: () => void; onError: (m: string) => void }) {
   const { second, t } = useI18n();
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
   const saved: string = category.name_second ?? '';
   const [value, setValue] = useState(saved);
   useEffect(() => { setValue(saved); }, [saved]);
@@ -309,7 +317,7 @@ function CategorySecondName({ category, onChanged, onError }: { category: any; o
       await posApi.manage.updateCategory(category.id, { name_second: next || null });
       onChanged();
     } catch (e: any) {
-      onError(e?.message ?? 'Could not update category.');
+      onError(e?.message ?? w('couldNotUpdateCategory'));
       setValue(saved);
     }
   };
@@ -327,6 +335,8 @@ function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged
   const [isKitchen, setIsKitchen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
 
   const add = async () => {
     if (!name.trim()) return;
@@ -336,7 +346,7 @@ function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged
       setName(''); setIsKitchen(false);
       onChanged();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not add category.');
+      setErr(e?.message ?? w('couldNotAddCategory'));
     } finally { setBusy(false); }
   };
 
@@ -346,7 +356,7 @@ function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged
       await posApi.manage.updateCategory(c.id, { is_kitchen: !c.is_kitchen });
       onChanged();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not update category.');
+      setErr(e?.message ?? w('couldNotUpdateCategory'));
     } finally { setBusy(false); }
   };
 
@@ -365,28 +375,27 @@ function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged
       await posApi.manage.updateCategory(c.id, { menu_id: menuId || null });
       onChanged();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not update category.');
+      setErr(e?.message ?? w('couldNotUpdateCategory'));
     } finally { setBusy(false); }
   };
 
   return (
     <div className="mt-6">
-      <p className="text-white font-semibold mb-2">Categories</p>
+      <p className="text-white font-semibold mb-2">{w('categories')}</p>
       <Banner kind="err" text={err} />
       <div className="flex gap-2 mb-3">
         <input value={name} onChange={e => setName(e.target.value)}
-          placeholder="New category" className={input} />
+          placeholder={w('newCategory')} className={input} />
         <button
           onClick={() => setIsKitchen(v => !v)}
           className={`px-3 rounded-lg border text-xs whitespace-nowrap transition-colors ${
             isKitchen ? 'border-action-500 text-action-400' : 'border-gray-700 text-gray-300'}`}>
-          {isKitchen ? 'Kitchen ✓' : 'Kitchen'}
+          {isKitchen ? w('kitchenTick') : w('kitchen')}
         </button>
-        <button onClick={add} disabled={busy || !name.trim()} className={btn}>Add</button>
+        <button onClick={add} disabled={busy || !name.trim()} className={btn}>{cw('add')}</button>
       </div>
       <p className="text-xs text-gray-400 mb-3">
-        Mark a category as <span className="text-gray-400">Kitchen</span> when its items are cooked to order.
-        Those appear on the kitchen ticket; drinks, sauces and bought-in items should stay off.
+        {w('kitchenHelp')}
       </p>
       <div className="bg-gray-900 border border-gray-800 rounded-xl divide-y divide-gray-800">
         {categories.map(c => (
@@ -394,18 +403,18 @@ function CategoryBlock({ categories, onChanged }: { categories: any[]; onChanged
             <span className="flex-1 text-gray-200 truncate">{c.name}</span>
             <CategorySecondName category={c} onChanged={onChanged} onError={setErr} />
             {(menus.length > 0 || c.menu_id) && (
-              <select data-testid="category-menu" value={c.menu_id ?? ''} disabled={busy} aria-label={`${terms.menu} of ${c.name}`}
+              <select data-testid="category-menu" value={c.menu_id ?? ''} disabled={busy} aria-label={w('menuOfX', { menu: terms.menu, name: c.name })}
                 onChange={e => void setMenu(c, e.target.value)}
                 className="bg-gray-800 border border-gray-700 rounded-md px-2 py-1 text-xs text-gray-200 focus:outline-none focus:border-action-500">
                 <option value="">{terms.noMenu}</option>
                 {menus.map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                {c.menu_id && !menus.some((m: any) => m.id === c.menu_id) && <option value={c.menu_id}>{`(a ${terms.menu.toLowerCase()} that is off)`}</option>}
+                {c.menu_id && !menus.some((m: any) => m.id === c.menu_id) && <option value={c.menu_id}>{w('menuOff', { menu: terms.menu.toLowerCase() })}</option>}
               </select>
             )}
             <button onClick={() => toggleKitchen(c)} disabled={busy}
               className={`text-xs px-2 py-0.5 rounded-md border transition-colors ${
                 c.is_kitchen ? 'border-action-500 text-action-400' : 'border-gray-700 text-gray-300'}`}>
-              {c.is_kitchen ? 'Kitchen' : 'Not kitchen'}
+              {c.is_kitchen ? w('kitchen') : w('notKitchen')}
             </button>
           </div>
         ))}
@@ -433,6 +442,9 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
   // A562: the admin portal's 'approval_pin' switch — off, the add form offers no override (approval) PIN; managers approve
   // with their sign-in PIN (the cloud refuses a new one then: APPROVAL_PIN_OFF).
   const [approvalPin, setApprovalPin] = useState(false);
+  usePageLanguage();
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
   useEffect(() => { posApi.pos.features().then((f) => setApprovalPin(approvalPinOn(f))).catch(() => setApprovalPin(false)); }, []);
 
   const load = async () => {
@@ -454,23 +466,23 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
         setOffline({ message: cached.offline.message, source: cached.source });
       } else {
         setOffline(null);
-        setErr(e?.message ?? 'Could not load staff.');
+        setErr(e?.message ?? w('couldNotLoadStaff'));
       }
     } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
 
   const add = async () => {
-    if (!form.name.trim()) { setErr('Name is required.'); return; }
-    if (!/^\d{4,6}$/.test(form.pin)) { setErr('PIN must be 4–6 digits.'); return; }
-    if (!form.role_id) { setErr('Choose a role.'); return; }
+    if (!form.name.trim()) { setErr(w('nameRequired')); return; }
+    if (!/^\d{4,6}$/.test(form.pin)) { setErr(w('pinDigits')); return; }
+    if (!form.role_id) { setErr(w('chooseRole')); return; }
     if (form.override_pin && !/^\d{4,6}$/.test(form.override_pin)) {
-      setErr('Override PIN must be 4–6 digits, or left blank.'); return;
+      setErr(w('overridePinDigits')); return;
     }
     if (form.override_pin && form.override_pin === form.pin) {
       // Same digits means the sign-in PIN silently doubles as void authority —
       // anyone who watches a shift start can then void sales.
-      setErr('The override PIN must be different from the sign-in PIN.'); return;
+      setErr(w('overrideDiffers')); return;
     }
 
     setBusy(true); setErr('');
@@ -487,11 +499,11 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
         // still could not authorise anything. A562: only while the switch is on.
         ...(approvalPin && form.override_pin ? { override_pin: form.override_pin } : {}),
       });
-      setOk(`Added ${form.name.trim()}`); setTimeout(() => setOk(''), 3000);
+      setOk(w('addedX', { name: form.name.trim() })); setTimeout(() => setOk(''), 3000);
       setForm({ name: '', pin: '', role_id: '', override_pin: '' }); setShowNew(false);
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not add staff member.');
+      setErr(e?.message ?? w('couldNotAddStaff'));
     } finally { setBusy(false); }
   };
 
@@ -500,14 +512,14 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
   const [pinFor, setPinFor] = useState<string | null>(null);
   const [newPin, setNewPin] = useState('');
   const savePin = async (m: any) => {
-    if (!/^\d{4,6}$/.test(newPin)) { setErr('PIN must be 4–6 digits.'); return; }
+    if (!/^\d{4,6}$/.test(newPin)) { setErr(w('pinDigits')); return; }
     setBusy(true); setErr('');
     try {
       await posApi.manage.setStaffPin(m.id, newPin);
-      setOk(`${m.name}'s PIN is changed — it works on this POS now.`); setTimeout(() => setOk(''), 4000);
+      setOk(w('pinChanged', { name: m.name })); setTimeout(() => setOk(''), 4000);
       setPinFor(null); setNewPin('');
       await load();
-    } catch (e: any) { setErr(e?.message ?? 'Could not change the PIN.'); }
+    } catch (e: any) { setErr(e?.message ?? w('couldNotChangePin')); }
     finally { setBusy(false); }
   };
 
@@ -518,11 +530,11 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
     try {
       const nowActive = !isActive(m);
       await posApi.manage.updateStaff(m.id, { status: nowActive ? 'active' : 'inactive' });
-      setOk(nowActive ? `${m.name} can sign in again.` : `${m.name} is deactivated — their PIN no longer works on this POS.`);
+      setOk(nowActive ? w('canSignInAgain', { name: m.name }) : w('deactivatedX', { name: m.name }));
       setTimeout(() => setOk(''), 4000);
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not update.');
+      setErr(e?.message ?? w('couldNotUpdate'));
     } finally { setBusy(false); }
   };
 
@@ -539,10 +551,10 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
     setBusy(true); setErr('');
     try {
       await posApi.manage.updateStaff(m.id, patch);
-      setOk(`${patch.name ?? m.name} is updated.`); setTimeout(() => setOk(''), 3000);
+      setOk(w('isUpdated', { name: String(patch.name ?? m.name) })); setTimeout(() => setOk(''), 3000);
       setEditFor(null);
       await load();
-    } catch (e: any) { setErr(e?.message ?? 'Could not update.'); }
+    } catch (e: any) { setErr(e?.message ?? w('couldNotUpdate')); }
     finally { setBusy(false); }
   };
 
@@ -553,7 +565,7 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
   const staffPaged = paginate(staff, staffPage, staffPageSize);
   useEffect(() => { if (staffPaged.page !== staffPage) setStaffPage(staffPaged.page); }, [staffPaged.page, staffPage]);
 
-  if (loading) return <p className="text-gray-300 p-4">Loading staff…</p>;
+  if (loading) return <p className="text-gray-300 p-4">{w('loadingStaff')}</p>;
 
   return (
     <div className="p-4 max-w-2xl">
@@ -566,41 +578,41 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
             <p className="text-sm text-amber-300">{offline.message}</p>
             <p className="text-xs text-gray-300 mt-1">
               {offline.source === 'branch'
-                ? 'Showing this branch\'s staff as saved on this POS.'
-                : 'Showing the staff who have signed in on this POS. Others appear once the POS is online.'}
-              {' '}A cashier added or a PIN changed here works on this POS at once and reaches the cloud when it is back.
+                ? w('offlineBranch')
+                : w('offlineHere')}
+              {' '}{w('offlineAdd')}
             </p>
           </div>
           <button onClick={load} className="text-xs text-gray-300 hover:text-white border border-gray-700 rounded-lg px-3 py-1.5">
-            Try again
+            {w('tryAgain')}
           </button>
         </div>
       ) : null}
       {canEdit && (!offline || roles.length > 0) && (
         <button onClick={() => setShowNew(v => !v)} className={`${btn} mb-4`}>
-          {showNew ? 'Cancel' : 'Add staff member'}
+          {showNew ? cw('cancel') : w('addStaff')}
         </button>
       )}
 
       {showNew && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-4 space-y-3">
           <div>
-            <label className={label}>Name</label>
+            <label className={label}>{cw('name')}</label>
             <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
-              placeholder="Melisa Nandy" className={input} />
+              placeholder={w('egStaffName')} className={input} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={label}>PIN</label>
-              <input value={form.pin} inputMode="numeric" maxLength={6}
+              <label className={label}>{w('pin')}</label>
+              <input value={form.pin} inputMode="numeric" maxLength={6} dir="ltr"
                 onChange={e => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })}
-                placeholder="4–6 digits" className={`${input} font-mono tracking-widest`} />
+                placeholder={w('digits46')} className={`${input} font-mono tracking-widest`} />
             </div>
             <div>
-              <label className={label}>Role</label>
+              <label className={label}>{w('role')}</label>
               <select value={form.role_id} onChange={e => setForm({ ...form, role_id: e.target.value })}
                 className={input}>
-                <option value="">— choose —</option>
+                <option value="">{w('chooseDash')}</option>
                 {/* A340: only roles the cloud says this manager may hand out — never Owner (A562: not even for the owner). */}
                 {roles.filter(r => r.assignable !== false && !r.is_owner_role).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
@@ -608,19 +620,18 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
           </div>
 
           {approvalPin && <div>
-            <label className={label}>Approval PIN — optional</label>
-            <input value={form.override_pin} inputMode="numeric" maxLength={6}
+            <label className={label}>{w('approvalPinOptional')}</label>
+            <input value={form.override_pin} inputMode="numeric" maxLength={6} dir="ltr"
               onChange={e => setForm({ ...form, override_pin: e.target.value.replace(/\D/g, '') })}
-              placeholder="leave blank for ordinary staff"
+              placeholder={w('approvalPlaceholder')}
               className={`${input} font-mono tracking-widest`} />
             <p className="text-xs text-gray-400 mt-1">
-              A second PIN for approving, so they need not type their sign-in PIN in front of
-              cashiers. Their sign-in PIN approves too. Must differ from the sign-in PIN.
+              {w('approvalHelp')}
             </p>
           </div>}
 
           <button onClick={add} disabled={busy} className={btn}>
-            {busy ? 'Saving…' : 'Add staff member'}
+            {busy ? cw('saving') : w('addStaff')}
           </button>
         </div>
       )}
@@ -638,14 +649,14 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
                   no way to tell a cashier from a manager in the list. */}
               <p className="text-xs text-gray-300 capitalize">
                 {m.roles?.name ?? m.role_name ?? m.role ?? '—'}
-                {m.can_authorize ? ' · can authorise voids' : ''}
+                {m.can_authorize ? w('canAuthoriseVoids') : ''}
               </p>
               {/* A448: a cashier added (or a PIN set) here that the cloud has not taken yet, or that waits for the owner. */}
               {m.change_state && (
                 <p data-testid="staff-change-state" className="text-[11px] text-amber-300">
-                  {m.change_state === 'pending' ? 'Saved on this POS — not on the cloud yet'
-                    : m.change_state === 'awaiting' ? 'Waiting for the owner\'s approval'
-                    : m.change_message ?? 'Not taken by the cloud'}
+                  {m.change_state === 'pending' ? w('pendingCloud')
+                    : m.change_state === 'awaiting' ? w('awaitingOwner')
+                    : m.change_message ?? w('notTaken')}
                 </p>
               )}
               {editFor === m.id && (
@@ -659,44 +670,44 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
                     const locked = !!cur && (cur.is_owner_role || cur.assignable === false);
                     return (
                       <select value={editRole} onChange={(e) => setEditRole(e.target.value)} disabled={locked} data-testid="staff-edit-role"
-                        title={locked ? (cur.is_owner_role ? 'The owner\'s role cannot be changed here' : 'You cannot change this person\'s role') : undefined}
+                        title={locked ? (cur.is_owner_role ? w('ownerRoleLocked') : w('cannotChangeRole')) : undefined}
                         className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white disabled:opacity-60">
                         {roles.filter((r: any) => r.id === editRole || (!locked && r.assignable !== false && !r.is_owner_role)).map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
                       </select>
                     );
                   })()}
                   <button data-testid="staff-edit-save" onClick={() => void saveEdit(m)} disabled={busy}
-                    className="text-xs bg-action-500 hover:bg-action-400 text-gray-950 font-semibold rounded-lg px-3 py-1">Save</button>
-                  <button onClick={() => setEditFor(null)} className="text-xs text-gray-300 px-1">Cancel</button>
+                    className="text-xs bg-action-500 hover:bg-action-400 text-gray-950 font-semibold rounded-lg px-3 py-1">{cw('save')}</button>
+                  <button onClick={() => setEditFor(null)} className="text-xs text-gray-300 px-1">{cw('cancel')}</button>
                 </div>
               )}
               {pinFor === m.id && (
                 <div className="flex items-center gap-2 mt-2">
                   <input type="password" inputMode="numeric" maxLength={6} value={newPin} autoFocus
                     onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="New PIN (4–6 digits)"
+                    placeholder={w('newPinPlaceholder')} dir="ltr"
                     className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white w-40 tracking-widest" />
                   <button data-testid="staff-pin-save" onClick={() => void savePin(m)} disabled={busy}
-                    className="text-xs bg-action-500 hover:bg-action-400 text-gray-950 font-semibold rounded-lg px-3 py-1">Save PIN</button>
-                  <button onClick={() => { setPinFor(null); setNewPin(''); }} className="text-xs text-gray-300 px-1">Cancel</button>
+                    className="text-xs bg-action-500 hover:bg-action-400 text-gray-950 font-semibold rounded-lg px-3 py-1">{w('savePin')}</button>
+                  <button onClick={() => { setPinFor(null); setNewPin(''); }} className="text-xs text-gray-300 px-1">{cw('cancel')}</button>
                 </div>
               )}
             </div>
             {canEdit && editFor !== m.id && pinFor !== m.id && (
               <button data-testid="staff-edit-open" onClick={() => { setEditFor(m.id); setEditName(m.name ?? ''); setEditRole(m.role_id ?? m.roles?.id ?? ''); setErr(''); }} disabled={busy}
                 className="text-xs text-gray-300 hover:text-white px-2">
-                Edit
+                {cw('edit')}
               </button>
             )}
             {canEdit && pinFor !== m.id && (
               <button data-testid="staff-change-pin" onClick={() => { setPinFor(m.id); setNewPin(''); setErr(''); }} disabled={busy}
                 className="text-xs text-gray-300 hover:text-white px-2">
-                Change PIN
+                {w('changePin')}
               </button>
             )}
             {canEdit && <button data-testid="staff-toggle-active" onClick={() => toggleActive(m)} disabled={busy}
               className="text-xs text-gray-300 hover:text-amber-400 px-2">
-              {isActive(m) ? 'Deactivate' : 'Reactivate'}
+              {isActive(m) ? w('deactivate') : w('reactivate')}
             </button>}
           </div>
         ))}
@@ -704,8 +715,7 @@ export function StaffTab({ branchId, canEdit = true }: { branchId?: string; canE
       </div>
 
       <p className="text-xs text-gray-400 mt-3">
-        Deactivating stops the PIN working on this POS at once (offline too) and on the other points of sale as the change
-        reaches them. Staff are never deleted, so past sales keep their cashier name.
+        {w('staffFoot')}
       </p>
     </div>
   );
@@ -719,6 +729,9 @@ export function ReceiptTextTab() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
+  usePageLanguage();
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
 
   useEffect(() => {
     posApi.manage.getReceiptText()
@@ -730,9 +743,9 @@ export function ReceiptTextTab() {
     setBusy(true); setErr('');
     try {
       await posApi.manage.setReceiptText(header, footer);
-      setOk('Saved — applies to every POS'); setTimeout(() => setOk(''), 3000);
+      setOk(w('savedEveryPos')); setTimeout(() => setOk(''), 3000);
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not save.');
+      setErr(e?.message ?? w('couldNotSave'));
     } finally { setBusy(false); }
   };
 
@@ -744,26 +757,25 @@ export function ReceiptTextTab() {
       <Banner kind="ok" text={ok} />
 
       <div>
-        <label className={label}>Header — printed under the business name</label>
+        <label className={label}>{w('headerLabel')}</label>
         <textarea value={header} onChange={e => setHeader(e.target.value)}
-          placeholder={'Kimathi Street, Nairobi\nTel: 0712 345 678\nPIN: P051234567X'}
+          placeholder={w('headerPlaceholder')}
           className={area} />
       </div>
 
       <div>
-        <label className={label}>Footer — printed at the bottom</label>
+        <label className={label}>{w('footerLabel')}</label>
         <textarea value={footer} onChange={e => setFooter(e.target.value)}
-          placeholder={'Thank you, visit again!\nFollow us @yourbusiness'}
+          placeholder={w('footerPlaceholder')}
           className={area} />
       </div>
 
       <p className="text-xs text-gray-400">
-        One line per line. Blank lines are ignored so a stray return can't waste paper.
-        This applies to every POS at the business, not just this one.
+        {w('receiptHelp')}
       </p>
 
       <button onClick={save} disabled={busy} className={btn}>
-        {busy ? 'Saving…' : 'Save receipt text'}
+        {busy ? cw('saving') : w('saveReceiptText')}
       </button>
     </div>
   );
@@ -797,6 +809,9 @@ export function CombosTab({ currency }: { currency: string }) {
   const [draft, setDraft] = useState<Array<{ product_id: string; quantity: number }>>([]);
   const [pick, setPick] = useState('');
   const [pickQty, setPickQty] = useState('1');
+  usePageLanguage();
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
 
   const load = async () => {
     setLoading(true);
@@ -811,7 +826,7 @@ export function CombosTab({ currency }: { currency: string }) {
       setCategories(Array.isArray(cats) ? cats : []);
       setErr('');
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not load combos.');
+      setErr(e?.message ?? w('couldNotLoadCombos'));
     } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -825,8 +840,8 @@ export function CombosTab({ currency }: { currency: string }) {
 
   const create = async () => {
     const price = parseFloat(form.combo_price);
-    if (!form.name.trim()) { setErr('Name is required.'); return; }
-    if (!Number.isFinite(price) || price <= 0) { setErr('Enter a valid price.'); return; }
+    if (!form.name.trim()) { setErr(w('nameRequired')); return; }
+    if (!Number.isFinite(price) || price <= 0) { setErr(w('enterValidPrice')); return; }
     setBusy(true); setErr('');
     try {
       await posApi.manage.createCombo({
@@ -836,12 +851,12 @@ export function CombosTab({ currency }: { currency: string }) {
         description: form.description?.trim() || null,
         items: [],
       });
-      flash(`Added ${form.name.trim()} — now add its components`);
+      flash(w('addedAddComponents', { name: form.name.trim() }));
       setForm({ name: '', combo_price: '', category_id: '', description: '' });
       setShowNew(false);
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not create combo.');
+      setErr(e?.message ?? w('couldNotCreateCombo'));
     } finally { setBusy(false); }
   };
 
@@ -868,15 +883,15 @@ export function CombosTab({ currency }: { currency: string }) {
     setBusy(true); setErr('');
     try {
       await posApi.manage.setComboItems(openId, draft);
-      flash('Components saved');
+      flash(w('componentsSaved'));
       setOpenId(null);
       await load();
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not save components.');
+      setErr(e?.message ?? w('couldNotSaveComponents'));
     } finally { setBusy(false); }
   };
 
-  if (loading) return <p className="text-gray-300 p-4">Loading combos…</p>;
+  if (loading) return <p className="text-gray-300 p-4">{w('loadingCombos')}</p>;
 
   return (
     <div className="p-4 max-w-3xl">
@@ -884,59 +899,58 @@ export function CombosTab({ currency }: { currency: string }) {
       <Banner kind="ok" text={ok} />
 
       <button onClick={() => setShowNew(v => !v)} className={`${btn} mb-4`}>
-        {showNew ? 'Cancel' : 'New combo'}
+        {showNew ? cw('cancel') : w('newCombo')}
       </button>
 
       {showNew && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-4 space-y-3">
           <div>
-            <label className={label}>Name</label>
+            <label className={label}>{cw('name')}</label>
             <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
-              placeholder="Kanka Combo" className={input} />
+              placeholder={w('egCombo')} className={input} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={label}>Price ({currency})</label>
-              <input value={form.combo_price} inputMode="decimal"
+              <label className={label}>{w('priceIn', { currency })}</label>
+              <input value={form.combo_price} inputMode="decimal" dir="ltr"
                 onChange={e => setForm({ ...form, combo_price: e.target.value })}
                 placeholder="2490" className={input} />
             </div>
             <div>
-              <label className={label}>Category</label>
+              <label className={label}>{cw('category')}</label>
               <select value={form.category_id}
                 onChange={e => setForm({ ...form, category_id: e.target.value })} className={input}>
-                <option value="">— none —</option>
+                <option value="">{w('noneDash')}</option>
                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
           </div>
           <p className="text-xs text-gray-400">
-            Put combos in their own category and leave it <span className="text-gray-400">not kitchen</span> —
-            the components route to the kitchen on their own categories, not the combo's.
+            {w('comboHelp')}
           </p>
           <button onClick={create} disabled={busy} className={btn}>
-            {busy ? 'Saving…' : 'Create combo'}
+            {busy ? cw('saving') : w('createCombo')}
           </button>
         </div>
       )}
 
       <div className="bg-gray-900 border border-gray-800 rounded-xl divide-y divide-gray-800">
-        {combos.length === 0 && <p className="text-gray-300 p-4 text-sm">No combos yet.</p>}
+        {combos.length === 0 && <p className="text-gray-300 p-4 text-sm">{w('noCombos')}</p>}
         {combos.map(c => (
           <div key={c.id}>
             <div className="flex items-center gap-3 px-4 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-white truncate">{c.name}</p>
                 <p className="text-xs text-gray-300">
-                  {(c.combo_items ?? []).length} component{(c.combo_items ?? []).length === 1 ? '' : 's'}
+                  {w('nComponents', { count: (c.combo_items ?? []).length })}
                 </p>
               </div>
-              <span className="text-sm text-gray-300 font-mono">
+              <span className="text-sm text-gray-300 font-mono" dir="ltr">
                 {currency} {Number(c.combo_price ?? c.base_price ?? 0).toLocaleString()}
               </span>
               <button onClick={() => openId === c.id ? setOpenId(null) : openEditor(c)}
                 className="text-xs text-gray-400 hover:text-white px-2">
-                {openId === c.id ? 'Close' : 'Components'}
+                {openId === c.id ? cw('close') : w('components')}
               </button>
             </div>
 
@@ -944,36 +958,36 @@ export function CombosTab({ currency }: { currency: string }) {
               <div className="px-4 pb-4 bg-gray-950/40">
                 {draft.length === 0 && (
                   <p className="text-xs text-amber-400/80 py-2">
-                    No components — the packing ticket would show just the combo name.
+                    {w('noComponents')}
                   </p>
                 )}
                 {draft.map(d => (
                   <div key={d.product_id} className="flex items-center gap-2 py-1">
-                    <span className="w-10 text-right font-mono text-gray-300">{d.quantity}×</span>
+                    <span className="w-10 text-end font-mono text-gray-300" dir="ltr">{d.quantity}×</span>
                     <span className="flex-1 text-gray-200 truncate">{nameOf(d.product_id)}</span>
                     <button
                       onClick={() => setDraft(list => list.filter(x => x.product_id !== d.product_id))}
-                      className="text-xs text-gray-300 hover:text-red-400 px-2">Remove</button>
+                      className="text-xs text-gray-300 hover:text-red-400 px-2">{cw('remove')}</button>
                   </div>
                 ))}
 
                 <div className="flex gap-2 mt-3">
                   <select value={pick} onChange={e => setPick(e.target.value)} className={`${input} flex-1`}>
-                    <option value="">— add component —</option>
+                    <option value="">{w('addComponentDash')}</option>
                     {componentChoices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                  <input value={pickQty} inputMode="numeric"
+                  <input value={pickQty} inputMode="numeric" dir="ltr"
                     onChange={e => setPickQty(e.target.value.replace(/\D/g, ''))}
                     className={`${input} w-16 text-center`} />
-                  <button onClick={addComponent} disabled={!pick} className={btn}>Add</button>
+                  <button onClick={addComponent} disabled={!pick} className={btn}>{cw('add')}</button>
                 </div>
 
                 <p className="text-xs text-gray-400 mt-2">
-                  Quantities are per combo — "3× Chicken Burger" means each combo contains three.
+                  {w('perCombo')}
                 </p>
 
                 <button onClick={saveComponents} disabled={busy} className={`${btn} mt-3`}>
-                  {busy ? 'Saving…' : 'Save components'}
+                  {busy ? cw('saving') : w('saveComponents')}
                 </button>
               </div>
             )}
@@ -1002,8 +1016,11 @@ export function CombosTab({ currency }: { currency: string }) {
 function AddOnBlock({ products }: { products: any[] }) {
   const [productId, setProductId] = useState('');
   const [groups, setGroups] = useState<any[]>([]);
-  const [name, setName] = useState('Upgrades');
-  const [options, setOptions] = useState('Large fries +60, 500ml soda +50');
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
+  // The sample group to edit — in the language on screen; whatever is saved is the business's own wording.
+  const [name, setName] = useState(() => w('egUpgrades'));
+  const [options, setOptions] = useState(() => w('egAddons'));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
@@ -1011,13 +1028,13 @@ function AddOnBlock({ products }: { products: any[] }) {
   const loadGroups = async (pid: string) => {
     if (!pid) { setGroups([]); return; }
     try { setGroups(await posApi.manage.listModifierGroups(pid) ?? []); }
-    catch (e: any) { setErr(e?.message ?? 'Could not load add-ons.'); }
+    catch (e: any) { setErr(e?.message ?? w('couldNotLoadAddons')); }
   };
 
   const add = async () => {
-    if (!productId) { setErr('Choose a product first.'); return; }
+    if (!productId) { setErr(w('chooseProductFirst')); return; }
     const opts = parseVariantOptions(options);
-    if (!name.trim() || opts.length < 1) { setErr('Give the group a name and at least one add-on.'); return; }
+    if (!name.trim() || opts.length < 1) { setErr(w('addonGroupNeed')); return; }
     setBusy(true); setErr('');
     try {
       await posApi.manage.createModifierGroup({
@@ -1027,17 +1044,17 @@ function AddOnBlock({ products }: { products: any[] }) {
         max_select: null,       // any combination, including all of them
         options: opts.map(o => ({ name: o.name, price: o.adj })),
       });
-      setOk('Add-ons saved'); setTimeout(() => setOk(''), 3000);
+      setOk(w('addonsSaved')); setTimeout(() => setOk(''), 3000);
       await loadGroups(productId);
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not save add-ons.');
+      setErr(e?.message ?? w('couldNotSaveAddons'));
     } finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
     setBusy(true); setErr('');
     try { await posApi.manage.deleteModifierGroup(id); await loadGroups(productId); }
-    catch (e: any) { setErr(e?.message ?? 'Could not remove.'); }
+    catch (e: any) { setErr(e?.message ?? w('couldNotRemove')); }
     finally { setBusy(false); }
   };
 
@@ -1046,11 +1063,9 @@ function AddOnBlock({ products }: { products: any[] }) {
 
   return (
     <div className="mt-8">
-      <p className="text-white font-semibold mb-2">Add-ons — tick any</p>
+      <p className="text-white font-semibold mb-2">{w('addonsTitle')}</p>
       <p className="text-xs text-gray-400 mb-2">
-        The cashier may tick none, one, or all of these, and each adds its own price.
-        Use where two upgrades are independent — large chips <span className="text-gray-200">and</span> a
-        bigger soda, not one or the other.
+        {w('addonsHelp')}
       </p>
       <Banner kind="err" text={err} />
       <Banner kind="ok" text={ok} />
@@ -1058,7 +1073,7 @@ function AddOnBlock({ products }: { products: any[] }) {
       <select value={productId}
         onChange={e => { setProductId(e.target.value); loadGroups(e.target.value); }}
         className={`${input} mb-3`}>
-        <option value="">— choose a product or combo —</option>
+        <option value="">{w('chooseProductOrCombo')}</option>
         {products.filter(p => p.status === 'active').map(p =>
           <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
@@ -1079,7 +1094,7 @@ function AddOnBlock({ products }: { products: any[] }) {
                     </p>
                   </div>
                   <button onClick={() => remove(g.id)} disabled={busy}
-                    className="text-xs text-gray-300 hover:text-red-400 px-2">Remove</button>
+                    className="text-xs text-gray-300 hover:text-red-400 px-2">{cw('remove')}</button>
                 </div>
               ))}
             </div>
@@ -1088,30 +1103,30 @@ function AddOnBlock({ products }: { products: any[] }) {
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={label}>Group name</label>
+                <label className={label}>{w('groupName')}</label>
                 <input value={name} onChange={e => setName(e.target.value)} className={input} />
               </div>
               <div>
-                <label className={label}>Add-ons, comma separated</label>
+                <label className={label}>{w('addonsComma')}</label>
                 <input value={options} onChange={e => setOptions(e.target.value)} className={input}
-                  placeholder="Large fries +60, 500ml soda +50" />
+                  placeholder={w('egAddons')} />
               </div>
             </div>
 
             {parsed.length > 0 && (
               <div className="bg-gray-950 border border-gray-800 rounded-lg p-3">
                 <p className="text-xs text-gray-400 mb-1.5">
-                  Base {currencyless(base)} · the cashier can tick any of these
+                  {w('baseTickAny', { base: currencyless(base) })}
                 </p>
                 {parsed.map((o, i) => (
                   <div key={i} className="flex justify-between text-sm">
                     <span className="text-gray-200">☐ {o.name}</span>
-                    <span className="font-mono text-gray-200">+{currencyless(o.adj)}</span>
+                    <span className="font-mono text-gray-200" dir="ltr">+{currencyless(o.adj)}</span>
                   </div>
                 ))}
                 <div className="flex justify-between text-sm border-t border-gray-800 mt-1.5 pt-1.5">
-                  <span className="text-gray-400">All ticked</span>
-                  <span className="font-mono text-gray-200">
+                  <span className="text-gray-400">{w('allTicked')}</span>
+                  <span className="font-mono text-gray-200" dir="ltr">
                     {currencyless(base + parsed.reduce((t, o) => t + o.adj, 0))}
                   </span>
                 </div>
@@ -1119,11 +1134,10 @@ function AddOnBlock({ products }: { products: any[] }) {
             )}
 
             <p className="text-xs text-gray-400">
-              Put the price after the name: <span className="text-gray-200 font-mono">Large fries +60</span>.
-              Leave it off and the add-on is free.
+              {w('addonPriceHelp', { example: w('egAddonOne') })}
             </p>
             <button onClick={add} disabled={busy} className={btn}>
-              {busy ? 'Saving…' : 'Add group'}
+              {busy ? cw('saving') : w('addGroup')}
             </button>
           </div>
         </>
@@ -1174,8 +1188,11 @@ const currencyless = (n: number) =>
 function VariantBlock({ products }: { products: any[] }) {
   const [productId, setProductId] = useState('');
   const [groups, setGroups] = useState<any[]>([]);
-  const [name, setName] = useState('Spice');
-  const [options, setOptions] = useState('Normal, Spicy');
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
+  // The sample group to edit — in the language on screen; whatever is saved is the business's own wording.
+  const [name, setName] = useState(() => w('egSpice'));
+  const [options, setOptions] = useState(() => w('egSpiceOptions'));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
@@ -1183,13 +1200,13 @@ function VariantBlock({ products }: { products: any[] }) {
   const loadGroups = async (pid: string) => {
     if (!pid) { setGroups([]); return; }
     try { setGroups(await posApi.manage.listVariantGroups(pid) ?? []); }
-    catch (e: any) { setErr(e?.message ?? 'Could not load options.'); }
+    catch (e: any) { setErr(e?.message ?? w('couldNotLoadOptions')); }
   };
 
   const add = async () => {
-    if (!productId) { setErr('Choose a product first.'); return; }
+    if (!productId) { setErr(w('chooseProductFirst')); return; }
     const opts = parseVariantOptions(options);
-    if (!name.trim() || opts.length < 2) { setErr('Give the group a name and at least two options.'); return; }
+    if (!name.trim() || opts.length < 2) { setErr(w('variantNeed')); return; }
     setBusy(true); setErr('');
     try {
       await posApi.manage.createVariantGroup({
@@ -1198,26 +1215,25 @@ function VariantBlock({ products }: { products: any[] }) {
         required: true,
         options: opts.map((o, i) => ({ name: o.name, price_adjustment: o.adj, sort_order: i })),
       });
-      setOk('Options added'); setTimeout(() => setOk(''), 3000);
+      setOk(w('optionsAdded')); setTimeout(() => setOk(''), 3000);
       await loadGroups(productId);
     } catch (e: any) {
-      setErr(e?.message ?? 'Could not add options.');
+      setErr(e?.message ?? w('couldNotAddOptions'));
     } finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
     setBusy(true); setErr('');
     try { await posApi.manage.deleteVariantGroup(id); await loadGroups(productId); }
-    catch (e: any) { setErr(e?.message ?? 'Could not remove.'); }
+    catch (e: any) { setErr(e?.message ?? w('couldNotRemove')); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="mt-6">
-      <p className="text-white font-semibold mb-2">Choices — pick one</p>
+      <p className="text-white font-semibold mb-2">{w('choicesTitle')}</p>
       <p className="text-xs text-gray-400 mb-2">
-        The cashier must choose exactly one from each group. Use for spice level, or a
-        size where only one answer makes sense.
+        {w('choicesHelp')}
       </p>
       <Banner kind="err" text={err} />
       <Banner kind="ok" text={ok} />
@@ -1225,7 +1241,7 @@ function VariantBlock({ products }: { products: any[] }) {
       <select value={productId}
         onChange={e => { setProductId(e.target.value); loadGroups(e.target.value); }}
         className={`${input} mb-3`}>
-        <option value="">— choose a product or combo —</option>
+        <option value="">{w('chooseProductOrCombo')}</option>
         {products.filter(p => p.status === 'active').map(p =>
           <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
@@ -1246,7 +1262,7 @@ function VariantBlock({ products }: { products: any[] }) {
                     </p>
                   </div>
                   <button onClick={() => remove(g.id)} disabled={busy}
-                    className="text-xs text-gray-300 hover:text-red-400 px-2">Remove</button>
+                    className="text-xs text-gray-300 hover:text-red-400 px-2">{cw('remove')}</button>
                 </div>
               ))}
             </div>
@@ -1255,13 +1271,13 @@ function VariantBlock({ products }: { products: any[] }) {
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={label}>Group name</label>
+                <label className={label}>{w('groupName')}</label>
                 <input value={name} onChange={e => setName(e.target.value)} className={input} />
               </div>
               <div>
-                <label className={label}>Options, comma separated</label>
+                <label className={label}>{w('optionsComma')}</label>
                 <input value={options} onChange={e => setOptions(e.target.value)} className={input}
-                  placeholder="Medium, Large +70" />
+                  placeholder={w('egOptions')} />
               </div>
             </div>
 
@@ -1273,18 +1289,18 @@ function VariantBlock({ products }: { products: any[] }) {
               if (parsed.length === 0) return null;
               return (
                 <div className="bg-gray-950 border border-gray-800 rounded-lg p-3">
-                  <p className="text-xs text-gray-400 mb-1.5">The cashier will see</p>
+                  <p className="text-xs text-gray-400 mb-1.5">{w('cashierWillSee')}</p>
                   {parsed.map((o, i) => (
                     <div key={i} className="flex justify-between text-sm">
                       <span className="text-gray-200">
                         {o.name}
                         {o.adj !== 0 && (
-                          <span className="text-gray-400 text-xs ml-1.5">
+                          <span className="text-gray-400 text-xs ms-1.5" dir="ltr">
                             {o.adj > 0 ? '+' : '−'}{currencyless(Math.abs(o.adj))}
                           </span>
                         )}
                       </span>
-                      <span className="font-mono text-gray-200">{currencyless(base + o.adj)}</span>
+                      <span className="font-mono text-gray-200" dir="ltr">{currencyless(base + o.adj)}</span>
                     </div>
                   ))}
                 </div>
@@ -1292,19 +1308,13 @@ function VariantBlock({ products }: { products: any[] }) {
             })()}
 
             <p className="text-xs text-gray-400">
-              The cashier picks one when adding this item. Add a price difference with
-              <span className="text-gray-200 font-mono"> +70</span> or
-              <span className="text-gray-200 font-mono"> −20</span> after the name —
-              for example <span className="text-gray-200 font-mono">Medium, Large +70</span>.
-              Leave it off and the option costs the same as the base price.
+              {w('variantPriceHelp', { example: w('egOptions') })}
             </p>
             <p className="text-xs text-gray-400">
-              One group per choice. A meal with a fries size and a drink size needs
-              <span className="text-gray-200"> two </span> groups, which together give every
-              combination — the cashier picks one from each.
+              {w('oneGroupPerChoice')}
             </p>
             <button onClick={add} disabled={busy} className={btn}>
-              {busy ? 'Saving…' : 'Add option group'}
+              {busy ? cw('saving') : w('addOptionGroup')}
             </button>
           </div>
         </>
@@ -1403,8 +1413,12 @@ function readItemKitchen(row: CsvRow): boolean | undefined {
 }
 
 // A573: `what` — "menu" at a restaurant or café, "products" at a shop (src/shared/businessTerms.ts importWhat).
-export function ImportTab({ currency, onDone, what = 'menu' }: { currency: string; onDone?: () => void; what?: string }) {
+export function ImportTab({ currency, onDone, what: whatProp }: { currency: string; onDone?: () => void; what?: string }) {
   const terms = useTillTerms();   // A573: the kitchen-routing columns are food-service only
+  usePageLanguage();
+  const w = useWords(CATALOGUE_MANAGE_WORDS);
+  const cw = useWords(OFFICE_COMMON_WORDS);
+  const what = whatProp ?? w('menuWord');
   const online = useOnlineLicence();   // A460: variants and add-ons from a file only with the online licence
   const [rows, setRows] = useState<CsvRow[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
@@ -1496,12 +1510,12 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
       const text = await file.text();
       const { headers: h, rows: r } = parseCsvRows(text);
       if (!h.includes('name') || !h.includes('price')) {
-        setErr('The file needs at least a "name" and a "price" column.');
+        setErr(w('needNamePrice'));
         setRows([]); setHeaders([]); return;
       }
       setHeaders(h); setRows(r); setFileName(file.name);
     } catch {
-      setErr('Could not read that file. Save it as CSV and try again.');
+      setErr(w('couldNotRead'));
     }
   };
 
@@ -1582,13 +1596,13 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
         for (const { product, specs, addons, itemKitchen } of wantVariants) {
           n++; setVariantProgress({ done: n, total: wantVariants.length });
           const pid = byName.get(importNameKey(product));
-          if (!pid) { totals.errors.push({ row: 0, error: `${product}: product not found, options skipped` }); continue; }
+          if (!pid) { totals.errors.push({ row: 0, error: w('productNotFound', { product }) }); continue; }
 
           if (itemKitchen !== undefined) {
             try {
               await posApi.manage.updateProduct(pid, { is_kitchen: itemKitchen });
             } catch (e: any) {
-              totals.errors.push({ row: 0, error: `${product}: could not set kitchen routing — ${e?.message ?? 'failed'}` });
+              totals.errors.push({ row: 0, error: w('couldNotSetKitchen', { product, error: e?.message ?? w('failed') }) });
             }
           }
 
@@ -1612,7 +1626,7 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
                 options: spec.options.map((o, i) => ({ name: o.name, price_adjustment: o.adj, sort_order: i })),
               });
             } catch (e: any) {
-              totals.errors.push({ row: 0, error: `${product} / ${spec.name}: ${e?.message ?? 'could not save options'}` });
+              totals.errors.push({ row: 0, error: `${product} / ${spec.name}: ${e?.message ?? w('couldNotSaveOptionsLower')}` });
             }
           }
 
@@ -1633,7 +1647,7 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
                 options: spec.options.map(o => ({ name: o.name, price: o.adj })),
               });
             } catch (e: any) {
-              totals.errors.push({ row: 0, error: `${product} / ${spec.name}: ${e?.message ?? 'could not save add-ons'}` });
+              totals.errors.push({ row: 0, error: `${product} / ${spec.name}: ${e?.message ?? w('couldNotSaveAddonsLower')}` });
             }
           }
         }
@@ -1646,7 +1660,7 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
       setExisting(Array.isArray(cats) ? cats : []);
       onDone?.();
     } catch (e: any) {
-      setErr(e?.message ?? 'Import failed.');
+      setErr(e?.message ?? w('importFailed'));
     } finally { setBusy(false); }
   };
 
@@ -1656,76 +1670,60 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
 
       {result && (
         <div className="rounded-lg px-3 py-2 text-sm mb-4 bg-green-500/10 border border-green-500/30 text-green-300">
-          Imported — {result.created} added, {result.updated} updated
-          {result.errors.length > 0 && `, ${result.errors.length} skipped`}
+          {w('importedSummary', { created: result.created, updated: result.updated })}
+          {result.errors.length > 0 && w('skippedN', { count: result.errors.length })}
           {result.errors.length > 0 && (
-            <ul className="mt-2 text-xs text-amber-300 list-disc pl-4">
-              {result.errors.slice(0, 8).map((e, i) => <li key={i}>Row {e.row}: {e.error}</li>)}
-              {result.errors.length > 8 && <li>…and {result.errors.length - 8} more</li>}
+            <ul className="mt-2 text-xs text-amber-300 list-disc ps-4">
+              {result.errors.slice(0, 8).map((e, i) => <li key={i}>{w('rowX', { row: e.row, error: e.error })}</li>)}
+              {result.errors.length > 8 && <li>{w('andMore', { count: result.errors.length - 8 })}</li>}
             </ul>
           )}
         </div>
       )}
 
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 mb-4">
-        <p className="text-white font-semibold mb-1">Import {what} from a spreadsheet</p>
+        <p className="text-white font-semibold mb-1">{w('importFromSheet', { what })}</p>
         <p className="text-xs text-gray-300 mb-3">
-          In Excel or Google Sheets choose <span className="text-gray-300">Save As → CSV</span>, then pick the file here.
+          {w('saveAsCsv')}
         </p>
 
         <input type="file" accept=".csv,text/csv"
           onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f); }}
-          className="block w-full text-sm text-gray-400 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-gray-800 file:text-gray-200 hover:file:bg-gray-700" />
+          className="block w-full text-sm text-gray-400 file:me-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-gray-800 file:text-gray-200 hover:file:bg-gray-700" />
 
         {/* A412: a template filled with this client's own menu (headings only when there is none yet). */}
         <button onClick={() => { void downloadTemplate(); }} disabled={templateBusy}
           className="mt-3 text-xs text-action-400 hover:text-action-300 disabled:opacity-50 transition-colors">
-          {templateBusy ? `Preparing your ${what}…` : `↓ Download a template with your ${what}`}
+          {templateBusy ? w('preparingX', { what }) : w('downloadTemplate', { what })}
         </button>
         <p className="mt-1 text-[11px] text-gray-500">
-          Your current items, ready to edit and upload back — changed items are updated, new rows are added.
+          {w('templateHelp')}
         </p>
 
+        {/* The column names stay English: they are the file's headings (bulk-import templates are English). */}
         <div className="mt-4 text-xs text-gray-300">
-          <p className="text-gray-400 mb-1">Columns</p>
-          <p><span className="text-gray-300 font-mono">name</span>, <span className="text-gray-300 font-mono">price</span> — required.
-            {' '}<span className="font-mono">category</span>, <span className="font-mono">description</span>{terms.food && <>, <span className="font-mono">kitchen</span></>} — optional.</p>
+          <p className="text-gray-400 mb-1">{w('columns')}</p>
+          <p><span className="text-gray-300 font-mono">name</span>, <span className="text-gray-300 font-mono">price</span>{w('requiredDash')}
+            {' '}<span className="font-mono">category</span>, <span className="font-mono">description</span>{terms.food && <>, <span className="font-mono">kitchen</span></>}{w('optionalDash')}</p>
           <p className="mt-2">
-            Put a description in quotes if it contains commas.
-            {terms.food && <>{' '}
-              <span className="text-gray-400">kitchen</span> marks the whole category as cooked-to-order —
-              it is set per category, not per item, so every product sharing a category is routed the same way.
-              Split anything mixed into two categories (for example Hot Sides and Cold Sides),
-              or override the odd one out with <span className="font-mono text-gray-300">item_kitchen</span>{' '}
-              (<span className="font-mono">yes</span> / <span className="font-mono">no</span>, blank = follow
-              the category). Cole slaw sitting among hot sides is the case it exists for.
-            </>}
+            {w('quoteDescription')}
+            {terms.food && <>{' '}{w('kitchenColHelp')}</>}
           </p>
 
-          <p className="text-gray-300 mt-3 mb-1">Choices — pick one</p>
+          <p className="text-gray-300 mt-3 mb-1">{w('choicesTitle')}</p>
           <p>
             <span className="font-mono text-gray-300">variant1</span> /{' '}
-            <span className="font-mono text-gray-300">variant1_options</span>, up to three groups.
-            The cashier must pick exactly one. Separate options with{' '}
-            <span className="font-mono text-gray-300">|</span> and put any price difference after
-            the name.
+            <span className="font-mono text-gray-300">variant1_options</span>{w('variantColsHelp')}
           </p>
 
-          <p className="text-gray-300 mt-3 mb-1">Add-ons — tick any</p>
+          <p className="text-gray-300 mt-3 mb-1">{w('addonsTitle')}</p>
           <p>
             <span className="font-mono text-gray-300">addon1</span> /{' '}
-            <span className="font-mono text-gray-300">addon1_options</span>, up to two groups.
-            Same syntax, different behaviour: the cashier may tick{' '}
-            <span className="text-gray-200">any number</span> and each adds its own price.
+            <span className="font-mono text-gray-300">addon1_options</span>{w('addonColsHelp')}
           </p>
 
           <p className="mt-2">
-            Use a <span className="text-gray-200">choice</span> where exactly one answer makes sense,
-            and an <span className="text-gray-200">add-on</span> where upgrades are independent.
-            Large chips and a bigger soda in one choice group become mutually exclusive — the
-            customer could have one but never both. Use{' '}
-            <span className="font-mono text-gray-300">|</span> rather than commas, or the cell has to
-            be quoted. Re-importing replaces a group of the same name rather than adding a second.
+            {w('choiceVsAddon')}
           </p>
         </div>
       </div>
@@ -1733,18 +1731,18 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
       {rows.length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <p className="text-white font-semibold mb-2">
-            {fileName} — {valid.length} product{valid.length === 1 ? '' : 's'} ready
+            {w('nReady', { file: fileName, count: valid.length })}
           </p>
 
           {invalid.length > 0 && (
             <p className="text-xs text-amber-400 mb-2">
-              {invalid.length} row{invalid.length === 1 ? '' : 's'} will be skipped — missing name or invalid price.
+              {w('nSkipped', { count: invalid.length })}
             </p>
           )}
 
           {newCategories.length > 0 && (
             <p className="text-xs text-gray-400 mb-2">
-              New categories to create: <span className="text-gray-200">{newCategories.join(', ')}</span>
+              {w('newCategoriesToCreate')} <span className="text-gray-200">{newCategories.join(', ')}</span>
             </p>
           )}
 
@@ -1753,30 +1751,29 @@ export function ImportTab({ currency, onDone, what = 'menu' }: { currency: strin
               <div key={i} className="flex items-center gap-3 px-3 py-1.5 text-sm">
                 <span className="flex-1 text-gray-200 truncate">{r.name}</span>
                 <span className="text-gray-300 text-xs truncate w-32">{r.category || '—'}</span>
-                <span className="font-mono text-gray-300">{currency} {parseFloat(r.price).toLocaleString()}</span>
+                <span className="font-mono text-gray-300" dir="ltr">{currency} {parseFloat(r.price).toLocaleString()}</span>
               </div>
             ))}
             {valid.length > 50 && (
-              <p className="px-3 py-2 text-xs text-gray-400">…and {valid.length - 50} more</p>
+              <p className="px-3 py-2 text-xs text-gray-400">{w('andMore', { count: valid.length - 50 })}</p>
             )}
           </div>
 
           <div className="flex gap-2">
             {variantProgress && (
               <p className="text-xs text-gray-300 mb-2">
-                Saving options… {variantProgress.done} of {variantProgress.total} products
+                {w('savingOptions', { done: variantProgress.done, total: variantProgress.total })}
               </p>
             )}
             <button onClick={runImport} disabled={busy || valid.length === 0} className={btn}>
-              {busy ? 'Importing…' : `Import ${valid.length} product${valid.length === 1 ? '' : 's'}`}
+              {busy ? w('importing') : w('importN', { count: valid.length })}
             </button>
             <button onClick={() => { setRows([]); setHeaders([]); setFileName(''); }}
-              className="text-gray-400 hover:text-white px-3">Cancel</button>
+              className="text-gray-400 hover:text-white px-3">{cw('cancel')}</button>
           </div>
 
           <p className="text-xs text-gray-400 mt-2">
-            Existing products with the same barcode are updated; everything else is added.
-            Nothing is deleted. Stock tracking is left off.
+            {w('importFoot')}
           </p>
         </div>
       )}

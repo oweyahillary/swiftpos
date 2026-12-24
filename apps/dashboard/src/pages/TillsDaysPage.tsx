@@ -9,18 +9,18 @@
 import TillsAndDays from '../components/TillsAndDays';
 import { api } from '../lib/api';
 import { useBusiness } from '../context/BusinessContext';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { DAILY_SHIFTS_WORDS } from '@zaptill/core/words/office/daily/shifts';
 
 export default function TillsDaysPage() {
+  usePageLanguage();
+  const w = useWords(DAILY_SHIFTS_WORDS);
   const currency = useBusiness().business?.currency ?? 'KES';
   return (
     <div className="p-4 sm:p-6 space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Tills &amp; days</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-          Every POS, its open trading day and drawers. Close a POS’s day or a drawer from here when nobody can at the POS —
-          it takes effect on the web at once and the POS adopts it when it next connects. Each action asks why, and is
-          recorded. A POS locks only when there is money to count; an old day with nothing left to count closes itself.
-        </p>
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{w('tdTitle')}</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{w('tdSub')}</p>
       </div>
       <TillsAndDays client={api as any} currency={currency} heading={false} />
     </div>

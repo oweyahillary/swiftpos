@@ -35,10 +35,14 @@ import {
   cleanLabelSettings, DEFAULT_LABEL_SETTINGS, LABEL_SIZE_PRESETS, SHEET_PRESETS, labelSvg, labelsHtml, layoutLabels,
   sheetGrid, MAX_LABELS_PER_RUN, type LabelSettings, type LabelRow, type SheetPresetId,
 } from '@zaptill/core/labels';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_LABELS_WORDS } from '@zaptill/core/words/office/catalogue/labels';
 
-const FORMAT_LABEL: Record<NumberingFormat, string> = {
-  EAN13: 'EAN-13 (13 digits, most scanners)', EAN8: 'EAN-8 (8 digits, small items)', UPCA: 'UPC-A (12 digits)', CODE128N: 'Code 128, digits only (choose the length)',
-};
+/** Each numbering format's shown name (CATALOGUE_LABELS_WORDS keys). */
+const FORMAT_LABEL = {
+  EAN13: 'fmtEan13', EAN8: 'fmtEan8', UPCA: 'fmtUpca', CODE128N: 'fmtCode128',
+} as const satisfies Record<NumberingFormat, string>;
 
 /** A574: what a print run must do first — the chosen items without a barcode, and those whose code cannot be drawn. */
 export function planPrint(picked: Product[]): { missing: Product[]; undrawable: Product[] } {
@@ -69,6 +73,9 @@ const btn = 'bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-3 py-1.5
 
 export default function LabelsPage() {
   const { business } = useBusiness();
+  usePageLanguage();
+  const w = useWords(CATALOGUE_LABELS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [params] = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -100,7 +107,7 @@ export default function LabelsPage() {
       setSettings(cleanLabelSettings(s));
       const ids = (params.get('ids') ?? '').split(',').filter(Boolean);
       if (ids.length) setQty(Object.fromEntries(ids.map((id) => [id, 1])));
-    }).catch((e: any) => setMsg(e?.message ?? 'Could not load the products'));
+    }).catch((e: any) => setMsg(e?.message ?? w('couldNotLoadProducts')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -132,22 +139,22 @@ export default function LabelsPage() {
 
   const addAll = (list: Product[], n = 1) => setQty((q) => ({ ...q, ...Object.fromEntries(list.map((p) => [p.id, Math.max(q[p.id] ?? 0, n)])) }));
   const fromDelivery = async () => {
-    if (!since) { setMsg('Pick the day the delivery came in.'); return; }
+    if (!since) { setMsg(w('pickDeliveryDay')); return; }
     setMsg('');
     try {
       const got = await api.get<{ product_id: string; quantity: number }[]>(`/api/products/labels/restocked?since=${since}`);
-      if (!got.length) { setMsg('Nothing was restocked since that day.'); return; }
+      if (!got.length) { setMsg(w('nothingRestocked')); return; }
       setQty((q) => ({ ...q, ...Object.fromEntries(got.map((g) => [g.product_id, Math.ceil(g.quantity)])) }));
-    } catch (e: any) { setMsg(e?.message ?? 'Could not read the deliveries'); }
+    } catch (e: any) { setMsg(e?.message ?? w('couldNotReadDeliveries')); }
   };
   const saveSettings = async () => {
-    try { setSettings(cleanLabelSettings(await api.put<LabelSettings>('/api/products/labels/settings', settings))); setSaved('Saved for every POS and the web.'); }
-    catch (e: any) { setSaved(e?.message ?? 'Could not save'); }
+    try { setSettings(cleanLabelSettings(await api.put<LabelSettings>('/api/products/labels/settings', settings))); setSaved(w('savedEveryPos')); }
+    catch (e: any) { setSaved(e?.message ?? w('couldNotSave')); }
   };
   const setNum = (patch: Partial<BarcodeNumbering>) => { setNumbering((n) => cleanBarcodeNumbering({ ...n, ...patch })); setNumSaved(''); };
   const saveNumbering = async () => {
-    try { setNumbering(cleanBarcodeNumbering(await api.put<BarcodeNumbering>('/api/products/barcodes/settings', numbering))); setNumSaved('Saved: new barcodes follow this numbering, on the web and every POS. Existing barcodes are not changed.'); }
-    catch (e: any) { setNumSaved(e?.message ?? 'Could not save'); }
+    try { setNumbering(cleanBarcodeNumbering(await api.put<BarcodeNumbering>('/api/products/barcodes/settings', numbering))); setNumSaved(w('numberingSavedWeb')); }
+    catch (e: any) { setNumSaved(e?.message ?? w('couldNotSave')); }
   };
   /**
    * A574: never a label without bars. Items with no barcode get one first (asked, then generated for exactly those ids,
@@ -155,16 +162,16 @@ export default function LabelsPage() {
    * code cannot be drawn is left out and named. The rest print.
    */
   const print = async (mode: 'roll' | 'sheet') => {
-    if (!total) { setMsg('Choose the items and how many labels of each.'); return; }
+    if (!total) { setMsg(w('chooseItems')); return; }
     const notes: string[] = [];
     let list = picked;
     if (missing.length) {
       if (!canGenerate) {
-        notes.push(`Not printed: ask a manager to generate barcodes for: ${missing.map((p) => p.name).join(', ')}.`);
+        notes.push(w('askManagerFor', { names: missing.map((p) => p.name).join(', ') }));
         list = list.filter((p) => !missing.includes(p));
       } else {
         const n = missing.length;
-        if (!window.confirm(`${n} item${n === 1 ? ' has' : 's have'} no barcode yet — generate ${n === 1 ? 'it' : 'them'} and print?`)) return;
+        if (!window.confirm(w('confirmGenerate', { count: n }))) return;
         setBusy(true);
         try {
           const r = await api.post<{ assigned: Array<{ id: string; barcode: string }>; kept: string[] }>('/api/products/barcodes/generate',
@@ -178,9 +185,9 @@ export default function LabelsPage() {
           else setAllCodes((c) => [...c, ...got.values()]);
           const byId = new Map(next.map((p) => [p.id, p]));
           list = list.map((p) => byId.get(p.id) ?? p);
-          if (got.size) notes.push(`${got.size} barcode${got.size === 1 ? '' : 's'} generated.`);
+          if (got.size) notes.push(w('barcodesGenerated', { count: got.size }));
         } catch (e: any) {
-          notes.push(`Not printed: ${missing.map((p) => p.name).join(', ')} — ${e?.message ?? 'the barcodes could not be generated'}.`);
+          notes.push(w('notPrintedError', { names: missing.map((p) => p.name).join(', '), error: e?.message ?? w('couldNotGenerate') }));
           list = list.filter((p) => !missing.includes(p));
         } finally { setBusy(false); }
       }
@@ -188,7 +195,7 @@ export default function LabelsPage() {
     const skipped: string[] = [];
     const size = mode === 'sheet' ? { widthMm: grid.cells[0].w, heightMm: grid.cells[0].h } : {};
     const labels = layoutLabels(toRows(list), settings, encodeBarcode, { ...size, onSkip: (row, why) => skipped.push(`${row.item.name} (${why})`) });
-    if (skipped.length) notes.push(`Not printed: ${skipped.join('; ')}.`);
+    if (skipped.length) notes.push(w('notPrinted', { list: skipped.join('; ') }));
     setMsg(notes.join(' '));
     if (!labels.length) return;
     printHtml(labelsHtml(labels, { mode, sheet: settings.sheet, startAt, title: 'Labels' }));
@@ -204,33 +211,33 @@ export default function LabelsPage() {
     <div className="p-4 sm:p-6 space-y-6" data-testid="labels-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Print labels</h1>
-          <p className="text-gray-400 text-sm mt-0.5">Any label printer, an office printer, or A4 sticker sheets. <Link to="/dashboard/products" className="text-swift-text hover:underline">Back to products</Link></p>
+          <h1 className="text-2xl font-bold text-white">{w('printLabels')}</h1>
+          <p className="text-gray-400 text-sm mt-0.5">{w('pageIntro')} <Link to="/dashboard/products" className="text-swift-text hover:underline">{w('backToProducts')}</Link></p>
         </div>
       </div>
 
       <p className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-4 py-2">
-        A label shows the item's price today. When you change a price, reprint that item's labels.
+        {w('priceToday')}
       </p>
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* What to print */}
         <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
-          <h2 className="text-white font-semibold">1. What to print</h2>
+          <h2 className="text-white font-semibold">{w('whatToPrint')}</h2>
           <div className="flex flex-wrap gap-2">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or barcode" className={`${field} flex-1 min-w-[10rem]`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={w('searchNameBarcode')} className={`${field} flex-1 min-w-[10rem]`} />
             <select value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
-              <option value="">All categories</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">{w('allCategories')}</option>
+              {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
             </select>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
-            <button className={btn} onClick={() => addAll(shown)}>Add all shown ({shown.length})</button>
-            <button className={btn} onClick={() => addAll(products.filter((p) => isGeneratedCode(p.barcode, numbering)))}>Add every generated code</button>
-            <span className="text-xs text-gray-500">Delivery since</span>
+            <button className={btn} onClick={() => addAll(shown)}>{w('addAllShownN', { count: shown.length })}</button>
+            <button className={btn} onClick={() => addAll(products.filter((p) => isGeneratedCode(p.barcode, numbering)))}>{w('addGenerated')}</button>
+            <span className="text-xs text-gray-500">{w('deliverySince')}</span>
             <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className={field} />
-            <button className={btn} onClick={fromDelivery}>Add the items restocked</button>
-            <button className={btn} onClick={() => setQty({})}>Clear</button>
+            <button className={btn} onClick={fromDelivery}>{w('addRestocked')}</button>
+            <button className={btn} onClick={() => setQty({})}>{c('clear')}</button>
           </div>
           <div className="max-h-80 overflow-y-auto border border-gray-800 rounded-lg">
             <table className="w-full text-sm">
@@ -238,65 +245,65 @@ export default function LabelsPage() {
                 {shown.slice(0, 300).map((p) => (
                   <tr key={p.id} className="border-b border-gray-800/60">
                     <td className="px-3 py-1.5 text-gray-200">{p.name}</td>
-                    <td className="px-3 py-1.5 font-mono text-xs text-gray-500">{p.barcode || <span className="text-amber-400">no barcode</span>}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <input type="number" min={0} max={999} value={qty[p.id] ?? 0} aria-label={`Labels of ${p.name}`}
+                    <td className="px-3 py-1.5 font-mono text-xs text-gray-500" dir="ltr">{p.barcode || <span className="text-amber-400">{w('noBarcode')}</span>}</td>
+                    <td className="px-3 py-1.5 text-end">
+                      <input type="number" min={0} max={999} value={qty[p.id] ?? 0} aria-label={w('labelsOf', { name: p.name })}
                         onChange={(e) => setQty((q) => ({ ...q, [p.id]: Math.max(0, Math.min(999, Math.floor(Number(e.target.value) || 0))) }))}
-                        className={`${field} w-20 text-right`} />
+                        className={`${field} w-20 text-end`} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="text-sm text-gray-400">{picked.length} item{picked.length === 1 ? '' : 's'}, {total} label{total === 1 ? '' : 's'}
-            {total > MAX_LABELS_PER_RUN && <span className="text-amber-400"> — only the first {MAX_LABELS_PER_RUN} print in one go</span>}</p>
+          <p className="text-sm text-gray-400">{w('itemsN', { count: picked.length })}, {w('labelsN', { count: total })}
+            {total > MAX_LABELS_PER_RUN && <span className="text-amber-400">{w('onlyFirstN', { count: MAX_LABELS_PER_RUN })}</span>}</p>
           {missing.length > 0 && (
-            <p className="text-sm text-amber-400" data-testid="labels-missing">{missing.length} chosen item{missing.length === 1 ? ' has' : 's have'} no barcode yet: {canGenerate
-              ? 'one is generated when you print (you are asked first).' : 'ask a manager to generate them — the others print.'}</p>
+            <p className="text-sm text-amber-400" data-testid="labels-missing">{w('missingWeb', { count: missing.length })} {canGenerate
+              ? w('generatedOnPrint') : w('askManagerOthers')}</p>
           )}
           {undrawable.length > 0 && (
-            <p className="text-sm text-amber-400">{undrawable.map((p) => p.name).join(', ')}: the barcode cannot be drawn (only letters, digits and plain punctuation can) and is left out.
-              Change it on the <Link to="/dashboard/products" className="underline">Products</Link> page.</p>
+            <p className="text-sm text-amber-400">{w('undrawable', { names: undrawable.map((p) => p.name).join(', ') })}
+              {' '}{w('changeItOn')} <Link to="/dashboard/products" className="underline">{w('productsLink')}</Link> {w('page')}</p>
           )}
         </section>
 
         {/* The label */}
         <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
-          <h2 className="text-white font-semibold">2. The label</h2>
-          <div className="flex flex-wrap gap-2 items-center">
-            <select className={field} aria-label="Label size"
+          <h2 className="text-white font-semibold">{w('theLabel')}</h2>
+          <div className="flex flex-wrap gap-2 items-center" dir="ltr">
+            <select className={field} aria-label={w('labelSize')}
               value={LABEL_SIZE_PRESETS.some((s) => s.widthMm === settings.widthMm && s.heightMm === settings.heightMm) ? `${settings.widthMm}x${settings.heightMm}` : 'custom'}
               onChange={(e) => { if (e.target.value !== 'custom') { const [w, h] = e.target.value.split('x').map(Number); set({ widthMm: w, heightMm: h }); } }}>
-              {LABEL_SIZE_PRESETS.map((s) => <option key={`${s.widthMm}x${s.heightMm}`} value={`${s.widthMm}x${s.heightMm}`}>{s.widthMm} × {s.heightMm} mm</option>)}
-              <option value="custom">Custom size</option>
+              {LABEL_SIZE_PRESETS.map((s) => <option key={`${s.widthMm}x${s.heightMm}`} value={`${s.widthMm}x${s.heightMm}`}>{s.widthMm} × {s.heightMm} {w('mm')}</option>)}
+              <option value="custom">{w('customSize')}</option>
             </select>
-            <input type="number" className={`${field} w-20`} aria-label="Width (mm)" value={settings.widthMm} onChange={(e) => set({ widthMm: Number(e.target.value) })} />
+            <input type="number" className={`${field} w-20`} aria-label={w('widthMm')} value={settings.widthMm} onChange={(e) => set({ widthMm: Number(e.target.value) })} />
             <span className="text-gray-500">×</span>
-            <input type="number" className={`${field} w-20`} aria-label="Height (mm)" value={settings.heightMm} onChange={(e) => set({ heightMm: Number(e.target.value) })} />
-            <span className="text-gray-500 text-sm">mm</span>
+            <input type="number" className={`${field} w-20`} aria-label={w('heightMm')} value={settings.heightMm} onChange={(e) => set({ heightMm: Number(e.target.value) })} />
+            <span className="text-gray-500 text-sm">{w('mm')}</span>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-300">
             {/* A574: no Barcode switch — every label carries one. */}
-            {([['showName', 'Item name'], ['showPrice', 'Price'], ['showDigits', 'Digits under the bars'], ['showBusiness', 'Business name']] as const).map(([k, label]) => (
+            {([['showName', w('itemName')], ['showPrice', c('price')], ['showDigits', w('digitsUnder')], ['showBusiness', w('businessName')]] as const).map(([k, label]) => (
               <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={settings[k]} onChange={(e) => set({ [k]: e.target.checked } as Partial<LabelSettings>)} />{label}</label>
             ))}
           </div>
           <div className="flex flex-wrap gap-2 items-center text-sm text-gray-300">
-            <span>After the price</span>
-            <input className={`${field} w-32`} placeholder='e.g. "per kg"' value={settings.unitText} maxLength={20} onChange={(e) => set({ unitText: e.target.value })} />
-            <span>Printer</span>
+            <span>{w('afterPrice')}</span>
+            <input className={`${field} w-32`} placeholder={w('egPerKg')} value={settings.unitText} maxLength={20} onChange={(e) => set({ unitText: e.target.value })} />
+            <span>{w('printer')}</span>
             <select className={field} value={settings.dpi} onChange={(e) => set({ dpi: Number(e.target.value) === 300 ? 300 : 203 })}>
-              <option value={203}>203 dpi (most)</option><option value={300}>300 dpi</option>
+              <option value={203}>{w('dpiMost')}</option><option value={300}>300 dpi</option>
             </select>
           </div>
           <div className="bg-white rounded-lg p-3 grid place-items-center min-h-[8rem]">
-            {sample ? <div dangerouslySetInnerHTML={{ __html: labelSvg(sample) }} /> : <p className="text-gray-500 text-sm">Choose an item to see its label.</p>}
+            {sample ? <div dangerouslySetInnerHTML={{ __html: labelSvg(sample) }} /> : <p className="text-gray-500 text-sm">{w('chooseItemPreview')}</p>}
           </div>
-          {sampleNeedsExample && <p className="text-xs text-gray-400">{picked[0]?.name} has no barcode yet: the preview shows the next code as an example.</p>}
-          {sample?.warnings.map((w) => <p key={w} className="text-xs text-amber-400">{w}</p>)}
+          {sampleNeedsExample && <p className="text-xs text-gray-400">{w('exampleCode', { name: picked[0]?.name ?? '' })}</p>}
+          {sample?.warnings.map((x) => <p key={x} className="text-xs text-amber-400">{x}</p>)}
           <div className="flex items-center gap-3">
-            <button className={btn} onClick={saveSettings}>Save as the business's label</button>
+            <button className={btn} onClick={saveSettings}>{w('saveBusinessLabel')}</button>
             {saved && <span className="text-xs text-gray-400">{saved}</span>}
           </div>
         </section>
@@ -304,82 +311,81 @@ export default function LabelsPage() {
 
       {/* A574: Barcode numbering — how new barcodes are made. */}
       <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3" data-testid="barcode-numbering">
-        <h2 className="text-white font-semibold">Barcode numbering</h2>
-        <p className="text-xs text-gray-500">How new barcodes are made — when you print an item that has none, or use Generate barcodes on the Products page. Existing barcodes never change.</p>
+        <h2 className="text-white font-semibold">{w('numbering')}</h2>
+        <p className="text-xs text-gray-500">{w('numberingHelpWeb')}</p>
         <div className="flex flex-wrap gap-2 items-center text-sm text-gray-300">
-          <select className={field} aria-label="Barcode format" value={numbering.format} disabled={!canGenerate} onChange={(e) => setNum({ format: e.target.value as NumberingFormat })}>
-            {(Object.keys(FORMAT_LABEL) as NumberingFormat[]).map((k) => <option key={k} value={k}>{FORMAT_LABEL[k]}</option>)}
+          <select className={field} aria-label={w('barcodeFormat')} value={numbering.format} disabled={!canGenerate} onChange={(e) => setNum({ format: e.target.value as NumberingFormat })}>
+            {(Object.keys(FORMAT_LABEL) as NumberingFormat[]).map((k) => <option key={k} value={k}>{w(FORMAT_LABEL[k])}</option>)}
           </select>
-          <label className="flex items-center gap-1.5">Prefix <input className={`${field} w-24 font-mono`} inputMode="numeric" aria-label="Prefix" value={numbering.prefix}
+          <label className="flex items-center gap-1.5">{w('prefix')} <input dir="ltr" className={`${field} w-24 font-mono`} inputMode="numeric" aria-label={w('prefix')} value={numbering.prefix}
             disabled={!canGenerate} onChange={(e) => setNum({ prefix: e.target.value })} /></label>
-          <label className="flex items-center gap-1.5">Start at <input type="number" min={1} className={`${field} w-32`} aria-label="Start number" value={numbering.start}
+          <label className="flex items-center gap-1.5">{w('startAt')} <input type="number" min={1} className={`${field} w-32`} aria-label={w('startNumber')} value={numbering.start}
             disabled={!canGenerate} onChange={(e) => setNum({ start: Number(e.target.value) })} /></label>
           {numbering.format === 'CODE128N' ? (
             <>
-              <label className="flex items-center gap-1.5">Digits <input type="number" min={CODE128N_MIN_LENGTH} max={CODE128N_MAX_LENGTH} className={`${field} w-20`} aria-label="Number of digits"
+              <label className="flex items-center gap-1.5">{w('digits')} <input type="number" min={CODE128N_MIN_LENGTH} max={CODE128N_MAX_LENGTH} className={`${field} w-20`} aria-label={w('numberOfDigits')}
                 value={numbering.length} disabled={!canGenerate} onChange={(e) => setNum({ length: Number(e.target.value) })} /></label>
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={numbering.checkDigit} disabled={!canGenerate}
-                onChange={(e) => setNum({ checkDigit: e.target.checked })} />Add a check digit</label>
+                onChange={(e) => setNum({ checkDigit: e.target.checked })} />{w('addCheckDigit')}</label>
             </>
-          ) : <span className="text-gray-500">Digits: {numbering.length} — fixed by the format; the last one is a check digit the scanner uses to catch a misread.</span>}
+          ) : <span className="text-gray-500">{w('digitsFixedWeb', { count: numbering.length })}</span>}
         </div>
         <div className="text-xs space-y-0.5">
-          <p className="text-gray-500">{numPreview.describe}</p>
-          <p className="text-gray-300">Next: <span className="font-mono">{numPreview.next.join(', ') || '—'}</span> · {numPreview.remaining.toLocaleString()} code{numPreview.remaining === 1 ? '' : 's'} left in this range</p>
-          {numPreview.exhausted && <p className="text-red-400">This range is used up: change the prefix or the number of digits.</p>}
-          {numPreview.warnings.map((w) => <p key={w} className="text-amber-400">{w}</p>)}
+          <p className="text-gray-500" dir="ltr">{numPreview.describe}</p>
+          <p className="text-gray-300">{w('next')} <span className="font-mono" dir="ltr">{numPreview.next.join(', ') || '—'}</span> · {w('codesLeft', { count: numPreview.remaining.toLocaleString('en') })}</p>
+          {numPreview.exhausted && <p className="text-red-400">{w('rangeUsedUp')}</p>}
+          {numPreview.warnings.map((x) => <p key={x} className="text-amber-400">{x}</p>)}
         </div>
         {canGenerate
-          ? <div className="flex items-center gap-3"><button className={btn} onClick={saveNumbering}>Save numbering</button>{numSaved && <span className="text-xs text-gray-400">{numSaved}</span>}</div>
-          : <p className="text-xs text-gray-500">Changing the numbering needs the right to edit products.</p>}
+          ? <div className="flex items-center gap-3"><button className={btn} onClick={saveNumbering}>{w('saveNumbering')}</button>{numSaved && <span className="text-xs text-gray-400">{numSaved}</span>}</div>
+          : <p className="text-xs text-gray-500">{w('needsEditRight')}</p>}
       </section>
 
       {/* Print */}
       <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-4">
-        <h2 className="text-white font-semibold">3. Print</h2>
+        <h2 className="text-white font-semibold">{w('printStep')}</h2>
         {msg && <p className="text-sm text-amber-400">{msg}</p>}
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-gray-200">On a label printer (or any printer)</h3>
-            <p className="text-xs text-gray-500">One label per page, {settings.widthMm} × {settings.heightMm} mm. In the print window pick the label printer;
-              its driver's paper size must be the label's size (see the manual). Margins: none. "Save as PDF" makes a PDF.</p>
+            <h3 className="text-sm font-semibold text-gray-200">{w('onLabelPrinter')}</h3>
+            <p className="text-xs text-gray-500">{w('rollHelp', { w: settings.widthMm, h: settings.heightMm })}</p>
             <button onClick={() => print('roll')} disabled={!total || busy} data-testid="print-roll"
-              className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-40">Print {total} label{total === 1 ? '' : 's'}</button>
+              className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-40">{w('printNLabels', { count: total })}</button>
           </div>
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-gray-200">On A4 / Letter sticker sheets</h3>
+            <h3 className="text-sm font-semibold text-gray-200">{w('onSheets')}</h3>
             <div className="flex flex-wrap gap-2 items-center text-sm text-gray-300">
-              <select className={field} value={settings.sheet.preset} aria-label="Sheet layout"
+              <select className={field} value={settings.sheet.preset} aria-label={w('sheetLayout')}
                 onChange={(e) => { const id = e.target.value as SheetPresetId; set({ sheet: id === 'custom' ? { ...settings.sheet, preset: 'custom' } : { ...SHEET_PRESETS[id] } }); }}>
-                <option value="3x7">A4 3 × 7 (21 labels)</option>
-                <option value="3x8">A4 3 × 8 (24 labels)</option>
-                <option value="4x10">A4 4 × 10 (40 labels)</option>
-                <option value="5x13">A4 5 × 13 (65 labels)</option>
-                <option value="custom">Custom</option>
+                <option value="3x7">{w('sheet3x7')}</option>
+                <option value="3x8">{w('sheet3x8')}</option>
+                <option value="4x10">{w('sheet4x10')}</option>
+                <option value="5x13">{w('sheet5x13')}</option>
+                <option value="custom">{w('custom')}</option>
               </select>
-              <span>start at label</span>
-              <input type="number" min={1} max={grid.cells.length} value={startAt} className={`${field} w-20`} aria-label="Start at label"
+              <span>{w('startAtLabel')}</span>
+              <input type="number" min={1} max={grid.cells.length} value={startAt} className={`${field} w-20`} aria-label={w('startAtLabelAria')}
                 onChange={(e) => setStartAt(Math.max(1, Math.min(grid.cells.length, Math.floor(Number(e.target.value) || 1))))} />
             </div>
             {settings.sheet.preset === 'custom' && (
               <div className="flex flex-wrap gap-2 items-center text-xs text-gray-400">
                 <select className={field} value={settings.sheet.paper} onChange={(e) => setSheet({ paper: e.target.value === 'Letter' ? 'Letter' : 'A4' })}>
-                  <option value="A4">A4</option><option value="Letter">Letter</option>
+                  <option value="A4">A4</option><option value="Letter">{w('paperLetter')}</option>
                 </select>
-                {([['cols', 'Columns'], ['rows', 'Rows'], ['marginTopMm', 'Top margin'], ['marginLeftMm', 'Side margin'], ['gapXMm', 'Gap across'], ['gapYMm', 'Gap down']] as const).map(([k, label]) => (
+                {([['cols', w('columns')], ['rows', w('rows')], ['marginTopMm', w('topMargin')], ['marginLeftMm', w('sideMargin')], ['gapXMm', w('gapAcross')], ['gapYMm', w('gapDown')]] as const).map(([k, label]) => (
                   <label key={k} className="flex items-center gap-1">{label}
                     <input type="number" className={`${field} w-16`} value={settings.sheet[k]} onChange={(e) => setSheet({ [k]: Number(e.target.value) } as Partial<LabelSettings['sheet']>)} />
                   </label>
                 ))}
               </div>
             )}
-            <p className="text-xs text-gray-500">Each label {grid.cells[0]?.w} × {grid.cells[0]?.h} mm, {grid.cells.length} a sheet{!grid.fits && <span className="text-amber-400"> — this grid runs off the page</span>}.
-              Print at 100% ("Actual size"), margins none.</p>
+            <p className="text-xs text-gray-500">{w('eachLabel', { w: grid.cells[0]?.w ?? 0, h: grid.cells[0]?.h ?? 0, count: grid.cells.length })}{!grid.fits && <span className="text-amber-400">{w('runsOff')}</span>}.
+              {' '}{w('actualSize')}</p>
             <button onClick={() => print('sheet')} disabled={!total || busy} data-testid="print-sheet"
-              className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-40">Print on sheets</button>
+              className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-40">{w('printOnSheets')}</button>
           </div>
         </div>
-        <p className="text-xs text-gray-500">A label printer with no Windows driver (TSPL or ZPL over the network or USB), or the receipt printer: print from the POS — Manager › Stock › Labels.</p>
+        <p className="text-xs text-gray-500">{w('rawHelpWeb')}</p>
       </section>
     </div>
   );

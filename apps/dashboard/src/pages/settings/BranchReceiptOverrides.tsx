@@ -7,6 +7,15 @@ import { enabledFromSetting } from '@zaptill/core/paymentCatalogue';
 import { cleanRounding } from '@zaptill/core/platformPrices';
 import { mpesaDescribe, type MpesaReceive } from '@zaptill/core/mpesaReceive';   // A492
 import { CATEGORY_LAYOUT_KEY, CATEGORY_LAYOUT_PERMISSIONS, CATEGORY_LAYOUT_WORDS, categoryLayoutOf } from '@zaptill/core/categoryLayout';   // 8n
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_BRANCH_WORDS } from '@zaptill/core/words/office/settings/branch';
+
+/** The two category layouts, by the value core/categoryLayout.ts stores — their words in SETTINGS_BRANCH_WORDS. */
+const LAYOUT_WORD = {
+  panel: { label: 'layoutPanel', hint: 'layoutPanelHint' },
+  top: { label: 'layoutTop', hint: 'layoutTopHint' },
+} as const;
 import { usePermissions } from '../../context/PermissionsContext';
 
 /**
@@ -19,20 +28,21 @@ function BranchCategoryLayout({ value, onSave }: { value: string | undefined; on
   const { can } = usePermissions();
   const mayChange = CATEGORY_LAYOUT_PERMISSIONS.some((k) => can(k));
   const layout = categoryLayoutOf(value);
+  const w = useWords(SETTINGS_BRANCH_WORDS);
   return (
     <div className="border-t border-gray-800 pt-4" data-testid="branch-category-layout">
-      <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{CATEGORY_LAYOUT_WORDS.title}</div>
-      <div className="text-xs text-gray-600 mt-0.5">{CATEGORY_LAYOUT_WORDS.explain}</div>
-      <div role="radiogroup" aria-label={CATEGORY_LAYOUT_WORDS.title} className="grid gap-2 sm:grid-cols-2 mt-3">
+      <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{w('layoutTitle')}</div>
+      <div className="text-xs text-gray-600 mt-0.5">{w('layoutExplain')}</div>
+      <div role="radiogroup" aria-label={w('layoutTitle')} className="grid gap-2 sm:grid-cols-2 mt-3">
         {CATEGORY_LAYOUT_WORDS.options.map((o) => {
           const on = layout === o.value;
           return (
             <button key={o.value} type="button" role="radio" aria-checked={on} data-testid={`category-layout-${o.value}`}
               disabled={!mayChange} onClick={() => { if (!on && mayChange) onSave(o.value); }}
-              className={`min-h-[48px] rounded-lg border px-3.5 py-2 text-left transition-colors disabled:opacity-60 ${
+              className={`min-h-[48px] rounded-lg border px-3.5 py-2 text-start transition-colors disabled:opacity-60 ${
                 on ? 'border-swift bg-swift/10 text-white' : 'border-gray-800 text-gray-300 hover:border-gray-600'}`}>
-              <span className="block text-sm font-semibold">{o.label}</span>
-              <span className="block text-xs text-gray-500 mt-0.5">{o.hint}</span>
+              <span className="block text-sm font-semibold">{w(LAYOUT_WORD[o.value].label)}</span>
+              <span className="block text-xs text-gray-500 mt-0.5">{w(LAYOUT_WORD[o.value].hint)}</span>
             </button>
           );
         })}
@@ -44,6 +54,7 @@ function BranchCategoryLayout({ value, onSave }: { value: string | undefined; on
 /** A492: what this branch's customers pay to by M-Pesa — read-only on the web; set on the branch's till by its manager. */
 function BranchMpesaLine({ branchId }: { branchId: string }) {
   const [v, setV] = useState<{ own: MpesaReceive | null; inherited: MpesaReceive | null } | null>(null);
+  const w = useWords(SETTINGS_BRANCH_WORDS);
   useEffect(() => {
     let live = true;
     api.get<{ own: MpesaReceive | null; inherited: MpesaReceive | null }>(`/api/branches/${branchId}/mpesa`)
@@ -52,11 +63,11 @@ function BranchMpesaLine({ branchId }: { branchId: string }) {
   }, [branchId]);
   return (
     <div data-testid="branch-mpesa">
-      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Pay by M-Pesa</p>
+      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('payByMpesa')}</p>
       <p className="text-sm text-gray-300">
-        {v?.own ? mpesaDescribe(v.own) : v?.inherited ? `Not set for this branch — receipts print the business-wide ${mpesaDescribe(v.inherited)}` : 'Not set for this branch'}
+        {v?.own ? <span dir="ltr">{mpesaDescribe(v.own)}</span> : v?.inherited ? w('mpesaInherited', { number: mpesaDescribe(v.inherited) }) : w('mpesaNotSet')}
       </p>
-      <p className="text-gray-500 text-xs mt-1">Set on the branch's POS by its manager: Manager › Settings › M-Pesa. You are notified whenever it changes.</p>
+      <p className="text-gray-500 text-xs mt-1">{w('mpesaWhere')}</p>
     </div>
   );
 }
@@ -66,8 +77,8 @@ function BranchMpesaLine({ branchId }: { branchId: string }) {
 // OVERRIDES it (a row). The till resolves this server-side in /pos/init.
 
 const TEXT_FIELDS = [
-  { key: 'receipt_header', label: 'Receipt header' },
-  { key: 'receipt_footer', label: 'Receipt footer' },
+  { key: 'receipt_header', word: 'receiptHeader' },
+  { key: 'receipt_footer', word: 'receiptFooter' },
 ] as const;
 // A492: the branch's M-Pesa number is no longer edited here — its manager sets it on the branch's till (Manager ›
 // Settings › M-Pesa); this page shows it (BranchMpesaLine).
@@ -77,6 +88,8 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
   const [defaults, setDefaults]   = useState<Record<string, string>>({});
   const [loading, setLoading]     = useState(true);
   const [toast, setToast]         = useState('');
+  const w = useWords(SETTINGS_BRANCH_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
 
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(''), 3000); }
 
@@ -91,10 +104,10 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
       const d: Record<string, string> = {};
       for (const r of biz ?? []) d[r.key] = r.value;
       setDefaults(d);
-    }).catch(() => { if (live) showToast('Could not load branch overrides'); })
+    }).catch(() => { if (live) showToast(w('couldNotLoad')); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [branchId]);
+  }, [branchId, w]);
 
   async function save(key: string, value: string | null) {
     try {
@@ -104,13 +117,13 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
         if (value === null) delete next[key]; else next[key] = value;
         return next;
       });
-      showToast(value === null ? 'Reverted to business default' : 'Saved');
+      showToast(value === null ? w('reverted') : c('saved'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save');
+      showToast(e instanceof Error ? e.message : w('couldNotSave'));
     }
   }
 
-  if (loading) return <div className="text-gray-500 text-sm">Loading…</div>;
+  if (loading) return <div className="text-gray-500 text-sm">{c('loading')}</div>;
 
   const contOverridden = 'continuous_operation' in overrides;
   const contDefaultOn  = defaults.continuous_operation === 'true';
@@ -124,11 +137,11 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-5">
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
       )}
       <div>
-        <h2 className="text-white font-semibold">Receipt &amp; hours for this branch</h2>
-        <p className="text-gray-500 text-xs mt-0.5">Overrides the business-wide defaults for this branch only. Leave inheriting to follow the business setting.</p>
+        <h2 className="text-white font-semibold">{w('title')}</h2>
+        <p className="text-gray-500 text-xs mt-0.5">{w('intro')}</p>
       </div>
 
       {TEXT_FIELDS.map(f => {
@@ -136,13 +149,13 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
         return (
           <div key={f.key} className="border-t border-gray-800 pt-4 first:border-t-0 first:pt-0">
             <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{f.label}</label>
+              <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{w(f.word)}</label>
               <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
                 <input
                   type="checkbox" checked={overridden}
                   onChange={e => e.target.checked ? save(f.key, defaults[f.key] ?? '') : save(f.key, null)}
                 />
-                Override for this branch
+                {w('overrideBranch')}
               </label>
             </div>
             {overridden ? (
@@ -155,7 +168,7 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
               />
             ) : (
               <div className="text-sm text-gray-500 bg-gray-950/60 border border-gray-800/60 rounded-lg px-3.5 py-2.5 whitespace-pre-wrap min-h-[2.5rem]">
-                {defaults[f.key]?.trim() ? defaults[f.key] : <span className="italic text-gray-600">Using business default (empty)</span>}
+                {defaults[f.key]?.trim() ? defaults[f.key] : <span className="italic text-gray-600">{w('usingDefaultEmpty')}</span>}
               </div>
             )}
           </div>
@@ -165,9 +178,9 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
       <div className="border-t border-gray-800 pt-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">24-hour operation</div>
+            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{w('allDay')}</div>
             <div className="text-xs text-gray-600 mt-0.5">
-              {contOverridden ? 'Overridden for this branch' : `Using business default (${contDefaultOn ? 'On' : 'Off'})`}
+              {contOverridden ? w('overridden') : w('usingDefault', { value: contDefaultOn ? w('on') : w('off') })}
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -176,7 +189,7 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
                 onClick={() => save('continuous_operation', contValueOn ? 'false' : 'true')}
                 className={`w-11 h-6 rounded-full transition-colors relative ${contValueOn ? 'bg-swift-strong' : 'bg-gray-700'}`}
               >
-                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${contValueOn ? 'left-5' : 'left-0.5'}`} />
+                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${contValueOn ? 'start-5' : 'start-0.5'}`} />
               </button>
             )}
             <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
@@ -184,7 +197,7 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
                 type="checkbox" checked={contOverridden}
                 onChange={e => e.target.checked ? save('continuous_operation', contDefaultOn ? 'true' : 'false') : save('continuous_operation', null)}
               />
-              Override
+              {w('override')}
             </label>
           </div>
         </div>
@@ -194,9 +207,9 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
       <div className="border-t border-gray-800 pt-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Business day ends at</div>
+            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{w('dayEnds')}</div>
             <div className="text-xs text-gray-600 mt-0.5">
-              {cutOverridden ? 'Overridden for this branch' : `Using business default (${cutDefault})`}
+              {cutOverridden ? w('overridden') : w('usingDefault', { value: cutDefault })}
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -216,7 +229,7 @@ export default function BranchReceiptOverrides({ branchId }: { branchId: string 
                 type="checkbox" checked={cutOverridden}
                 onChange={e => e.target.checked ? save('business_day_cutoff', cutDefault) : save('business_day_cutoff', null)}
               />
-              Override
+              {w('override')}
             </label>
           </div>
         </div>

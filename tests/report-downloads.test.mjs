@@ -211,7 +211,7 @@ await ok('the button: teal, disabled while loading / busy / empty', () => {
   const b = read('src/components/DownloadExcelButton.tsx');
   assert(/disabled=\{loading \|\| busy \|\| empty\}/.test(b), 'disabled rule');
   assert(/bg-swift-strong hover:bg-swift-deep/.test(b), 'teal');
-  assert(/↓ Download Excel/.test(b), 'label');
+  assert(/w\('downloadExcel'\)/.test(b) && /downloadExcel: '↓ Download Excel'/.test(read('../../packages/core/src/words/office/daily/parts.ts')), 'label');   // multilingual phase 4: the label is a word
 });
 await ok('presets: the owner bar uses reportPresets and scrolls sideways on a phone', () => {
   assert(/const presets = reportPresets\(\);/.test(page), 'reportPresets');

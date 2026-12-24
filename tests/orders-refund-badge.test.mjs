@@ -45,7 +45,7 @@ ok('server: the refund still writes the signal the detector reads', () => {
 
 ok('page: renders a Refunded badge off the detector', () => {
   assert.match(page, /isRefunded\(o\.payments\)/, 'the row must call isRefunded on the order payments');
-  assert.match(page, /Refunded\s*<\/span>/, 'a "Refunded" badge must render');
+  assert.match(page, /\{w\('refunded'\)\}\s*<\/span>/, 'a "Refunded" badge must render (multilingual phase 4: its word, office.daily.orders)');
 });
 
 ok('page: does not offer Refund on an already-refunded order', () => {

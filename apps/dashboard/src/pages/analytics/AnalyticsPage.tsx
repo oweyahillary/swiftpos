@@ -39,7 +39,15 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
-import { analyticsWords, type AnalyticsWords } from '@zaptill/core/analyticsTerms';
+import type { AnalyticsWords } from '@zaptill/core/analyticsTerms';
+import { useAnalyticsWords } from './analyticsSaid';   // multilingual phase 4: A575's words in the page's language
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { REPORTS_ANALYTICS_WORDS } from '@zaptill/core/words/office/reports/analytics';
+import { REPORTS_CHARTS_WORDS } from '@zaptill/core/words/office/reports/charts';
+import type { Tr } from './chartMath';
+import { useMethodWords } from '@zaptill/ui/methodWords';
 import { isFoodService } from '@zaptill/core/businessTerms';   // A573: a shop has no recipes or portions
 import { useBranch } from '../../context/BranchContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -146,6 +154,9 @@ interface TimesAnswer {
 }
 
 export interface AnalyticsClient { get: <T>(path: string) => Promise<T> }
+/** The page's words (useWords), passed to the plain helpers below. */
+type AW = Say<typeof REPORTS_ANALYTICS_WORDS.en>;
+type AK = keyof typeof REPORTS_ANALYTICS_WORDS.en;
 type Tab = AreaKey;
 const TABS: { key: Tab; label: string; path: string; tells: string }[] = [
   { key: 'menu', label: 'Menu engineering', path: '/api/analytics/menu-engineering',
@@ -190,16 +201,14 @@ const TABLE_ROWS = 10;
 // ── Small pieces ──────────────────────────────────────────────────────────────
 
 // A573: the Plowhorse and No-cost hints mention recipes and portions, which a shop does not have — a shop reads
-// "check what you pay for it" and "set a cost".
-function classMeta(food: boolean): Record<MenuClass, { label: string; hint: string }> {
+// "check what you pay for it" and "set a cost" (hintPlowShop / hintNoCostShop in the word list).
+function classMeta(food: boolean, w: AW = inEnglish(REPORTS_ANALYTICS_WORDS)): Record<MenuClass, { label: string; many: string; hint: string }> {
   return {
-    star:      { label: 'Star',        hint: 'Popular and profitable — keep it prominent.' },
-    plowhorse: { label: 'Plowhorse',   hint: food
-      ? 'Popular but earns little — check the recipe cost or portion, or pair it with a higher-margin item.'
-      : 'Popular but earns little — check what you pay for it, or pair it with a higher-margin item.' },
-    puzzle:    { label: 'Puzzle',      hint: 'Profitable but slow — feature it, have staff suggest it.' },
-    dog:       { label: 'Dog',         hint: 'Slow and low margin — rework it or take it off.' },
-    no_cost:   { label: 'No cost set', hint: food ? 'Set a cost or a recipe to see its margin.' : 'Set a cost to see its margin.' },
+    star:      { label: w('star'),      many: w('stars'),      hint: w('hintStar') },
+    plowhorse: { label: w('plowhorse'), many: w('plowhorses'), hint: food ? w('hintPlowFood') : w('hintPlowShop') },
+    puzzle:    { label: w('puzzle'),    many: w('puzzles'),    hint: w('hintPuzzle') },
+    dog:       { label: w('dog'),       many: w('dogs'),       hint: w('hintDog') },
+    no_cost:   { label: w('noCost'),    many: w('noCost'),     hint: food ? w('hintNoCostFood') : w('hintNoCostShop') },
   };
 }
 const pct = (x: number | null | undefined, dp = 1) => (x === null || x === undefined ? '—' : `${(x * 100).toFixed(dp)}%`);
@@ -217,8 +226,9 @@ function Card({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 /** A558: under every capped table — the top 10 of how many, and by what. */
 function CapNote({ shown, total, by }: { shown: number; total: number; by: string }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
   if (total <= shown) return null;
-  return <p className="px-3 py-2 text-[11px] text-gray-500 border-t border-gray-800" data-testid="analytics-cap">Showing the top {shown} of {total}, {by}.</p>;
+  return <p className="px-3 py-2 text-[11px] text-gray-500 border-t border-gray-800" data-testid="analytics-cap">{w('capNote', { shown, total, by })}</p>;
 }
 
 /** A small marker of a class's own shape and colour — the scatter's key, so a class never reads by colour alone. */
@@ -238,15 +248,12 @@ function ClassMark({ k, p }: { k: MenuClass; p: ChartPalette }) {
 
 /** A549: what a business without Analytics sees — the premium panel, as the Branding page's Themes note. */
 export function AnalyticsLocked() {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 max-w-xl" data-testid="analytics-locked">
-      <p className="text-xs font-bold uppercase tracking-wider text-swift-text">ZapTill Premium</p>
-      <h2 className="text-lg font-bold text-white mt-1">Analytics is part of ZapTill Premium</h2>
-      <p className="text-sm text-gray-400 mt-2">
-        A plain-English verdict on every period, a short list of what to do next with what each is worth in shillings, what
-        sells at what time of day, which items earn you money, what runs out soonest, which regulars have gone quiet, when
-        to staff up, which cashier to talk to and who owes you — drawn as charts. Contact ZapTill to enable it.
-      </p>
+      <p className="text-xs font-bold uppercase tracking-wider text-swift-text">{w('premium')}</p>
+      <h2 className="text-lg font-bold text-white mt-1">{w('lockedTitle')}</h2>
+      <p className="text-sm text-gray-400 mt-2">{w('lockedBody')}</p>
     </div>
   );
 }
@@ -255,6 +262,7 @@ export function AnalyticsLocked() {
 
 /** The owner's route: every branch or one (the dashboard's branch selection), through the dashboard's api client. */
 export default function AnalyticsRoute() {
+  usePageLanguage();
   const business = useBusiness().business;
   return <Analytics client={api} ownerView currency={business?.currency ?? 'KES'} businessType={business?.type ?? null} />;
 }
@@ -264,7 +272,10 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
   /** A575: the business type (the owner's BusinessContext, the manager portal's session) — the page's words */
   businessType?: string | null;
 }) {
-  const words = analyticsWords(businessType);
+  const words = useAnalyticsWords(businessType);   // A575: the type's words, shown in the page's language
+  const food = isFoodService(businessType);   // a shop stocks, it does not prep (never read off a translated word)
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const branchCtx = useBranch();
   const mode = useTheme().theme === 'light' ? 'light' : 'dark';
   // A597 / A605: the shop's primary colour (else its secondary) as the first series, and its secondary as the comparison
@@ -306,8 +317,8 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
   const fail = useCallback((e: unknown) => {
     const err = e as { code?: string; message?: string };
     if (err?.code === 'ANALYTICS_OFF') { setLocked(true); return; }
-    setError(err?.message || 'Could not load analytics.');
-  }, []);
+    setError(err?.message || c('couldNotLoad'));
+  }, [c]);
 
   // the overview, the recommendations and what sells when: once per period and branch (the cloud shares the work)
   useEffect(() => {
@@ -342,9 +353,9 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
       .catch((e) => {
         if (!live) return;
         const err = e as { status?: number; code?: string; message?: string };
-        if (err?.status === 403 && err.code !== 'ANALYTICS_OFF') { setData((d) => ({ ...d, [tabKey]: { forbidden: err.message || 'Your role cannot see this area.' } satisfies Forbidden })); return; }
+        if (err?.status === 403 && err.code !== 'ANALYTICS_OFF') { setData((d) => ({ ...d, [tabKey]: { forbidden: err.message || c('noPermission') } satisfies Forbidden })); return; }
         if (err?.code === 'ANALYTICS_OFF') { fail(e); return; }
-        setAreaError((a) => ({ ...a, [tabKey]: err?.message || 'This area could not be loaded.' }));
+        setAreaError((a) => ({ ...a, [tabKey]: err?.message || c('couldNotLoad') }));
       })
       .finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
@@ -384,13 +395,14 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
     setTimeout(() => timesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
   const draftDays = draft.from && draft.to ? daysBetween(draft.from, draft.to) : 0;
-  const draftError = !draft.from || !draft.to ? 'Choose both dates.' : draftDays < 1 ? 'The start must be on or before the end.'
-    : draftDays > MAX_DAYS ? `At most ${MAX_DAYS} days.` : null;
+  const draftError = !draft.from || !draft.to ? w('bothDates') : draftDays < 1 ? w('startBeforeEnd')
+    : draftDays > MAX_DAYS ? w('atMostDays', { n: MAX_DAYS }) : null;
+  const presetSaid = (k: PresetKey) => (k === '7d' ? w('p7d') : k === '30d' ? w('p30d') : k === 'month' ? c('thisMonth') : k === 'last_month' ? c('lastMonth') : c('custom'));
 
   if (locked) {
     return (
       <div className="p-4 sm:p-6 space-y-4">
-        <h1 className="text-xl font-bold text-white">Analytics</h1>
+        <h1 className="text-xl font-bold text-white">{w('title')}</h1>
         <AnalyticsLocked />
       </div>
     );
@@ -399,7 +411,7 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
   const current = data[tabKey];
   const days = daysBetween(range.from, range.to);
   const openTab = TABS.find((t) => t.key === tab)!;
-  const tells = tab === 'menu' ? words.itemsTells : openTab.tells;   // A575: a shop's own words
+  const tells = tab === 'menu' ? words.itemsTells : w(`tells_${openTab.key}` as AK);   // A575: a shop's own words
   const costsHidden = recs?.costsHidden ?? overview?.marginHidden ?? false;
   const areas = visibleAreas(recs?.hooks, costsHidden);
   const forbidden = current && typeof current === 'object' && 'forbidden' in (current as object) ? (current as Forbidden).forbidden : null;
@@ -408,15 +420,15 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
     <div className="p-4 sm:p-6 space-y-5 min-w-0" data-testid="analytics-page">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white">Analytics</h1>
+          <h1 className="text-xl font-bold text-white">{w('title')}</h1>
           <p className="text-sm text-gray-400">
-            {ownerView ? (branchCtx.activeBranch?.name ?? branchCtx.allLabel) : (branchName ?? 'Your branch')} · {fmt.dateShort(`${range.from}T12:00:00`)} – {fmt.dateShort(`${range.to}T12:00:00`)}
+            {ownerView ? (branchCtx.activeBranch?.name ?? branchCtx.allLabel) : (branchName ?? w('yourBranch'))} · <span dir="ltr">{fmt.dateShort(`${range.from}T12:00:00`)} – {fmt.dateShort(`${range.to}T12:00:00`)}</span>
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {ownerView && branchCtx.branches.length > 1 && (
             <label className="text-sm text-gray-400 flex items-center gap-2">
-              Branch
+              {c('branch')}
               <select value={branch} onChange={(e) => branchCtx.setActiveBranch(branchCtx.branches.find((b) => b.id === e.target.value) ?? null)}
                 className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm max-w-[12rem]" data-testid="analytics-branch">
                 {(branchCtx.allowAll || branchCtx.allowMine) && <option value="">{branchCtx.allLabel}</option>}
@@ -425,7 +437,7 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
             </label>
           )}
           <button onClick={() => window.print()} className="px-3 py-2 rounded-lg text-sm bg-gray-800 text-gray-300 hover:text-white print:hidden" data-testid="analytics-print">
-            Print
+            {c('print')}
           </button>
         </div>
       </div>
@@ -435,20 +447,20 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
         {PRESETS.map((x) => (
           <button key={x.key} onClick={() => choose(x.key)}
             className={`px-3 py-1.5 rounded-lg text-sm ${preset === x.key ? 'bg-swift-strong text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-            {x.label}
+            {presetSaid(x.key)}
           </button>
         ))}
         {preset === 'custom' && (
           <div className="flex flex-wrap items-end gap-2 w-full sm:w-auto">
             {(['from', 'to'] as const).map((k) => (
               <label key={k} className="text-xs text-gray-500 flex flex-col gap-1">
-                {k === 'from' ? 'From' : 'To'}
+                {k === 'from' ? c('from') : c('to')}
                 <input type="date" value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
                   className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-white text-sm" />
               </label>
             ))}
             <button disabled={!!draftError} onClick={() => setRange(draft)}
-              className="px-3 py-1.5 rounded-lg text-sm bg-swift-strong hover:bg-swift-deep disabled:opacity-50 text-white">Show</button>
+              className="px-3 py-1.5 rounded-lg text-sm bg-swift-strong hover:bg-swift-deep disabled:opacity-50 text-white">{w('show')}</button>
             {draftError && <span className="text-xs text-amber-400">{draftError}</span>}
           </div>
         )}
@@ -466,20 +478,20 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
           <DoThisNext r={recs} p={p} currency={currency} onEvidence={evidence} ownerView={ownerView} onBranchTimes={branchTimes} words={words}
             branchName={(id) => branchCtx.branches.find((b) => b.id === id)?.name ?? null} />
         </>
-      ) : <p className="text-sm text-gray-500">Working out what to do next…</p>}
+      ) : <p className="text-sm text-gray-500">{w('workingNext')}</p>}
 
       {/* 3 · 5 — the KPI tiles; the trend and the payment mix come after What sells when */}
       {overview ? <KpiRow o={overview} p={p} currency={currency} words={words} />
-        : <p className="text-sm text-gray-500">Working out the figures…</p>}
+        : <p className="text-sm text-gray-500">{w('workingFigures')}</p>}
 
       {/* 4 — what sells when */}
-      <section ref={timesRef} aria-label="What sells when" className="scroll-mt-4">
-        {times ? <WhatSellsWhen t={times} p={p} words={words} /> : <p className="text-sm text-gray-500">Working out what sells when…</p>}
+      <section ref={timesRef} aria-label={w('ev_times')} className="scroll-mt-4">
+        {times ? <WhatSellsWhen t={times} p={p} food={food} /> : <p className="text-sm text-gray-500">{w('workingTimes')}</p>}
       </section>
 
       {/* A575 — what sells together */}
       {together && (
-        <section ref={togetherRef} aria-label="What sells together" className="scroll-mt-4">
+        <section ref={togetherRef} aria-label={w('ev_together')} className="scroll-mt-4">
           <TogetherSection t={together} p={p} />
         </section>
       )}
@@ -494,21 +506,21 @@ export function Analytics({ client, ownerView, currency, branchName, businessTyp
           {!current ? (areaError[tabKey] && !busy
               ? <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-lg text-sm bg-red-500/10 text-red-400" data-testid="analytics-area-error">
                   <span>{areaError[tabKey]}</span>
-                  <button type="button" onClick={() => setRetry((n) => n + 1)} className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white">Retry</button>
+                  <button type="button" onClick={() => setRetry((n) => n + 1)} className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white">{c('retry')}</button>
                 </div>
-              : <p className="text-sm text-gray-500">Loading…</p>)
+              : <p className="text-sm text-gray-500">{c('loading')}</p>)
             : forbidden ? <p className="text-sm text-gray-400" data-testid="analytics-area-forbidden">{forbidden}</p>
             : tab === 'menu' ? <MenuSection m={current as MenuAnswer} p={p} currency={currency} words={words} food={isFoodService(businessType)} />
             : tab === 'heatmap' ? <HeatmapSection h={current as HeatAnswer} p={p} currency={currency} />
             : tab === 'leaks' ? <LeaksSection l={current as LeaksAnswer} p={p} currency={currency} words={words} />
             : tab === 'stock' ? <StockSection s={current as StockAnswer} />
             : tab === 'customers' ? <CustomersSection c={current as CustomersAnswer} p={p} currency={currency} />
-            : tab === 'costs' ? <CostsSection c={current as CostsAnswer} ownerView={ownerView} currency={currency} words={words} />
+            : tab === 'costs' ? <CostsSection c={current as CostsAnswer} ownerView={ownerView} currency={currency} words={words} food={food} />
             : tab === 'branches' ? <BranchesSection b={current as BranchesAnswer} currency={currency} ownerView={ownerView} inView={branch || null} onBranchTimes={branchTimes} />
             : <CreditSection c={current as CreditAnswer} p={p} currency={currency} />}
         </AreaTiles>
       </div>
-      {days > 0 && <p className="text-[11px] text-gray-500">Every figure is worked out from the sales of this period ({days} day{days === 1 ? '' : 's'}), in East Africa Time, with your day cut-off.</p>}
+      {days > 0 && <p className="text-[11px] text-gray-500">{w('everyFigure', { days: w('daysN', { count: days }) })}</p>}
     </div>
   );
 }
@@ -530,11 +542,12 @@ function Glyph({ d, colour, size = 18 }: { d: string; colour: string; size?: num
 }
 
 function SummarySection({ r, p }: { r: RecAnswer; p: ChartPalette }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
   const s = r.summary;
   const tone = s.tone === 'up' ? p.deltaGood : s.tone === 'down' ? p.deltaBad : p.muted;
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-5" aria-label="How was this period?" data-testid="analytics-summary">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">How was this period?</p>
+    <section className="bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-5" aria-label={w('howWas')} data-testid="analytics-summary">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{w('howWas')}</p>
       <div className="flex gap-3 mt-2">
         <Glyph d={ICON[s.tone]} colour={tone} />
         <p className="text-base sm:text-lg font-semibold text-white leading-snug" data-testid="analytics-summary-good">{s.good}</p>
@@ -551,42 +564,35 @@ function SummarySection({ r, p }: { r: RecAnswer; p: ChartPalette }) {
 
 // ── 2 · Do this next ──────────────────────────────────────────────────────────
 
-const CONFIDENCE: Record<Recommendation['confidence'], { dots: number; label: string }> = {
-  high: { dots: 3, label: 'Strong evidence' }, medium: { dots: 2, label: 'Good evidence' }, low: { dots: 1, label: 'Worth a try' },
-};
-const IMPACT_LABEL: Record<NonNullable<Recommendation['impactKind']>, string> = {
-  gain: 'more profit', recover: 'to recover', collect: 'to collect', at_risk: 'of sales at risk if it runs out',
-};
-const EVIDENCE_LABEL: Record<Evidence, string> = {
-  menu: 'Menu engineering', heatmap: 'Busy times', leaks: 'Money leaks', credit: 'Credit ageing', times: 'What sells when',
-  stock: 'Stock', customers: 'Customers', costs: 'Costs', branches: 'Branches', together: 'What sells together',
-};
+/** Each confidence's dots; its words are conf_<level>. What an estimate is (imp_<kind>), an area's name (ev_<area>). */
+const CONFIDENCE: Record<Recommendation['confidence'], { dots: number }> = { high: { dots: 3 }, medium: { dots: 2 }, low: { dots: 1 } };
 
 function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, branchName, words }: {
   r: RecAnswer; p: ChartPalette; currency: string; onEvidence: (e: Evidence) => void; words: AnalyticsWords;
   ownerView: boolean; onBranchTimes: (branchId: string) => void; branchName: (id: string) => string | null;
 }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
   const money0 = (n: number) => fmt.money(n, currency, { decimals: 0 });
   const f = r.found;
   return (
-    <section aria-label="Do this next" data-testid="analytics-do-next">
+    <section aria-label={w('doNext')} data-testid="analytics-do-next">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 mb-2">
-        <h2 className="text-lg font-bold text-white">Do this next</h2>
+        <h2 className="text-lg font-bold text-white">{w('doNext')}</h2>
         {f.line && (
           <p className="text-sm text-gray-300" data-testid="analytics-found">
-            {f.line}<span className="text-gray-500"> Estimates; each card says what it assumes.</span>
+            {f.line}<span className="text-gray-500"> {w('estimatesNote')}</span>
           </p>
         )}
       </div>
       {r.stockNote && <p className="text-xs text-gray-500 mb-2" data-testid="analytics-stock-note">{r.stockNote}</p>}
       {r.recommendations.length === 0 ? (
         <p className="text-sm text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-4">
-          Nothing to act on yet — either all is well, or there is not enough trading in this period to be sure. Try a longer period.
+          {w('nothingToAct')}
         </p>
       ) : (
         <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="analytics-recommendations">
           {r.recommendations.map((x, i) => {
-            const c = CONFIDENCE[x.confidence];
+            const c = { ...CONFIDENCE[x.confidence], label: w(`conf_${x.confidence}` as AK) };
             const st = x.stock;
             const low = (x.kind === 'stock_low' || x.kind === 'stock_out') && st ? st.items[0] : null;
             return (
@@ -594,10 +600,10 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
                 data-kind={x.kind} data-confidence={x.confidence} data-warning={x.warning ? 'true' : undefined}>
                 <div className="flex gap-3 items-start">
                   {x.warning
-                    ? <span aria-label={`Number ${i + 1}, a warning`} className="flex-shrink-0"><Glyph d={ICON.warn} colour={p.severity.medium} size={15} /></span>
-                    : <span className="w-7 h-7 rounded-full bg-gray-800 text-white text-sm font-bold flex items-center justify-center flex-shrink-0" aria-label={`Number ${i + 1}`}>{i + 1}</span>}
+                    ? <span aria-label={w('numberWarn', { n: i + 1 })} className="flex-shrink-0"><Glyph d={ICON.warn} colour={p.severity.medium} size={15} /></span>
+                    : <span className="w-7 h-7 rounded-full bg-gray-800 text-white text-sm font-bold flex items-center justify-center flex-shrink-0" aria-label={w('numberN', { n: i + 1 })}>{i + 1}</span>}
                   <div className="min-w-0">
-                    {x.warning && <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Warning · worth a look</p>}
+                    {x.warning && <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">{w('warningLook')}</p>}
                     <h3 className="text-base font-semibold text-white leading-snug">{x.title}</h3>
                   </div>
                 </div>
@@ -605,13 +611,13 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
                 <div className="mt-auto pt-1">
                   {low && st ? (
                     <p className="text-sm" data-testid="analytics-stock-plan">
-                      <span className="text-gray-500">Order: </span>
-                      <span className="text-lg font-bold text-white tabular-nums">≈ {fmt.qty(low.order ?? 0)} more</span>
-                      <span className="text-gray-400"> to have {fmt.qty(low.qty)} {st.by === 'tomorrow' ? 'for today and tomorrow' : st.by === 'a week' ? 'for a week' : `by ${st.by}`}</span>
+                      <span className="text-gray-500">{w('orderLabel')} </span>
+                      <span className="text-lg font-bold text-white tabular-nums">{w('orderMore', { qty: fmt.qty(low.order ?? 0) })}</span>
+                      <span className="text-gray-400"> {w('toHave', { qty: fmt.qty(low.qty), when: st.by === 'tomorrow' ? w('forTodayTomorrow') : st.by === 'a week' ? w('forAWeek') : w('byWhen', { by: st.by }) })}</span>
                     </p>
                   ) : st && st.items.length > 0 ? (
                     <p className="text-sm" data-testid="analytics-stock-plan">
-                      <span className="text-gray-500">Have in for {st.by}: </span>
+                      <span className="text-gray-500">{w('haveInFor', { by: st.by })} </span>
                       {st.items.map((s, k) => (
                         <span key={s.name} className="text-white"><span className="font-bold tabular-nums">{fmt.qty(s.qty)}</span> {s.name}{k < st.items.length - 1 ? ' · ' : ''}</span>
                       ))}
@@ -619,36 +625,36 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
                   ) : null}
                   {x.impact !== null && x.impactKind ? (
                     <p className="text-sm">
-                      <span className="text-gray-500">Estimate: </span>
-                      <span className={`${st ? 'text-sm' : 'text-lg'} font-bold text-white tabular-nums`}>≈ {money0(x.impact)}</span>
-                      <span className="text-gray-400"> {x.impactKind === 'at_risk' ? '' : x.impactPer === 'once' ? 'once ' : 'a month '}{IMPACT_LABEL[x.impactKind]}</span>
+                      <span className="text-gray-500">{w('estimate')} </span>
+                      <span className={`${st ? 'text-sm' : 'text-lg'} font-bold text-white tabular-nums`} dir="ltr">≈ {money0(x.impact)}</span>
+                      <span className="text-gray-400"> {x.impactKind === 'at_risk' ? w('imp_at_risk') : w(x.impactPer === 'once' ? 'onceX' : 'aMonthX', { what: w(`imp_${x.impactKind}` as AK) })}</span>
                     </p>
-                  ) : x.warning ? <p className="text-sm text-gray-500">No estimate — look into it first</p>
+                  ) : x.warning ? <p className="text-sm text-gray-500">{w('noEstimateLook')}</p>
                     : x.move ? (
                       <p className="text-sm text-gray-400" data-testid="analytics-move-plan">
-                        How much to move is your call.
+                        {w('moveCall')}
                         {ownerView && x.move.items.some((i) => i.kind === 'product') && (
-                          <> <Link to={transferLink(x.move)} className="text-swift-text hover:underline print:hidden" data-testid="analytics-move-transfer">Start a transfer →</Link></>
+                          <> <Link to={transferLink(x.move)} className="text-swift-text hover:underline print:hidden" data-testid="analytics-move-transfer">{w('startTransfer')}</Link></>
                         )}
                       </p>
                     )
                     : x.kind === 'branch_drop' && x.branchId && ownerView ? (
-                      <button onClick={() => onBranchTimes(x.branchId as string)} className="text-sm font-semibold text-swift-text hover:underline print:hidden text-left">
-                        What sells when at {branchName(x.branchId) ?? 'that branch'} →
+                      <button onClick={() => onBranchTimes(x.branchId as string)} className="text-sm font-semibold text-swift-text hover:underline print:hidden text-start">
+                        {w('sellsWhenAt', { branch: branchName(x.branchId) ?? w('thatBranch') })}
                       </button>
                     )
-                    : st ? null : <p className="text-sm text-gray-500">No KES estimate</p>}
+                    : st ? null : <p className="text-sm text-gray-500">{w('noKes')}</p>}
                   <p className="text-[11px] text-gray-500 leading-snug mt-0.5">{x.assumption}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-800">
-                  <span className="flex items-center gap-1.5 text-xs text-gray-400" title={`Confidence: ${c.label}`}>
+                  <span className="flex items-center gap-1.5 text-xs text-gray-400" title={w('confidenceTip', { label: c.label })}>
                     <span aria-hidden className="flex gap-0.5">
                       {[0, 1, 2].map((k) => <span key={k} className="w-1.5 h-3 rounded-sm" style={{ background: k < c.dots ? p.ink : p.grid }} />)}
                     </span>
                     {c.label}
                   </span>
                   <button onClick={() => onEvidence(x.evidence)} className="text-xs text-swift-text hover:underline print:hidden">
-                    See why · {x.evidence === 'menu' ? words.itemsArea : EVIDENCE_LABEL[x.evidence]}
+                    {w('seeWhy', { area: x.evidence === 'menu' ? words.itemsArea : w(`ev_${x.evidence}` as AK) })}
                   </button>
                 </div>
               </li>
@@ -663,36 +669,41 @@ function DoThisNext({ r, p, currency, onEvidence, ownerView, onBranchTimes, bran
 // ── 3 · The KPI tiles, in plain words ─────────────────────────────────────────
 
 function KpiRow({ o, p, currency, words }: { o: OverviewAnswer; p: ChartPalette; currency: string; words: AnalyticsWords }) {
-  const compare = compareWords(o.days.length);
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const cw = useWords(REPORTS_CHARTS_WORDS);
+  const compare = compareWords(o.days.length, cw as Tr);
   const money0 = (n: number | null) => fmt.money(n, currency, { decimals: 0, blank: '—' });
   const k = o.kpis;
   const left = per100(k.margin?.value);
   const cur = currency || 'KES';
   return (
-    <section aria-label="The numbers" className={`grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2 ${k.margin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`} data-testid="analytics-kpis">
-      <KpiTile label="Sales" value={money0(k.revenue.value)} change={k.revenue.change} upIsGood compare={compare}
-        explain="Everything you rang up in the period, before refunds." spark={o.days.map((d) => d.revenue)} p={p} testId="kpi-revenue" />
-      <KpiTile label="Bills" value={fmt.num(k.orders.value ?? 0)} change={k.orders.change} upIsGood compare={compare}
-        explain="How many sales were paid — one per table or customer." p={p} testId="kpi-orders" />
-      <KpiTile label="Average bill" value={money0(k.avgBill.value)} change={k.avgBill.change} upIsGood compare={compare}
-        explain="What one customer spends per visit, on average." p={p} testId="kpi-avg-bill" />
+    <section aria-label={w('theNumbers')} className={`grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2 ${k.margin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`} data-testid="analytics-kpis">
+      <KpiTile label={w('kSales')} value={money0(k.revenue.value)} change={k.revenue.change} upIsGood compare={compare}
+        explain={w('kSalesExplain')} spark={o.days.map((d) => d.revenue)} p={p} testId="kpi-revenue" />
+      <KpiTile label={w('kBills')} value={fmt.num(k.orders.value ?? 0)} change={k.orders.change} upIsGood compare={compare}
+        explain={w('kBillsExplain')} p={p} testId="kpi-orders" />
+      <KpiTile label={w('kAvg')} value={money0(k.avgBill.value)} change={k.avgBill.change} upIsGood compare={compare}
+        explain={w('kAvgExplain')} p={p} testId="kpi-avg-bill" />
       {k.margin && (
-        <KpiTile label="Gross margin" value={pct(k.margin.value)} change={k.margin.change} upIsGood points compare={compare}
-          explain={left === null ? `Set costs on your items to see what is left after ${words.costOf}.`
-            : `Of every ${cur} 100 sold, ${cur} ${left} is left after ${words.costOf} (items with a cost set).`} p={p} testId="kpi-margin" />
+        <KpiTile label={w('kMargin')} value={pct(k.margin.value)} change={k.margin.change} upIsGood points compare={compare}
+          explain={left === null ? w('kMarginNone', { costOf: words.costOf })
+            : w('kMarginLeft', { cur, left, costOf: words.costOf })} p={p} testId="kpi-margin" />
       )}
-      <KpiTile label="Money at risk" value={money0(k.atRisk.value)} change={k.atRisk.change} upIsGood={false} compare={compare}
-        explain={`${o.wastageHidden ? 'Voids, refunds and discounts' : 'Voids, refunds, discounts and wastage'} — money that left without a sale.`} p={p} testId="kpi-at-risk" />
+      <KpiTile label={w('kRisk')} value={money0(k.atRisk.value)} change={k.atRisk.change} upIsGood={false} compare={compare}
+        explain={o.wastageHidden ? w('kRiskExplain') : w('kRiskExplainW')} p={p} testId="kpi-at-risk" />
     </section>
   );
 }
 
 // ── 4 · What sells when ───────────────────────────────────────────────────────
 
-const PART_WORD: Record<DaypartKey, string> = { morning: 'in the morning', lunch: 'at lunch', afternoon: 'in the afternoon', evening: 'in the evening', late: 'late at night' };
+/** A daypart's words: part_<key> ("in the morning"). A weekday by the cloud's dow (0 = Monday): dow<n>. */
+const partSaid = (w: AW, k: DaypartKey) => w(`part_${k}` as AK);
+const daySaid = (w: AW, dow: number, fallback: string) => (dow >= 0 && dow <= 6 ? w(`dow${dow}` as AK) : fallback);
 
-function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words: AnalyticsWords }) {
-  const food = words.costOfSales === 'Food cost';   // A575: a shop stocks, it does not prep
+function WhatSellsWhen({ t, p, food }: { t: TimesAnswer; p: ChartPalette; /** A575: a shop stocks, it does not prep */ food: boolean }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [pick, setPick] = useState<string>('');
   if (!t.items.length) return null;
   const chosen = t.items.find((i) => (i.productId ?? `name:${i.name}`) === pick) ?? t.items[0];
@@ -702,16 +713,16 @@ function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words
   return (
     <div className="space-y-4" data-testid="analytics-times">
       <div>
-        <h2 className="text-lg font-bold text-white">What sells when</h2>
-        <p className="text-sm text-gray-400">By the hour it was rung, every day of the period added together — so you know what to {food ? 'prep, push and stock' : 'push and stock'} for each part of the day.</p>
+        <h2 className="text-lg font-bold text-white">{w('ev_times')}</h2>
+        <p className="text-sm text-gray-400">{food ? w('wswIntroFood') : w('wswIntroShop')}</p>
       </div>
 
       {/* (a) the dayparts' top 5 */}
       <div className={`grid gap-2 grid-cols-1 min-[420px]:grid-cols-2 ${parts.length >= 5 ? 'lg:grid-cols-5' : parts.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`} data-testid="analytics-dayparts">
         {parts.map((d) => (
           <div key={d.key} className="bg-gray-900 border border-gray-800 rounded-xl p-3 min-w-0" data-daypart={d.key}>
-            <p className="text-sm font-semibold text-white">What sells {PART_WORD[d.key]}</p>
-            <p className="text-[11px] text-gray-500 mb-2">{hh(d.from)}–{hh(d.to)} · {Math.round(d.share * 100)}% of everything sold</p>
+            <p className="text-sm font-semibold text-white">{w('whatSellsPart', { part: partSaid(w, d.key) })}</p>
+            <p className="text-[11px] text-gray-500 mb-2">{w('partShare', { from: hh(d.from), to: hh(d.to), pct: Math.round(d.share * 100) })}</p>
             <ShareList items={d.top.map((x) => ({ key: x.productId ?? x.name, name: x.name, share: x.share }))} p={p} />
           </div>
         ))}
@@ -720,8 +731,8 @@ function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words
       {/* A560: the week at a glance — each weekday's top 3 with its typical sales */}
       {t.week && t.week.some((d) => d.top.length > 0) && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-3 sm:p-4" data-testid="analytics-week">
-          <p className="text-sm font-semibold text-white">Your week at a glance — what to {food ? 'prepare' : 'stock'} each day</p>
-          <p className="text-xs text-gray-500 mb-3">The top 3 on each day of the week, with what a typical one sells</p>
+          <p className="text-sm font-semibold text-white">{food ? w('weekFood') : w('weekShop')}</p>
+          <p className="text-xs text-gray-500 mb-3">{w('weekSub')}</p>
           {/* A572 (owner: "the cards are small, reading them is a bit hard"): body-size text, the whole item name (two
               lines before it clips), the count in its own column; 7 across only on a very wide screen, stacked on a phone */}
           <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-7 gap-3">
@@ -729,8 +740,8 @@ function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words
               const today = d.day === todayName;
               return (
                 <li key={d.dow} className={`bg-gray-800/60 rounded-lg p-3 min-w-0 ${today ? 'ring-1 ring-swift' : ''}`} data-day={d.day} data-today={today || undefined}>
-                  <p className="text-sm font-bold text-white">{d.day}{today && <span className="ml-2 text-xs font-semibold text-swift-text">Today</span>}</p>
-                  {d.top.length === 0 ? <p className="text-sm text-gray-500 mt-1">No sales</p> : (
+                  <p className="text-sm font-bold text-white">{daySaid(w, d.dow, d.day)}{today && <span className="ms-2 text-xs font-semibold text-swift-text">{c('today')}</span>}</p>
+                  {d.top.length === 0 ? <p className="text-sm text-gray-500 mt-1">{w('noSales')}</p> : (
                     <ul className="mt-2 space-y-2">
                       {d.top.map((x) => (
                         <li key={x.productId ?? x.name} className="flex items-start justify-between gap-3 text-sm leading-snug">
@@ -750,11 +761,11 @@ function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words
       <div className="grid gap-4 xl:grid-cols-5">
         {/* (b) one item's own grid */}
         <div className="xl:col-span-3 min-w-0">
-          <ChartCard title={`When does ${chosen.name} sell?`}
-            sub={chosen.peak ? `Most on ${chosen.peak.day} ${hh(chosen.peak.hour)}–${hh(chosen.peak.hour + 1)}${best && chosen.bestDaypartShare ? `; ${Math.round(chosen.bestDaypartShare * 100)}% of it sells ${PART_WORD[best.key]}` : ''}. ${fmt.qty(chosen.qty)} sold in the period.` : undefined}
+          <ChartCard title={w('whenSell', { name: chosen.name })}
+            sub={chosen.peak ? `${w('mostOn', { day: daySaid(w, chosen.peak.dow, chosen.peak.day), from: hh(chosen.peak.hour), to: hh(chosen.peak.hour + 1) })}${best && chosen.bestDaypartShare ? w('partOf', { pct: Math.round(chosen.bestDaypartShare * 100), part: partSaid(w, best.key) }) : ''}. ${w('soldInPeriod', { qty: fmt.qty(chosen.qty) })}` : undefined}
             legend={(
               <label className="text-xs text-gray-400 flex items-center gap-2 print:hidden">
-                Item
+                {w('item')}
                 <select value={chosen.productId ?? `name:${chosen.name}`} onChange={(e) => setPick(e.target.value)} data-testid="analytics-item-pick"
                   className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-white text-sm max-w-[14rem]">
                   {t.items.map((i) => <option key={i.productId ?? `name:${i.name}`} value={i.productId ?? `name:${i.name}`}>{i.name}</option>)}
@@ -762,14 +773,14 @@ function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words
               </label>
             )} testId="analytics-item-card">
             <ItemHeatmap cells={chosen.cells} name={chosen.name} p={p} />
-            {t.cutoff > 0 && <p className="text-[11px] text-gray-500 mt-2">A sale after midnight counts on the day before, as your business day ends at {`${String(Math.floor(t.cutoff / 60)).padStart(2, '0')}:${String(t.cutoff % 60).padStart(2, '0')}`}.</p>}
-            {t.limited && <p className="text-[11px] text-gray-500 mt-1">The list holds your {t.items.length} best sellers; every share counts everything sold.</p>}
+            {t.cutoff > 0 && <p className="text-[11px] text-gray-500 mt-2">{w('cutoffNote', { time: `${String(Math.floor(t.cutoff / 60)).padStart(2, '0')}:${String(t.cutoff % 60).padStart(2, '0')}` })}</p>}
+            {t.limited && <p className="text-[11px] text-gray-500 mt-1">{w('limitedNote', { n: t.items.length })}</p>}
           </ChartCard>
         </div>
 
         {/* (c) every hour's top 3 */}
         <div className="xl:col-span-2 min-w-0">
-          <ChartCard title="The top 3 at every hour" sub="Have these ready before the hour starts" testId="analytics-hour-grid">
+          <ChartCard title={w('top3Hour')} sub={w('top3HourSub')} testId="analytics-hour-grid">
             <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-x-4 gap-y-1.5 text-sm">
               {t.hours.map((h) => (
                 <li key={h.hour} className="flex gap-2 min-w-0">
@@ -790,19 +801,24 @@ function WhatSellsWhen({ t, p, words }: { t: TimesAnswer; p: ChartPalette; words
 // ── 5 · Daily sales and the payment mix ───────────────────────────────────────
 
 function TrendAndMix({ o, p, currency }: { o: OverviewAnswer; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const cw = useWords(REPORTS_CHARTS_WORDS);
+  const mw = useMethodWords();
   const traded = o.days.some((d) => d.revenue > 0 || d.prevRevenue > 0);
-  const compare = compareWords(o.days.length);
+  const compare = compareWords(o.days.length, cw as Tr);
+  const PAY_SAID: Record<string, AK> = { cash: 'pm_cash', card: 'pm_card', account: 'pm_account', other: 'pm_other' };
+  const payName = (key: string, label: string) => (PAY_SAID[key] ? w(PAY_SAID[key]) : mw.name(key, label));
   return (
     <div className="grid gap-4 lg:grid-cols-3" data-testid="analytics-overview">
       <div className="lg:col-span-2 min-w-0">
-        <ChartCard title="Daily sales" sub={`Each day against ${compare} (${fmt.dateShort(`${o.previous.from}T12:00:00`)} – ${fmt.dateShort(`${o.previous.to}T12:00:00`)})`}
-          legend={<Legend items={[{ label: 'This period', colour: p.accent, line: true }, { label: 'Previous period', colour: p.compare, line: true }]} />}
+        <ChartCard title={w('dailySales')} sub={w('dailySub', { compare, from: fmt.dateShort(`${o.previous.from}T12:00:00`), to: fmt.dateShort(`${o.previous.to}T12:00:00`) })}
+          legend={<Legend items={[{ label: w('thisPeriod'), colour: p.accent, line: true }, { label: w('prevPeriod'), colour: p.compare, line: true }]} />}
           testId="analytics-trend">
-          {traded ? <RevenueTrend days={o.days} p={p} currency={currency} /> : <p className="text-sm text-gray-500 py-6 text-center">No sales in either period.</p>}
+          {traded ? <RevenueTrend days={o.days} p={p} currency={currency} /> : <p className="text-sm text-gray-500 py-6 text-center">{w('noSalesEither')}</p>}
         </ChartCard>
       </div>
-      <ChartCard title="Payment mix" sub="What the period's sales were paid with" testId="analytics-payment-mix">
-        <Donut slices={o.paymentMix.map((m) => ({ key: m.key, label: m.label, value: m.amount, colour: p.payments[m.key] }))}
+      <ChartCard title={w('payMix')} sub={w('payMixSub')} testId="analytics-payment-mix">
+        <Donut slices={o.paymentMix.map((m) => ({ key: m.key, label: payName(m.key, m.label), value: m.amount, colour: p.payments[m.key] }))}
           p={p} currency={currency} centre={fmt.compactMoney(o.paymentMix.reduce((s, m) => s + m.amount, 0), currency)} />
       </ChartCard>
     </div>
@@ -812,13 +828,12 @@ function TrendAndMix({ o, p, currency }: { o: OverviewAnswer; p: ChartPalette; c
 // ── Menu engineering ──────────────────────────────────────────────────────────
 
 type SortKey = 'name' | 'qty' | 'revenue' | 'unitCost' | 'unitMargin' | 'totalMargin' | 'share' | 'class';
-const SORT_WORD: Record<SortKey, string> = {
-  name: 'by name', qty: 'by quantity sold', revenue: 'by revenue', unitCost: 'by unit cost', unitMargin: 'by unit margin',
-  totalMargin: 'by total margin', share: 'by share', class: 'by class',
-};
+/** What a capped table is sorted by: sort_<key> ("by revenue"). */
 
 function MenuSection({ m, p, currency, words, food }: { m: MenuAnswer; p: ChartPalette; currency: string; words: AnalyticsWords; food: boolean }) {
-  const CLASS_META = classMeta(food);   // A573: recipe/portion wording only for food-service
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const CLASS_META = classMeta(food, w);   // A573: recipe/portion wording only for food-service
   // A558: the top 10 by the column that matters for the decision — what the item brings in (total margin with costs,
   // else revenue); the headers still sort, the cap stays 10
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: m.costsHidden ? 'revenue' : 'totalMargin', desc: true });
@@ -827,17 +842,18 @@ function MenuSection({ m, p, currency, words, food }: { m: MenuAnswer; p: ChartP
     return [...m.items].sort((a, b) => { const x = v(a), y = v(b); const c = x < y ? -1 : x > y ? 1 : 0; return sort.desc ? -c : c; });
   }, [m.items, sort]);
   const cap = capRows(sorted, TABLE_ROWS);
+  const cw = useWords(REPORTS_CHARTS_WORDS);
   const head = (key: SortKey, label: string, cls = '') => (
     <th className={`p-2 font-medium cursor-pointer select-none ${cls}`} onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))}>
       {label}{sort.key === key ? (sort.desc ? ' ↓' : ' ↑') : ''}
     </th>
   );
-  if (!m.items.length) return <p className="text-sm text-gray-500">No items sold in this period.</p>;
+  if (!m.items.length) return <p className="text-sm text-gray-500">{w('noItemsSold')}</p>;
   const hasMatrix = !m.costsHidden && m.avgUnitMargin !== null && m.items.some((i) => i.class && i.class !== 'no_cost');
   return (
     <div className="space-y-4">
       {m.costsHidden ? (
-        <p className="text-sm text-gray-400">Costs and margins are hidden for your role, so items are not classified — the charts show what sold.</p>
+        <p className="text-sm text-gray-400">{w('costsHiddenNote')}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {CLASS_ORDER.map((k) => (
@@ -852,53 +868,52 @@ function MenuSection({ m, p, currency, words, food }: { m: MenuAnswer; p: ChartP
       <div className="grid gap-4 xl:grid-cols-5">
         {hasMatrix ? (
           <div className="xl:col-span-3 min-w-0">
-            <ChartCard title={words.matrix} sub="Popularity across, margin a unit up; bubble size = revenue"
+            <ChartCard title={words.matrix} sub={w('matrixSub')}
               legend={<ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-400">
                 {(['star', 'plowhorse', 'puzzle', 'dog'] as MenuClass[]).map((k) => (
-                  <li key={k} className="flex items-center gap-1.5"><ClassMark k={k} p={p} />{CLASS_META[k].label}s</li>
+                  <li key={k} className="flex items-center gap-1.5"><ClassMark k={k} p={p} />{CLASS_META[k].many}</li>
                 ))}
               </ul>}>
               <MenuScatter items={m.items} threshold={m.popularityThreshold} avgMargin={m.avgUnitMargin as number} p={p} currency={currency} />
             </ChartCard>
           </div>
         ) : !m.costsHidden && (
-          <p className="text-sm text-gray-500 xl:col-span-3">No item sold has a cost set yet, so there is no matrix.</p>
+          <p className="text-sm text-gray-500 xl:col-span-3">{w('noMatrix')}</p>
         )}
         <div className={`${hasMatrix || !m.costsHidden ? 'xl:col-span-2' : 'xl:col-span-5'} min-w-0`}>
-          <ChartCard title="Top 10 items by revenue" sub={m.costsHidden ? undefined : 'Each bar in its class colour'}
-            legend={m.costsHidden ? undefined : <Legend items={classLegend(p, m.counts.no_cost > 0)} />}>
+          <ChartCard title={w('top10Rev')} sub={m.costsHidden ? undefined : w('barClassColour')}
+            legend={m.costsHidden ? undefined : <Legend items={classLegend(p, m.counts.no_cost > 0, cw)} />}>
             <TopItemsBar items={m.items} p={p} currency={currency} />
           </ChartCard>
         </div>
       </div>
       {!m.costsHidden && (
         <p className="text-xs text-gray-500">
-          Popular = at least {pct(m.popularityThreshold)} of the items sold (70% of an even share). High margin = at least the
-          average margin per item sold, {fmt.money(m.avgUnitMargin ?? 0, currency)}. Margin = average selling price − {words.unitCost}.
+          {w('popularNote', { pct: pct(m.popularityThreshold), amount: fmt.money(m.avgUnitMargin ?? 0, currency), unitCost: words.unitCost })}
         </p>
       )}
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-testid="analytics-menu-table">
         <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="text-gray-500 text-left text-xs border-b border-gray-800">
-            {head('name', 'Item')}
-            {head('qty', 'Sold', 'text-right')}
-            {head('revenue', 'Revenue', `text-right ${DESK}`)}
-            {!m.costsHidden && head('unitCost', 'Unit cost', `text-right ${DESK}`)}
-            {!m.costsHidden && head('unitMargin', 'Unit margin', 'text-right')}
-            {!m.costsHidden && head('totalMargin', 'Total margin', `text-right ${DESK}`)}
-            {head('share', 'Share', `text-right ${DESK}`)}
-            {!m.costsHidden && head('class', 'Class')}
+          <thead><tr className="text-gray-500 text-start text-xs border-b border-gray-800">
+            {head('name', w('item'))}
+            {head('qty', w('sold'), 'text-end')}
+            {head('revenue', c('revenue'), `text-end ${DESK}`)}
+            {!m.costsHidden && head('unitCost', w('unitCost'), `text-end ${DESK}`)}
+            {!m.costsHidden && head('unitMargin', w('unitMargin'), 'text-end')}
+            {!m.costsHidden && head('totalMargin', w('totalMargin'), `text-end ${DESK}`)}
+            {head('share', w('share'), `text-end ${DESK}`)}
+            {!m.costsHidden && head('class', w('class'))}
           </tr></thead>
           <tbody>
             {cap.rows.map((i) => (
               <tr key={`${i.productId ?? i.name}`} className="border-b border-gray-800 last:border-0">
                 <td className="p-2 text-white">{i.name}{i.category && <span className="block text-[11px] text-gray-500">{i.category}</span>}</td>
-                <td className="p-2 text-right text-gray-300">{fmt.qty(i.qty)}</td>
-                <td className={`p-2 text-right text-gray-300 ${DESK}`}>{fmt.money(i.revenue, currency)}</td>
-                {!m.costsHidden && <td className={`p-2 text-right text-gray-400 ${DESK}`}>{fmt.money(i.unitCost, currency, { blank: '—' })}</td>}
-                {!m.costsHidden && <td className="p-2 text-right text-gray-300">{fmt.money(i.unitMargin, currency, { blank: '—' })}</td>}
-                {!m.costsHidden && <td className={`p-2 text-right text-gray-300 ${DESK}`}>{fmt.money(i.totalMargin, currency, { blank: '—' })}</td>}
-                <td className={`p-2 text-right text-gray-400 ${DESK}`}>{pct(i.share)}</td>
+                <td className="p-2 text-end text-gray-300">{fmt.qty(i.qty)}</td>
+                <td className={`p-2 text-end text-gray-300 ${DESK}`}>{fmt.money(i.revenue, currency)}</td>
+                {!m.costsHidden && <td className={`p-2 text-end text-gray-400 ${DESK}`}>{fmt.money(i.unitCost, currency, { blank: '—' })}</td>}
+                {!m.costsHidden && <td className="p-2 text-end text-gray-300">{fmt.money(i.unitMargin, currency, { blank: '—' })}</td>}
+                {!m.costsHidden && <td className={`p-2 text-end text-gray-300 ${DESK}`}>{fmt.money(i.totalMargin, currency, { blank: '—' })}</td>}
+                <td className={`p-2 text-end text-gray-400 ${DESK}`}>{pct(i.share)}</td>
                 {!m.costsHidden && (
                   <td className="p-2 whitespace-nowrap text-gray-300" title={i.class ? CLASS_META[i.class].hint : ''}>
                     {i.class ? <span className="inline-flex items-center gap-1.5"><ClassMark k={i.class} p={p} />{CLASS_META[i.class].label}</span> : '—'}
@@ -908,7 +923,7 @@ function MenuSection({ m, p, currency, words, food }: { m: MenuAnswer; p: ChartP
             ))}
           </tbody>
         </table></div>
-        <CapNote shown={cap.rows.length} total={cap.total} by={SORT_WORD[sort.key]} />
+        <CapNote shown={cap.rows.length} total={cap.total} by={w(`sort_${sort.key}` as AK)} />
       </div>
     </div>
   );
@@ -917,26 +932,30 @@ function MenuSection({ m, p, currency, words, food }: { m: MenuAnswer; p: ChartP
 // ── Busy times ────────────────────────────────────────────────────────────────
 
 function HeatmapSection({ h, p, currency }: { h: HeatAnswer; p: ChartPalette; currency: string }) {
-  if (!h.totalOrders || !h.tradingHours) return <p className="text-sm text-gray-500">No sales in this period.</p>;
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  if (!h.totalOrders || !h.tradingHours) return <p className="text-sm text-gray-500">{w('noSalesPeriod')}</p>;
+  /** A slot's name rebuilt from its weekday and hours (the cloud's label is English). */
+  const slot = (s: Slot | null) => (s ? w('slot', { day: daySaid(w, s.dow, s.day), from: hh(s.startHour), to: hh(s.endHour) }) : '—');
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <Card label="Busiest two hours — staff up" value={h.busiest?.label ?? '—'} sub={h.busiest ? `${fmt.money(h.busiest.revenue, currency)} · ${h.busiest.orders} orders` : undefined} />
-        <Card label="Quietest two hours — run an offer" value={h.quietest?.label ?? '—'} sub={h.quietest ? `${fmt.money(h.quietest.revenue, currency)} · ${h.quietest.orders} orders` : undefined} />
-        <Card label="Sales in the period" value={fmt.money(h.totalRevenue, currency)} sub={`${fmt.num(h.totalOrders)} orders · East Africa Time`} />
+        <Card label={w('busiest')} value={slot(h.busiest)} sub={h.busiest ? `${fmt.money(h.busiest.revenue, currency)} · ${c('ordersN', { count: h.busiest.orders })}` : undefined} />
+        <Card label={w('quietest')} value={slot(h.quietest)} sub={h.quietest ? `${fmt.money(h.quietest.revenue, currency)} · ${c('ordersN', { count: h.quietest.orders })}` : undefined} />
+        <Card label={w('salesPeriod')} value={fmt.money(h.totalRevenue, currency)} sub={w('eatOrders', { orders: c('ordersN', { count: h.totalOrders }) })} />
       </div>
-      <ChartCard title="Sales by day and hour" sub="Darker = more sales. Hours with no sale in the whole period are left out.">
+      <ChartCard title={w('byDayHour')} sub={w('byDayHourSub')}>
         <Heatmap h={h} p={p} currency={currency} />
       </ChartCard>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Sales by hour" sub="Every day of the period added together">
+        <ChartCard title={w('byHour')} sub={w('byHourSub')}>
           <HourColumns h={h} p={p} currency={currency} />
         </ChartCard>
-        <ChartCard title="Sales by weekday" sub="Every hour added together">
+        <ChartCard title={w('byWeekday')} sub={w('byWeekdaySub')}>
           <WeekdayBars h={h} p={p} currency={currency} />
         </ChartCard>
       </div>
-      <p className="text-xs text-gray-500">Sales are counted when rung, before refunds.</p>
+      <p className="text-xs text-gray-500">{w('rungNote')}</p>
     </div>
   );
 }
@@ -946,14 +965,17 @@ function HeatmapSection({ h, p, currency }: { h: HeatAnswer; p: ChartPalette; cu
 const dayLeak = (d: DayLeak) => d.voidValue + d.itemVoidValue + d.refundValue + d.discountValue + (d.wastageValue ?? 0) + Math.max(0, -d.dayCloseVariance);
 
 function LeaksSection({ l, p, currency, words }: { l: LeaksAnswer; p: ChartPalette; currency: string; words: AnalyticsWords }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const cw = useWords(REPORTS_CHARTS_WORDS);
   const m = (n: number | null) => fmt.money(n, currency, { blank: '—' });
   const variance = (n: number) => <span className={n < 0 ? 'text-red-400' : n > 0 ? 'text-amber-400' : 'text-gray-500'}>{fmt.money(n, currency, { sign: true })}</span>;
   const flagged = l.cashiers.filter((c) => c.flags.length);
   const split = [
-    { key: 'voids', label: 'Voids', value: l.totals.voidValue + l.totals.itemVoidValue, colour: p.leaks.voids },
-    { key: 'refunds', label: 'Refunds', value: l.totals.refundValue, colour: p.leaks.refunds },
-    { key: 'discounts', label: 'Discounts', value: l.totals.discountValue, colour: p.leaks.discounts },
-    ...(l.wastageHidden ? [] : [{ key: 'wastage', label: 'Wastage', value: l.totals.wastageValue ?? 0, colour: p.leaks.wastage }]),
+    { key: 'voids', label: w('voids'), value: l.totals.voidValue + l.totals.itemVoidValue, colour: p.leaks.voids },
+    { key: 'refunds', label: w('refunds'), value: l.totals.refundValue, colour: p.leaks.refunds },
+    { key: 'discounts', label: w('discounts'), value: l.totals.discountValue, colour: p.leaks.discounts },
+    ...(l.wastageHidden ? [] : [{ key: 'wastage', label: w('wastage'), value: l.totals.wastageValue ?? 0, colour: p.leaks.wastage }]),
   ];
   // A558: the top 10 — cashiers flagged first, then by what went through their hands (the cloud's order); days by what
   // the day lost (voids, refunds, discounts, wastage and a short day close)
@@ -962,90 +984,89 @@ function LeaksSection({ l, p, currency, words }: { l: LeaksAnswer; p: ChartPalet
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <Card label="Voids" value={m(l.totals.voidValue + l.totals.itemVoidValue)} sub={`${l.totals.voids} orders · ${l.totals.itemVoids} ${words.removedItems}`} />
-        <Card label="Refunds" value={m(l.totals.refundValue)} sub={`${l.totals.refunds} refunds`} />
-        <Card label="Discounts" value={m(l.totals.discountValue)} sub={`${l.totals.discounts} orders`} />
-        <Card label="Day close short" value={m(-l.totals.dayCloseShort)} sub={l.wastageHidden ? `Wastage: ${l.totals.wastage} entries` : `Wastage ${m(l.totals.wastageValue)}`}
+        <Card label={w('voids')} value={m(l.totals.voidValue + l.totals.itemVoidValue)} sub={w('voidsSub', { orders: c('ordersN', { count: l.totals.voids }), count: l.totals.itemVoids, removed: words.removedItems })} />
+        <Card label={w('refunds')} value={m(l.totals.refundValue)} sub={w('refundsN', { count: l.totals.refunds })} />
+        <Card label={w('discounts')} value={m(l.totals.discountValue)} sub={c('ordersN', { count: l.totals.discounts })} />
+        <Card label={w('dayCloseShort')} value={m(-l.totals.dayCloseShort)} sub={l.wastageHidden ? w('wastageEntries', { count: l.totals.wastage }) : w('wastageAmt', { amount: m(l.totals.wastageValue) })}
           tone={l.totals.dayCloseShort < 0 ? 'text-red-400' : 'text-white'} />
       </div>
       <div className="grid gap-4 xl:grid-cols-5">
         <div className="xl:col-span-3 min-w-0">
-          <ChartCard title="By cashier" sub={flagged.length ? `${flagged.length} flagged (marked ⚑, listed first)` : 'Nobody is flagged'}
-            legend={<Legend items={leakLegend(p, l.wastageHidden)} />}>
+          <ChartCard title={w('byCashier')} sub={flagged.length ? w('flaggedN', { count: flagged.length }) : w('nobodyFlagged')}
+            legend={<Legend items={leakLegend(p, l.wastageHidden, cw)} />}>
             <LeakStack cashiers={l.cashiers} p={p} currency={currency} wastageHidden={l.wastageHidden} />
           </ChartCard>
         </div>
         <div className="xl:col-span-2 min-w-0">
-          <ChartCard title="Where it goes" sub="The split of the period's leaks">
+          <ChartCard title={w('whereGoes')} sub={w('whereGoesSub')}>
             <Donut slices={split} p={p} currency={currency} centre={fmt.compactMoney(split.reduce((s, x) => s + x.value, 0), currency)} testId="analytics-leak-donut" />
           </ChartCard>
         </div>
       </div>
       <p className="text-xs text-gray-500">
-        A cashier is flagged when their void rate or discount rate is at least 2× the median of the cashiers here (median void
-        rate {pct(l.medians.voidRate)}, discount rate {pct(l.medians.discountRate)}), with at least 5 such events.
-        {flagged.length ? ` ${flagged.length} flagged.` : ' Nobody is flagged.'}
+        {w('flagRule', { void: pct(l.medians.voidRate), disc: pct(l.medians.discountRate) })}{' '}
+        {flagged.length ? w('flaggedCount', { count: flagged.length }) : w('nobodyFlaggedDot')}
       </p>
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-testid="analytics-leak-cashiers">
-        <h3 className="px-3 pt-3 text-sm font-semibold text-white">By cashier</h3>
+        <h3 className="px-3 pt-3 text-sm font-semibold text-white">{w('byCashier')}</h3>
         <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="text-gray-500 text-left text-xs border-b border-gray-800">
-            <th className="p-2 font-medium">Cashier</th><th className={`p-2 font-medium text-right ${DESK}`}>Orders</th>
-            <th className="p-2 font-medium text-right">Voids</th><th className="p-2 font-medium text-right">Void rate</th>
-            <th className={`p-2 font-medium text-right ${DESK}`}>Refunds</th><th className={`p-2 font-medium text-right ${DESK}`}>Discounts</th>
-            <th className={`p-2 font-medium text-right ${DESK}`}>Disc. rate</th><th className={`p-2 font-medium text-right ${DESK}`}>Wastage</th>
-            <th className={`p-2 font-medium text-right ${DESK}`}>Drawer ±</th>
+          <thead><tr className="text-gray-500 text-start text-xs border-b border-gray-800">
+            <th className="p-2 font-medium">{c('cashier')}</th><th className={`p-2 font-medium text-end ${DESK}`}>{c('orders')}</th>
+            <th className="p-2 font-medium text-end">{w('voids')}</th><th className="p-2 font-medium text-end">{w('voidRate')}</th>
+            <th className={`p-2 font-medium text-end ${DESK}`}>{w('refunds')}</th><th className={`p-2 font-medium text-end ${DESK}`}>{w('discounts')}</th>
+            <th className={`p-2 font-medium text-end ${DESK}`}>{w('discRate')}</th><th className={`p-2 font-medium text-end ${DESK}`}>{w('wastage')}</th>
+            <th className={`p-2 font-medium text-end ${DESK}`}>{w('drawer')}</th>
           </tr></thead>
           <tbody>
             {cashiers.rows.map((c) => {
               const fv = c.flags.find((f) => f.kind === 'void'), fd = c.flags.find((f) => f.kind === 'discount');
-              const tag = (f?: LeakFlag) => f ? <span className="ml-1 px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 text-[10px] font-semibold">{f.multiple !== null ? `${f.multiple.toFixed(1)}× median` : 'flagged'}</span> : null;
+              const tag = (f?: LeakFlag) => f ? <span className="ms-1 px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 text-[10px] font-semibold">{f.multiple !== null ? w('xMedian', { x: f.multiple.toFixed(1) }) : w('flagged')}</span> : null;
               return (
                 <tr key={c.cashierId ?? 'none'} className={`border-b border-gray-800 last:border-0 ${c.flags.length ? 'bg-red-500/5' : ''}`} data-flagged={c.flags.length ? 'yes' : undefined}>
                   <td className="p-2 text-white">{c.name}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{c.orders}</td>
-                  <td className="p-2 text-right text-gray-300">{c.voidEvents}<span className="block text-[11px] text-gray-500">{m(c.voidValue + c.itemVoidValue)}</span></td>
-                  <td className={`p-2 text-right whitespace-nowrap ${fv ? 'text-red-400 font-semibold' : 'text-gray-300'}`}>{pct(c.voidRate)}{tag(fv)}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{c.refunds}<span className="block text-[11px] text-gray-500">{m(c.refundValue)}</span></td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{c.discounts}<span className="block text-[11px] text-gray-500">{m(c.discountValue)}</span></td>
-                  <td className={`p-2 text-right whitespace-nowrap ${DESK} ${fd ? 'text-red-400 font-semibold' : 'text-gray-300'}`}>{pct(c.discountRate)}{tag(fd)}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{l.wastageHidden ? c.wastage : m(c.wastageValue)}</td>
-                  <td className={`p-2 text-right ${DESK}`}>{variance(c.drawerVariance)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{c.orders}</td>
+                  <td className="p-2 text-end text-gray-300">{c.voidEvents}<span className="block text-[11px] text-gray-500">{m(c.voidValue + c.itemVoidValue)}</span></td>
+                  <td className={`p-2 text-end whitespace-nowrap ${fv ? 'text-red-400 font-semibold' : 'text-gray-300'}`}>{pct(c.voidRate)}{tag(fv)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{c.refunds}<span className="block text-[11px] text-gray-500">{m(c.refundValue)}</span></td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{c.discounts}<span className="block text-[11px] text-gray-500">{m(c.discountValue)}</span></td>
+                  <td className={`p-2 text-end whitespace-nowrap ${DESK} ${fd ? 'text-red-400 font-semibold' : 'text-gray-300'}`}>{pct(c.discountRate)}{tag(fd)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{l.wastageHidden ? c.wastage : m(c.wastageValue)}</td>
+                  <td className={`p-2 text-end ${DESK}`}>{variance(c.drawerVariance)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table></div>
-        <CapNote shown={cashiers.rows.length} total={cashiers.total} by="flagged first, then by the money through their hands" />
+        <CapNote shown={cashiers.rows.length} total={cashiers.total} by={w('capCashiers')} />
       </div>
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-testid="analytics-leak-days">
-        <h3 className="px-3 pt-3 text-sm font-semibold text-white">The days that lost the most</h3>
-        {days.rows.length === 0 ? <p className="p-3 text-sm text-gray-500">No day lost money to voids, refunds, discounts or a short close.</p> : (
+        <h3 className="px-3 pt-3 text-sm font-semibold text-white">{w('daysLost')}</h3>
+        {days.rows.length === 0 ? <p className="p-3 text-sm text-gray-500">{w('noDayLost')}</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="text-gray-500 text-left text-xs border-b border-gray-800">
-              <th className="p-2 font-medium">Day</th><th className={`p-2 font-medium text-right ${DESK}`}>Orders</th>
-              <th className="p-2 font-medium text-right">Voids</th><th className={`p-2 font-medium text-right ${DESK}`}>Refunds</th>
-              <th className={`p-2 font-medium text-right ${DESK}`}>Discounts</th><th className={`p-2 font-medium text-right ${DESK}`}>Wastage</th>
-              <th className="p-2 font-medium text-right">Day close ±</th>
+            <thead><tr className="text-gray-500 text-start text-xs border-b border-gray-800">
+              <th className="p-2 font-medium">{w('day')}</th><th className={`p-2 font-medium text-end ${DESK}`}>{c('orders')}</th>
+              <th className="p-2 font-medium text-end">{w('voids')}</th><th className={`p-2 font-medium text-end ${DESK}`}>{w('refunds')}</th>
+              <th className={`p-2 font-medium text-end ${DESK}`}>{w('discounts')}</th><th className={`p-2 font-medium text-end ${DESK}`}>{w('wastage')}</th>
+              <th className="p-2 font-medium text-end">{w('dayClose')}</th>
             </tr></thead>
             <tbody>
               {days.rows.map((d) => (
                 <tr key={d.day} className={`border-b border-gray-800 last:border-0 ${d.dayCloseVariance < 0 ? 'bg-red-500/5' : ''}`}>
                   <td className="p-2 text-white whitespace-nowrap">{fmt.dateShort(`${d.day}T12:00:00`)}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{d.orders}</td>
-                  <td className="p-2 text-right text-gray-300">{m(d.voidValue + d.itemVoidValue)}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{m(d.refundValue)}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{m(d.discountValue)}</td>
-                  <td className={`p-2 text-right text-gray-300 ${DESK}`}>{l.wastageHidden ? d.wastage : m(d.wastageValue)}</td>
-                  <td className="p-2 text-right">{variance(d.dayCloseVariance)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{d.orders}</td>
+                  <td className="p-2 text-end text-gray-300">{m(d.voidValue + d.itemVoidValue)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{m(d.refundValue)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{m(d.discountValue)}</td>
+                  <td className={`p-2 text-end text-gray-300 ${DESK}`}>{l.wastageHidden ? d.wastage : m(d.wastageValue)}</td>
+                  <td className="p-2 text-end">{variance(d.dayCloseVariance)}</td>
                 </tr>
               ))}
             </tbody>
           </table></div>
         )}
-        <CapNote shown={days.rows.length} total={days.total} by="by what the day lost" />
+        <CapNote shown={days.rows.length} total={days.total} by={w('capDays')} />
       </div>
-      <p className="text-xs text-gray-500">{words.voidsNote} Refunds count on the day they were given, against the cashier of the sale. Drawer ± is the cashier's shift count; day close ± the POS's day close (over +, short −).</p>
+      <p className="text-xs text-gray-500">{words.voidsNote} {w('leaksNote')}</p>
     </div>
   );
 }
@@ -1053,52 +1074,51 @@ function LeaksSection({ l, p, currency, words }: { l: LeaksAnswer; p: ChartPalet
 // ── Credit ageing ─────────────────────────────────────────────────────────────
 
 function CreditSection({ c, p, currency }: { c: CreditAnswer; p: ChartPalette; currency: string }) {
+  const w = useWords(REPORTS_ANALYTICS_WORDS);
   const m = (n: number) => (n ? fmt.money(n, currency) : '—');
-  if (!c.customers.length) return <p className="text-sm text-gray-500">Nobody owes on credit.</p>;
+  if (!c.customers.length) return <p className="text-sm text-gray-500">{w('nobodyOwes')}</p>;
   // A558: the top 10 — the oldest debt first (over 60 days), then what is owed (the cloud's order)
   const rows = capRows(c.customers, TABLE_ROWS);
   return (
     <div className="space-y-4">
       <div className="grid gap-4 xl:grid-cols-5">
         <div className="xl:col-span-2 min-w-0 space-y-4">
-          <ChartCard title="How old the credit is" sub={`${fmt.money(c.totals.owed, currency, { decimals: 0 })} owed by ${c.totals.customers} customer${c.totals.customers === 1 ? '' : 's'}${c.totals.disputedCount ? ` · ${c.totals.disputedCount} disputed` : ''}`}>
+          <ChartCard title={w('howOld')} sub={`${w('owedBy', { amount: fmt.money(c.totals.owed, currency, { decimals: 0 }), customers: w('customersN', { count: c.totals.customers }) })}${c.totals.disputedCount ? ` · ${w('disputedN', { count: c.totals.disputedCount })}` : ''}`}>
             <AgeingBar totals={c.totals} p={p} currency={currency} />
           </ChartCard>
         </div>
         <div className="xl:col-span-3 min-w-0">
-          <ChartCard title="Top debtors" sub="Each bar split by age" testId="analytics-debtors-card">
+          <ChartCard title={w('topDebtors')} sub={w('topDebtorsSub')} testId="analytics-debtors-card">
             <TopDebtors customers={c.customers} p={p} currency={currency} />
           </ChartCard>
         </div>
       </div>
       <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden" data-testid="analytics-credit-table">
         <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="text-gray-500 text-left text-xs border-b border-gray-800">
-            <th className="p-2 font-medium">Customer</th><th className="p-2 font-medium text-right">Owed</th>
-            <th className={`p-2 font-medium text-right ${DESK}`}>0–30</th><th className={`p-2 font-medium text-right ${DESK}`}>31–60</th>
-            <th className={`p-2 font-medium text-right ${DESK}`}>61–90</th><th className="p-2 font-medium text-right">90+</th>
-            <th className={`p-2 font-medium text-right ${DESK}`}>Disputed</th>
+          <thead><tr className="text-gray-500 text-start text-xs border-b border-gray-800">
+            <th className="p-2 font-medium">{w('customer')}</th><th className="p-2 font-medium text-end">{w('owed')}</th>
+            <th className={`p-2 font-medium text-end ${DESK}`}>0–30</th><th className={`p-2 font-medium text-end ${DESK}`}>31–60</th>
+            <th className={`p-2 font-medium text-end ${DESK}`}>61–90</th><th className="p-2 font-medium text-end">90+</th>
+            <th className={`p-2 font-medium text-end ${DESK}`}>{w('disputed')}</th>
           </tr></thead>
           <tbody>
             {rows.rows.map((r) => (
               <tr key={r.customerId} className="border-b border-gray-800 last:border-0">
                 <td className="p-2 text-white">{r.name}{r.phone && <span className="block text-[11px] text-gray-500">{r.phone}</span>}</td>
-                <td className="p-2 text-right text-gray-300">{m(r.owed)}</td>
-                <td className={`p-2 text-right text-gray-300 ${DESK}`}>{m(r.d0_30)}</td>
-                <td className={`p-2 text-right text-gray-300 ${DESK}`}>{m(r.d31_60)}</td>
-                <td className={`p-2 text-right ${DESK} ${r.d61_90 ? 'text-amber-400' : 'text-gray-500'}`}>{m(r.d61_90)}</td>
-                <td className={`p-2 text-right ${r.d90_plus ? 'text-red-400' : 'text-gray-500'}`}>{m(r.d90_plus)}</td>
-                <td className={`p-2 text-right ${DESK} ${r.disputedCount ? 'text-amber-400' : 'text-gray-500'}`}>{r.disputedCount ? `${r.disputedCount} · ${fmt.money(r.disputedAmount, currency)}` : '—'}</td>
+                <td className="p-2 text-end text-gray-300">{m(r.owed)}</td>
+                <td className={`p-2 text-end text-gray-300 ${DESK}`}>{m(r.d0_30)}</td>
+                <td className={`p-2 text-end text-gray-300 ${DESK}`}>{m(r.d31_60)}</td>
+                <td className={`p-2 text-end ${DESK} ${r.d61_90 ? 'text-amber-400' : 'text-gray-500'}`}>{m(r.d61_90)}</td>
+                <td className={`p-2 text-end ${r.d90_plus ? 'text-red-400' : 'text-gray-500'}`}>{m(r.d90_plus)}</td>
+                <td className={`p-2 text-end ${DESK} ${r.disputedCount ? 'text-amber-400' : 'text-gray-500'}`}>{r.disputedCount ? `${r.disputedCount} · ${fmt.money(r.disputedAmount, currency)}` : '—'}</td>
               </tr>
             ))}
           </tbody>
         </table></div>
-        <CapNote shown={rows.rows.length} total={rows.total} by="the oldest debt first, then by what is owed" />
+        <CapNote shown={rows.rows.length} total={rows.total} by={w('capCredit')} />
       </div>
       <p className="text-xs text-gray-500">
-        As of {fmt.dateTime(c.asOf)}. The balance is the customer's credit account; repayments clear the oldest sales first, so what
-        is still owed is the newest sales. A balance older than the account's history counts as over 90 days. Disputed: sales a
-        manager disputed (still owed until voided or refunded).
+        {w('creditNote', { time: fmt.dateTime(c.asOf) })}
       </p>
     </div>
   );

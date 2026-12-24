@@ -125,7 +125,8 @@ ok('the web cashier screen has the note editor on lines and on the order, with t
 });
 ok('the owner edits the quick picks beside the kitchen list (A620: on Printers, moved from Restaurant setup)', () => {
   const rs = read('apps/dashboard/src/pages/settings/KitchenTicketSettings.tsx');
-  assert.match(rs, /Quick notes for orders/);
+  assert.match(rs, /\{w\('notesTitle'\)\}/);   // multilingual phase 4: office.settings.kitchen
+  assert.match(read('packages/core/src/words/office/settings/kitchen.ts'), /notesTitle: 'Quick notes for orders',/);
   assert.match(rs, /saveSetting\('order_note_picks', JSON\.stringify\(list\)\)/);
   assert.match(read('apps/dashboard/src/pages/settings/PrintersPage.tsx'), /<KitchenTicketSettings \/>/);
   assert.doesNotMatch(read('apps/dashboard/src/pages/settings/RestaurantSettingsPage.tsx'), /Quick notes for orders<\/h2>/);

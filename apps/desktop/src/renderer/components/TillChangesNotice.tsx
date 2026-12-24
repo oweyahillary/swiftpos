@@ -5,10 +5,13 @@
  */
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_DAY_CLOSE_WORDS } from '@zaptill/core/words/office/daily/dayClose';
 
 type Row = Awaited<ReturnType<typeof posApi.manage.changeStates>>[number];
 
 export default function TillChangesNotice() {
+  const w = useWords(DAILY_DAY_CLOSE_WORDS);
   const [rows, setRows] = useState<Row[]>([]);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -22,15 +25,15 @@ export default function TillChangesNotice() {
   const awaiting = rows.filter((r) => r.state === 'awaiting').length;
   const refused = rows.filter((r) => r.state === 'refused').length;
   const parts = [
-    pending ? `${pending} saved on this POS, not on the cloud yet` : '',
-    awaiting ? `${awaiting} waiting for the owner's approval` : '',
-    refused ? `${refused} not taken by the cloud` : '',
+    pending ? w('chPending', { count: pending }) : '',
+    awaiting ? w('chAwaiting', { count: awaiting }) : '',
+    refused ? w('chRefused', { count: refused }) : '',
   ].filter(Boolean);
   return (
     <div data-testid="till-changes-notice" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm">
-      <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between gap-3 text-left">
-        <span className="text-amber-200">Changes made on this POS: {parts.join(' · ')}</span>
-        <span className="text-xs text-gray-300">{open ? 'Hide' : 'Show'}</span>
+      <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between gap-3 text-start">
+        <span className="text-amber-200">{w('chHead', { parts: parts.join(' · ') })}</span>
+        <span className="text-xs text-gray-300">{open ? w('hide') : w('show')}</span>
       </button>
       {open && (
         <ul className="mt-2 space-y-1 text-xs">
@@ -38,7 +41,7 @@ export default function TillChangesNotice() {
             <li key={i} className="flex justify-between gap-3 text-gray-200">
               <span>{r.summary}</span>
               <span className={r.state === 'refused' ? 'text-red-300' : 'text-gray-400'}>
-                {r.state === 'pending' ? 'not on the cloud yet' : r.state === 'awaiting' ? 'with the owner' : `refused: ${r.message ?? ''}`}
+                {r.state === 'pending' ? w('stPending') : r.state === 'awaiting' ? w('stAwaiting') : w('stRefused', { message: r.message ?? '' })}
               </span>
             </li>
           ))}
@@ -48,11 +51,11 @@ export default function TillChangesNotice() {
           cleared from here once read. Make it again on the web if it is still wanted. */}
       {open && refused > 0 && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs" data-testid="till-changes-refused">
-          <span className="text-gray-300">Refused changes are not on this POS — the cloud's value stands. Make the change again on the web if it is still wanted.</span>
+          <span className="text-gray-300">{w('refusedNote')}</span>
           <button data-testid="till-changes-clear" onClick={() => {
             posApi.manage.dismissRefusedChanges().then(() => posApi.manage.changeStates())
               .then((r) => setRows(Array.isArray(r) ? r : [])).catch(() => {});
-          }} className="px-2 py-1 rounded border border-gray-600 text-gray-200 hover:bg-gray-700/40">Clear refused</button>
+          }} className="px-2 py-1 rounded border border-gray-600 text-gray-200 hover:bg-gray-700/40">{w('clearRefused')}</button>
         </div>
       )}
     </div>

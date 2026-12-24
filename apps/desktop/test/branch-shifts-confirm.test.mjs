@@ -54,7 +54,7 @@ console.log('\nSales covers every POS\n');
 ok('Orders opens on every till', /const \[scope, setScope\] = useState<'till' \| 'branch'>\('branch'\);/.test(mp));
 ok('Item Mix reads the branch and says which', /posApi\.manager\.branchDay\(range\)\s*\.then\(d => \{/.test(mp) && /data-testid="item-mix-scope"/.test(mp));
 ok('Shift report lists every till\'s shifts (the cloud), else this till\'s and says so',
-  /posApi\.manager\.branchShifts\(\)/.test(mp) && /Shifts on other points of sale need the cloud — showing this POS's only\./.test(mp));
+  /posApi\.manager\.branchShifts\(\)/.test(mp) && /w\('otherPosNeedCloud'\)/.test(mp));
 ok('the IPC calls are bridged', ['manager:branchShifts', 'manager:remoteZReport', 'shift:remoteConfirmView', 'shift:remoteConfirm']
   .every((c) => read('src/main/preload.ts').includes(`'${c}'`)));
 

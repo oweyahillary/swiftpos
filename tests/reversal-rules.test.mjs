@@ -91,7 +91,8 @@ await ok('local schema 61+ is required (by convention, with the till)', () => {
   assert.ok(Number(/export const LOCAL_SCHEMA_VERSION = (\d+);/.exec(read('apps/desktop/src/main/localDb.ts'))[1]) >= 61);
 });
 await ok('the web: Settings › Business › Voids & refunds, and the Orders page follows the owner\'s window', () => {
-  assert.match(read('apps/dashboard/src/pages/settings/BusinessPage.tsx'), /\{ to: 'voids-refunds', label: 'Voids, refunds & delivery' \}/);
+  assert.match(read('apps/dashboard/src/pages/settings/BusinessPage.tsx'), /\{ to: 'voids-refunds', label: w\('voidsRefunds'\) \}/);   // multilingual phase 4
+  assert.match(read('packages/core/src/words/office/settings/sections.ts'), /voidsRefunds: 'Voids, refunds & delivery',/);
   assert.match(read('apps/dashboard/src/App.tsx'), /<Route path="voids-refunds" element=\{<VoidRefundRulesTab \/>\} \/>/);
   const tab = read('apps/dashboard/src/pages/settings/VoidRefundRulesTab.tsx');
   for (const k of ['void_window_minutes', 'offline_refund_methods', 'offline_reverse_web_sales']) assert.ok(tab.includes(`'${k}'`), k);

@@ -11,13 +11,18 @@ import { DESK, useRowMore, ViewMore, MoreRow } from '../../components/RowMore'; 
 import { api, downloadFile } from '../../lib/api';
 import { methodLabel } from '@zaptill/core/paymentCatalogue';
 import { num } from '../../lib/format';
+import { useWords } from '@zaptill/ui/i18n';
+import { useMethodWords } from '@zaptill/ui/methodWords';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { REPORTS_MONTHLY_WORDS } from '@zaptill/core/words/office/reports/monthly';
 
 type Kind = 'opening' | 'other_income' | 'drawing' | 'bank_deposit' | 'charges';
-const KINDS: { id: Kind; label: string }[] = [
-  { id: 'opening', label: 'Opening balance' }, { id: 'other_income', label: 'Other income' },
-  { id: 'drawing', label: 'Personal (drawing)' }, { id: 'bank_deposit', label: 'Bank deposit' }, { id: 'charges', label: 'Charges' },
+/** What a manager records, and its words (REPORTS_MONTHLY_WORDS) — the id is what the cloud stores. */
+const KINDS: { id: Kind; label: 'kindOpening' | 'kindOtherIncome' | 'kindDrawing' | 'kindBankDeposit' | 'kindCharges' }[] = [
+  { id: 'opening', label: 'kindOpening' }, { id: 'other_income', label: 'kindOtherIncome' },
+  { id: 'drawing', label: 'kindDrawing' }, { id: 'bank_deposit', label: 'kindBankDeposit' }, { id: 'charges', label: 'kindCharges' },
 ];
-const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label])) as Record<Kind, string>;
+const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label])) as Record<Kind, (typeof KINDS)[number]['label']>;
 
 interface SummaryRow { day: string; byMethod: Record<string, number>; total: number; expected: number | null; counted: number | null; variance: number | null; cashiers: string[]; remarks: string[] }
 interface BookRow { day: string; sales: number; otherIn: number; expenses: number; paidOut: number; drawings: number; deposits: number; charges: number; balance: number }
@@ -31,10 +36,14 @@ interface Pack {
 interface Movement { id: string; movement_date: string; method: string; kind: Kind; amount: number; note: string | null; recorded_by_name: string | null }
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
-const cell = 'px-2 py-1.5 text-right tabular-nums whitespace-nowrap';
+const cell = 'px-2 py-1.5 text-end tabular-nums whitespace-nowrap';
 const head = 'px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap';
 
 export default function MonthlyPackTab({ branchId, currency, branches }: { branchId: string; currency: string; branches: { id: string; name: string }[] }) {
+  const w = useWords(REPORTS_MONTHLY_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
+  const methodName = (m: string) => mw.name(m, methodLabel(m));
   const [month, setMonth] = useState(thisMonth());
   const [branch, setBranch] = useState(branchId || branches[0]?.id || '');
   const [pack, setPack] = useState<Pack | null>(null);
@@ -60,7 +69,7 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
         api.get<Movement[]>(`/api/reports/monthly/movements?${q}`).catch(() => [] as Movement[]),
       ]);
       setPack(p); setMoves(m);
-    } catch (e: any) { setErr(e?.message ?? 'Could not build the monthly pack.'); setPack(null); }
+    } catch (e: any) { setErr(e?.message ?? w('couldNotBuild')); setPack(null); }
     finally { setBusy(false); }
   }, [month, branch]);
   useEffect(() => { void load(); }, [load]);
@@ -72,30 +81,30 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
   return (
     <div className="space-y-4" data-testid="monthly-pack">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm text-gray-600 dark:text-gray-300">Month
+        <label className="text-sm text-gray-600 dark:text-gray-300">{w('month')}
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} data-testid="pack-month"
             className="block mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white" />
         </label>
-        <label className="text-sm text-gray-600 dark:text-gray-300">Branch
+        <label className="text-sm text-gray-600 dark:text-gray-300">{c('branch')}
           <select value={branch} onChange={(e) => setBranch(e.target.value)} data-testid="pack-branch"
             className="block mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white">
-            {!branch && <option value="">Pick a branch</option>}
+            {!branch && <option value="">{w('pickBranch')}</option>}
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </label>
         <button onClick={download} disabled={!pack} data-testid="pack-download"
-          className="px-4 py-2 rounded-lg bg-swift-strong hover:bg-swift-deep text-white text-sm font-semibold disabled:opacity-40">Download Excel</button>
-        <p className="text-xs text-gray-500 dark:text-gray-400 basis-full">One branch at a time, as the books are kept. To have it emailed on the 1st of every month: Settings › Report Scheduler › "Email the monthly pack".</p>
+          className="px-4 py-2 rounded-lg bg-swift-strong hover:bg-swift-deep text-white text-sm font-semibold disabled:opacity-40">{w('downloadExcel')}</button>
+        <p className="text-xs text-gray-500 dark:text-gray-400 basis-full">{w('webNote')}</p>
       </div>
 
       {err && <p className="text-sm text-red-500">{err}</p>}
-      {busy && !pack && <p className="text-sm text-gray-500">Loading…</p>}
+      {busy && !pack && <p className="text-sm text-gray-500">{c('loading')}</p>}
 
       {pack && (<>
         <div className="flex gap-2">
           {(['summary', 'expenses', 'books'] as const).map((v) => (
             <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 rounded-lg text-sm ${view === v ? 'bg-swift-strong text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
-              {v === 'summary' ? 'Daily sales' : v === 'expenses' ? `Expenses (${money(pack.expenses.total)})` : 'Cash & M-Pesa books'}
+              {v === 'summary' ? w('dailySales') : v === 'expenses' ? w('expensesTotal', { amount: money(pack.expenses.total) }) : w('books')}
             </button>
           ))}
         </div>
@@ -103,12 +112,12 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
         {view === 'summary' && (
           <div className="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-xl" data-testid="pack-summary">
             <table className="w-full text-sm">
-              <thead><tr className="border-b border-gray-200 dark:border-gray-700 text-left">
-                <th className={head}>Date</th>
-                {pack.methods.map((m) => <th key={m} className={`${head} text-right ${DESK}`}>{methodLabel(m)}</th>)}
-                <th className={`${head} text-right`}>Total</th><th className={`${head} text-right ${DESK}`}>Expected</th>
-                <th className={`${head} text-right ${DESK}`}>Counted</th><th className={`${head} text-right`}>Variance</th>
-                <th className={`${head} ${DESK}`}>Cashiers</th><th className={`${head} ${DESK}`}>Remarks</th>
+              <thead><tr className="border-b border-gray-200 dark:border-gray-700 text-start">
+                <th className={head}>{c('date')}</th>
+                {pack.methods.map((m) => <th key={m} className={`${head} text-end ${DESK}`}>{methodName(m)}</th>)}
+                <th className={`${head} text-end`}>{c('total')}</th><th className={`${head} text-end ${DESK}`}>{w('expected')}</th>
+                <th className={`${head} text-end ${DESK}`}>{w('counted')}</th><th className={`${head} text-end`}>{w('variance')}</th>
+                <th className={`${head} ${DESK}`}>{w('cashiers')}</th><th className={`${head} ${DESK}`}>{w('remarks')}</th>
               </tr></thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-800 dark:text-gray-200">
                 {pack.summary.rows.filter((r) => r.total !== 0 || r.cashiers.length).map((r) => (
@@ -120,28 +129,28 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
                     {pack.methods.map((m) => <td key={m} className={`${cell} ${DESK}`}>{money(r.byMethod[m] ?? 0)}</td>)}
                     <td className={`${cell} font-medium`}>{money(r.total)}</td>
                     <td className={`${cell} ${DESK}`}>{money(r.expected)}</td><td className={`${cell} ${DESK}`}>{money(r.counted)}</td>
-                    <td className={`${cell} ${r.variance != null && r.variance < 0 ? 'text-red-500' : r.variance ? 'text-amber-500' : ''}`}>{money(r.variance)}</td>
+                    <td className={`${cell} ${r.variance != null && r.variance < 0 ? 'text-red-500' : r.variance ? 'text-amber-500' : ''}`} dir="ltr">{money(r.variance)}</td>
                     <td className={`px-2 py-1.5 text-xs ${DESK}`}>{r.cashiers.join(', ')}</td>
                     <td className={`px-2 py-1.5 text-xs text-gray-500 ${DESK}`}>{r.remarks.join('; ')}</td>
                   </tr>
                   <MoreRow open={moreS.isOpen(String(r.day))} colSpan={3} items={[
-                    ...pack.methods.map((m): [string, React.ReactNode] => [methodLabel(m), money(r.byMethod[m] ?? 0)]),
-                    ['Expected', money(r.expected)],
-                    ['Counted', money(r.counted)],
-                    ['Cashiers', r.cashiers.join(', ')],
-                    ['Remarks', r.remarks.join('; ')],
+                    ...pack.methods.map((m): [string, React.ReactNode] => [methodName(m), money(r.byMethod[m] ?? 0)]),
+                    [w('expected'), money(r.expected)],
+                    [w('counted'), money(r.counted)],
+                    [w('cashiers'), r.cashiers.join(', ')],
+                    [w('remarks'), r.remarks.join('; ')],
                   ]} />
                   </Fragment>
                 ))}
               </tbody>
               <tfoot><tr className="border-t border-gray-300 dark:border-gray-600 font-semibold text-gray-900 dark:text-white">
-                <td className="px-2 py-1.5">Total</td>
+                <td className="px-2 py-1.5">{c('total')}</td>
                 {pack.methods.map((m) => <td key={m} className={`${cell} ${DESK}`}>{money(pack.summary.byMethod[m] ?? 0)}</td>)}
                 <td className={cell}>{money(pack.summary.total)}</td><td className={`${cell} ${DESK}`}>{money(pack.summary.expected)}</td>
-                <td className={`${cell} ${DESK}`}>{money(pack.summary.counted)}</td><td className={cell}>{money(pack.summary.variance)}</td><td className={DESK} /><td className={DESK} />
+                <td className={`${cell} ${DESK}`}>{money(pack.summary.counted)}</td><td className={cell} dir="ltr">{money(pack.summary.variance)}</td><td className={DESK} /><td className={DESK} />
               </tr></tfoot>
             </table>
-            <p className="text-xs text-gray-500 px-2 py-2">Expected and Counted come from the shifts a manager confirmed (Expected includes each drawer's float and pay-ins / pay-outs). Amounts in {currency}.</p>
+            <p className="text-xs text-gray-500 px-2 py-2">{w('summaryNote', { currency })}</p>
           </div>
         )}
 
@@ -149,8 +158,8 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
           <div className="grid md:grid-cols-3 gap-4" data-testid="pack-expenses">
             <div className="md:col-span-2 border border-gray-200 dark:border-gray-700 rounded-xl overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-left border-b border-gray-200 dark:border-gray-700">
-                  <th className={head}>Date</th><th className={`${head} ${DESK}`}>Type</th><th className={head}>Item</th><th className={`${head} ${DESK}`}>Paid with</th><th className={`${head} text-right`}>Amount</th>
+                <thead><tr className="text-start border-b border-gray-200 dark:border-gray-700">
+                  <th className={head}>{c('date')}</th><th className={`${head} ${DESK}`}>{c('type')}</th><th className={head}>{w('item')}</th><th className={`${head} ${DESK}`}>{w('paidWith')}</th><th className={`${head} text-end`}>{c('amount')}</th>
                 </tr></thead>
                 <tbody className="text-gray-800 dark:text-gray-200">
                   {pack.expenses.days.map((d) => (<Fragment key={d.day}>
@@ -158,32 +167,32 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
                       <Fragment key={`${d.day}-${i}`}>
                       <tr className="border-b border-gray-50 dark:border-gray-800/50">
                         <td className="px-2 py-1 whitespace-nowrap text-xs">{i === 0 ? d.day : ''}</td>
-                        <td className={`px-2 py-1 text-xs ${DESK}`}>{l.type ?? 'Uncategorised'}</td><td className="px-2 py-1">{l.description}
+                        <td className={`px-2 py-1 text-xs ${DESK}`}>{l.type ?? w('uncategorised')}</td><td className="px-2 py-1">{l.description}
                           <ViewMore open={moreE.isOpen(`${d.day}-${i}`)} onClick={() => moreE.toggle(`${d.day}-${i}`)} />
                         </td>
-                        <td className={`px-2 py-1 text-xs ${DESK}`}>{methodLabel(l.method)}</td><td className={cell}>{money(l.amount)}</td>
+                        <td className={`px-2 py-1 text-xs ${DESK}`}>{methodName(l.method)}</td><td className={cell}>{money(l.amount)}</td>
                       </tr>
                       <MoreRow open={moreE.isOpen(`${d.day}-${i}`)} colSpan={3} items={[
-                        ['Type', l.type ?? 'Uncategorised'],
-                        ['Paid with', methodLabel(l.method)],
+                        [c('type'), l.type ?? w('uncategorised')],
+                        [w('paidWith'), methodName(l.method)],
                       ]} />
                       </Fragment>
                     ))}
-                    <tr key={`${d.day}-t`} className="border-b border-gray-200 dark:border-gray-700 font-medium"><td /><td className={DESK} /><td className="px-2 py-1 text-xs">Total {d.day}</td><td className={DESK} /><td className={cell}>{money(d.total)}</td></tr>
+                    <tr key={`${d.day}-t`} className="border-b border-gray-200 dark:border-gray-700 font-medium"><td /><td className={DESK} /><td className="px-2 py-1 text-xs">{w('totalDay', { day: d.day })}</td><td className={DESK} /><td className={cell}>{money(d.total)}</td></tr>
                   </Fragment>))}
-                  {pack.expenses.days.length === 0 && <tr><td colSpan={5} className="px-2 py-3 text-gray-500">No expenses recorded this month.</td></tr>}
+                  {pack.expenses.days.length === 0 && <tr><td colSpan={5} className="px-2 py-3 text-gray-500">{w('noExpenses')}</td></tr>}
                 </tbody>
               </table>
             </div>
             <div className="space-y-3">
               <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-3">
-                <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">By type</p>
+                <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">{w('byType')}</p>
                 {pack.expenses.byType.map((t) => <div key={t.type} className="flex justify-between text-sm text-gray-700 dark:text-gray-300"><span>{t.type}</span><span className="tabular-nums">{money(t.amount)}</span></div>)}
               </div>
               <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-3">
-                <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">Paid with</p>
-                {pack.expenses.byMethod.map((t) => <div key={t.method} className="flex justify-between text-sm text-gray-700 dark:text-gray-300"><span>{methodLabel(t.method)}</span><span className="tabular-nums">{money(t.amount)}</span></div>)}
-                <div className="flex justify-between text-sm font-semibold text-gray-900 dark:text-white border-t border-gray-200 dark:border-gray-700 mt-2 pt-2"><span>Total</span><span className="tabular-nums">{money(pack.expenses.total)}</span></div>
+                <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">{w('paidWith')}</p>
+                {pack.expenses.byMethod.map((t) => <div key={t.method} className="flex justify-between text-sm text-gray-700 dark:text-gray-300"><span>{methodName(t.method)}</span><span className="tabular-nums">{money(t.amount)}</span></div>)}
+                <div className="flex justify-between text-sm font-semibold text-gray-900 dark:text-white border-t border-gray-200 dark:border-gray-700 mt-2 pt-2"><span>{c('total')}</span><span className="tabular-nums">{money(pack.expenses.total)}</span></div>
               </div>
             </div>
           </div>
@@ -193,13 +202,13 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
           <div className="space-y-4" data-testid="pack-books">
             {pack.books.map((b) => (
               <div key={b.method} className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-x-auto">
-                <p className="px-3 pt-3 text-sm font-medium text-gray-900 dark:text-white">{b.label} — opening {money(b.opening)} · closing {money(b.closing)}</p>
+                <p className="px-3 pt-3 text-sm font-medium text-gray-900 dark:text-white">{w('bookLine', { label: b.label, opening: money(b.opening), closing: money(b.closing) })}</p>
                 <table className="w-full text-sm">
-                  <thead><tr className="text-left border-b border-gray-200 dark:border-gray-700">
-                    <th className={head}>Date</th><th className={`${head} text-right`}>Sales in</th><th className={`${head} text-right ${DESK}`}>Other income</th>
-                    <th className={`${head} text-right ${DESK}`}>Expenses</th>{b.method === 'cash' && <th className={`${head} text-right ${DESK}`}>Paid out</th>}
-                    <th className={`${head} text-right ${DESK}`}>Personal</th><th className={`${head} text-right ${DESK}`}>Bank deposit</th><th className={`${head} text-right ${DESK}`}>Charges</th>
-                    <th className={`${head} text-right`}>Balance</th>
+                  <thead><tr className="text-start border-b border-gray-200 dark:border-gray-700">
+                    <th className={head}>{c('date')}</th><th className={`${head} text-end`}>{w('salesIn')}</th><th className={`${head} text-end ${DESK}`}>{w('kindOtherIncome')}</th>
+                    <th className={`${head} text-end ${DESK}`}>{w('expenses')}</th>{b.method === 'cash' && <th className={`${head} text-end ${DESK}`}>{w('paidOut')}</th>}
+                    <th className={`${head} text-end ${DESK}`}>{w('personal')}</th><th className={`${head} text-end ${DESK}`}>{w('kindBankDeposit')}</th><th className={`${head} text-end ${DESK}`}>{w('kindCharges')}</th>
+                    <th className={`${head} text-end`}>{w('balance')}</th>
                   </tr></thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-800 dark:text-gray-200">
                     {b.rows.filter((r) => r.sales || r.otherIn || r.expenses || r.paidOut || r.drawings || r.deposits || r.charges).map((r) => (
@@ -210,15 +219,15 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
                         </td><td className={cell}>{money(r.sales)}</td><td className={`${cell} ${DESK}`}>{money(r.otherIn)}</td>
                         <td className={`${cell} ${DESK}`}>{money(r.expenses)}</td>{b.method === 'cash' && <td className={`${cell} ${DESK}`}>{money(r.paidOut)}</td>}
                         <td className={`${cell} ${DESK}`}>{money(r.drawings)}</td><td className={`${cell} ${DESK}`}>{money(r.deposits)}</td><td className={`${cell} ${DESK}`}>{money(r.charges)}</td>
-                        <td className={`${cell} font-medium`}>{money(r.balance)}</td>
+                        <td className={`${cell} font-medium`} dir="ltr">{money(r.balance)}</td>
                       </tr>
                       <MoreRow open={moreBk.isOpen(`${b.method}-${r.day}`)} colSpan={3} items={[
-                        ['Other income', money(r.otherIn)],
-                        ['Expenses', money(r.expenses)],
-                        ...(b.method === 'cash' ? [['Paid out', money(r.paidOut)] as [string, React.ReactNode]] : []),
-                        ['Personal', money(r.drawings)],
-                        ['Bank deposit', money(r.deposits)],
-                        ['Charges', money(r.charges)],
+                        [w('kindOtherIncome'), money(r.otherIn)],
+                        [w('expenses'), money(r.expenses)],
+                        ...(b.method === 'cash' ? [[w('paidOut'), money(r.paidOut)] as [string, React.ReactNode]] : []),
+                        [w('personal'), money(r.drawings)],
+                        [w('kindBankDeposit'), money(r.deposits)],
+                        [w('kindCharges'), money(r.charges)],
                       ]} />
                       </Fragment>
                     ))}
@@ -238,6 +247,10 @@ export default function MonthlyPackTab({ branchId, currency, branches }: { branc
 function MovementsCard({ branch, month, methods, moves, onChange, money }: {
   branch: string; month: string; methods: string[]; moves: Movement[]; onChange: () => void; money: (n: number) => string;
 }) {
+  const w = useWords(REPORTS_MONTHLY_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const mw = useMethodWords();
+  const methodName = (m: string) => mw.name(m, methodLabel(m));
   const firstDay = `${month}-01`;
   const [f, setF] = useState({ movement_date: firstDay, method: 'cash', kind: 'bank_deposit' as Kind, amount: '', note: '' });
   const [err, setErr] = useState('');
@@ -252,29 +265,29 @@ function MovementsCard({ branch, month, methods, moves, onChange, money }: {
       await api.post('/api/reports/monthly/movements', { branch_id: branch, ...f, amount: Number(f.amount) });
       setF((x) => ({ ...x, amount: '', note: '' }));
       onChange();
-    } catch (e: any) { setErr(e?.message ?? 'Could not record it.'); }
+    } catch (e: any) { setErr(e?.message ?? w('couldNotRecord')); }
     finally { setBusy(false); }
   };
   const remove = async (id: string) => {
-    if (!confirm('Remove this entry from the books?')) return;
-    try { await api.delete(`/api/reports/monthly/movements/${id}`); onChange(); } catch (e: any) { setErr(e?.message ?? 'Could not remove it.'); }
+    if (!confirm(w('removeConfirm'))) return;
+    try { await api.delete(`/api/reports/monthly/movements/${id}`); onChange(); } catch (e: any) { setErr(e?.message ?? w('couldNotRemove')); }
   };
 
   return (
     <div className="border border-gray-200 dark:border-gray-700 rounded-xl p-3 space-y-3" data-testid="pack-movements">
-      <p className="text-sm font-medium text-gray-900 dark:text-white">Record for the books</p>
-      <p className="text-xs text-gray-500">What no POS records: the balance carried in, money in that is not a sale (used oil sold), the owner's personal use, money banked, M-Pesa or bank charges. Sales and expenses come from the points of sale.</p>
+      <p className="text-sm font-medium text-gray-900 dark:text-white">{w('recordForBooks')}</p>
+      <p className="text-xs text-gray-500">{w('recordNote')}</p>
       <div className="flex flex-wrap gap-2 items-end">
         <input type="date" value={f.movement_date} onChange={(e) => setF({ ...f, movement_date: e.target.value })} className={input} />
         <select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} className={input}>
-          {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+          {methods.map((m) => <option key={m} value={m}>{methodName(m)}</option>)}
         </select>
         <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind })} className={input}>
-          {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          {KINDS.map((k) => <option key={k.id} value={k.id}>{w(k.label)}</option>)}
         </select>
-        <input type="number" inputMode="decimal" placeholder="Amount" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${input} w-28`} />
-        <input type="text" maxLength={200} placeholder="Note (e.g. used oil sold)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} className={`${input} flex-1 min-w-[160px]`} />
-        <button onClick={() => void save()} disabled={busy || !f.amount} className="px-3 py-1.5 rounded-lg bg-swift-strong text-white text-sm disabled:opacity-40">Record</button>
+        <input type="number" inputMode="decimal" placeholder={c('amount')} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${input} w-28`} />
+        <input type="text" maxLength={200} placeholder={w('notePlaceholder')} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} className={`${input} flex-1 min-w-[160px]`} />
+        <button onClick={() => void save()} disabled={busy || !f.amount} className="px-3 py-1.5 rounded-lg bg-swift-strong text-white text-sm disabled:opacity-40">{w('record')}</button>
       </div>
       {err && <p className="text-sm text-red-500">{err}</p>}
       {moves.length > 0 && (
@@ -286,14 +299,14 @@ function MovementsCard({ branch, month, methods, moves, onChange, money }: {
                 <tr>
                   <td className="py-1 whitespace-nowrap">{m.movement_date}
                     <ViewMore open={more.isOpen(String(m.id))} onClick={() => more.toggle(String(m.id))} />
-                  </td><td className={`py-1 ${DESK}`}>{methodLabel(m.method)}</td><td className={`py-1 ${DESK}`}>{KIND_LABEL[m.kind] ?? m.kind}</td>
-                  <td className="py-1 text-right tabular-nums">{money(Number(m.amount))}</td><td className={`py-1 text-xs text-gray-500 ${DESK}`}>{m.note ?? ''}{m.recorded_by_name ? ` · ${m.recorded_by_name}` : ''}</td>
-                  <td className="py-1 text-right"><button onClick={() => void remove(m.id)} className="text-xs text-red-500">Remove</button></td>
+                  </td><td className={`py-1 ${DESK}`}>{methodName(m.method)}</td><td className={`py-1 ${DESK}`}>{KIND_LABEL[m.kind] ? w(KIND_LABEL[m.kind]) : m.kind}</td>
+                  <td className="py-1 text-end tabular-nums" dir="ltr">{money(Number(m.amount))}</td><td className={`py-1 text-xs text-gray-500 ${DESK}`}>{m.note ?? ''}{m.recorded_by_name ? ` · ${m.recorded_by_name}` : ''}</td>
+                  <td className="py-1 text-end"><button onClick={() => void remove(m.id)} className="text-xs text-red-500">{c('remove')}</button></td>
                 </tr>
                 <MoreRow open={more.isOpen(String(m.id))} colSpan={3} items={[
-                  ['Method', methodLabel(m.method)],
-                  ['Type', KIND_LABEL[m.kind] ?? m.kind],
-                  ['Note', `${m.note ?? ''}${m.recorded_by_name ? ` · ${m.recorded_by_name}` : ''}`],
+                  [c('method'), methodName(m.method)],
+                  [c('type'), KIND_LABEL[m.kind] ? w(KIND_LABEL[m.kind]) : m.kind],
+                  [w('note'), `${m.note ?? ''}${m.recorded_by_name ? ` · ${m.recorded_by_name}` : ''}`],
                 ]} />
                 </Fragment>
               ))}

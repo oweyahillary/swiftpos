@@ -16,6 +16,9 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { api } from '../../lib/api';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_FLOOR_PLAN_WORDS } from '@zaptill/core/words/office/settings/floorPlan';
 
 interface Table {
   id: string; name: string; capacity: number;
@@ -50,7 +53,14 @@ function snap(v: number) {
   return Math.round(v / GRID) * GRID;
 }
 
+/** The zone of a table that has none — a colour key, shown as w('mainHall'). */
+const DEFAULT_ZONE = 'Main Hall';
+
 export default function FloorPlanTab({ branchId }: Props) {
+  const w = useWords(SETTINGS_FLOOR_PLAN_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  /** A table with no zone sits in the default one (its colour key stays the English 'Main Hall'). */
+  const zoneShown = (zone: string) => (zone === DEFAULT_ZONE ? w('mainHall') : zone);
   const [tables, setTables]       = useState<Table[]>([]);
   const [loading, setLoading]     = useState(true);
   const [saving, setSaving]       = useState(false);
@@ -96,9 +106,9 @@ export default function FloorPlanTab({ branchId }: Props) {
         )
       );
       setDirty(false);
-      showToast('Layout saved ✓');
+      showToast(w('saved'));
     } catch {
-      showToast('Save failed — try again');
+      showToast(w('saveFailed'));
     } finally { setSaving(false); }
   }
 
@@ -173,23 +183,23 @@ export default function FloorPlanTab({ branchId }: Props) {
 
   const onTouchEnd = useCallback(() => { dragRef.current = null; }, []);
 
-  if (loading) return <div className="text-center py-16 text-gray-500 text-sm">Loading floor plan…</div>;
+  if (loading) return <div className="text-center py-16 text-gray-500 text-sm">{w('loading')}</div>;
 
   if (tables.length === 0) {
     return (
       <div className="text-center py-16">
         <div className="text-4xl mb-3">🪑</div>
-        <p className="text-gray-500 text-sm">No tables yet. Create tables in the Tables tab first.</p>
+        <p className="text-gray-500 text-sm">{w('noTables')}</p>
       </div>
     );
   }
 
-  const sections = [...new Set(tables.map(t => t.zone || 'Main Hall'))];
+  const sections = [...new Set(tables.map(t => t.zone || DEFAULT_ZONE))];
 
   return (
     <div>
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg text-sm">
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg text-sm">
           {toast}
         </div>
       )}
@@ -203,9 +213,9 @@ export default function FloorPlanTab({ branchId }: Props) {
               onClick={() => setSnapGrid(p => !p)}
               className={`relative w-9 h-5 rounded-full transition-colors ${snapGrid ? 'bg-swift-strong' : 'bg-gray-700'}`}
             >
-              <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${snapGrid ? 'translate-x-4' : ''}`} />
+              <span className={`absolute top-0.5 start-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${snapGrid ? 'translate-x-4 rtl:-translate-x-4' : ''}`} />
             </div>
-            Snap to grid
+            {w('snapToGrid')}
           </label>
 
           {/* Zoom */}
@@ -216,15 +226,15 @@ export default function FloorPlanTab({ branchId }: Props) {
             <button onClick={() => setZoom(z => Math.min(2, z + 0.1))}
               className="w-7 h-7 bg-gray-800 hover:bg-gray-700 text-white text-sm rounded-md flex items-center justify-center">+</button>
             <button onClick={() => setZoom(1)}
-              className="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-gray-400 text-xs rounded-md">Reset</button>
+              className="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-gray-400 text-xs rounded-md">{c('reset')}</button>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          {dirty && <span className="text-xs text-amber-400 font-medium">● Unsaved changes</span>}
+          {dirty && <span className="text-xs text-amber-400 font-medium">{w('unsaved')}</span>}
           <button onClick={saveLayout} disabled={saving || !dirty}
             className="px-4 py-2 bg-swift-strong hover:bg-swift-deep disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors">
-            {saving ? 'Saving…' : 'Save layout'}
+            {saving ? c('saving') : w('saveLayout')}
           </button>
         </div>
       </div>
@@ -232,18 +242,18 @@ export default function FloorPlanTab({ branchId }: Props) {
       {/* Section legend */}
       <div className="flex flex-wrap gap-2 mb-3">
         {sections.map(section => {
-          const c = getColor(section);
+          const col = getColor(section);
           return (
-            <div key={section} className="flex items-center gap-1.5 text-xs" style={{ color: c.text }}>
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: c.border }} />
-              {section}
+            <div key={section} className="flex items-center gap-1.5 text-xs" style={{ color: col.text }}>
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: col.border }} />
+              {zoneShown(section)}
             </div>
           );
         })}
       </div>
 
       {/* Canvas */}
-      <div className="overflow-auto rounded-xl border border-gray-800">
+      <div className="overflow-auto rounded-xl border border-gray-800" dir="ltr">
         <div style={{ width: CANVAS_W * zoom, height: CANVAS_H * zoom, minWidth: '100%' }}>
           <div
             ref={canvasRef}
@@ -332,17 +342,17 @@ export default function FloorPlanTab({ branchId }: Props) {
         return (
           <div className="mt-3 flex items-center gap-4 text-xs text-gray-500 bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5">
             <span className="text-white font-medium">{t.name}</span>
-            <span>Section: {t.zone || 'Main Hall'}</span>
-            <span>Shape: {t.shape || 'rect'}</span>
-            <span>Capacity: {t.capacity}</span>
-            <span>Position: ({t.pos_x}, {t.pos_y})</span>
-            <button onClick={() => setSelected(null)} className="ml-auto text-gray-600 hover:text-white">✕</button>
+            <span>{w('section', { zone: t.zone ? t.zone : w('mainHall') })}</span>
+            <span>{w('shape', { shape: t.shape === 'circle' ? w('shapeCircle') : w('shapeRect') })}</span>
+            <span>{w('capacity', { count: t.capacity })}</span>
+            <span>{w('position', { x: t.pos_x ?? 0, y: t.pos_y ?? 0 })}</span>
+            <button onClick={() => setSelected(null)} className="ms-auto text-gray-600 hover:text-white">✕</button>
           </div>
         );
       })()}
 
       <p className="text-xs text-gray-700 mt-3">
-        Drag tables to position them. Changes are not saved until you click "Save layout".
+        {w('hint')}
       </p>
     </div>
   );

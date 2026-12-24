@@ -141,8 +141,10 @@ ok('engine: plurals by Intl.PluralRules — Arabic uses its six forms', () => {
 // ── The catalogues ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Multilingual phase 2b: the POS screens' English lives in their word lists (core/words/*.ts, imported only by their
 // screens — the start-up chunk stays small); the other languages carry those keys in their catalogues (screens.*.ts).
+// Phase 4: the back office's lists (core/words/office/**) are English the same way.
 const { ALL_WORD_SETS } = require('@zaptill/core/words/index');
-const SCREEN_EN = Object.fromEntries(ALL_WORD_SETS.flatMap((set) => Object.entries(set.en).map(([k, v]) => [`${set.ns}.${k}`, v])));
+const { OFFICE_WORD_SETS } = require('@zaptill/core/words/office/index');
+const SCREEN_EN = Object.fromEntries([...ALL_WORD_SETS, ...OFFICE_WORD_SETS].flatMap((set) => Object.entries(set.en).map(([k, v]) => [`${set.ns}.${k}`, v])));
 const ENGLISH = { ...CATALOGUES.en, ...SCREEN_EN };
 const enKeys = Object.keys(ENGLISH).sort();
 
@@ -258,7 +260,10 @@ ok('the till\'s screens get the settings over IPC and keep the TILL\'s own choic
   has(read('apps/desktop/src/main/preload.ts'), /languages: \(\)\s+=> ipcRenderer\.invoke\('pos:languages'\)/);
   const tl = read('apps/desktop/src/renderer/components/TillLanguages.tsx');
   // Round 2: the language follows the signed-in cashier (useLanguagePerson), the device's choice before anyone signs in.
-  assert.ok(!/person=/.test(tl), 'TillLanguages names no person: the signed-in cashier does (useLanguagePerson)');
+  // Phase 4: the POS provider names no person; OfficeLanguages (the manager screens) does — its own surface.
+  const posProvider = tl.match(/<I18nProvider surface="pos"[^>]*>/)?.[0] ?? '';
+  assert.ok(posProvider && !/person=/.test(posProvider), 'TillLanguages names no person: the signed-in cashier does (useLanguagePerson)');
+  assert.match(tl, /<I18nProvider surface="office" second=\{second\} businessDefault=\{businessDefault\} person=\{person\}>/, 'the manager screens keep the person\'s own back-office choice');
   has(read('apps/desktop/src/renderer/App.tsx'), /useLanguagePerson\(staff\?\.staff\?\.id \?\? null\)/);
   has(tl, /onCatalogueChanged\(load\)/, 'follows the owner\'s change without a restart');
   has(read('apps/desktop/src/renderer/App.tsx'), /<TillLanguages><AppScreens \/>/);
@@ -293,7 +298,7 @@ ok('the toggle: nothing without a second language; names the target in its own l
   const ui = read('packages/ui/src/i18n.tsx');
   has(ui, /if \(!second\) return null;/);
   has(ui, /languageInfo\(target\)\?\.native/);
-  has(ui, /root\.dir = dir;/, 'a POS screen mirrors the page for Arabic (usePageLanguage; tests/i18n-surfaces.test.mjs)');
+  has(ui, /root\.dir = top \? top\.dir : 'ltr';/, 'a translated screen mirrors the page for Arabic (usePageLanguage; tests/i18n-surfaces.test.mjs)');
   has(read('packages/ui/package.json'), /"\.\/i18n": "\.\/src\/i18n\.tsx"/);
 });
 

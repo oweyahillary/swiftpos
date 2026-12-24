@@ -169,7 +169,7 @@ const RA = await bundle('src/renderer/lib/access.ts', 'access.mjs');
   ok('…the manager screens get no POS for someone who cannot sell (the button disabled, with the words)',
     app.includes("onOpenPOS={maySell(staff) ? () => { setManagerTab(null); setState('pos'); } : undefined}")
     && /onOpenPOS\?: \(\) => void;/.test(read('src/renderer/pages/ManagerPage.tsx'))
-    && /disabled=\{!onOpenPOS\}[\s\S]{0,200}title=\{!onOpenPOS \? SELL_REFUSAL/.test(read('src/renderer/pages/ManagerPage.tsx')));
+    && /disabled=\{!onOpenPOS\}[\s\S]{0,200}title=\{!onOpenPOS \? nw\('sellRefusal'\)/.test(read('src/renderer/pages/ManagerPage.tsx')));
   ok('…a permission change: manager → POS only if they may sell; someone on the POS stays (the open bill)',
     app.includes("setState((st) => (st === 'manager' ? (maySell(s) ? 'pos' : 'nosell') : st));") && app.includes('canSell={maySell(staff)}'));
   const pos = read('src/renderer/pages/POSPage.tsx');

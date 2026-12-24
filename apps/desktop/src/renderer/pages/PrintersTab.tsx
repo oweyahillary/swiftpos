@@ -23,6 +23,13 @@ import StationsPanel from '../components/StationsPanel';
 import { printKOT, buildKOTHtml } from '../lib/printKOT';
 import { printDispatcher, buildDispatcherHtml } from '../lib/printDispatcher';
 import type { TicketLine } from '../lib/ticketLines';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { SETTINGS_PRINTING_WORDS } from '@zaptill/core/words/office/settings/printing';
+
+/** What a test print puts on paper and names its print job — the printer's English, as a real ticket prints it. */
+const PRINT_SAMPLE = {
+  widthTest: 'Width test', sampleItem: 'Sample item', anotherLine: 'Another line', job: 'ZapTill — test receipt',
+} as const;
 
 // A sample order that exercises the things that actually break: a combo with
 // components, a line with a variant qualifier, a non-kitchen line that must be
@@ -62,6 +69,7 @@ function PrinterPicker({ label, value, onChange, hint, allowNone, printers }: {
   label: string; value: string; onChange: (v: string) => void; hint: string; allowNone: string;
   printers: Array<{ name: string; displayName: string; isDefault: boolean }>;
 }) {
+  const w = useWords(SETTINGS_PRINTING_WORDS);
   return (
     <div>
       <label className="block text-sm text-gray-300 mb-1">{label}</label>
@@ -73,12 +81,12 @@ function PrinterPicker({ label, value, onChange, hint, allowNone, printers }: {
         <option value="">{allowNone}</option>
         {printers.map(p => (
           <option key={p.name} value={p.name}>
-            {p.displayName || p.name}{p.isDefault ? '  (Windows default)' : ''}
+            {p.isDefault ? w('windowsDefault', { name: p.displayName || p.name }) : (p.displayName || p.name)}
           </option>
         ))}
         {/* A saved printer stays selectable even if Windows does not list it
             right now (unplugged) — same rule as the POS modal. */}
-        {value && !printers.some(p => p.name === value) && <option value={value}>{value} (saved)</option>}
+        {value && !printers.some(p => p.name === value) && <option value={value}>{w('saved', { name: value })}</option>}
       </select>
       <p className="text-xs text-gray-300 mt-1">{hint}</p>
     </div>
@@ -86,13 +94,15 @@ function PrinterPicker({ label, value, onChange, hint, allowNone, printers }: {
 }
 
 export default function PrintersTab({ currency = 'KES' }: { currency?: string }) {
+  usePageLanguage();
+  const w = useWords(SETTINGS_PRINTING_WORDS);
   // Prints the nested-bar width test. This lives here as well as in the POS
   // modal because the Printers tab is where anyone actually sets a printer up,
   // and the test was previously only reachable from the till screen.
   const handleWidthTest = async () => {
     const doc = buildThermalDocument(
       buildCalibrationTicket(settings.paperWidth, posApi.version, settings.printWidthMm || null),
-      settings, 'Width test', 1);
+      settings, PRINT_SAMPLE.widthTest, 1);
     await posApi.print.html({
       html: doc,
       deviceName: settings.receiptPrinterName,
@@ -138,7 +148,7 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
       const r = await posApi.print.probe(deviceName);
       setProbes(p => ({ ...p, [deviceName]: r }));
     } catch {
-      setProbes(p => ({ ...p, [deviceName]: { ok: false, state: 'Could not check' } }));
+      setProbes(p => ({ ...p, [deviceName]: { ok: false, state: w('couldNotCheck') } }));
     }
   };
 
@@ -146,7 +156,7 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
     if (!deviceName) return null;
     const r = probes[deviceName];
     const colour = r === 'checking' ? 'text-gray-300' : r?.ok ? 'text-green-400' : r ? 'text-amber-400' : 'text-gray-300';
-    return <span className={`text-xs ${colour}`}>● {r === 'checking' ? 'Checking…' : r ? r.state : '—'}</span>;
+    return <span className={`text-xs ${colour}`}>● {r === 'checking' ? w('checking') : r ? r.state : '—'}</span>;
   };
 
   const loadPrinters = async () => {
@@ -154,7 +164,7 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
     try {
       setPrinters(await posApi.print.list());
     } catch (e: any) {
-      setLoadErr(e?.message ?? 'Could not read the printer list from Windows');
+      setLoadErr(e?.message ?? w('couldNotList'));
     } finally {
       setLoading(false);
     }
@@ -184,9 +194,9 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
   const preview = async (html: string, title: string, k: string) => {
     try {
       await posApi.print.preview({ html, paperWidthMm: settings.paperWidth, title });
-      setStat(k, { kind: 'ok', msg: 'Opened in a preview window. Nothing was printed.' });
+      setStat(k, { kind: 'ok', msg: w('previewOpened') });
     } catch (e: any) {
-      setStat(k, { kind: 'err', msg: e?.message ?? 'Could not open preview' });
+      setStat(k, { kind: 'err', msg: e?.message ?? w('couldNotPreview') });
     }
   };
 
@@ -202,8 +212,8 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
       + row('Paper:', `${settings.paperWidth}mm`)
       + row('Copies:', String(settings.copies))
       + row('Date:', new Date().toLocaleString('en-KE')) + rule
-      + row('Sample item', money(1234.5))
-      + row('Another line', money(96.5)) + rule
+      + row(PRINT_SAMPLE.sampleItem, money(1234.5))
+      + row(PRINT_SAMPLE.anotherLine, money(96.5)) + rule
       + row('TOTAL:', `${currency} ${money(1331)}`, true) + rule
       + `<p style="text-align:center;">${settings.footerMessage || ''}</p>`
       + `<p style="text-align:center;">If the paper stops here, the height is correct.</p></div>`;
@@ -213,15 +223,15 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
     setStat('receipt', { kind: 'busy' });
     const html = receiptSampleHtml();
     try {
-      await printReceipt(html, settings, 'ZapTill — test receipt');
+      await printReceipt(html, settings, PRINT_SAMPLE.job);
       setStat('receipt', {
         kind: settings.receiptPrinterName ? 'ok' : 'warn',
         msg: settings.receiptPrinterName
-          ? 'Sent to the printer.'
-          : 'No printer chosen, so this went to the Windows print dialog.',
+          ? w('sentToPrinter')
+          : w('noPrinterDialog'),
       });
     } catch (e: any) {
-      setStat('receipt', { kind: 'err', msg: e?.message ?? 'Print failed' });
+      setStat('receipt', { kind: 'err', msg: e?.message ?? w('printFailed') });
     }
   };
 
@@ -233,17 +243,17 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
         staffName: 'Test print', notes: 'This is a test ticket — do not cook.',
       }, { ...settings, kitchenExcludeTerms: liveExclusions });
       setStat('kitchen', r.printed
-        ? { kind: 'ok', msg: 'Sent. The drink lines should be absent.' }
-        : { kind: 'warn', msg: r.reason ?? 'Kitchen printing is switched off.' });
+        ? { kind: 'ok', msg: w('kitchenSent') }
+        : { kind: 'warn', msg: r.reason ?? w('kitchenOff') });
     } catch (e: any) {
-      setStat('kitchen', { kind: 'err', msg: e?.message ?? 'Print failed' });
+      setStat('kitchen', { kind: 'err', msg: e?.message ?? w('printFailed') });
     }
   };
 
   const testDispatcher = async () => {
     setStat('dispatcher', { kind: 'busy' });
     if (!settings.dispatcherPrinterName) {
-      setStat('dispatcher', { kind: 'warn', msg: 'No printer chosen, so no dispatcher ticket is produced. That is deliberate.' });
+      setStat('dispatcher', { kind: 'warn', msg: w('noDispatcher') });
       return;
     }
     try {
@@ -252,9 +262,9 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
         orderType: 'delivery', deliveryPerson: 'Test rider',
         staffName: 'Test print', notes: 'This is a test ticket — do not pack.',
       }, settings);
-      setStat('dispatcher', { kind: 'ok', msg: 'Sent. Every line should appear, drinks included.' });
+      setStat('dispatcher', { kind: 'ok', msg: w('dispatcherSent') });
     } catch (e: any) {
-      setStat('dispatcher', { kind: 'err', msg: e?.message ?? 'Print failed' });
+      setStat('dispatcher', { kind: 'err', msg: e?.message ?? w('printFailed') });
     }
   };
 
@@ -263,7 +273,7 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
   const StatusLine = ({ k }: { k: string }) => {
     const s = status[k];
     if (!s || s.kind === 'idle') return null;
-    if (s.kind === 'busy') return <p className="text-xs text-gray-400 mt-2">Printing…</p>;
+    if (s.kind === 'busy') return <p className="text-xs text-gray-400 mt-2">{w('printing')}</p>;
     const colour = s.kind === 'ok' ? 'text-green-400' : s.kind === 'warn' ? 'text-amber-400' : 'text-red-400';
     return <p className={`text-xs mt-2 ${colour}`}>{s.msg}</p>;
   };
@@ -282,8 +292,8 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
         <>
           <StatusDot deviceName={deviceName} />
           <button onClick={() => probe(deviceName)}
-            className="text-xs text-gray-300 hover:text-white transition-colors mr-1">
-            Test connection
+            className="text-xs text-gray-300 hover:text-white transition-colors me-1">
+            {w('testConnection')}
           </button>
         </>
       )}
@@ -291,14 +301,14 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
         onClick={onPreview}
         className="bg-gray-800 hover:bg-gray-700 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors"
       >
-        👁 Preview
+        {w('preview')}
       </button>
       <button
         onClick={onPrint}
         disabled={status[k]?.kind === 'busy'}
         className="bg-gray-800 hover:bg-gray-700 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors"
       >
-        🖨 Test print
+        {w('testPrint')}
       </button>
     </div>
   );
@@ -308,51 +318,53 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
 
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-400">
-          Printer setup for <span className="text-white">this POS only</span>. Nothing here syncs to the other machines.
+          {w('setupFor', { only: '\u0001' }).split('\u0001').map((piece, i) => (
+            <span key={i}>{i > 0 && <span className="text-white">{w('thisPosOnly')}</span>}{piece}</span>
+          ))}
         </p>
         <button onClick={loadPrinters} className="text-xs text-gray-400 hover:text-white transition-colors">
-          ↻ Refresh list
+          {w('refresh')}
         </button>
       </div>
 
-      {loading && <p className="text-sm text-gray-300">Reading printers from Windows…</p>}
+      {loading && <p className="text-sm text-gray-300">{w('reading')}</p>}
       {loadErr  && <p className="text-sm text-red-400">{loadErr}</p>}
       {!loading && !loadErr && printers.length === 0 && (
         <p className="text-sm text-amber-400">
-          Windows reports no printers installed. Add one in Windows Settings, then press Refresh.
+          {w('noPrinters')}
         </p>
       )}
 
-      <Card title="Stations and routing">
+      <Card title={w('stationsRouting')}>
         <StationsPanel printers={printers} settings={settings} save={save} canEdit />
       </Card>
 
-      <Card title="Customer receipt">
+      <Card title={w('customerReceipt')}>
         <PrinterPicker printers={printers}
-          label="Printer"
+          label={w('printer')}
           value={settings.receiptPrinterName}
           onChange={v => save({ receiptPrinterName: v })}
-          allowNone="— Ask each time (Windows print dialog) —"
-          hint="Leave unset and every receipt opens a print dialog. Choose a printer for silent printing."
+          allowNone={w('askEachTime')}
+          hint={w('receiptHint')}
         />
         <div className="flex gap-3">
           <div className="flex-1">
             <PaperWidthControl settings={settings} save={save} onWidthTest={handleWidthTest} />
           </div>
           <div className="flex-1">
-            <label className="block text-sm text-gray-300 mb-1">Copies</label>
+            <label className="block text-sm text-gray-300 mb-1">{w('copies')}</label>
             <select
               value={settings.copies}
               onChange={e => save({ copies: Number(e.target.value) as 1 | 2 })}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm"
             >
-              <option value={1}>1 — customer</option>
-              <option value={2}>2 — customer + merchant</option>
+              <option value={1}>{w('copiesOne')}</option>
+              <option value={2}>{w('copiesTwo')}</option>
             </select>
           </div>
         </div>
         <div>
-          <label className="block text-sm text-gray-300 mb-1">Footer message</label>
+          <label className="block text-sm text-gray-300 mb-1">{w('footerMessage')}</label>
           <input
             value={settings.footerMessage}
             onChange={e => save({ footerMessage: e.target.value })}
@@ -360,15 +372,16 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
           />
         </div>
         <Actions k="receipt" deviceName={settings.receiptPrinterName} onPrint={testReceipt}
-          onPreview={() => preview(receiptSampleHtml(), "Receipt preview", "receipt")} />
+          onPreview={() => preview(receiptSampleHtml(), w('receiptPreview'), 'receipt')} />
         <StatusLine k="receipt" />
       </Card>
 
-      <Card title="Kitchen exclusions">
+      <Card title={w('exclusions')}>
         <p className="text-sm text-gray-300 mb-1">
-          Items that must <span className="font-medium text-gray-100">never print on the kitchen ticket</span> —
-          one term per line. Sauces and soft drinks are already excluded by the built-in rule;
-          add anything else here (e.g. <span className="font-mono">coleslaw</span>).
+          {w('exclusionsNote', { never: '\u0001', example: '\u0002' }).split(/([\u0001\u0002])/).map((piece, i) =>
+            piece === '\u0001' ? <span key={i} className="font-medium text-gray-100">{w('neverPrint')}</span>
+            : piece === '\u0002' ? <span key={i} className="font-mono">{w('example')}</span>
+            : <span key={i}>{piece}</span>)}
         </p>
         {/*
           READ-ONLY as of 0.5.27. This used to be an editable per-till box in
@@ -382,28 +395,30 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
         <textarea
           value={liveExclusions}
           readOnly
-          placeholder="(none — the built-in rule still applies)"
+          placeholder={w('noneBuiltIn')}
           spellCheck={false}
           className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-gray-300 text-sm font-mono h-20 resize-y cursor-default"
         />
         <p className="text-xs text-gray-400 mt-1">
-          Applies on top of the built-in rule, for <span className="font-medium text-gray-300">every POS at this branch</span>.
-          The dispatcher ticket always prints everything.
+          {w('appliesOnTop', { every: '\u0001' }).split('\u0001').map((piece, i) => (
+            <span key={i}>{i > 0 && <span className="font-medium text-gray-300">{w('everyPos')}</span>}{piece}</span>
+          ))}
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          Edited on the web dashboard. It reaches this POS on the next sync.
+          {w('editedOnWeb')}
         </p>
       </Card>
 
       {stationKinds.has('kitchen') ? (
-        <Card title="Kitchen ticket">
+        <Card title={w('kitchenTicket')}>
           <p className="text-sm text-gray-300">
-            Handled by <span className="text-gray-100 font-medium">Stations and routing</span> above — the
-            Kitchen station decides what prints and which printer serves it on this POS.
+            {w('handledKitchen', { stations: '\u0001' }).split('\u0001').map((piece, i) => (
+              <span key={i}>{i > 0 && <span className="text-gray-100 font-medium">{w('stationsRouting')}</span>}{piece}</span>
+            ))}
           </p>
         </Card>
       ) : (
-      <Card title="Kitchen ticket">
+      <Card title={w('kitchenTicket')}>
         <label className="flex items-center gap-2 text-sm text-gray-300">
           <input
             type="checkbox"
@@ -411,68 +426,69 @@ export default function PrintersTab({ currency = 'KES' }: { currency?: string })
             onChange={e => save({ kitchenEnabled: e.target.checked })}
             className="accent-action-500"
           />
-          Print a kitchen ticket when “Send to kitchen” is pressed
+          {w('printKitchen')}
         </label>
         <PrinterPicker printers={printers}
-          label="Printer"
+          label={w('printer')}
           value={settings.kitchenPrinterName}
           onChange={v => save({ kitchenPrinterName: v })}
-          allowNone="— None chosen —"
-          hint="Only lines in a category marked Kitchen appear here. Drinks and packaged goods are left off."
+          allowNone={w('noneChosen')}
+          hint={w('kitchenHint')}
         />
         <Actions k="kitchen" deviceName={settings.kitchenPrinterName} onPrint={testKitchen}
           onPreview={() => preview(
             buildKOTHtml(kitchenSample, { orderNumber: "TEST-KOT", orderType: "takeaway",
               staffName: "Test print", notes: "Test ticket — do not cook." },
               settings.paperWidth, liveExclusions),
-            "Kitchen ticket preview", "kitchen")} />
+            w('kitchenPreview'), 'kitchen')} />
         <StatusLine k="kitchen" />
       </Card>
 
       )}
 
       {stationKinds.has('dispatch') ? (
-        <Card title="Dispatcher / packing ticket">
+        <Card title={w('dispatcherTicket')}>
           <p className="text-sm text-gray-300">
-            Handled by <span className="text-gray-100 font-medium">Stations and routing</span> above — the
-            Packing station prints the whole order on the printer bound to it on this POS.
+            {w('handledDispatch', { stations: '\u0001' }).split('\u0001').map((piece, i) => (
+              <span key={i}>{i > 0 && <span className="text-gray-100 font-medium">{w('stationsRouting')}</span>}{piece}</span>
+            ))}
           </p>
         </Card>
       ) : (
-      <Card title="Dispatcher / packing ticket">
+      <Card title={w('dispatcherTicket')}>
         <PrinterPicker printers={printers}
-          label="Printer"
+          label={w('printer')}
           value={settings.dispatcherPrinterName}
           onChange={v => save({ dispatcherPrinterName: v })}
-          allowNone="— No packing station here —"
-          hint="Lists the whole order, drinks included, so the packer can check the bag. Leave unset and no ticket is produced at all."
+          allowNone={w('noPacking')}
+          hint={w('dispatcherHint')}
         />
         <Actions k="dispatcher" deviceName={settings.dispatcherPrinterName} onPrint={testDispatcher}
           onPreview={() => preview(
             buildDispatcherHtml(SAMPLE_LINES, { orderNumber: "TEST-DISPATCH", billNumber: "T1--000",
               orderType: "delivery", deliveryPerson: "Test rider", staffName: "Test print",
               notes: "Test ticket — do not pack." }, settings.paperWidth, "DISPATCH"),
-            "Dispatcher ticket preview", "dispatcher")} />
+            w('dispatcherPreview'), 'dispatcher')} />
         <StatusLine k="dispatcher" />
       </Card>
       )}
 
       <div className="flex items-center justify-between pt-2">
         <p className="text-xs text-gray-300">
-          Use <span className="text-gray-300">Preview</span> to check layout — printing here is silent, so
-          “Microsoft Print to PDF” produces no filename prompt and no file. From the preview window,
-          Ctrl+P gives you a normal print dialog if you want a PDF.
+          {w('previewNote', { preview: '\u0001' }).split('\u0001').map((piece, i) => (
+            <span key={i}>{i > 0 && <span className="text-gray-300">{w('previewWord')}</span>}{piece}</span>
+          ))}
         </p>
         <button
           onClick={() => { reset(); setStatus({}); }}
-          className="text-xs text-gray-300 hover:text-red-400 transition-colors whitespace-nowrap ml-4"
+          className="text-xs text-gray-300 hover:text-red-400 transition-colors whitespace-nowrap ms-4"
         >
-          Reset to defaults
+          {w('resetDefaults')}
         </button>
       </div>
 
       <p className="text-xs text-gray-400">
-        Defaults: {PRINTER_DEFAULTS.paperWidth}mm paper, {PRINTER_DEFAULTS.copies} copy, kitchen printing on.
+        {w('defaults', { width: PRINTER_DEFAULTS.paperWidth, copies: PRINTER_DEFAULTS.copies })}
       </p>
     </div>
   );

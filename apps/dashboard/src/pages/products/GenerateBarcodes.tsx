@@ -14,7 +14,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { describeNumbering, type BarcodeNumbering } from '@zaptill/core/barcode';
-import { useTerm } from '../../lib/terminology';
+import { useBusiness } from '../../context/BusinessContext';
+import { businessTerms } from '@zaptill/core/businessTerms';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_PRODUCTS_WORDS } from '@zaptill/core/words/office/catalogue/products';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
 
 type Preview = { count: number; already: number; sample: string[]; remaining?: number; numbering?: BarcodeNumbering; error?: string };
 
@@ -27,14 +32,17 @@ export default function GenerateBarcodes({ ids, onClose, onDone }: {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const { terms } = useTerm();   // A573: a shop "refreshes their products", never "the menu"
+  const { business } = useBusiness();
+  const terms = businessTerms(business?.type, useWords(TERMS_WORDS));   // A573: a shop "refreshes their products", never "the menu"
+  const w = useWords(CATALOGUE_PRODUCTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const body = ids ? { product_ids: ids } : {};
 
   useEffect(() => {
     let live = true;
     api.post<Preview>('/api/products/barcodes/generate', { ...body, dry_run: true })
       .then((r) => { if (live) setPreview(r); })
-      .catch((e: any) => { if (live) setMsg(e?.message ?? 'Could not count the products'); });
+      .catch((e: any) => { if (live) setMsg(e?.message ?? w('couldNotCount')); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -44,38 +52,37 @@ export default function GenerateBarcodes({ ids, onClose, onDone }: {
     try {
       const r = await api.post<{ count: number }>('/api/products/barcodes/generate', body);
       onDone(r.count ?? 0);
-    } catch (e: any) { setMsg(e?.message ?? 'Generating failed'); setBusy(false); }
+    } catch (e: any) { setMsg(e?.message ?? w('generatingFailed')); setBusy(false); }
   }
 
-  const scope = ids ? `the ${ids.length} ticked product${ids.length === 1 ? '' : 's'}` : 'every active product';
+  const scope = ids ? w('scopeTicked', { count: ids.length }) : w('scopeAll');
   return (
     <div className="fixed inset-0 bg-black/60 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-gray-900 border border-gray-800 rounded-xl w-full max-w-md" onClick={(e) => e.stopPropagation()} data-testid="generate-barcodes">
         <div className="p-5 border-b border-gray-800">
-          <h2 className="text-base font-bold text-white">Generate barcodes</h2>
-          <p className="text-sm text-gray-500">For {scope} that has no barcode yet.</p>
+          <h2 className="text-base font-bold text-white">{w('generateBarcodes')}</h2>
+          <p className="text-sm text-gray-500">{w('forScope', { scope })}</p>
         </div>
         <div className="p-5 space-y-3 text-sm text-gray-300">
-          {!preview && !msg && <p className="text-gray-500">Counting…</p>}
+          {!preview && !msg && <p className="text-gray-500">{w('counting')}</p>}
           {preview && (
             <>
-              <p><span className="font-semibold text-white">{preview.count}</span> product{preview.count === 1 ? '' : 's'} will get a barcode.
-                {preview.already > 0 && <> {preview.already} already {preview.already === 1 ? 'has one' : 'have one'} and {preview.already === 1 ? 'is' : 'are'} left as {preview.already === 1 ? 'it is' : 'they are'}.</>}</p>
+              <p className="text-white">{w('willGet', { count: preview.count })}
+                {preview.already > 0 && <> {w('alreadyHave', { count: preview.already })}</>}</p>
               {preview.sample.length > 0 && (
-                <p className="text-gray-500">The first: <span className="font-mono text-gray-300">{preview.sample.join(', ')}</span></p>
+                <p className="text-gray-500">{w('theFirst')} <span dir="ltr" className="font-mono text-gray-300">{preview.sample.join(', ')}</span></p>
               )}
-              <p className="text-xs text-gray-500">{preview.numbering ? `${describeNumbering(preview.numbering)}. ` : ''}Your own numbers, set under Barcode numbering on the Print labels page.
-                The points of sale scan them as soon as they next refresh their {terms.catalogue.toLowerCase()}. Print them with Print labels.</p>
+              <p className="text-xs text-gray-500">{preview.numbering ? <span dir="ltr">{describeNumbering(preview.numbering)}. </span> : ''}{w('numberingHelp', { what: terms.catalogue.toLowerCase() })}</p>
               {preview.error && <p className="text-red-400" data-testid="range-full">{preview.error}</p>}
             </>
           )}
           {msg && <p className="text-amber-400">{msg}</p>}
         </div>
         <div className="p-5 border-t border-gray-800 flex justify-end gap-2">
-          <button onClick={onClose} disabled={busy} className="px-4 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-800">Cancel</button>
+          <button onClick={onClose} disabled={busy} className="px-4 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-800">{c('cancel')}</button>
           <button onClick={generate} disabled={busy || !preview || preview.count === 0 || !!preview.error}
             className="px-4 py-2 rounded-lg text-sm font-semibold bg-swift hover:bg-swift-light text-gray-950 disabled:opacity-50">
-            {busy ? 'Generating…' : `Generate ${preview?.count ?? ''}`}
+            {busy ? w('generating') : w('generateN', { count: preview?.count ?? '' })}
           </button>
         </div>
       </div>

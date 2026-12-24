@@ -73,7 +73,7 @@ const app = fs.readFileSync(path.join(here, '..', 'src', 'renderer', 'App.tsx'),
 ok('the update bar reads either shape of the branch', app.includes('<UpdateBanner branchId={staff?.branchId ?? (staff as any)?.branch?.id ?? null} '));
 const mp = fs.readFileSync(path.join(here, '..', 'src', 'renderer', 'pages', 'ManagerPage.tsx'), 'utf8');
 ok('a branch server\'s own records are said quietly (gray), amber only for "this till only"',
-  mp.includes('const calm = cloud || day.localCoversBranch;') && mp.includes("{cloud ? ' · from the cloud' : !day.localCoversBranch && day.fallbackReason"));
+  mp.includes('const calm = cloud || day.localCoversBranch;') && mp.includes("{cloud ? w('fromCloud') : !day.localCoversBranch && day.fallbackReason"));
 const bd = fs.readFileSync(path.join(here, '..', 'src', 'main', 'branchDay.ts'), 'utf8');
 ok('no "Sign in as a manager" said to a manager', !bd.includes('Sign in as a manager to see every till'));
 

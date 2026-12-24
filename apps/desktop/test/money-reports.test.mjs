@@ -113,7 +113,7 @@ ok('the CSV carries CTL, refunds and tips, and a Refunded column per order', /ro
 // ── The screens (source) ──
 const mp = fs.readFileSync(path.join(here, '..', 'src', 'renderer', 'pages', 'ManagerPage.tsx'), 'utf8');
 ok('the Overview shows VAT, CTL (when levied), refunds, discounts and tips under the KPIs, on every layout',
-  (mp.match(/<MoneyStrip s=/g) || []).length === 3 && /\{s\.ctlLevied && item\('CTL'/.test(mp));
+  (mp.match(/<MoneyStrip s=/g) || []).length === 3 && /\{s\.ctlLevied && item\(w\('ctl'\)/.test(mp));
 const zv = fs.readFileSync(path.join(here, '..', 'src', 'renderer', 'components', 'ZReportView.tsx'), 'utf8');
 ok('the Z-report screen shows refunds, net sales, VAT, CTL and tips', /row\('− Refunds'/.test(zv) && /row\('incl\. CTL'/.test(zv) && /row\('incl\. VAT'/.test(zv));
 // A542: the on-screen HTML receipt (components/ReceiptView.tsx) was imported by nothing since 0.6.29 and is deleted;

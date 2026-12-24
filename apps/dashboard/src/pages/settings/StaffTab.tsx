@@ -10,7 +10,19 @@ import { expandKeys, isBackOffice, OPEN_BEFORE_A490 } from '@zaptill/core/permis
 import PermissionPicker, { usePermissionCatalogue, keyDifferences, type CatalogueKey, type CatalogueGroup } from '../../components/PermissionPicker';
 import EmailAlertsSection from '../../components/EmailAlertsSection';   // A627 W3
 import { approvalPinOn } from '@zaptill/core/posFeatures';   // A562
-import { staffSignIn, emailHint, pinLabel, isGeneralManagerRole } from '../../lib/staffSignIn';   // A608
+import { staffSignIn, isGeneralManagerRole, type StaffSignIn } from '../../lib/staffSignIn';   // A608
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import type { WordOf } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_STAFF_WORDS } from '@zaptill/core/words/office/settings/staff';
+
+type StaffWord = WordOf<typeof SETTINGS_STAFF_WORDS>;
+/** A608: the line under the e-mail field and the PIN field's label, by how this person signs in (lib/staffSignIn.ts's
+ *  emailHint / pinLabel, as words). */
+const emailHintWord = (kind: StaffSignIn, invites: boolean): StaffWord =>
+  kind === 'pin' ? 'emailHintPin' : !invites ? 'emailHintWebOwner' : 'emailHintWebInvite';
+const pinLabelWord = (kind: StaffSignIn, editing: boolean): StaffWord =>
+  kind === 'web_pin' ? (editing ? 'pinDesktopKeep' : 'pinDesktop') : (editing ? 'pinKeep' : 'pin');
 
 interface Branch { id: string; name: string; }
 /** A490: a role as GET /api/staff/roles answers it — its FINE keys, whether it is the owner's, whether this user may give it. */
@@ -63,10 +75,10 @@ export const isMaskedValue = (v: unknown): boolean => typeof v === 'string' && v
 
 /** A550: GET /api/staff/web-access — each person's web dashboard access. */
 type WebAccessState = { status: 'invited' | 'active' | 'revoked'; granted_at: string; activated_at: string | null; revoked_at: string | null };
-const WEB_STATUS: Record<WebAccessState['status'], { label: string; cls: string }> = {
-  invited: { label: 'Web: invited',  cls: 'bg-amber-500/15 text-amber-300' },
-  active:  { label: 'Web: active',   cls: 'bg-swift/15 text-swift-text' },
-  revoked: { label: 'Web: revoked',  cls: 'bg-gray-700 text-gray-400' },
+const WEB_STATUS: Record<WebAccessState['status'], { word: StaffWord; cls: string }> = {
+  invited: { word: 'webInvited',  cls: 'bg-amber-500/15 text-amber-300' },
+  active:  { word: 'webActive',   cls: 'bg-swift/15 text-swift-text' },
+  revoked: { word: 'webRevoked',  cls: 'bg-gray-700 text-gray-400' },
 };
 
 /** A490: a role's keys as a set ('*' for the owner's role). */
@@ -104,6 +116,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function StaffTab({ branches, canResetSignIn, canEdit = true, webAccess = false, partners = false, can }: Props) {
   const rights = staffRights(canEdit, can);   // A595
+  const w = useWords(SETTINGS_STAFF_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const { activeBranchId } = useBranch();
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -143,7 +157,7 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
       setAllRoles(rolesData ?? []);
       setRoles((rolesData ?? []).filter(r => r.assignable !== false && !r.is_owner_role));
       setListError('');
-    } catch (err: any) { console.error(err); setListError(err?.message ?? 'Could not load the staff'); }   // A506
+    } catch (err: any) { console.error(err); setListError(err?.message ?? w('couldNotLoad')); }   // A506
     finally { setLoading(false); }
   };
 
@@ -151,27 +165,27 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
 
   const deactivate = async (id: string) => {
     showConfirm({
-      title: 'Deactivate staff member?',
-      message: 'They will lose access immediately. You can reactivate them later.',
+      title: w('deactivateTitle'),
+      message: w('deactivateMessage'),
       intent: 'warning',
-      confirmLabel: 'Deactivate',
+      confirmLabel: w('deactivate'),
       onConfirm: async () => {
         // A506: the cloud refuses some (A494: a peer, someone holding more, another branch) — say so.
         try { await api.delete(`/api/staff/${id}`); fetchAll(); }
-        catch (e: any) { setListError(e?.message ?? 'Could not deactivate'); }
+        catch (e: any) { setListError(e?.message ?? w('couldNotDeactivate')); }
       },
     });
   };
 
   const resetSignIn = (s: StaffMember) => {
     showConfirm({
-      title: `Reset ${s.name}'s sign-in code?`,
-      message: 'They will get their sign-in code by email next time, instead of from an authenticator app (use this for a lost phone).',
+      title: w('resetTitle', { name: s.name }),
+      message: w('resetMessage'),
       intent: 'warning',
-      confirmLabel: 'Reset',
+      confirmLabel: c('reset'),
       onConfirm: async () => {
         try { await api.post(`/api/staff/${s.id}/reset-otp`, {}); }
-        catch (e: any) { setListError(e?.message ?? 'Could not reset the sign-in code'); }   // A506
+        catch (e: any) { setListError(e?.message ?? w('couldNotReset')); }   // A506
       },
     });
   };
@@ -179,39 +193,39 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
   // A550: web dashboard access — they sign in at this business's address with their email and a password they set.
   const giveWeb = (s: StaffMember, again: boolean) => {
     showConfirm({
-      title: again ? `Send ${s.name} the invitation again?` : `Give ${s.name} web dashboard access?`,
+      title: again ? w('giveAgainTitle', { name: s.name }) : w('giveTitle', { name: s.name }),
       message: again
-        ? `A new invitation goes to ${s.email}.`
-        : `${s.name} will sign in to this dashboard with ${s.email} and a password they set (the invitation says how), plus a one-time code each time. They see and do only what their role allows — never what is yours alone.`,
+        ? w('giveAgainMessage', { email: s.email ?? '' })
+        : w('giveMessage', { name: s.name, email: s.email ?? '' }),
       intent: 'warning',
-      confirmLabel: again ? 'Send again' : 'Give access',
+      confirmLabel: again ? w('sendAgain') : w('giveAccess'),
       onConfirm: async () => {
         setWebNote(''); setListError('');
         try {
           const r = await api.post<{ emailed?: boolean; warning?: string }>(`/api/staff/${s.id}/web-access`, {});
-          setWebNote(r?.warning ?? `Invitation sent to ${s.email}.`);
+          setWebNote(r?.warning ?? w('invitationSent', { email: s.email ?? '' }));
           fetchAll();
-        } catch (e: any) { setListError(e?.message ?? 'Could not give web dashboard access'); }
+        } catch (e: any) { setListError(e?.message ?? w('couldNotGive')); }
       },
     });
   };
   const revokeWeb = (s: StaffMember) => {
     showConfirm({
-      title: `Take away ${s.name}'s web dashboard access?`,
-      message: 'They are signed out of the dashboard everywhere at once. Their PIN on the points of sale is not changed.',
+      title: w('revokeTitle', { name: s.name }),
+      message: w('revokeMessage'),
       intent: 'warning',
-      confirmLabel: 'Revoke',
+      confirmLabel: w('revoke'),
       onConfirm: async () => {
         setWebNote(''); setListError('');
-        try { await api.delete(`/api/staff/${s.id}/web-access`); setWebNote(`${s.name} no longer has web dashboard access.`); fetchAll(); }
-        catch (e: any) { setListError(e?.message ?? 'Could not revoke web dashboard access'); }
+        try { await api.delete(`/api/staff/${s.id}/web-access`); setWebNote(w('revokedNote', { name: s.name })); fetchAll(); }
+        catch (e: any) { setListError(e?.message ?? w('couldNotRevoke')); }
       },
     });
   };
 
   const activate = async (id: string) => {
     try { await api.patch(`/api/staff/${id}`, { status: 'active' }); fetchAll(); }
-    catch (e: any) { setListError(e?.message ?? 'Could not activate'); }   // A506
+    catch (e: any) { setListError(e?.message ?? w('couldNotActivate')); }   // A506
   };
 
   // A475: the staff in pages (25 / 50 / 100, remembered in this browser); the active count is over everyone. Another
@@ -224,13 +238,13 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-white font-semibold text-lg">Staff Members</h2>
-          <p className="text-gray-500 text-sm">{staff.filter(s => s.status === 'active').length} active</p>
+          <h2 className="text-white font-semibold text-lg">{w('title')}</h2>
+          <p className="text-gray-500 text-sm">{w('activeN', { count: staff.filter(s => s.status === 'active').length })}</p>
         </div>
         {canEdit && (
         <button onClick={() => { setEditing(null); setShowModal(true); }}
           className="px-4 py-2 bg-swift hover:bg-swift-light text-gray-950 text-sm font-semibold rounded-xl transition-colors">
-          + Add Staff
+          {w('addStaffPlus')}
         </button>
         )}
       </div>
@@ -238,9 +252,9 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
       {listError && <p className="text-sm text-red-400" data-testid="staff-error">{listError}</p>}
       {webNote && <p className="text-sm text-gray-300" data-testid="web-access-note">{webNote}</p>}
       {loading ? (
-        <div className="text-gray-500 text-sm py-10 text-center">Loading…</div>
+        <div className="text-gray-500 text-sm py-10 text-center">{c('loading')}</div>
       ) : staff.length === 0 ? (
-        <div className="text-gray-600 text-sm py-10 text-center">No staff members yet</div>
+        <div className="text-gray-600 text-sm py-10 text-center">{w('noStaff')}</div>
       ) : (
         <div className="space-y-2">
           {paged.items.map(s => {
@@ -264,52 +278,52 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
                       {/* A562: the owner's role on someone who is not the signed-in owner — a second owner account (every
                           right, every branch). Said, so the owner can give them another role or deactivate them. */}
                       {role?.is_owner_role && !s.is_self && (
-                        <span data-testid="second-owner" title="On the owner's role (every right, every branch) but not the account you sign in with. If they are not the owner, Edit and choose another role."
+                        <span data-testid="second-owner" title={w('secondOwnerHint')}
                           className="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
-                          Not your sign-in account
+                          {w('secondOwner')}
                         </span>
                       )}
                       {overrideCount > 0 && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300">
-                          {overrideCount} custom right{overrideCount !== 1 ? 's' : ''}
+                          {w('customRights', { count: overrideCount })}
                         </span>
                       )}
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[s.status] ?? 'bg-gray-700 text-gray-500'}`}>
-                        {s.status}
+                        {s.status === 'active' ? c('active') : s.status === 'inactive' ? c('inactive') : s.status}
                       </span>
                       {/* A603: who the partners are — web dashboard access given and not taken away (the owner's view) */}
                       {webAccess && isPartnerAccess(web[s.id]) && (
-                        <span data-testid="staff-partner" title="Signs in to this web dashboard with a password"
+                        <span data-testid="staff-partner" title={w('partnerSignsIn')}
                           className="text-xs px-2 py-0.5 rounded-full bg-swift/15 text-swift-text font-medium">
-                          Partner
+                          {w('partner')}
                         </span>
                       )}
                       {webAccess && web[s.id] && (
                         <span data-testid="web-access-status" className={`text-xs px-2 py-0.5 rounded-full font-medium ${WEB_STATUS[web[s.id].status]?.cls ?? ''}`}>
-                          {WEB_STATUS[web[s.id].status]?.label ?? web[s.id].status}
+                          {WEB_STATUS[web[s.id].status] ? w(WEB_STATUS[web[s.id].status].word) : web[s.id].status}
                         </span>
                       )}
                     </div>
                     <p className="text-gray-500 text-xs mt-0.5 truncate">
-                      {s.email ?? s.phone ?? 'PIN only'} · {branchNames.length ? branchNames.join(', ') : 'All branches'}
+                      <span dir="ltr">{s.email ?? s.phone ?? ''}</span>{s.email ?? s.phone ? '' : w('pinOnly')} · {branchNames.length ? branchNames.join(', ') : c('allBranches')}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* A550: web dashboard access — the owner's; never for the owner's own role, someone inactive or without email */}
                   {webAccess && s.status === 'active' && s.email && !role?.is_owner_role && mayGiveWeb(s) && (() => {
-                    const w = web[s.id];
-                    const live = w && w.status !== 'revoked';
+                    const access = web[s.id];
+                    const live = access && access.status !== 'revoked';
                     return (
                       <>
                         <button onClick={() => giveWeb(s, !!live)} data-testid={live ? 'web-access-resend' : 'web-access-give'}
                           className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition-colors">
-                          {live ? 'Resend invite' : 'Give web access'}
+                          {live ? w('resendInvite') : w('giveWebAccess')}
                         </button>
                         {live && (
                           <button onClick={() => revokeWeb(s)} data-testid="web-access-revoke"
                             className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors">
-                            Revoke web access
+                            {w('revokeWebAccess')}
                           </button>
                         )}
                       </>
@@ -319,32 +333,32 @@ export default function StaffTab({ branches, canResetSignIn, canEdit = true, web
                   {canResetSignIn && s.status === 'active' && needsSignInCode(role, s.override_keys) && !s.is_self && (
                     <button onClick={() => resetSignIn(s)} data-testid="reset-signin"
                       className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition-colors">
-                      Reset sign-in code
+                      {w('resetSignIn')}
                     </button>
                   )}
                   {/* A595: staff.pay alone opens a person to set their pay rate (and nothing else). */}
                   {(canEdit || rights.pay) && <button onClick={() => { setEditing(s); setShowModal(true); }} data-testid="staff-edit"
                     className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition-colors">
-                    Edit
+                    {c('edit')}
                   </button>}
                   {!canEdit ? null : s.status === 'active' ? (
                     // A562: nobody deactivates themselves (the cloud refuses SELF_DEACTIVATE) — said, not offered.
                     <button onClick={() => deactivate(s.id)} disabled={!!s.is_self} data-testid="staff-deactivate"
-                      title={s.is_self ? 'You cannot deactivate yourself' : undefined}
+                      title={s.is_self ? w('cannotDeactivateSelf') : undefined}
                       className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-red-400">
-                      Deactivate
+                      {w('deactivate')}
                     </button>
                   ) : (
                     <button onClick={() => activate(s.id)}
                       className="text-xs text-swift-text hover:text-swift-text-hover px-3 py-1.5 rounded-lg hover:bg-swift/10 transition-colors">
-                      Activate
+                      {w('activate')}
                     </button>
                   )}
                 </div>
               </div>
             );
           })}
-          <Pager paged={paged} noun="staff" onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
+          <Pager paged={paged} noun={w('pagerNoun')} onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
         </div>
       )}
 
@@ -428,15 +442,16 @@ export function defaultRoleId(roles: readonly Role[]): string {
  * may not give; a second account on the owner's role may be moved to another role by the owner.
  */
 export function rolePicker(editing: Pick<StaffMember, 'roles' | 'is_self'> | null, roles: readonly Role[], allRoles: readonly Role[]): {
-  options: Role[]; locked: boolean; note: string;
+  /** The line under the picker, as a word of SETTINGS_STAFF_WORDS ('' for none). */
+  options: Role[]; locked: boolean; note: 'noteOwnerSelf' | 'noteOwnerOther' | 'noteNotGivable' | '';
 } {
   if (!editing?.roles?.id) return { options: [...roles], locked: false, note: '' };
   const current: Role = allRoles.find(r => r.id === editing.roles!.id) ?? { id: editing.roles.id, name: editing.roles.name };
   const givable = roles.some(r => r.id === current.id);
   const options = givable ? [...roles] : [current, ...roles];
-  if (current.is_owner_role && editing.is_self) return { options: [current], locked: true, note: 'Owner — the owner\'s role can\'t be changed here.' };
-  if (current.is_owner_role) return { options, locked: false, note: 'The owner\'s role: every right, every branch. If they are not the owner, choose another role.' };
-  if (!givable) return { options: [current], locked: true, note: 'You can\'t change this person\'s role.' };
+  if (current.is_owner_role && editing.is_self) return { options: [current], locked: true, note: 'noteOwnerSelf' };
+  if (current.is_owner_role) return { options, locked: false, note: 'noteOwnerOther' };
+  if (!givable) return { options: [current], locked: true, note: 'noteNotGivable' };
   return { options, locked: false, note: '' };
 }
 
@@ -447,13 +462,14 @@ const field = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 te
 // dashboard access in one step (POST /api/staff with partner: true — the same grant as "Give web access"). Offered on the
 // owner's dashboard only (webAccess); the cloud refuses it from anyone else.
 export const PARTNER_VALUE = '__partner__';
-export const PARTNER_HINT = 'Full rights like the owner at the branches you tick, and a password sign-in to this web dashboard. Never the owner\'s own settings.';
+/** The option's name in the list (it sorts by it); shown in the page's language (the card says w('partner')). */
+const PARTNER_NAME = 'Partner';
 /** The Role list with "Partner" in its place by name — only when this user may add one. */
 export function withPartnerOption<R extends { id: string; name: string }>(options: readonly R[], show: boolean): Array<R | { id: string; name: string }> {
   if (!show) return [...options];
   const out: Array<R | { id: string; name: string }> = [...options];
-  const at = out.findIndex(r => r.name.localeCompare('Partner', undefined, { sensitivity: 'base' }) > 0);
-  out.splice(at < 0 ? out.length : at, 0, { id: PARTNER_VALUE, name: 'Partner' });
+  const at = out.findIndex(r => r.name.localeCompare(PARTNER_NAME, undefined, { sensitivity: 'base' }) > 0);
+  out.splice(at < 0 ? out.length : at, 0, { id: PARTNER_VALUE, name: PARTNER_NAME });
   return out;
 }
 /** A partner on the list: web dashboard access given and not taken away. */
@@ -468,6 +484,8 @@ export function isPartnerAccess(w: { status?: string } | null | undefined): bool
 function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin, rights, web, onWebGive, onWebRevoke, partnerOption = false, onRefresh, invites: invitesProp = false, ownerView = false, onClose, onSaved }: ModalProps) {
   // A595: staff.pay without staff.edit — the card opens to set the pay rate only.
   const payOnly = !!editing && !rights.edit && rights.pay;
+  const w = useWords(SETTINGS_STAFF_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   // A595: the cloud masked their e-mail and phone (no staff.contacts) — shown as sent, read-only, never sent back.
   const masked = !!editing && (editing.contacts_masked === true || isMaskedValue(editing.email) || isMaskedValue(editing.phone));
   const [hourlyRate, setHourlyRate] = useState(editing?.hourly_rate != null ? String(editing.hourly_rate) : '');
@@ -538,13 +556,13 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
   };
 
   const handleSave = async () => {
-    if (!name.trim()) { setError('Name is required'); return; }
-    if (!roleId) { setError('Role is required'); return; }
+    if (!name.trim()) { setError(w('nameRequired')); return; }
+    if (!roleId) { setError(w('roleRequired')); return; }
     // A603: a partner signs in to the web dashboard with their email; a POS PIN is optional for them.
-    if (isPartner && !email.trim().includes('@')) { setError('A partner needs an email address — it is how they sign in to the web dashboard.'); return; }
+    if (isPartner && !email.trim().includes('@')) { setError(w('partnerNeedsEmail')); return; }
     // A608: managers sign in to the web dashboard with their email — required for them as for a partner.
-    if (!editing && signIn !== 'pin' && !email.trim().includes('@')) { setError('An email address is required — it is how they sign in to the web dashboard.'); return; }
-    if (!editing && !webOnly && !pin) { setError('PIN is required'); return; }
+    if (!editing && signIn !== 'pin' && !email.trim().includes('@')) { setError(w('emailRequired')); return; }
+    if (!editing && !webOnly && !pin) { setError(w('pinRequired')); return; }
 
     // A595: staff.pay alone — the pay rate and nothing else (the cloud refuses any other field without staff.edit).
     if (payOnly && editing) {
@@ -552,7 +570,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
       try {
         await api.patch(`/api/staff/${editing.id}`, { hourly_rate: hourlyRate ? Number(hourlyRate) : null });
         onSaved();
-      } catch (err: any) { setError(err.message ?? 'Failed to save'); }
+      } catch (err: any) { setError(err.message ?? w('failedToSave')); }
       finally { setLoading(false); }
       return;
     }
@@ -602,7 +620,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         // A603: one call — the person, the General Manager role, their branches and web dashboard access, or nothing.
         const r = await api.post<{ warning?: string }>('/api/staff', { name, email: email.trim(), phone: phone || undefined, partner: true,
           ...pinField, ...branchField, ...overrideField });
-        onSaved(r?.warning ?? `${name} was added as a partner. Invitation sent to ${email.trim()}.`);
+        onSaved(r?.warning ?? w('partnerAdded', { name, email: email.trim() }));
         return;
       }
       if (editing) {
@@ -620,14 +638,14 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         // A608: one call — the person and web dashboard access, or nothing (as for a partner, A603).
         const r = await api.post<{ warning?: string }>('/api/staff', { name, email: email.trim(), phone: phone || undefined, role_id: roleId,
           web_access: true, ...pinField, ...branchField, ...keysField, ...(webOnly ? {} : { ...overrideField, ...payField }) });   // A608: the rate typed is saved
-        onSaved(r?.warning ?? `${name} was added. Invitation to the web dashboard sent to ${email.trim()}.`);
+        onSaved(r?.warning ?? w('addedInvite', { name, email: email.trim() }));
         return;
       } else {
         await api.post('/api/staff', { name, email: email.trim() || undefined, phone: phone || undefined, role_id: roleId, ...pinField, ...branchField, ...keysField, ...overrideField, ...payField });   // A608: the rate typed is saved
       }
       onSaved();
     } catch (err: any) {
-      setError(err.message ?? 'Failed to save');
+      setError(err.message ?? w('failedToSave'));
       if (isPartner && err?.code === 'PARTNER_HALF_MADE') onRefresh?.();   // A603: they are on the list — show them
       if (err?.code === 'STAFF_HALF_MADE') onRefresh?.();   // A608: the same, for a General Manager or Manager
     } finally { setLoading(false); }
@@ -635,46 +653,46 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
 
   return (
     <Sheet onClose={onClose} maxWidth="2xl" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-700 p-6 space-y-5">
-        <h2 className="text-white font-semibold text-lg">{editing ? 'Edit Staff Member' : 'Add Staff Member'}</h2>
+        <h2 className="text-white font-semibold text-lg">{editing ? w('editTitle') : w('addTitle')}</h2>
 
         {/* A608: no choice between a PIN sign-in and an e-mail invite any more — the role decides what the card asks (lib/staffSignIn.ts). */}
 
         {/* Name and role — one row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Full name</label>
+            <label className="block text-sm text-gray-400 mb-1">{w('fullName')}</label>
             <input value={name} onChange={e => setName(e.target.value)} readOnly={payOnly} className={`${field} read-only:opacity-60`} />
           </div>
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Role</label>
+            <label className="block text-sm text-gray-400 mb-1">{w('role')}</label>
             <select value={roleId} onChange={e => handleRoleChange(e.target.value)} disabled={picker.locked || payOnly} data-testid="staff-role"
-              title={picker.locked ? picker.note : undefined}
+              title={picker.locked && picker.note ? w(picker.note) : undefined}
               className={`${field} capitalize disabled:opacity-60 disabled:cursor-not-allowed`}>
-              {picker.options.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+              {picker.options.map(r => <option key={r.id} value={r.id}>{r.id === PARTNER_VALUE ? w('partner') : r.name}</option>)}
             </select>
-            {picker.note && <p className="text-xs text-gray-500 mt-1" data-testid="staff-role-note">{picker.note}</p>}
-            {isPartner && <p className="text-xs text-gray-500 mt-1" data-testid="staff-partner-hint">{PARTNER_HINT}</p>}
+            {picker.note && <p className="text-xs text-gray-500 mt-1" data-testid="staff-role-note">{w(picker.note)}</p>}
+            {isPartner && <p className="text-xs text-gray-500 mt-1" data-testid="staff-partner-hint">{w('partnerHint')}</p>}
           </div>
         </div>
         {payOnly && (
-          <p className="text-xs text-gray-500" data-testid="staff-pay-only">Your role sets pay rates only — the rest of this card is changed by someone who edits staff.</p>
+          <p className="text-xs text-gray-500" data-testid="staff-pay-only">{w('payOnly')}</p>
         )}
 
         {/* Email — what it is for */}
         {editing && !payOnly && (
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Email <span className="text-amber-400 text-xs ml-1">— used for sign-in</span>
+              {c('email')} <span className="text-amber-400 text-xs ms-1">{w('usedForSignIn')}</span>
             </label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)}
               name="staff-email" autoComplete="off" readOnly={ownSignInEmail || masked} data-testid="staff-email"
-              placeholder={masked ? '' : 'staff@example.com'}
+              placeholder={masked ? '' : 'staff@example.com'} dir="ltr"
               className={`${field} read-only:opacity-60`} />
-            {ownSignInEmail && <p className="text-xs text-gray-600 mt-1">Your own sign-in email — ZapTill support changes it for you.</p>}
+            {ownSignInEmail && <p className="text-xs text-gray-600 mt-1">{w('ownEmail')}</p>}
             {/* A595: without staff.contacts the cloud sends the e-mail and phone masked. */}
             {masked && !ownSignInEmail && (
               <p className="text-xs text-gray-600 mt-1" data-testid="staff-contacts-masked">
-                {editing.phone ? `Phone ${editing.phone}. ` : ''}Contact details are hidden for your role — the owner or someone who may see staff contacts changes them.
+                {editing.phone ? w('phoneIs', { phone: editing.phone }) : ''}{w('contactsHidden')}
               </p>
             )}
           </div>
@@ -682,13 +700,13 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {!editing && (
           <div>
             <label className="block text-sm text-gray-400 mb-1">
-              Email <span className="text-amber-400 text-xs ml-1" data-testid="staff-email-need">{isPartner ? '— required for a partner' : signIn !== 'pin' ? '— required, their web dashboard sign-in' : '— used for sign-in'}</span>
+              {c('email')} <span className="text-amber-400 text-xs ms-1" data-testid="staff-email-need">{isPartner ? w('requiredPartner') : signIn !== 'pin' ? w('requiredWeb') : w('usedForSignIn')}</span>
             </label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)}
               name="staff-email" autoComplete="off" required={signIn !== 'pin'} data-testid="staff-new-email"
-              placeholder="staff@example.com"
+              placeholder="staff@example.com" dir="ltr"
               className={field} />
-            <p className="text-xs text-gray-600 mt-1" data-testid="staff-email-hint">{emailHint(signIn, invites)}</p>
+            <p className="text-xs text-gray-600 mt-1" data-testid="staff-email-hint">{w(emailHintWord(signIn, invites))}</p>
           </div>
         )}
 
@@ -697,25 +715,25 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {!webOnly && (!editing || rights.pins) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="staff-pin">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">{pinLabel(signIn, !!editing)}</label>
+              <label className="block text-sm text-gray-400 mb-1">{w(pinLabelWord(signIn, !!editing))}</label>
               <input type="password" value={pin} onChange={e => setPin(e.target.value)}
                 name="staff-pin" autoComplete="new-password"
                 maxLength={6} placeholder="••••"
                 className={field} />
-              {signIn === 'web_pin' && <p className="text-xs text-gray-600 mt-1" data-testid="staff-pin-desktop">On the web they sign in with their email and password, not this PIN.</p>}
+              {signIn === 'web_pin' && <p className="text-xs text-gray-600 mt-1" data-testid="staff-pin-desktop">{w('pinDesktopNote')}</p>}
             </div>
             {!editing && (
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Phone (optional)</label>
-                <input value={phone} onChange={e => setPhone(e.target.value)} className={field} />
+                <label className="block text-sm text-gray-400 mb-1">{w('phoneOptional')}</label>
+                <input value={phone} onChange={e => setPhone(e.target.value)} dir="ltr" className={field} />
               </div>
             )}
           </div>
         )}
         {!editing && webOnly && (
           <div className="sm:max-w-[50%]" data-testid="staff-phone">
-            <label className="block text-sm text-gray-400 mb-1">Phone (optional)</label>
-            <input value={phone} onChange={e => setPhone(e.target.value)} className={field} />
+            <label className="block text-sm text-gray-400 mb-1">{w('phoneOptional')}</label>
+            <input value={phone} onChange={e => setPhone(e.target.value)} dir="ltr" className={field} />
           </div>
         )}
 
@@ -725,7 +743,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
             <label className="block text-sm text-gray-400 mb-1">
               {/* A518 (owner, 2026-10-16: "rather than them having to remember 2 pins"): the sign-in PIN already approves
                   (lib/approver.ts findApprover); this one is optional. */}
-              Approval PIN (optional)
+              {w('approvalPin')}
             </label>
             <input
               type="password"
@@ -736,16 +754,16 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
               onChange={e => { setOverridePin(e.target.value.replace(/\D/g, '')); setClearOverride(false); }}
               maxLength={6}
               disabled={clearOverride || !mayApprove}
-              placeholder={!mayApprove ? 'Give them a right to approve first (void, refund, credit or drawers)' : editing && hasApprovalPin ? '•••• (leave blank to keep)' : '4–6 digits'}
+              placeholder={!mayApprove ? w('approvalNeedRight') : editing && hasApprovalPin ? w('approvalKeep') : w('digits')}
               className={`${field} disabled:opacity-40 tracking-widest`}
             />
             <p className="text-xs text-gray-600 mt-1">
-              A second PIN for approving, so they need not type their sign-in PIN in front of cashiers.
+              {w('approvalExplain')}
               {editing && hasApprovalPin && (
                 <button type="button"
                   onClick={() => { setClearOverride(c => !c); setOverridePin(''); }}
-                  className={`ml-2 underline ${clearOverride ? 'text-amber-400' : 'text-gray-500 hover:text-gray-300'}`}>
-                  {clearOverride ? 'Will remove the approval PIN — undo' : 'Remove the approval PIN'}
+                  className={`ms-2 underline ${clearOverride ? 'text-amber-400' : 'text-gray-500 hover:text-gray-300'}`}>
+                  {clearOverride ? w('willRemoveApproval') : w('removeApproval')}
                 </button>
               )}
             </p>
@@ -754,10 +772,10 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {/* A562: switched off, a PIN set before still approves — the owner can take it away here. */}
         {(!approvalPin || webOnly) && editing && hasApprovalPin && rights.pins && (   /* A608: and for someone email-only */
           <p className="text-xs text-gray-500" data-testid="approval-pin-left">
-            They still have an approval PIN from before (it works until removed; managers otherwise approve with their sign-in PIN).
+            {w('approvalLeft')}
             <button type="button" onClick={() => setClearOverride(c => !c)}
-              className={`ml-2 underline ${clearOverride ? 'text-amber-400' : 'text-gray-500 hover:text-gray-300'}`}>
-              {clearOverride ? 'Will remove it — undo' : 'Remove it'}
+              className={`ms-2 underline ${clearOverride ? 'text-amber-400' : 'text-gray-500 hover:text-gray-300'}`}>
+              {clearOverride ? w('willRemoveIt') : w('removeIt')}
             </button>
           </p>
         )}
@@ -765,21 +783,21 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {/* Branch access — dropdown */}
         {branches.length > 0 && !payOnly && (
           <div>
-            <label className="block text-sm text-gray-400 mb-1">Branch access</label>
+            <label className="block text-sm text-gray-400 mb-1">{w('branchAccess')}</label>
 
             {/* Dropdown trigger */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowBranchDropdown(prev => !prev)}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-left flex items-center justify-between focus:outline-none focus:border-swift hover:border-gray-500 transition-colors"
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-start flex items-center justify-between focus:outline-none focus:border-swift hover:border-gray-500 transition-colors"
               >
                 <span className={selectedBranches.length === 0 ? 'text-gray-500' : 'text-white'}>
                   {selectedBranches.length === 0
-                    ? 'Select branches…'
+                    ? w('selectBranches')
                     : branches.filter(b => selectedBranches.includes(b.id)).map(b => b.name).join(', ')}
                 </span>
-                <span className="text-gray-500 text-xs ml-2">▾</span>
+                <span className="text-gray-500 text-xs ms-2">▾</span>
               </button>
 
               {showBranchDropdown && (
@@ -810,7 +828,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
             </div>
 
             {selectedBranches.length === 0 && (
-              <p className="text-yellow-500/70 text-xs mt-1">⚠ No branch selected — staff will access all branches</p>
+              <p className="text-yellow-500/70 text-xs mt-1">{w('noBranchWarn')}</p>
             )}
           </div>
         )}
@@ -819,16 +837,16 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {/* A608: no hourly rate for a Partner or General Manager */}
         {rights.pay && !webOnly && (
         <div data-testid="staff-pay">
-          <label className="block text-sm text-gray-400 mb-1">Hourly rate (optional)</label>
+          <label className="block text-sm text-gray-400 mb-1">{w('hourlyRate')}</label>
           <div className="relative sm:max-w-[50%]">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">KES</span>
+            <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">KES</span>
             <input type="number" min="0" step="0.5"
               value={hourlyRate} onChange={e => setHourlyRate(e.target.value)}
-              placeholder="e.g. 250"
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-12 pr-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift"
+              placeholder={w('egRate')} dir="ltr"
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg ps-12 pe-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift"
             />
           </div>
-          <p className="text-xs text-gray-600 mt-1">Used for labour cost % in the SPLH report.</p>
+          <p className="text-xs text-gray-600 mt-1">{w('hourlyNote')}</p>
         </div>
         )}
 
@@ -839,13 +857,13 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         <div data-testid="staff-rights">
           <div className="flex items-start justify-between gap-3 mb-3">
             <div className="min-w-0">
-              <p className="text-white text-sm font-medium">This person's permissions</p>
-              <p className="text-gray-500 text-xs">Pre-filled from their role. Tick or untick to give or take away a single permission for this person only.</p>
+              <p className="text-white text-sm font-medium">{w('permsTitle')}</p>
+              <p className="text-gray-500 text-xs">{w('permsNote')}</p>
             </div>
-            <span className="text-xs text-gray-500 flex-shrink-0 text-right" data-testid="staff-diff">
-              {diffCount === 0 ? 'Same as the role' : `${diffCount} differ${diffCount === 1 ? 's' : ''} from the role`}
+            <span className="text-xs text-gray-500 flex-shrink-0 text-end" data-testid="staff-diff">
+              {diffCount === 0 ? w('sameAsRole') : w('differN', { count: diffCount })}
               {diffCount > 0 && <button type="button" onClick={() => setEffectiveKeys(new Set(roleBaseline))}
-                className="block ml-auto mt-0.5 underline text-gray-400 hover:text-white">Reset to the role</button>}
+                className="block ms-auto mt-0.5 underline text-gray-400 hover:text-white">{w('resetToRole')}</button>}
             </span>
           </div>
           <PermissionPicker keys={catalogue.keys} groups={catalogue.groups} checked={effectiveKeys}
@@ -857,25 +875,25 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {web !== undefined && editing && !payOnly && (
           <div data-testid="staff-web-access" className="flex items-center justify-between gap-3 flex-wrap border-t border-gray-800 pt-4">
             <div className="min-w-0">
-              <p className="text-white text-sm font-medium">Web dashboard access</p>
+              <p className="text-white text-sm font-medium">{w('webTitle')}</p>
               <p className="text-gray-500 text-xs">
-                {roleById(editing.roles?.id ?? '')?.is_owner_role ? 'The owner\'s role signs in as the owner.'
-                  : editing.status !== 'active' ? 'Activate them first.'
-                  : !editing.email ? 'Add an email address first.'
-                  : web && web.status !== 'revoked' ? (web.status === 'active' ? 'They sign in with their email and password.' : 'Invited — not signed in yet.')
-                  : 'They sign in to this dashboard with their email and a password, and see only what their role allows.'}
+                {roleById(editing.roles?.id ?? '')?.is_owner_role ? w('webOwnerRole')
+                  : editing.status !== 'active' ? w('webActivateFirst')
+                  : !editing.email ? w('webAddEmail')
+                  : web && web.status !== 'revoked' ? (web.status === 'active' ? w('webActiveNote') : w('webInvitedNote'))
+                  : w('webNote')}
               </p>
             </div>
             {!roleById(editing.roles?.id ?? '')?.is_owner_role && editing.status === 'active' && !!editing.email && (
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => onWebGive(!!web && web.status !== 'revoked')}
                   className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition-colors">
-                  {web && web.status !== 'revoked' ? 'Resend invite' : 'Give web access'}
+                  {web && web.status !== 'revoked' ? w('resendInvite') : w('giveWebAccess')}
                 </button>
                 {web && web.status !== 'revoked' && (
                   <button type="button" onClick={onWebRevoke}
                     className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors">
-                    Revoke
+                    {w('revoke')}
                   </button>
                 )}
               </div>
@@ -886,8 +904,8 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {/* A627 W3: which alert e-mails this person receives — OFF overrides the automatic include, no rights touched. */}
         {editing && !payOnly && (
           <div data-testid="staff-email-alerts" className="border-t border-gray-800 pt-4">
-            <p className="text-white text-sm font-medium">Email alerts</p>
-            <p className="text-gray-500 text-xs mb-3">Which alert e-mails this person receives. Turn one off to stop it for them without changing their rights.</p>
+            <p className="text-white text-sm font-medium">{w('emailAlerts')}</p>
+            <p className="text-gray-500 text-xs mb-3">{w('emailAlertsNote')}</p>
             <EmailAlertsSection path={`/api/staff/${editing.id}/notification-prefs`} canEdit={rights.edit} />
           </div>
         )}
@@ -897,11 +915,11 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         <div className="flex gap-3">
           <button onClick={onClose}
             className="flex-1 bg-gray-800 hover:bg-gray-700 text-white rounded-xl py-2.5 text-sm font-medium transition-colors">
-            Cancel
+            {c('cancel')}
           </button>
           <button onClick={handleSave} disabled={loading}
             className="flex-1 bg-swift hover:bg-swift-light disabled:opacity-50 text-gray-950 rounded-xl py-2.5 text-sm font-semibold transition-colors">
-            {loading ? 'Saving…' : editing ? 'Save Changes' : isPartner ? 'Add Partner' : sendsInvite ? 'Add and send invite' : 'Add Staff'}
+            {loading ? c('saving') : editing ? w('saveChanges') : isPartner ? w('addPartner') : sendsInvite ? w('addAndInvite') : w('addStaff')}
           </button>
         </div>
     </Sheet>

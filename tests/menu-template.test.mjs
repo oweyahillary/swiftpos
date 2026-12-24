@@ -25,8 +25,11 @@ const fn = src.slice(src.indexOf('function downloadTemplate'), src.indexOf("XLSX
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = '') => { if (cond) { pass++; console.log(`PASS  ${label}`); } else { fail++; console.log(`FAIL  ${label}  ${detail}`); } };
 
-ok('canonical ZapTill title (not a client name)', /ZapTill — Restaurant menu upload template/.test(fn) && !/Kudo Kudo/.test(fn));
-ok('all five tabs built', ["'Read me'","'Products'","'Upgrades & Spices'","'Recipe'","'Ingredients'"].every(t => fn.includes(t)));
+// multilingual phase 4: the workbook's own words (title, tab names) are hoisted into SHEET — the file stays English.
+const sheet = src.slice(src.indexOf('const SHEET = {'), src.indexOf('} as const;', src.indexOf('const SHEET = {')));
+ok('canonical ZapTill title (not a client name)', /ZapTill — Restaurant menu upload template/.test(sheet) && /SHEET\.titleFood/.test(fn) && !/Kudo Kudo/.test(fn + sheet));
+ok('all five tabs built', ["'Read me'","'Products'","'Upgrades & Spices'","'Recipe'","'Ingredients'"].every(t => sheet.includes(t))
+  && ['SHEET.readMe', 'SHEET.products', 'SHEET.upgrades', 'SHEET.recipe', 'SHEET.ingredients'].every(t => fn.includes(t)));
 ok('Products header carries is_kitchen + plu_code', /'is_kitchen'/.test(fn) && /'plu_code'/.test(fn));
 ok('drink-size upgrade example present', /'Drink size'.*'upgrade'/.test(fn) && /'1\.25L'/.test(fn));
 ok('fries upgrade example present (Regular 0 / Large paid)',

@@ -321,7 +321,7 @@ try {
   });
   await ok('the notice is the owner\'s: asked only for the owner, above the page, no cashier screen', () => {
     const c = read('apps/dashboard/src/components/CloudTrialNotice.tsx');
-    assert.match(c, /if \(!isOwner \|\| isPartner\) \{ setText\(null\); return; \}/);
+    assert.match(c, /if \(!isOwner \|\| isPartner\) \{ setTrial\(null\); return; \}/);
     assert.match(read('apps/dashboard/src/components/DashboardLayout.tsx'), /<CloudTrialNotice \/>\n\s*<Outlet/);
     assert.doesNotMatch(read('apps/dashboard/src/pages/pos/CashierScreen.tsx'), /CloudTrialNotice/);
   });

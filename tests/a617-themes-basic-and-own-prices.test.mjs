@@ -278,7 +278,9 @@ await ok('the dashboard wears a free theme without Themes (never the brand colou
   assert.match(read('apps/dashboard/src/lib/themeVars.ts'), /if \(b\.themes_enabled !== true\) return isFreeThemeId\(b\.theme_id\) \? themeVars\(b\.theme_id\) : null;/);
   const tab = read('apps/dashboard/src/pages/settings/BrandingTab.tsx');
   assert.match(tab, /const locked = !themesEnabled && !isFreeThemeId\(t\.id\);/);
-  assert.match(tab, /\{locked && <span[^>]*>Premium<\/span>\}/);
+  // multilingual phase 4: the word is in the Branding word list (office.settings.branding).
+  assert.match(tab, /\{locked && <span[^>]*>\{w\('premium'\)\}<\/span>\}/);
+  assert.match(read('packages/core/src/words/office/settings/branding.ts'), /premium: 'Premium',/);
 });
 await ok('the admin card: an own price per add-on and the package (blank = ZapTill\'s, the placeholder); "own price" in the table', () => {
   const card = read('apps/admin/src/BranchBillingCard.tsx');

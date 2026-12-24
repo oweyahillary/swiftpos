@@ -582,7 +582,8 @@ try {
 console.log('\nWired in\n');
 await ok('the job runs every 15 min from the server; the page has the three sections in teal', () => {
   assert.match(read('apps/server/src/index.ts'), /startOwnerAlertsJob\(\);/);
-  const page = read('apps/dashboard/src/pages/settings/ReportSchedulerTab.tsx');
+  // Multilingual phase 4: the words are in the page's word list (office.setup.reportScheduler).
+  const page = read('apps/dashboard/src/pages/settings/ReportSchedulerTab.tsx') + read('packages/core/src/words/office/setup/reportScheduler.ts');
   for (const t of ['What the daily email includes', 'Alerts as they happen', 'Weekly summary', 'Branch managers always hear about points of sale not closed']) assert.ok(page.includes(t), t);
   assert.match(page, /bg-swift-strong/);
 });

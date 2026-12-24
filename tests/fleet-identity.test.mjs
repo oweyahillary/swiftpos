@@ -53,7 +53,9 @@ ok('client: FleetDevice carries the new fields', () => {
 });
 
 ok('client: renders an On shift column driven by activeShift', () => {
-  assert.match(page, /'Terminal', 'On shift'/, "the table must have an 'On shift' column");
+  // Multilingual phase 4: the headings are word keys (office.setup.fleet), English in setup/fleet.ts.
+  assert.match(page, /'colTerminal', 'colOnShift'/, "the table must have an 'On shift' column");
+  assert.match(fs.readFileSync(path.join(root, 'packages/core/src/words/office/setup/fleet.ts'), 'utf8'), /colOnShift: 'On shift'/);
   assert.match(page, /d\.activeShift \?/, 'the cell must render off activeShift');
 });
 

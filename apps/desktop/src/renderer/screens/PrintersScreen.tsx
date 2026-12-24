@@ -24,6 +24,8 @@ import StationsPanel from '../components/StationsPanel';
 import ExclusionsPanel from '../components/ExclusionsPanel';
 import PrinterSetupScreen from './PrinterSetupScreen';
 import { ReceiptTextTab } from '../pages/ManageTabs';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { SETTINGS_PRINTING_WORDS } from '@zaptill/core/words/office/settings/printing';
 
 interface Station { id: string; name: string; kind: 'kitchen' | 'dispatch' | 'receipt' }
 
@@ -44,15 +46,17 @@ export default function PrintersScreen({
   canManageReceipt?: boolean;
   canEdit?: boolean;
 }) {
+  usePageLanguage();
+  const w = useWords(SETTINGS_PRINTING_WORDS);
   const tabs: { key: Tab; label: string }[] = [
     ...(canManageStations
       ? ([
-          { key: 'stations',   label: 'Stations' },
-          { key: 'printers',   label: 'Printers' },
-          { key: 'exclusions', label: 'Exclusions' },
+          { key: 'stations',   label: w('tabStations') },
+          { key: 'printers',   label: w('tabPrinters') },
+          { key: 'exclusions', label: w('tabExclusions') },
         ] as { key: Tab; label: string }[])
       : []),
-    ...(canManageReceipt ? ([{ key: 'receipt', label: 'Receipt' }] as { key: Tab; label: string }[]) : []),
+    ...(canManageReceipt ? ([{ key: 'receipt', label: w('tabReceipt') }] as { key: Tab; label: string }[]) : []),
   ];
 
   const [tab, setTab] = useState<Tab>(canManageStations ? 'stations' : 'receipt');

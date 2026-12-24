@@ -209,7 +209,8 @@ await ok('Help: a shop never reads the kitchen-ticket step; a restaurant (or a t
   assert.equal(printer(false).steps.length, printer(true).steps.length - 1);
   assert.equal(H.helpTopicsFor(true), H.HELP_TOPICS, 'unchanged for food');
   for (const t of TYPES) assert.equal(H.helpTopicsFor(BT.isFoodService(t)).some((x) => x.steps.some((s) => /kitchen/i.test(s))), t === 'restaurant' || t === 'cafe', t);
-  assert.match(read('apps/dashboard/src/pages/HelpPage.tsx'), /const HELP_TOPICS = helpTopicsFor\(isFoodService\(businessType\)\);/);
+  // Multilingual phase 4: the web Help page then says each topic in the page's language (.map(tr)).
+  assert.match(read('apps/dashboard/src/pages/HelpPage.tsx'), /const HELP_TOPICS = helpTopicsFor\(isFoodService\(businessType\)\)(\.map\(tr\))?;/);
   assert.match(read('apps/desktop/src/renderer/components/HelpScreen.tsx'), /const HELP_TOPICS = helpTopicsFor\(isFoodService\(businessType\)\);/);
   assert.match(read('apps/server/src/routes/business.ts'), /res\.json\(\{ support, businessType:/);
 });
@@ -413,7 +414,8 @@ const bundleDir = fs.mkdtempSync(path.join(DASH, 'node_modules', '.a575-'));
 try {
   const bundle = async (entry, out) => {
     await require(path.join(DASH, 'node_modules/esbuild')).build({ entryPoints: [path.join(DASH, entry)], bundle: true, format: 'esm', platform: 'node',
-      outfile: path.join(bundleDir, out), logLevel: 'silent', jsx: 'automatic',
+      // preserveSymlinks: @zaptill/ui/i18n (multilingual phase 4: the areas read their words) finds @zaptill/core through this app's node_modules, as Vite does
+      outfile: path.join(bundleDir, out), logLevel: 'silent', jsx: 'automatic', preserveSymlinks: true,
       external: ['react', 'react-dom', 'react-router-dom', 'react/jsx-runtime', 'recharts'] });
     return import(pathToFileURL(path.join(bundleDir, out)).href);
   };
@@ -469,8 +471,10 @@ try {
     assert.match(page, /if \(e === 'together'\) \{ togetherRef\.current\?\.scrollIntoView/);
     assert.match(page, /labels=\{\{ menu: words\.itemsArea \}\}/);
     assert.match(page, /<ChartCard title=\{words\.matrix\}/);
-    assert.match(page, /\$\{words\.removedItems\}`/);
-    assert.match(page, /\{words\.voidsNote\} Refunds/);
+    // multilingual phase 4: the Leaks words come from REPORTS_ANALYTICS_WORDS, the type's words still threaded in
+    assert.match(page, /removed: words\.removedItems \}\)/);
+    assert.match(page, /\{words\.voidsNote\} \{w\('leaksNote'\)\}/);
+    assert.match(read('packages/core/src/words/office/reports/analytics.ts'), /leaksNote: 'Refunds/);
     assert.match(page, /businessType=\{business\?\.type \?\? null\}/);
     // A608 (2026-10-29): the web manager portal is retired — its checks are gone; the portal's Analytics tab
     // (ManagerDashboard.tsx, ownerView=false) is gone; the dashboard's AnalyticsPage businessType pin above still holds.

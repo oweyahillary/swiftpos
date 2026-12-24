@@ -300,7 +300,10 @@ try {
   });
   await ok('the product form\'s "Sold by weight" (price per kg, kg or g, the scale code) and Settings › Business › Scale labels', () => {
     const p = read('apps/dashboard/src/pages/products/ProductsPage.tsx');
-    assert.ok(p.includes('Sold by weight (price per kg)') && p.includes('plu_code: form.plu_code.trim() || null') && p.includes('Scale code (PLU)'));
+    // multilingual phase 4: the words are the catalogue word list's (soldByWeight, scaleCode)
+    assert.ok(p.includes("{w('soldByWeight')}") && p.includes('plu_code: form.plu_code.trim() || null') && p.includes("{w('scaleCode')}"));
+    const words = read('packages/core/src/words/office/catalogue/products.ts');
+    assert.ok(words.includes("soldByWeight: '⚖️ Sold by weight (price per kg)',") && words.includes("scaleCode: 'Scale code (PLU)',"));
     assert.ok(read('apps/dashboard/src/App.tsx').includes('<Route path="scale-labels" element={<ScaleLabelsTab />} />'));
     const t = read('apps/dashboard/src/pages/settings/ScaleLabelsTab.tsx');
     assert.ok(t.includes('explainScaleBarcode(code, settings)') && t.includes("key: SCALE_SETTINGS_KEY, value: settings"));

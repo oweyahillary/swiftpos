@@ -31,15 +31,20 @@ console.log('\nA518 — web tidy-ups (A506 left as is)\n');
 await ok('(a) the owner\'s Table turnover shows a refused load — no silent catch left', () => {
   const t = read('apps/dashboard/src/pages/pos/TableTurnoverPage.tsx');
   assert.ok(!/catch \{ \/\* ignore \*\/ \}/.test(t), 'a silent catch is left');
-  assert.match(t, /setError\(\(e as Error\)\?\.message \|\| 'Could not load the tables\.'\)/);
-  assert.match(t, /setError\(\(e as Error\)\?\.message \|\| 'Could not load the turnover report\.'\)/);
+  // multilingual phase 4: the fallbacks are words (REPORTS_TURNOVER_WORDS); their English pinned in the list
+  assert.match(t, /setError\(\(e as Error\)\?\.message \|\| w\('couldNotLoadTables'\)\)/);
+  assert.match(t, /setError\(\(e as Error\)\?\.message \|\| w\('couldNotLoadReport'\)\)/);
+  const words = read('packages/core/src/words/office/reports/turnover.ts');
+  assert.match(words, /couldNotLoadTables: 'Could not load the tables\.'/);
+  assert.match(words, /couldNotLoadReport: 'Could not load the turnover report\.'/);
   assert.match(t, /\{error && <p [^>]*data-testid="turnover-error">\{error\}<\/p>\}/);
 });
 // A608: "(a) the manager portal's Turnover tab" removed — the owner's Table turnover page (above) is the web's only one.
 await ok('(a) Printers shows a refused load (it had no catch: the rejection went nowhere)', () => {
   const p = read('apps/dashboard/src/pages/settings/PrintersPage.tsx');
   const load = p.slice(p.indexOf('const load = useCallback'), p.indexOf('useEffect(() => { load(); }, [load]);'));
-  assert.match(load, /catch \(e\) \{\s*setLoadError\(\(e as Error\)\?\.message \|\| 'Could not load the printers\.'\);/);
+  assert.match(load, /catch \(e\) \{\s*setLoadError\(\(e as Error\)\?\.message \|\| w\('couldNotLoad'\)\);/);   // multilingual phase 4
+  assert.match(read('packages/core/src/words/office/settings/printers.ts'), /couldNotLoad: 'Could not load the printers\.',/);
   assert.match(load, /setLoadError\(''\)/);
   assert.match(p, /data-testid="printers-load-error">\{loadError\}/);
 });

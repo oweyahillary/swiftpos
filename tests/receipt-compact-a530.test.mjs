@@ -163,7 +163,8 @@ await ok('a logo is stored up to 288 dots (till and web) and printed at 120; the
   const bt = read('apps/dashboard/src/pages/settings/BrandingTab.tsx');
   assert.match(bt, /fitStoredLogo\(monoRasterFromString\(logoReceipt\)\)/);
   assert.match(bt, /fitMonoRaster\(r, RECEIPT_LOGO_MAX_WIDTH, RECEIPT_LOGO_PRINT_MAX_HEIGHT\)/);
-  assert.match(bt, /Prints up to 15 mm tall \(full size if ZapTill turns on Full-size logo\)/);
+  assert.match(bt, /w\('receiptLogoNote'\)/);   // multilingual phase 4: the words are in office.settings.branding
+  assert.match(read('packages/core/src/words/office/settings/branding.ts'), /Prints up to 15 mm tall \(full size if ZapTill turns on Full-size logo\)/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

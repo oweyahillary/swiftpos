@@ -310,7 +310,8 @@ try {
     assert.match(tab, /\{rights\.access && !isPartner && !\(webOnly && !editing\) && \(/);
     assert.match(tab, /\{\(!approvalPin \|\| webOnly\) && editing && hasApprovalPin && rights\.pins && \(/);
     assert.match(tab, /if \(!editing && signIn !== 'pin' && !email\.trim\(\)\.includes\('@'\)\)/);
-    assert.match(tab, /if \(!editing && !webOnly && !pin\) \{ setError\('PIN is required'\); return; \}/);
+    assert.match(tab, /if \(!editing && !webOnly && !pin\) \{ setError\(w\('pinRequired'\)\); return; \}/);   // multilingual phase 4
+    assert.match(read('packages/core/src/words/office/settings/staff.ts'), /pinRequired: 'PIN is required',/);
   });
   await ok('the web POS sign-in: a manager is told to use the web dashboard (link to /login), never sent to /manager', () => {
     const login = read('apps/dashboard/src/pages/pos/POSLoginScreen.tsx');
@@ -638,7 +639,7 @@ try {
     assert.deepEqual(m.exports.bayOccupancy(0, 0), { free: 0, pct: 0 });
     assert.deepEqual(m.exports.bayOccupancy(3, 4), { free: 0, pct: 133 });
     const os = read('apps/dashboard/src/pages/OpenShiftsPage.tsx');
-    assert.match(os, /printShiftReport\(s\.id\)/); assert.match(os, /'Shift report'/);
+    assert.match(os, /printShiftReport\(s\.id\)/); assert.match(os, /w\('shiftReport'\)/);   // multilingual phase 4: a word (office.daily.shifts)
     assert.doesNotMatch(panel + ov, /\btill\b/i);
   });
 } finally {

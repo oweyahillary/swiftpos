@@ -10,7 +10,7 @@ import ScreenBoundary from './components/ScreenBoundary';
 import UpdateBanner from './pages/UpdateBanner';
 import JoinPrompt from './components/JoinPrompt';   // A427
 import OnScreenKeyboard from './components/OnScreenKeyboard';   // A417
-import TillLanguages from './components/TillLanguages';   // multilingual
+import TillLanguages, { OfficeLanguages } from './components/TillLanguages';   // multilingual (+ phase 4: the manager screens' own language)
 import { useLanguagePerson, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual round 2: each cashier's own last language tap
 import { computeThemeVars, applyThemeVars, stripBackground } from './lib/themeVars';
 import { schedulePreload, browserPreloadDeps } from './lib/preloadScreens';   // A517
@@ -80,8 +80,9 @@ function AppScreens() {
   const [session, setSession] = useState<{ till?: { device_id: string | null }; business: any } | null>(null);
   const [staff, setStaff] = useState<StaffSession | null>(null);
   useLanguagePerson(staff?.staff?.id ?? null);   // the screens follow the signed-in cashier's language (TillLanguages)
-  // Only the translated screens (the PIN pad, the POS) turn the page to the language — Arabic right to left. The manager
-  // and tech screens are the back office (not translated): leaving the POS for them turns the page back to English, LTR.
+  // The PIN pad and the POS turn the page to the cashier's language — Arabic right to left. The manager screens have their
+  // own (OfficeLanguages below) and turn the page page by page as their words are moved (phase 4); the tech screens stay
+  // English. Leaving the POS releases its claim, so a screen not translated yet is never mirrored.
   usePageLanguage(state === 'pin' || state === 'pos');
   // A52 — the idle lock. A CURTAIN over whatever is mounted, never a reset: the
   // cart and the part-entered payment stay exactly where they are behind it.
@@ -297,6 +298,7 @@ function AppScreens() {
       <>
       <Lazy name="manager" onBack={() => { if (maySell(staff)) setState('pos'); else void handleEndShift(); }}
         backLabel={maySell(staff) ? 'Back to the POS' : 'Sign out'}>
+      <OfficeLanguages person={staff.staff?.id ?? null}>
       <ManagerPage
         business={session!.business}
         staff={staff}
@@ -306,6 +308,7 @@ function AppScreens() {
         onLogout={handleEndShift}
         onHelp={openHelp}
       />
+      </OfficeLanguages>
       </Lazy>
       {help}
       {curtain}

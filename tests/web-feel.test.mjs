@@ -112,9 +112,10 @@ ok('Payment: confirm and M-Pesa show a spinner while placing; the credit account
   && /\{placing && <span className="spin-dot" aria-hidden \/>\}\s*\{placing \? w\('creatingOrder'\)/.test(P('PaymentModal.tsx'))
   && /<span className="spin-dot" aria-hidden \/>\{w\('loadingCredit'\)\}/.test(P('PaymentModal.tsx')));
 ok('Shift: every primary action shows a spinner while it waits', (P('ShiftModal.tsx').match(/\{loading && <span className="spin-dot" aria-hidden \/>\}/g) || []).length === 5);
-for (const [f, txt] of [['ConfirmModal.tsx', 'Working…'], ['CountedCloseModal.tsx', 'Closing…'], ['ShiftConfirmations.tsx', 'Confirming…'], ['DownloadExcelButton.tsx', 'Preparing…']]) {
+// multilingual phase 4: the busy text is a word (office.daily.*) — the key is pinned, its English in the word list
+for (const [f, key] of [['ConfirmModal.tsx', 'working'], ['CountedCloseModal.tsx', 'closing'], ['ShiftConfirmations.tsx', 'confirming'], ['DownloadExcelButton.tsx', 'preparing']]) {
   const t = C(f);
-  ok(`${f}: a spinner beside "${txt}"`, SPIN.test(t) && new RegExp(`\\? '${txt}'`).test(t));
+  ok(`${f}: a spinner beside "${key}"`, SPIN.test(t) && new RegExp(`\\? w\\('${key}'\\)`).test(t));
 }
 ok('the POS still opens on its skeleton, not "Loading…"', /if \(loading\) return <POSLoadingSkeleton \/>;/.test(pos));
 

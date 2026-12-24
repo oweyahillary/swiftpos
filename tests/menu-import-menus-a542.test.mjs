@@ -180,8 +180,10 @@ await ok('the upload screen: the template carries the menu column and says what 
   assert.match(m, /'status', 'show_days', 'menu'\]/);
   assert.match(m, /MENU \(optional\): e\.g\. Food — puts the product\\'s CATEGORY in that menu/);
   assert.match(m, /DELETE = take the category out of its menu/);
-  assert.match(m, /if \(tab === 'products'\) e\.push\(\.\.\.menuClashes\(rows\)\);/);
-  assert.match(m, /one menu per category` \}\);/);
+  // multilingual phase 4: the preview's error is the catalogue word list's (menuClash); the template stays English
+  assert.match(m, /if \(tab === 'products'\) e\.push\(\.\.\.menuClashes\(rows, words\)\);/);
+  assert.match(m, /words\('menuClash', \{ menu, row: had\.row, label: had\.label \}\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/catalogue/bulk.ts'), 'utf8'), /menuClash: 'menu "\{menu\}" clashes with row \{row\} \("\{label\}"\) — one menu per category',/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

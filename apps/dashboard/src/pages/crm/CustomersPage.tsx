@@ -7,6 +7,14 @@ import CreditLimitEditor from '../../components/CreditLimitEditor';   // A567
 import CreditHistoryPanel from '../../components/CreditHistoryPanel';   // A585
 import { useSetsLimits } from '../../hooks/useSetsLimits';   // A587
 import { limitFromInput, limitOnCreate, limitRequest } from '../../lib/creditLimit';   // A567
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { PEOPLE_CUSTOMERS_WORDS } from '@zaptill/core/words/office/people/customers';
+import { PEOPLE_CREDIT_WORDS } from '@zaptill/core/words/office/people/credit';
+import { sayLimitError } from '@zaptill/core/words/office/people/creditSay';
+import type { WordOf } from '@zaptill/core/words/define';
+
+type CustomersWord = WordOf<typeof PEOPLE_CUSTOMERS_WORDS>;
 
 // ── Types ─────────────────────────────────────────────────────
 interface Customer {
@@ -82,18 +90,18 @@ const TIER_BAR: Record<string, string> = {
 type Segment = 'loyal' | 'new' | 'at_risk' | 'lost' | 'occasional';
 
 interface SegmentConfig {
-  label: string;
+  label: CustomersWord;
   color: string;
   bg: string;
-  desc: string;
+  desc: CustomersWord;
 }
 
 const SEGMENTS: Record<Segment, SegmentConfig> = {
-  loyal:      { label: 'Loyal',      color: '#16a34a', bg: '#EAF3DE', desc: 'Frequent, recent, high spend' },
-  new:        { label: 'New',        color: '#2563eb', bg: '#E6F1FB', desc: 'Joined recently, low visits' },
-  at_risk:    { label: 'At Risk',    color: '#d97706', bg: '#FAEEDA', desc: 'Was regular, not seen lately' },
-  lost:       { label: 'Lost',       color: '#dc2626', bg: '#FCEBEB', desc: 'No visits in 60+ days' },
-  occasional: { label: 'Occasional', color: '#7c3aed', bg: '#EEEDFE', desc: 'Irregular visits' },
+  loyal:      { label: 'segLoyal',      color: '#16a34a', bg: '#EAF3DE', desc: 'segLoyalDesc' },
+  new:        { label: 'segNew',        color: '#2563eb', bg: '#E6F1FB', desc: 'segNewDesc' },
+  at_risk:    { label: 'segAtRisk',     color: '#d97706', bg: '#FAEEDA', desc: 'segAtRiskDesc' },
+  lost:       { label: 'segLost',       color: '#dc2626', bg: '#FCEBEB', desc: 'segLostDesc' },
+  occasional: { label: 'segOccasional', color: '#7c3aed', bg: '#EEEDFE', desc: 'segOccasionalDesc' },
 };
 
 function getSegment(customer: Customer): Segment {
@@ -108,12 +116,16 @@ function getSegment(customer: Customer): Segment {
   return 'occasional';
 }
 
+/** The tier's stored name (the cloud's: Bronze / Silver / Gold) → its word. */
+const TIER_WORD: Record<string, CustomersWord> = { Bronze: 'tierBronze', Silver: 'tierSilver', Gold: 'tierGold' };
+
 function SegmentBadge({ segment }: { segment: Segment }) {
+  const w = useWords(PEOPLE_CUSTOMERS_WORDS);
   const cfg = SEGMENTS[segment];
   return (
     <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full"
       style={{ color: cfg.color, background: cfg.bg }}>
-      {cfg.label}
+      {w(cfg.label)}
     </span>
   );
 }
@@ -128,21 +140,23 @@ function tierProgress(points: number, tier: Tier): number {
 // ── Sub-components ────────────────────────────────────────────
 
 function TierBadge({ tier }: { tier: Tier }) {
+  const w = useWords(PEOPLE_CUSTOMERS_WORDS);
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${TIER_BG[tier.name]} ${TIER_COLORS[tier.name]}`}>
-      {tier.name === 'Gold' ? '★' : tier.name === 'Silver' ? '◆' : '●'} {tier.name}
+      {tier.name === 'Gold' ? '★' : tier.name === 'Silver' ? '◆' : '●'} {TIER_WORD[tier.name] ? w(TIER_WORD[tier.name]) : tier.name}
     </span>
   );
 }
 
 function StatusBadge({ status }: { status: 'active' | 'inactive' }) {
+  const w = useWords(PEOPLE_CUSTOMERS_WORDS);
   return (
     <span className={`inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-full ${
       status === 'active'
         ? 'bg-green-500/10 text-green-400 border border-green-500/20'
         : 'bg-gray-700/40 text-gray-500 border border-gray-700'
     }`}>
-      {status}
+      {status === 'active' ? w('statusActive') : w('statusInactive')}
     </span>
   );
 }
@@ -157,6 +171,8 @@ interface DrawerProps {
 }
 
 function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated }: DrawerProps) {
+  const w = useWords(PEOPLE_CUSTOMERS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [editing, setEditing]       = useState(false);
   const [saving, setSaving]         = useState(false);
   const [deactivating, setDeact]    = useState(false);
@@ -207,7 +223,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
       onUpdated({ ...updated, tier });
       setEditing(false);
     } catch (e: any) {
-      setError(e.message ?? 'Failed to save');
+      setError(e.message ?? w('failedToSave'));
     } finally {
       setSaving(false);
     }
@@ -220,7 +236,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
       onDeactivated(customer.id);
       onClose();
     } catch (e: any) {
-      setError(e.message ?? 'Failed to deactivate');
+      setError(e.message ?? w('failedToDeactivate'));
       setDeact(false);
       setConfirm(false);
     }
@@ -234,20 +250,20 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
       <div className="flex-1 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
       {/* Panel */}
-      <div className="w-full max-w-md bg-gray-950 border-l border-gray-800 flex flex-col h-full overflow-hidden">
+      <div className="w-full max-w-md bg-gray-950 border-s border-gray-800 flex flex-col h-full overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800 flex-shrink-0">
-          <h2 className="text-white font-semibold text-base">Customer Profile</h2>
+          <h2 className="text-white font-semibold text-base">{w('profile')}</h2>
           <div className="flex items-center gap-3">
             {!editing && (
               <button
                 onClick={() => setEditing(true)}
                 className="text-xs text-gray-400 hover:text-white transition-colors border border-gray-700 hover:border-gray-500 px-3 py-1.5 rounded-lg"
               >
-                Edit
+                {c('edit')}
               </button>
             )}
-            <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors text-lg leading-none">✕</button>
+            <button onClick={onClose} aria-label={c('close')} className="text-gray-500 hover:text-white transition-colors text-lg leading-none">✕</button>
           </div>
         </div>
 
@@ -257,11 +273,11 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
             {editing ? (
               <div className="space-y-3">
                 {[
-                  { label: 'Name', key: 'name', type: 'text', placeholder: 'Full name' },
-                  { label: 'Phone', key: 'phone', type: 'tel', placeholder: '07xx xxx xxx' },
-                  { label: 'Email', key: 'email', type: 'email', placeholder: 'Optional' },
-                  { label: 'KRA PIN', key: 'kra_pin', type: 'text', placeholder: 'Optional, e.g. A123456789Z' },   // A595 D1
-                  { label: 'Notes', key: 'notes', type: 'text', placeholder: 'Optional internal notes' },
+                  { label: c('name'), key: 'name', type: 'text', placeholder: w('fullName') },
+                  { label: c('phone'), key: 'phone', type: 'tel', placeholder: '07xx xxx xxx' },
+                  { label: c('email'), key: 'email', type: 'email', placeholder: w('optional') },
+                  { label: w('kraPin'), key: 'kra_pin', type: 'text', placeholder: w('kraPinHint') },   // A595 D1
+                  { label: c('notes'), key: 'notes', type: 'text', placeholder: w('notesHint') },
                 ].map(f => (
                   <div key={f.key}>
                     <label className="block text-xs text-gray-500 mb-1">{f.label}</label>
@@ -281,13 +297,13 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                     disabled={saving || !form.name.trim() || !form.phone.trim()}
                     className="flex-1 py-2 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 text-sm font-bold rounded-lg transition-colors"
                   >
-                    {saving ? 'Saving…' : 'Save changes'}
+                    {saving ? c('saving') : c('saveChanges')}
                   </button>
                   <button
                     onClick={() => { setEditing(false); setError(''); }}
                     className="px-4 py-2 border border-gray-700 text-gray-400 hover:text-white text-sm rounded-lg transition-colors"
                   >
-                    Cancel
+                    {c('cancel')}
                   </button>
                 </div>
               </div>
@@ -296,9 +312,9 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-white text-lg font-semibold">{customer.name}</p>
-                    <p className="text-gray-400 text-sm">{customer.phone}</p>
+                    <p className="text-gray-400 text-sm" dir="ltr">{customer.phone}</p>
                     {customer.email && <p className="text-gray-500 text-sm">{customer.email}</p>}
-                    {customer.kra_pin && <p className="text-gray-500 text-sm">KRA PIN {customer.kra_pin}</p>}
+                    {customer.kra_pin && <p className="text-gray-500 text-sm">{w('kraPinValue', { pin: customer.kra_pin })}</p>}
                   </div>
                   <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                     <TierBadge tier={customer.tier} />
@@ -310,7 +326,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                     {customer.notes}
                   </p>
                 )}
-                <p className="text-gray-600 text-xs pt-1">Member since {dateShort(customer.created_at)}</p>
+                <p className="text-gray-600 text-xs pt-1">{w('memberSince', { date: dateShort(customer.created_at) })}</p>
               </div>
             )}
           </div>
@@ -323,12 +339,12 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
           <div className="px-5 py-4 border-b border-gray-800/60">
             <div className="grid grid-cols-3 gap-3">
               {[
-                { label: 'Points', value: num(customer.loyalty_points), color: TIER_COLORS[customer.tier.name] },
-                { label: 'Total Spent', value: money(customer.total_spent, currency), color: 'text-white' },
-                { label: 'Visits', value: customer.visit_count.toString(), color: 'text-white' },
+                { label: w('points'), value: num(customer.loyalty_points), color: TIER_COLORS[customer.tier.name] },
+                { label: w('totalSpent'), value: money(customer.total_spent, currency), color: 'text-white' },
+                { label: w('visits'), value: customer.visit_count.toString(), color: 'text-white' },
               ].map(s => (
                 <div key={s.label} className="bg-gray-900/60 rounded-xl px-3 py-3 text-center">
-                  <p className={`text-base font-bold ${s.color}`}>{s.value}</p>
+                  <p className={`text-base font-bold ${s.color}`} dir="ltr">{s.value}</p>
                   <p className="text-gray-500 text-xs mt-0.5">{s.label}</p>
                 </div>
               ))}
@@ -338,13 +354,13 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
           {/* Tier progress */}
           <div className="px-5 py-4 border-b border-gray-800/60">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-gray-400 font-medium">Tier progress</p>
+              <p className="text-xs text-gray-400 font-medium">{w('tierProgress')}</p>
               {customer.tier.next ? (
                 <p className="text-xs text-gray-500">
-                  {num(customer.tier.next - customer.loyalty_points)} pts to {customer.tier.name === 'Bronze' ? 'Silver' : 'Gold'}
+                  {w('ptsTo', { points: num(customer.tier.next - customer.loyalty_points), tier: w(customer.tier.name === 'Bronze' ? 'tierSilver' : 'tierGold') })}
                 </p>
               ) : (
-                <p className={`text-xs font-semibold ${TIER_COLORS.Gold}`}>Max tier reached ★</p>
+                <p className={`text-xs font-semibold ${TIER_COLORS.Gold}`}>{w('maxTier')}</p>
               )}
             </div>
             <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
@@ -354,27 +370,27 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
               />
             </div>
             <div className="flex justify-between mt-1">
-              <span className="text-gray-600 text-xs">{customer.tier.name}</span>
+              <span className="text-gray-600 text-xs">{TIER_WORD[customer.tier.name] ? w(TIER_WORD[customer.tier.name]) : customer.tier.name}</span>
               {customer.tier.next && (
-                <span className="text-gray-600 text-xs">{customer.tier.name === 'Bronze' ? 'Silver' : 'Gold'}</span>
+                <span className="text-gray-600 text-xs">{w(customer.tier.name === 'Bronze' ? 'tierSilver' : 'tierGold')}</span>
               )}
             </div>
           </div>
 
           {/* Purchase insights */}
           <div className="px-5 py-4 border-b border-gray-800/60">
-            <p className="text-xs text-gray-400 font-medium mb-3">Purchase insights</p>
+            <p className="text-xs text-gray-400 font-medium mb-3">{w('insights')}</p>
             {insightsLoading ? (
               <div className="h-24 bg-gray-900/40 rounded-xl animate-pulse" />
             ) : !insights || insights.summary.orders === 0 ? (
-              <p className="text-gray-600 text-sm">No completed purchases yet.</p>
+              <p className="text-gray-600 text-sm">{w('noPurchases')}</p>
             ) : (
               <>
                 <div className="grid grid-cols-3 gap-3 mb-4">
                   {[
-                    { label: 'Orders',    value: insights.summary.orders.toString() },
-                    { label: 'Avg order', value: money(insights.summary.avgOrder, currency) },
-                    { label: 'Last visit', value: insights.summary.daysSinceLast == null ? '\u2014' : insights.summary.daysSinceLast === 0 ? 'Today' : `${insights.summary.daysSinceLast}d ago` },
+                    { label: c('orders'),    value: insights.summary.orders.toString() },
+                    { label: w('avgOrder'), value: money(insights.summary.avgOrder, currency) },
+                    { label: w('lastVisit'), value: insights.summary.daysSinceLast == null ? '\u2014' : insights.summary.daysSinceLast === 0 ? c('today') : w('daysAgo', { days: insights.summary.daysSinceLast }) },
                   ].map(st => (
                     <div key={st.label} className="bg-gray-900/60 rounded-xl px-2 py-2.5 text-center">
                       <p className="text-sm font-bold text-white">{st.value}</p>
@@ -385,7 +401,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
 
                 {insights.topItems.length > 0 && (
                   <div className="mb-4">
-                    <p className="text-[11px] text-gray-500 uppercase tracking-wide mb-2">Most bought</p>
+                    <p className="text-[11px] text-gray-500 uppercase tracking-wide mb-2">{w('mostBought')}</p>
                     <div className="space-y-1.5">
                       {insights.topItems.map(it => {
                         const max = insights.topItems[0].qty || 1;
@@ -393,7 +409,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                           <div key={it.name}>
                             <div className="flex justify-between mb-0.5">
                               <span className="text-gray-300 text-xs truncate">{it.name}</span>
-                              <span className="text-gray-500 text-xs shrink-0 ml-2">×{it.qty} · {money(it.spent, currency)}</span>
+                              <span className="text-gray-500 text-xs shrink-0 ms-2" dir="ltr">×{it.qty} · {money(it.spent, currency)}</span>
                             </div>
                             <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
                               <div className="h-full bg-green-500/70 rounded-full" style={{ width: `${(it.qty / max) * 100}%` }} />
@@ -407,7 +423,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
 
                 {insights.monthly.length > 0 && (
                   <div>
-                    <p className="text-[11px] text-gray-500 uppercase tracking-wide mb-2">Spend (last {insights.monthly.length} mo)</p>
+                    <p className="text-[11px] text-gray-500 uppercase tracking-wide mb-2">{w('spendLast', { count: insights.monthly.length })}</p>
                     <div className="flex items-end gap-1.5 h-20">
                       {insights.monthly.map(m => {
                         const max = Math.max(...insights.monthly.map(x => x.spent)) || 1;
@@ -415,7 +431,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                         return (
                           <div key={m.month} className="flex-1 flex flex-col items-center gap-1">
                             <div className="w-full flex-1 flex items-end">
-                              <div className="w-full bg-blue-500/60 rounded-t" style={{ height: `${Math.max(pct, 3)}%` }} title={`${money(m.spent, currency)} \u00b7 ${m.orders} orders`} />
+                              <div className="w-full bg-blue-500/60 rounded-t" style={{ height: `${Math.max(pct, 3)}%` }} title={w('spendTip', { amount: money(m.spent, currency), count: m.orders })} />
                             </div>
                             <span className="text-gray-600 text-[10px]">{m.month.slice(5)}</span>
                           </div>
@@ -430,7 +446,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
 
           {/* Transaction history */}
           <div className="px-5 py-4">
-            <p className="text-xs text-gray-400 font-medium mb-3">Recent transactions</p>
+            <p className="text-xs text-gray-400 font-medium mb-3">{w('recentTxns')}</p>
             {txnsLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map(i => (
@@ -438,18 +454,18 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                 ))}
               </div>
             ) : txns.length === 0 ? (
-              <p className="text-gray-600 text-sm text-center py-6">No transactions yet</p>
+              <p className="text-gray-600 text-sm text-center py-6">{w('noTxns')}</p>
             ) : (
               <div className="space-y-2">
                 {txns.map(t => (
                   <div key={t.id} className="flex items-center justify-between bg-gray-900/50 rounded-lg px-3 py-2.5">
                     <div>
-                      <p className="text-white text-xs font-medium capitalize">{t.type}</p>
+                      <p className="text-white text-xs font-medium">{t.type === 'earn' ? w('txEarn') : t.type === 'redeem' ? w('txRedeem') : t.type === 'adjust' ? w('txAdjust') : t.type}</p>
                       {t.notes && <p className="text-gray-500 text-xs">{t.notes}</p>}
                       <p className="text-gray-600 text-xs">{dateShort(t.created_at)}</p>
                     </div>
                     <span className={`text-sm font-bold ${t.points > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                      {t.points > 0 ? '+' : ''}{t.points} pts
+                      {w('pts', { points: `${t.points > 0 ? '+' : ''}${t.points}` })}
                     </span>
                   </div>
                 ))}
@@ -463,20 +479,20 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
           <div className="px-5 py-4 border-t border-gray-800 flex-shrink-0">
             {confirmDeact ? (
               <div className="space-y-2">
-                <p className="text-sm text-gray-300">Deactivate <span className="font-semibold text-white">{customer.name}</span>? Their order history is kept.</p>
+                <p className="text-sm text-gray-300">{w('deactivateQ', { name: customer.name })}</p>
                 <div className="flex gap-2">
                   <button
                     onClick={handleDeactivate}
                     disabled={deactivating}
                     className="flex-1 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-sm font-semibold rounded-lg transition-colors"
                   >
-                    {deactivating ? 'Deactivating…' : 'Yes, deactivate'}
+                    {deactivating ? w('deactivating') : w('yesDeactivate')}
                   </button>
                   <button
                     onClick={() => setConfirm(false)}
                     className="px-4 py-2 border border-gray-700 text-gray-400 hover:text-white text-sm rounded-lg transition-colors"
                   >
-                    Cancel
+                    {c('cancel')}
                   </button>
                 </div>
                 {error && <p className="text-red-400 text-xs">{error}</p>}
@@ -486,7 +502,7 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
                 onClick={() => setConfirm(true)}
                 className="w-full py-2 text-gray-500 hover:text-red-400 text-sm transition-colors border border-transparent hover:border-red-500/20 rounded-lg"
               >
-                Deactivate customer
+                {w('deactivate')}
               </button>
             )}
           </div>
@@ -498,6 +514,10 @@ function CustomerDrawer({ customer, currency, onClose, onUpdated, onDeactivated 
 
 // ── Main Page ─────────────────────────────────────────────────
 export default function CustomersPage({ currency }: Props) {
+  usePageLanguage();
+  const w = useWords(PEOPLE_CUSTOMERS_WORDS);
+  const cw = useWords(PEOPLE_CREDIT_WORDS);
+  const c0 = useWords(OFFICE_COMMON_WORDS);
   const [customers, setCustomers]   = useState<CustomerWithTier[]>([]);
   const [loading, setLoading]       = useState(true);
   const [search, setSearch]         = useState('');
@@ -564,7 +584,7 @@ export default function CustomersPage({ currency }: Props) {
   const handleCreate = async () => {
     if (mayCredit && createLimit.trim()) {
       const r = limitFromInput(createLimit);
-      if (r.ok === false) { setCreateError(r.error); return; }
+      if (r.ok === false) { setCreateError(sayLimitError(r.error, cw)); return; }
     }
     setCreating(true);
     setCreateError('');
@@ -585,7 +605,7 @@ export default function CustomersPage({ currency }: Props) {
       const limit = limitOnCreate(createLimit, mayCredit);
       if (limit !== null) {
         try { const req = limitRequest(customer.id, limit); await api.patch(req.path, req.body); }
-        catch (e: any) { setCreateNotice(`${customer.name} was added, but the credit limit was not saved: ${e?.message ?? 'try again on their profile'}.`); }
+        catch (e: any) { setCreateNotice(w('limitNotSaved', { name: customer.name, reason: e?.message ?? w('tryOnProfile') })); }
       }
       setCustomers(prev => [newCustomer, ...prev]);
       setTotal(t => t + 1);
@@ -594,7 +614,7 @@ export default function CustomersPage({ currency }: Props) {
       setCreateLimit('');
       setSelected(newCustomer);
     } catch (e: any) {
-      setCreateError(e.message ?? 'Failed to create customer');
+      setCreateError(e.message ?? w('failedToCreate'));
     } finally {
       setCreating(false);
     }
@@ -616,14 +636,14 @@ export default function CustomersPage({ currency }: Props) {
     <div className="flex flex-col h-full bg-gray-950">
       {/* Toolbar */}
       <div className="px-5 pt-4 pb-1 flex-shrink-0">
-        <h1 className="text-xl font-bold text-white">Customers<span className="text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5 ml-2 align-middle">All branches</span></h1>
+        <h1 className="text-xl font-bold text-white">{w('title')}<span className="text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5 ms-2 align-middle">{w('allBranchesTag')}</span></h1>
       </div>
       {/* Segment filter bar */}
       <div className="flex flex-wrap gap-2 px-5 pt-3 pb-2 flex-shrink-0">
         <button
           onClick={() => setSegmentFilter('all')}
           className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${segmentFilter === 'all' ? 'bg-gray-700 text-white border-gray-600' : 'border-gray-700 text-gray-500 hover:border-gray-500 hover:text-gray-300'}`}>
-          All ({customers.length})
+          {w('allN', { count: customers.length })}
         </button>
         {(Object.keys(SEGMENTS) as Segment[]).map(s => {
           const cfg = SEGMENTS[s];
@@ -631,11 +651,12 @@ export default function CustomersPage({ currency }: Props) {
           return (
             <button key={s}
               onClick={() => setSegmentFilter(s === segmentFilter ? 'all' : s)}
+              title={w(cfg.desc)}
               className="text-xs px-3 py-1.5 rounded-full border transition-colors"
               style={segmentFilter === s
                 ? { background: cfg.color, borderColor: cfg.color, color: '#fff' }
                 : { borderColor: '#374151', color: '#9ca3af' }}>
-              {cfg.label} ({count})
+              {w('segN', { label: w(cfg.label), count })}
             </button>
           );
         })}
@@ -644,28 +665,28 @@ export default function CustomersPage({ currency }: Props) {
       {createNotice && <p className="mx-5 mb-2 px-3 py-2 rounded-lg text-xs bg-red-500/10 text-red-400">{createNotice}</p>}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-gray-800 flex-shrink-0">
         <div className="flex-1 relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">🔍</span>
+          <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">🔍</span>
           <input
             type="text"
             value={search}
             onChange={e => handleSearch(e.target.value)}
-            placeholder="Search by name or phone…"
-            className="w-full bg-gray-900 border border-gray-700 rounded-lg pl-8 pr-4 py-2 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-swift transition-colors"
+            placeholder={w('searchNamePhone')}
+            className="w-full bg-gray-900 border border-gray-700 rounded-lg ps-8 pe-4 py-2 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-swift transition-colors"
           />
         </div>
         <button
           onClick={() => { setShowCreate(true); setCreateError(''); }}
           className="flex items-center gap-2 px-4 py-2 bg-swift hover:bg-swift-light text-gray-950 text-sm font-bold rounded-lg transition-colors flex-shrink-0"
         >
-          <span>+</span> New Customer
+          <span>+</span> {w('newCustomer')}
         </button>
       </div>
 
       {/* Stats strip */}
       <div className="px-5 py-2.5 border-b border-gray-800/50 flex items-center gap-2 flex-shrink-0">
         <span className="text-gray-500 text-xs">
-          {loading ? '—' : `${num(total)} customer${total !== 1 ? 's' : ''}`}
-          {search && ` matching "${search}"`}
+          {loading ? '—' : w('countN', { count: total })}
+          {search && w('matching', { search })}
         </span>
       </div>
 
@@ -681,10 +702,10 @@ export default function CustomersPage({ currency }: Props) {
           <div className="flex flex-col items-center justify-center h-full text-center py-20 px-6">
             <p className="text-4xl mb-3">👥</p>
             <p className="text-white text-base font-medium mb-1">
-              {search ? 'No customers found' : 'No customers yet'}
+              {search ? w('noneFound') : w('noneYet')}
             </p>
             <p className="text-gray-500 text-sm">
-              {search ? 'Try a different name or phone number' : 'Add your first loyalty customer to get started'}
+              {search ? w('tryDifferent') : w('addFirst')}
             </p>
           </div>
         ) : (
@@ -692,8 +713,8 @@ export default function CustomersPage({ currency }: Props) {
           <div>
             {/* Header row — on a phone only Customer and Points; the rest open under a row with View more (A464) */}
             <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] gap-4 px-5 py-2.5 border-b border-gray-800/60 sticky top-0 bg-gray-950 z-10">
-              {['Customer', 'Tier', 'Points', 'Total Spent', 'Visits', 'Status'].map(h => (
-                <span key={h} className={`text-gray-500 text-xs font-medium uppercase tracking-wide${h !== 'Customer' && h !== 'Points' ? ' hidden sm:block' : ''}`}>{h}</span>
+              {([['customer', w('customer')], ['tier', w('tier')], ['points', w('points')], ['spent', w('totalSpent')], ['visits', w('visits')], ['status', c0('status')]] as const).map(([k, h]) => (
+                <span key={k} className={`text-gray-500 text-xs font-medium uppercase tracking-wide${k !== 'customer' && k !== 'points' ? ' hidden sm:block' : ''}`}>{h}</span>
               ))}
             </div>
 
@@ -705,11 +726,11 @@ export default function CustomersPage({ currency }: Props) {
                 tabIndex={0}
                 onClick={() => setSelected(c)}
                 onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelected(c); } }}
-                className="w-full grid grid-cols-[1fr_auto] sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] gap-4 px-5 py-3.5 border-b border-gray-800/40 hover:bg-gray-800/30 transition-colors text-left group cursor-pointer"
+                className="w-full grid grid-cols-[1fr_auto] sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] gap-4 px-5 py-3.5 border-b border-gray-800/40 hover:bg-gray-800/30 transition-colors text-start group cursor-pointer"
               >
                 <div className="min-w-0 sm:min-w-[auto]">
                   <p className="text-white text-sm font-medium group-hover:text-swift-text-hover transition-colors truncate">{c.name}</p>
-                  <p className="text-gray-500 text-xs">{c.phone}</p>
+                  <p className="text-gray-500 text-xs" dir="ltr">{c.phone}</p>
                   <ViewMore open={more.isOpen(c.id)} onClick={() => more.toggle(c.id)} />
                 </div>
                 <div className="hidden sm:flex items-center">
@@ -721,7 +742,7 @@ export default function CustomersPage({ currency }: Props) {
                   </span>
                 </div>
                 <div className="hidden sm:flex items-center">
-                  <span className="text-white text-sm">{money(c.total_spent, currency)}</span>
+                  <span className="text-white text-sm" dir="ltr">{money(c.total_spent, currency)}</span>
                 </div>
                 <div className="hidden sm:flex items-center">
                   <span className="text-white text-sm">{c.visit_count}</span>
@@ -733,10 +754,10 @@ export default function CustomersPage({ currency }: Props) {
                   <div className="col-span-2 sm:hidden" data-testid="row-more-details">
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-gray-800/60 border border-gray-700/60 p-3 text-xs">
                       {([
-                        ['Tier', <TierBadge tier={c.tier} />],
-                        ['Total Spent', <span className="text-white text-sm">{money(c.total_spent, currency)}</span>],
-                        ['Visits', <span className="text-white text-sm">{c.visit_count}</span>],
-                        ['Status', <StatusBadge status={c.status} />],
+                        [w('tier'), <TierBadge tier={c.tier} />],
+                        [w('totalSpent'), <span className="text-white text-sm" dir="ltr">{money(c.total_spent, currency)}</span>],
+                        [w('visits'), <span className="text-white text-sm">{c.visit_count}</span>],
+                        [c0('status'), <StatusBadge status={c.status} />],
                       ] as [string, ReactNode][]).map(([label, value]) => (
                         <div key={label} className="min-w-0">
                           <dt className="text-gray-500">{label}</dt>
@@ -757,7 +778,7 @@ export default function CustomersPage({ currency }: Props) {
       {totalPages > 1 && (
         <div className="flex items-center justify-between px-5 py-3 border-t border-gray-800 flex-shrink-0">
           <span className="text-gray-500 text-xs">
-            Page {page} of {totalPages}
+            {c0('page', { page, pages: totalPages })}
           </span>
           <div className="flex gap-2">
             <button
@@ -765,14 +786,14 @@ export default function CustomersPage({ currency }: Props) {
               disabled={page === 1}
               className="px-3 py-1.5 text-sm border border-gray-700 text-gray-400 hover:text-white disabled:opacity-30 rounded-lg transition-colors"
             >
-              ← Prev
+              <span className="inline-block rtl:rotate-180">←</span> {c0('previous')}
             </button>
             <button
               onClick={() => handlePageChange(page + 1)}
               disabled={page === totalPages}
               className="px-3 py-1.5 text-sm border border-gray-700 text-gray-400 hover:text-white disabled:opacity-30 rounded-lg transition-colors"
             >
-              Next →
+              {c0('next')} <span className="inline-block rtl:rotate-180">→</span>
             </button>
           </div>
         </div>
@@ -783,16 +804,16 @@ export default function CustomersPage({ currency }: Props) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
           <div className="bg-gray-950 border border-gray-800 rounded-2xl w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-white font-semibold">New Customer</h3>
-              <button onClick={() => setShowCreate(false)} className="text-gray-500 hover:text-white transition-colors">✕</button>
+              <h3 className="text-white font-semibold">{w('newCustomer')}</h3>
+              <button onClick={() => setShowCreate(false)} aria-label={c0('close')} className="text-gray-500 hover:text-white transition-colors">✕</button>
             </div>
             <div className="space-y-3">
               {[
-                { label: 'Name *', key: 'name', type: 'text', placeholder: 'Full name' },
-                { label: 'Phone *', key: 'phone', type: 'tel', placeholder: '07xx xxx xxx' },
-                { label: 'Email', key: 'email', type: 'email', placeholder: 'Optional' },
-                { label: 'KRA PIN', key: 'kra_pin', type: 'text', placeholder: 'Optional, e.g. A123456789Z' },   // A595 D1
-                { label: 'Notes', key: 'notes', type: 'text', placeholder: 'Optional internal notes' },
+                { label: w('nameReq'), key: 'name', type: 'text', placeholder: w('fullName') },
+                { label: w('phoneReq'), key: 'phone', type: 'tel', placeholder: '07xx xxx xxx' },
+                { label: c0('email'), key: 'email', type: 'email', placeholder: w('optional') },
+                { label: w('kraPin'), key: 'kra_pin', type: 'text', placeholder: w('kraPinHint') },   // A595 D1
+                { label: c0('notes'), key: 'notes', type: 'text', placeholder: w('notesHint') },
               ].map(f => (
                 <div key={f.key}>
                   <label className="block text-xs text-gray-500 mb-1">{f.label}</label>
@@ -808,10 +829,10 @@ export default function CustomersPage({ currency }: Props) {
               ))}
               {mayCredit && (
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Credit limit</label>
+                  <label className="block text-xs text-gray-500 mb-1">{w('creditLimit')}</label>
                   <input
                     type="number" min={0} value={createLimit} onChange={e => setCreateLimit(e.target.value)}
-                    placeholder="Optional — lets them buy on account"
+                    placeholder={w('creditLimitHint')}
                     data-testid="new-customer-credit-limit"
                     className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift transition-colors"
                   />
@@ -824,7 +845,7 @@ export default function CustomersPage({ currency }: Props) {
               disabled={creating || !createForm.name.trim() || !createForm.phone.trim()}
               className="w-full py-2.5 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 text-sm font-bold rounded-xl transition-colors"
             >
-              {creating ? 'Creating…' : 'Create customer'}
+              {creating ? w('creating') : w('createCustomer')}
             </button>
           </div>
         </div>

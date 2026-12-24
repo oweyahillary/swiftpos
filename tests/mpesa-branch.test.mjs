@@ -190,7 +190,8 @@ await ok('the till: Manager › Settings › M-Pesa, its main process checks the
 await ok('the web shows it, never edits it', async () => {
   const bp = read('apps/dashboard/src/pages/settings/BusinessProfileTab.tsx');
   assert.doesNotMatch(bp, /data-testid="receipt-pay-number"/);
-  assert.match(bp, /Manager › Settings › M-Pesa/);
+  assert.match(bp, /w\('mpesaNote'\)/);   // multilingual phase 4: the words are in office.settings.profile
+  assert.match(read('packages/core/src/words/office/settings/profile.ts'), /Manager › Settings › M-Pesa/);
   const bo = read('apps/dashboard/src/pages/settings/BranchReceiptOverrides.tsx');
   assert.doesNotMatch(bo, /key: 'receipt_pay_number'/);
   assert.match(bo, /<BranchMpesaLine branchId=\{branchId\} \/>/);

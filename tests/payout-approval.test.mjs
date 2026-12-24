@@ -70,7 +70,7 @@ await ok('the till asks for the PIN, and its Z-report and the dashboard show who
   assert.match(read('apps/desktop/src/renderer/lib/printShiftReport.ts'), /payoutLines: \(report\.payoutLines \?\? \[\]\)\.map/);
   assert.match(read('shared/printing/src/shiftReport.ts'), /d\.line\(`PAY-OUTS \(\$\{r\.payoutLines\.length\}\)`, \{ bold: true \}\);/);
   assert.match(read('apps/server/src/routes/expenses.ts'), /approved_by_name: e\.approved_by_name \?\? null,/);
-  assert.match(read('apps/dashboard/src/pages/expenses/ExpensesPage.tsx'), /approved \{e\.approved_by_name\}/);
+  assert.match(read('apps/dashboard/src/pages/expenses/ExpensesPage.tsx'), /w\('approvedBy', \{ name: e\.approved_by_name \}\)/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

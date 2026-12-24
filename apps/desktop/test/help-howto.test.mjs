@@ -44,7 +44,8 @@ const words = [
 ];
 // Multilingual 2b: a POS screen says its labels from a word list (packages/core/src/words/*.ts) — the label is on the
 // screen when the screen has it, or calls the list's key whose English has it ("w('startSelling')" → 'Start selling').
-const WORD_LISTS = fs.readdirSync(path.join(DESKTOP, '..', '..', 'packages/core/src/words')).filter((f) => f.endsWith('.ts'))
+// Phase 4: the back office's lists sit in folders (words/office/daily/…) — read them all.
+const WORD_LISTS = fs.readdirSync(path.join(DESKTOP, '..', '..', 'packages/core/src/words'), { recursive: true }).filter((f) => f.endsWith('.ts'))
   .map((f) => fs.readFileSync(path.join(DESKTOP, '..', '..', 'packages/core/src/words', f), 'utf8')).join('\n');
 const saysIt = (file, onScreen) => {
   const screen = read(file);

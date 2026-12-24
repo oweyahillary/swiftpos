@@ -8,10 +8,13 @@
  * not affected. A recorded payment opens the cloud at once — the next sign-in (or a reload) works.
  */
 import { useEffect, useState } from 'react';
-import { pausedWords, type PausedCode } from '../lib/cloudPaused';
+import type { PausedCode } from '../lib/cloudPaused';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 export default function CloudPausedScreen() {
   const [code, setCode] = useState<PausedCode | null>(null);
+  const pw = useWords(DAILY_PARTS_WORDS);
   useEffect(() => {
     const on = (e: Event) => {
       if (window.location.pathname.startsWith('/login')) return;   // the sign-in page shows its own card
@@ -22,7 +25,10 @@ export default function CloudPausedScreen() {
     return () => window.removeEventListener('zaptill:cloud-paused', on);
   }, []);
   if (!code) return null;
-  const w = pausedWords(code);
+  // The words of lib/cloudPaused.ts (pausedWords), in the person's language.
+  const w = code === 'BRANCH_PAUSED' ? { title: pw('branchPausedTitle'), body: pw('pausedBody') }
+    : code === 'CLOUD_TRIAL_ENDED' ? { title: pw('trialEndedTitle'), body: pw('trialEndedBody') }
+    : { title: pw('pausedTitle'), body: pw('pausedBody') };
   const signOut = () => {
     try { window.dispatchEvent(new CustomEvent('swiftpos:session-expired')); } catch { /* the reload below */ }
     window.location.assign('/login');
@@ -38,8 +44,8 @@ export default function CloudPausedScreen() {
           <h2 id="cloud-paused-title" className="text-white font-bold text-xl mb-2">{w.title}</h2>
           <p className="text-[#94a3b8] text-sm leading-relaxed">{w.body}</p>
         </div>
-        <a href="tel:+254717675635" className="block w-full bg-action-500 hover:bg-action-400 text-black font-semibold text-sm rounded-xl py-2.5">Call 0717 675 635</a>
-        <button onClick={signOut} className="w-full bg-[#1e293b] hover:bg-[#334155] text-white text-sm font-medium rounded-xl py-2.5">Sign out</button>
+        <a href="tel:+254717675635" className="block w-full bg-action-500 hover:bg-action-400 text-black font-semibold text-sm rounded-xl py-2.5">{pw('callUs')}</a>
+        <button onClick={signOut} className="w-full bg-[#1e293b] hover:bg-[#334155] text-white text-sm font-medium rounded-xl py-2.5">{pw('signOut')}</button>
       </div>
     </div>
   );

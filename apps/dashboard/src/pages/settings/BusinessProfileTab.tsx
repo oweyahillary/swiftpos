@@ -4,6 +4,14 @@ import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
 import { cleanCutoff, cutoffLabel, MAX_CUTOFF_MINUTES } from '@zaptill/core/businessDay';   // 0.6.34
 import LanguagesSection from './LanguagesSection';   // multilingual
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import type { WordOf } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_PROFILE_WORDS } from '@zaptill/core/words/office/settings/profile';
+import { SETTINGS_SECTIONS_WORDS } from '@zaptill/core/words/office/settings/sections';
+import { SETTINGS_PERMISSIONS_WORDS } from '@zaptill/core/words/office/settings/permissions';
+
+type ProfileWord = WordOf<typeof SETTINGS_PROFILE_WORDS>;
 
 // Settings › Business › Profile (A134). The one vertical-neutral home for
 // company-level settings: editable identity (via PATCH /api/business) plus the
@@ -17,18 +25,23 @@ interface BusinessRecord {
   tax_pin: string | null; vat_rate: number | null; ctl_rate: number | null; logo_url: string | null;
 }
 
-const IDENTITY_FIELDS: Array<{ key: keyof BusinessRecord; label: string; type?: string; help?: string }> = [
-  { key: 'name',     label: 'Business name' },
-  { key: 'address',  label: 'Address' },
-  { key: 'phone',    label: 'Phone' },
-  { key: 'email',    label: 'Contact email', type: 'email', help: 'Business contact address. Your sign-in email is changed by your ZapTill admin.' },
-  { key: 'tax_pin',  label: 'Tax PIN (KRA)' },
-  { key: 'vat_rate', label: 'VAT rate (%)', type: 'number' },
-  { key: 'ctl_rate', label: 'Catering/Tourism Levy (%)', type: 'number', help: 'Charged on the same net as VAT. 0 = not applicable. Shows on receipts and tax reports when above 0.' },
-  { key: 'logo_url', label: 'Logo image URL', help: 'Paste a hosted image URL (PNG/JPG). It prints on your POs, GRNs, transfer notes and Z reports.' },
+const IDENTITY_FIELDS: Array<{ key: keyof BusinessRecord; label: ProfileWord | 'phone'; type?: string; help?: ProfileWord }> = [
+  { key: 'name',     label: 'businessName' },
+  { key: 'address',  label: 'address' },
+  { key: 'phone',    label: 'phone' },
+  { key: 'email',    label: 'contactEmail', type: 'email', help: 'contactEmailHelp' },
+  { key: 'tax_pin',  label: 'taxPin' },
+  { key: 'vat_rate', label: 'vatRate', type: 'number' },
+  { key: 'ctl_rate', label: 'ctlRate', type: 'number', help: 'ctlHelp' },
+  { key: 'logo_url', label: 'logoUrl', help: 'logoHelp' },
 ];
 
 export default function BusinessProfileTab() {
+  usePageLanguage();
+  const w = useWords(SETTINGS_PROFILE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const sections = useWords(SETTINGS_SECTIONS_WORDS);
+  const perms = useWords(SETTINGS_PERMISSIONS_WORDS);
   const { refresh } = useBusiness();
   const [record, setRecord]   = useState<BusinessRecord | null>(null);
   const [settings, setSettings] = useState<Record<string, string>>({});
@@ -49,7 +62,7 @@ export default function BusinessProfileTab() {
       const map: Record<string, string> = {};
       for (const row of kv ?? []) map[row.key] = row.value;
       setSettings(map);
-    }).catch(() => { if (live) showToast('Could not load your business profile'); })
+    }).catch(() => { if (live) showToast(w('couldNotLoad')); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, []);
@@ -60,7 +73,7 @@ export default function BusinessProfileTab() {
 
   async function saveIdentity() {
     if (!record) return;
-    if (!record.name?.trim()) { showToast('Business name is required'); return; }
+    if (!record.name?.trim()) { showToast(w('nameRequired')); return; }
     setSavingId(true);
     try {
       const payload = {
@@ -72,9 +85,9 @@ export default function BusinessProfileTab() {
       const updated = await api.patch<BusinessRecord>('/api/business/', payload);
       setRecord(updated);
       refresh();                       // keep the cached business (nav, header) in sync
-      showToast('Business profile saved');
+      showToast(w('profileSaved'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save the profile');
+      showToast(e instanceof Error ? e.message : w('couldNotSaveProfile'));
     } finally { setSavingId(false); }
   }
 
@@ -83,14 +96,14 @@ export default function BusinessProfileTab() {
     setSettings(prev => ({ ...prev, [key]: value }));
     try {
       await api.post('/api/business/settings', { key, value });
-      showToast('Saved');
+      showToast(c('saved'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save');
+      showToast(e instanceof Error ? e.message : w('couldNotSave'));
     }
   }
 
-  if (loading) return <div className="p-4 sm:p-6 text-gray-500 text-sm">Loading…</div>;
-  if (!record) return <div className="p-4 sm:p-6 text-gray-500 text-sm">Could not load your business profile.</div>;
+  if (loading) return <div className="p-4 sm:p-6 text-gray-500 text-sm">{c('loading')}</div>;
+  if (!record) return <div className="p-4 sm:p-6 text-gray-500 text-sm">{w('couldNotLoadDot')}</div>;
 
   const continuous = settings.continuous_operation === 'true';
   // A627: the two "cashiers see sales" switches (A416 close-shift sales, A418 History total) are retired — they are RIGHTS
@@ -101,41 +114,41 @@ export default function BusinessProfileTab() {
   return (
     <div className="p-4 sm:p-6 max-w-2xl space-y-8">
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
       )}
 
       {/* ── Identity ── */}
       <section>
-        <h3 className="text-white font-semibold">Business details</h3>
-        <p className="text-gray-500 text-sm mt-0.5 mb-4">Your company information, shown on receipts and reports.</p>
+        <h3 className="text-white font-semibold">{w('detailsTitle')}</h3>
+        <p className="text-gray-500 text-sm mt-0.5 mb-4">{w('detailsNote')}</p>
         <div className="grid gap-4">
           {IDENTITY_FIELDS.map(f => (
             <div key={f.key}>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{f.label}</label>
+              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{f.label === 'phone' ? c('phone') : w(f.label)}</label>
               <input
                 type={f.type ?? 'text'}
                 value={(record[f.key] ?? '') as string | number}
                 onChange={e => setField(f.key, (f.type === 'number' ? Number(e.target.value) : e.target.value) as never)}
                 className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift"
               />
-              {f.help && <p className="text-xs text-gray-600 mt-1">{f.help}</p>}
+              {f.help && <p className="text-xs text-gray-600 mt-1">{w(f.help)}</p>}
             </div>
           ))}
           <div>
-            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Currency</label>
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('currency')}</label>
             <input
               value={record.currency ?? ''}
               onChange={e => setField('currency', e.target.value)}
               className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift"
             />
-            <p className="text-xs text-gray-600 mt-1">Locked once you have recorded sales — historical amounts are denominated in it.</p>
+            <p className="text-xs text-gray-600 mt-1">{w('currencyNote')}</p>
           </div>
         </div>
         <button
           onClick={saveIdentity} disabled={savingId}
           className="mt-4 px-5 py-2.5 bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white text-sm font-bold rounded-lg transition-colors"
         >
-          {savingId ? 'Saving…' : 'Save business details'}
+          {savingId ? c('saving') : w('saveDetails')}
         </button>
       </section>
 
@@ -143,12 +156,12 @@ export default function BusinessProfileTab() {
 
       {/* ── Receipt text ── */}
       <section>
-        <h3 className="text-white font-semibold">Receipt text</h3>
-        <p className="text-gray-500 text-sm mt-0.5 mb-4">Free-text printed above and below every receipt — address, PIN, a thank-you line. Saved as you leave each field.</p>
+        <h3 className="text-white font-semibold">{w('receiptTitle')}</h3>
+        <p className="text-gray-500 text-sm mt-0.5 mb-4">{w('receiptNote')}</p>
         <div className="grid gap-4">
           {[
-            { key: 'receipt_header', label: 'Header (top of receipt)' },
-            { key: 'receipt_footer', label: 'Footer (bottom of receipt)' },
+            { key: 'receipt_header', label: w('header') },
+            { key: 'receipt_footer', label: w('footer') },
           ].map(f => (
             <div key={f.key}>
               <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{f.label}</label>
@@ -164,14 +177,14 @@ export default function BusinessProfileTab() {
           {/* A492: the M-Pesa number is per branch, set on the branch's till by its manager (owner, 2026-10-15). Shown here
               read-only when an older business-wide one is still printed by branches that have not set their own. */}
           <div data-testid="receipt-pay-readonly">
-            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Pay by M-Pesa (printed under the payments)</label>
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('payByMpesa')}</label>
             {(() => {
               const v = mpesaFromSettings(settings.receipt_pay_label, settings.receipt_pay_number, settings.receipt_pay_account);
               return v
-                ? <p className="text-sm text-gray-300">Business-wide (older set-up): {mpesaDescribe(v)} — printed by branches that have not set their own.</p>
+                ? <p className="text-sm text-gray-300">{w('businessWide', { mpesa: mpesaDescribe(v) })}</p>
                 : null;
             })()}
-            <p className="text-gray-500 text-xs mt-1">Each branch sets its own M-Pesa number on its POS: Manager › Settings › M-Pesa (Buy Goods till number, or Paybill with its account number). You are notified whenever it changes.</p>
+            <p className="text-gray-500 text-xs mt-1">{w('mpesaNote')}</p>
           </div>
         </div>
       </section>
@@ -185,23 +198,22 @@ export default function BusinessProfileTab() {
       <section>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-white font-semibold">24-hour operation</h3>
-            <p className="text-gray-500 text-sm mt-0.5">For a business that never closes overnight — end-of-day totals won't roll at midnight.</p>
+            <h3 className="text-white font-semibold">{w('hoursTitle')}</h3>
+            <p className="text-gray-500 text-sm mt-0.5">{w('hoursNote')}</p>
           </div>
           <button
             onClick={() => saveSetting('continuous_operation', continuous ? 'false' : 'true')}
             className={`w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${continuous ? 'bg-swift-strong' : 'bg-gray-700'}`}
           >
-            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${continuous ? 'left-5' : 'left-0.5'}`} />
+            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${continuous ? 'start-5' : 'start-0.5'}`} />
           </button>
         </div>
         {/* 0.6.34: when the business day ends — a bar trading past midnight keeps selling until the day's end. */}
         <div className="flex items-center justify-between mt-6 gap-4">
           <div>
-            <h3 className="text-white font-semibold">Business day ends at</h3>
+            <h3 className="text-white font-semibold">{w('dayEndsTitle')}</h3>
             <p className="text-gray-500 text-sm mt-0.5">
-              Sales before this time count to the night before — on the points of sale, the reports and the daily email. A bar open
-              until 3 am sets 04:00, and closes the day after service. Midnight (00:00) unless you change it.
+              {w('dayEndsNote')}
             </p>
           </div>
           <select
@@ -210,27 +222,27 @@ export default function BusinessProfileTab() {
             data-testid="business-day-cutoff"
             className="bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-white text-sm flex-shrink-0"
           >
-            {CUTOFF_CHOICES.map(t => <option key={t} value={t}>{t === '00:00' ? '00:00 (midnight)' : t}</option>)}
+            {CUTOFF_CHOICES.map(t => <option key={t} value={t}>{t === '00:00' ? w('midnight') : t}</option>)}
           </select>
         </div>
         {/* A627 (owner, 2026-11-26: "remove all sales toggle and add them as user rights for easy management"): the
             "cashiers see sales" switches (close-shift sales, History total) AND the History payment-methods picker (A387)
             are now RIGHTS, set per person on Roles and permissions — easier to manage and lockable per cashier. */}
         <div data-testid="cashier-sales-rights-note" className="mt-6 rounded-lg border border-gray-800 bg-gray-800/50 px-4 py-3">
-          <h3 className="text-white font-semibold">What cashiers see of sales</h3>
+          <h3 className="text-white font-semibold">{w('salesTitle')}</h3>
           <p className="text-gray-500 text-sm mt-0.5">
-            Seeing the shift's sales when closing, a running total in History, and which payments show in History are set per
-            person on <span className="text-gray-400">Roles and permissions</span> — grant{' '}
-            <span className="text-gray-400">“See own shift sales at close”</span>,{' '}
-            <span className="text-gray-400">“See a running total in History”</span> or{' '}
-            <span className="text-gray-400">“See all payments in History”</span> (without the last, a cashier's History shows
-            only cash sales). The count stays blind either way: a cashier without the right only keys in the cash they counted.
+            {/* The page and the three rights by their own names (the permission words), each drawn lighter. */}
+            {w('salesNote', { roles: '\u0001', right1: '\u0002', right2: '\u0003', right3: '\u0004' }).split(/([\u0001-\u0004])/).map((piece, i) => {
+              const named = { '\u0001': sections('rolesPermissions'), '\u0002': w('quoted', { text: perms('shiftsSeeShiftSales') }),
+                '\u0003': w('quoted', { text: perms('salesHistoryTotal') }), '\u0004': w('quoted', { text: perms('salesHistoryAllPayments') }) }[piece];
+              return named ? <span key={i} className="text-gray-400">{named}</span> : piece;
+            })}
           </p>
         </div>
       </section>
 
       <p className="text-xs text-gray-600 pt-2">
-        Franchise with multiple branches? Per-branch receipt text and hours that override these defaults are coming separately.
+        {w('franchise')}
       </p>
     </div>
   );

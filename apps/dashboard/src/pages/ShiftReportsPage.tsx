@@ -29,6 +29,14 @@ import {
 } from '@zaptill/core/shiftConfirm';
 import { money, num, dayTime, time } from '../lib/format';
 import ExpectedCashBreakdown, { type ExpectedBreakdown } from '../components/ExpectedCashBreakdown';   // A594
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { DAILY_SHIFTS_WORDS } from '@zaptill/core/words/office/daily/shifts';
+
+/** The CSV and the printed report keep their own (English) words. */
+const WEB = 'Web';
+/** A report status's words (the status itself stays as core/shiftConfirm works it out). */
+const ST_WORD = { running: 'st_running', awaiting: 'st_awaiting', confirmed: 'st_confirmed', self: 'st_self', force_closed: 'st_force_closed', not_required: 'st_not_required' } as const;
 
 interface ShiftRow {
   id: string;
@@ -72,6 +80,27 @@ const STATUS_TONE: Record<ShiftReportStatus, string> = {
 };
 
 export default function ShiftReportsPage() {
+  usePageLanguage();
+  const w = useWords(DAILY_SHIFTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const statusWord = (st: ShiftReportStatus, name: string | null) => w(ST_WORD[st], { name: name ?? w('aManager') });
+  // The list's Difference, as core/shiftConfirm shiftDifference works it out, in the page's language (the CSV and the
+  // printed report keep shiftDifference's own words).
+  const difference = (s: ShiftRow): { text: string; bad: boolean } => {
+    const st = shiftReportStatus(s);
+    if (st === 'running') return { text: '', bad: false };
+    const f = (n: number) => num(n, 2);
+    if (s.confirmed_methods && s.expected_methods) {
+      const lines = shiftReportLines(s);
+      const off = lines.filter((l) => Math.round((l.variance ?? 0) * 100) !== 0);
+      const mism = lines.some((l) => l.mismatch);
+      if (!off.length) return { text: w(mism ? 'diffBalancedDiffered' : 'diffBalanced'), bad: mism };
+      return { text: off.map((l) => `${methodName(l.method)} ${(l.variance ?? 0) > 0 ? '+' : '−'}${f(Math.abs(l.variance ?? 0))}`).join(' · '), bad: true };
+    }
+    const v = s.cash_variance === null || s.cash_variance === undefined || !Number.isFinite(Number(s.cash_variance)) ? null : Number(s.cash_variance);
+    if (v === null) return st === 'force_closed' ? { text: w('diffNotCounted'), bad: true } : { text: '', bad: false };
+    return Math.round(v * 100) === 0 ? { text: w('diffBalanced'), bad: false } : { text: w('diffCash', { amount: `${v > 0 ? '+' : '−'}${f(Math.abs(v))}` }), bad: true };
+  };
   const { business } = useBusiness();
   const currency = business?.currency ?? 'KES';
   const more = useRowMore();    // A464: a phone shows Cashier, Status, View
@@ -100,9 +129,9 @@ export default function ShiftReportsPage() {
       });
       setRows(await api.get<ShiftRow[]>(`/api/shifts?${qs}`));
     } catch (e: any) {
-      setError(e?.message ?? 'Could not load shifts');   // never an empty list that reads as "no shifts"
+      setError(e?.message ?? w('couldNotLoadShifts'));   // never an empty list that reads as "no shifts"
     } finally { setLoading(false); }
-  }, [from, to]);
+  }, [from, to, w]);
   useEffect(() => { void load(); }, [load]);
 
   const shown = useMemo(() => rows.filter((s) => {
@@ -140,7 +169,7 @@ export default function ShiftReportsPage() {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const head = ['Cashier', 'POS', 'Opened', 'Closed', 'Status', 'Difference', 'Opening float', 'Cash counted', 'Expected cash'];
     const lines = shown.map((s) => [
-      s.cashier_name, s.terminal_code ?? 'Web', s.opened_at, s.closed_at ?? '',
+      s.cashier_name, s.terminal_code ?? WEB, s.opened_at, s.closed_at ?? '',
       shiftStatusLabel(shiftReportStatus(s), s.confirmer_name), shiftDifference(s, (n: number) => num(n, 2)),
       s.opening_float, s.confirmed_methods?.cash ?? s.closing_float ?? '', s.expected_methods?.cash ?? s.expected_cash ?? '',
     ].map(esc).join(','));
@@ -156,7 +185,7 @@ export default function ShiftReportsPage() {
   const printList = () => printDocument(shiftListDocSpec({
     business: biz, from, to, filterLabel,
     rows: shown.map((s) => ({
-      cashier: s.cashier_name, till: s.terminal_code ?? 'Web', opened: dayTime(s.opened_at), closed: s.closed_at ? dayTime(s.closed_at) : 'running',
+      cashier: s.cashier_name, till: s.terminal_code ?? WEB, opened: dayTime(s.opened_at), closed: s.closed_at ? dayTime(s.closed_at) : 'running',
       status: shiftStatusLabel(shiftReportStatus(s), s.confirmer_name), difference: shiftDifference(s, (n: number) => num(n, 2)),
     })),
     awaiting: shown.filter((s) => shiftReportStatus(s) === 'awaiting').length,
@@ -166,7 +195,7 @@ export default function ShiftReportsPage() {
     const st = shiftReportStatus(s);
     printDocument(shiftDocSpec({
       business: biz, currency,
-      cashier: s.cashier_name, till: s.terminal_code ?? 'Web', opened: dayTime(s.opened_at), closed: s.closed_at ? dayTime(s.closed_at) : 'still running',
+      cashier: s.cashier_name, till: s.terminal_code ?? WEB, opened: dayTime(s.opened_at), closed: s.closed_at ? dayTime(s.closed_at) : 'still running',
       openingFloat: Number(s.opening_float) || 0, status: shiftStatusLabel(st, s.confirmer_name),
       confirmedAt: s.confirmed_at ? dayTime(s.confirmed_at) : null, self: st === 'self',
       confirmed: st === 'confirmed' || st === 'self', running: st === 'running',
@@ -180,27 +209,27 @@ export default function ShiftReportsPage() {
     <div className="p-4 sm:p-6 space-y-4" data-testid="shift-reports">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Shift Reports</h1>
-          <p className="text-sm text-gray-500">Every cashier's shift — whether it is still running, awaiting a manager's check or confirmed, and what was over or short.</p>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{w('srTitle')}</h1>
+          <p className="text-sm text-gray-500">{w('srSub')}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={printList} disabled={!shown.length} data-testid="print-list" className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 disabled:opacity-40">
-            Print report
+            {w('printReport')}
           </button>
           <button onClick={exportCsv} disabled={!shown.length} className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 disabled:opacity-40">
-            Export CSV
+            {w('exportCsv')}
           </button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-sm text-gray-600 dark:text-gray-400">From</label>
+        <label className="text-sm text-gray-600 dark:text-gray-400">{c('from')}</label>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
-        <label className="text-sm text-gray-600 dark:text-gray-400">to</label>
+        <label className="text-sm text-gray-600 dark:text-gray-400">{c('to')}</label>
         <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
-        <div className="flex flex-wrap gap-1 ml-2">
-          {([['all', 'All'], ['running', `Running (${counts.running})`], ['awaiting', `Awaiting check (${counts.awaiting})`],
-             ['confirmed', 'Confirmed'], ['problems', `Problems (${counts.problems})`]] as [StatusFilter, string][]).map(([k, l]) => (
+        <div className="flex flex-wrap gap-1 ms-2">
+          {([['all', w('f_all')], ['running', w('f_running', { count: counts.running })], ['awaiting', w('f_awaiting', { count: counts.awaiting })],
+             ['confirmed', w('f_confirmed')], ['problems', w('f_problems', { count: counts.problems })]] as [StatusFilter, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setFilter(k)} data-testid={`filter-${k}`}
               className={`px-2.5 py-1 text-xs rounded-full border ${filter === k
                 ? 'border-gray-900 dark:border-white bg-gray-900 dark:bg-white text-white dark:text-gray-900'
@@ -210,44 +239,43 @@ export default function ShiftReportsPage() {
       </div>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {loading ? <p className="text-sm text-gray-500">Loading…</p> : !error && (
-        shown.length === 0 ? <p className="text-sm text-gray-500">No shifts for these dates{filter !== 'all' ? ' and this filter' : ''}.</p> : (
+      {loading ? <p className="text-sm text-gray-500">{c('loading')}</p> : !error && (
+        shown.length === 0 ? <p className="text-sm text-gray-500">{w(filter !== 'all' ? 'noShiftsFilter' : 'noShifts')}</p> : (
           <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-900 text-left text-xs text-gray-500">
-                <tr><th className="px-3 py-2">Cashier</th><th className={DESK}>POS</th><th className={DESK}>Shift</th><th>Status</th><th className={DESK}>Difference</th><th /></tr>
+              <thead className="bg-gray-50 dark:bg-gray-900 text-start text-xs text-gray-500">
+                <tr><th className="px-3 py-2">{w('colCashier')}</th><th className={DESK}>{w('colPos')}</th><th className={DESK}>{w('colShift')}</th><th>{c('status')}</th><th className={DESK}>{w('colDifference')}</th><th /></tr>
               </thead>
               <tbody>
                 {paged.items.map((s) => {
                   const st = shiftReportStatus(s);
-                  const diff = shiftDifference(s, (n: number) => num(n, 2));
-                  const bad = /[−+]/.test(diff) || /differed|Not counted/.test(diff);
+                  const { text: diff, bad } = difference(s);
                   return (
                     <Fragment key={s.id}>
                     <tr className="border-t border-gray-100 dark:border-gray-800 text-gray-800 dark:text-gray-200">
                       <td className="px-3 py-2 font-medium">{s.cashier_name}
                         <ViewMore open={more.isOpen(String(s.id))} onClick={() => more.toggle(String(s.id))} />
                       </td>
-                      <td className={DESK}>{s.terminal_code ?? 'Web'}</td>
-                      <td className={DESK}>{dayTime(s.opened_at)} – {s.closed_at ? time(s.closed_at, '…') : 'now'}</td>
-                      <td><span className={`px-2 py-0.5 rounded-full text-xs ${STATUS_TONE[st]}`} data-testid="shift-status">{shiftStatusLabel(st, s.confirmer_name)}</span></td>
+                      <td className={DESK}>{s.terminal_code ?? w('web')}</td>
+                      <td className={DESK}>{dayTime(s.opened_at)} – {s.closed_at ? time(s.closed_at, '…') : w('now')}</td>
+                      <td><span className={`px-2 py-0.5 rounded-full text-xs ${STATUS_TONE[st]}`} data-testid="shift-status">{statusWord(st, s.confirmer_name)}</span></td>
                       <td className={`${bad ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-500'} ${DESK}`}>{diff || '—'}</td>
-                      <td className="pr-3 text-right">
+                      <td className="pe-3 text-end">
                         <button onClick={() => void openView(s)} data-testid={`view-${s.id}`}
-                          className="px-3 py-1 rounded bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-medium">View</button>
+                          className="px-3 py-1 rounded bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-medium">{w('view')}</button>
                       </td>
                     </tr>
                     <MoreRow open={more.isOpen(String(s.id))} colSpan={3} items={[
-                      ['POS', s.terminal_code ?? 'Web'],
-                      ['Shift', `${dayTime(s.opened_at)} – ${s.closed_at ? time(s.closed_at, '…') : 'now'}`],
-                      ['Difference', <span className={bad ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-500'}>{diff || '—'}</span>],
+                      [w('colPos'), s.terminal_code ?? w('web')],
+                      [w('colShift'), `${dayTime(s.opened_at)} – ${s.closed_at ? time(s.closed_at, '…') : w('now')}`],
+                      [w('colDifference'), <span className={bad ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-500'}>{diff || '—'}</span>],
                     ]} />
                     </Fragment>
                   );
                 })}
               </tbody>
             </table>
-            <Pager paged={paged} noun="shifts" onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
+            <Pager paged={paged} noun={w('shiftsNoun')} onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
           </div>
         )
       )}
@@ -261,23 +289,23 @@ export default function ShiftReportsPage() {
             <div className="bg-white dark:bg-gray-900 rounded-xl w-full max-w-2xl border border-gray-200 dark:border-gray-700 p-5 space-y-4 max-h-[90vh] overflow-y-auto" data-testid="shift-view">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-semibold text-gray-900 dark:text-white">{view.cashier_name} · {view.terminal_code ?? 'Web'}</h2>
-                  <p className="text-sm text-gray-500">{dayTime(view.opened_at)} – {view.closed_at ? dayTime(view.closed_at) : 'still running'} · opening float {money(Number(view.opening_float), currency, { blank: '—' })}</p>
-                  <p className="text-sm mt-1"><span className={`px-2 py-0.5 rounded-full text-xs ${STATUS_TONE[st]}`}>{shiftStatusLabel(st, view.confirmer_name)}</span>
-                    {view.confirmed_at && <span className="ml-2 text-xs text-gray-500">{dayTime(view.confirmed_at)}</span>}</p>
+                  <h2 className="text-base font-semibold text-gray-900 dark:text-white">{view.cashier_name} · {view.terminal_code ?? w('web')}</h2>
+                  <p className="text-sm text-gray-500">{dayTime(view.opened_at)} – {view.closed_at ? dayTime(view.closed_at) : w('stillRunning')} · {w('openingFloatIs', { amount: money(Number(view.opening_float), currency, { blank: '—' }) })}</p>
+                  <p className="text-sm mt-1"><span className={`px-2 py-0.5 rounded-full text-xs ${STATUS_TONE[st]}`}>{statusWord(st, view.confirmer_name)}</span>
+                    {view.confirmed_at && <span className="ms-2 text-xs text-gray-500">{dayTime(view.confirmed_at)}</span>}</p>
                 </div>
                 <button onClick={() => setView(null)} className="text-gray-400 hover:text-gray-700 dark:hover:text-white print:hidden">✕</button>
               </div>
 
               {st === 'running' ? (
                 <p className="text-sm text-gray-600 dark:text-gray-300">
-                  Still running. Expected cash in the drawer now: <strong>{money(view.expected_cash_live, currency, { blank: '—' })}</strong>. The table appears once the cashier closes the shift.
+                  {(() => { const [a, b] = w('runningNote', { amount: '\u0000' }).split('\u0000'); return <>{a}<strong dir="ltr">{money(view.expected_cash_live, currency, { blank: '—' })}</strong>{b}</>; })()}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm" data-testid="shift-view-table">
-                    <thead className="text-left text-xs text-gray-500">
-                      <tr><th className="py-1">Method</th><th className={`text-right ${DESK}`}>Cashier said</th><th className={`text-right ${DESK}`}>Manager counted</th><th className={`text-right ${DESK}`}>POS recorded</th><th className="text-right">Variance</th></tr>
+                    <thead className="text-start text-xs text-gray-500">
+                      <tr><th className="py-1">{w('colMethod')}</th><th className={`text-end ${DESK}`}>{w('colCashierSaid')}</th><th className={`text-end ${DESK}`}>{w('colManagerCounted')}</th><th className={`text-end ${DESK}`}>{w('colPosRecorded')}</th><th className="text-end">{w('colVariance')}</th></tr>
                     </thead>
                     <tbody>
                       {lines.map((l) => {
@@ -288,17 +316,17 @@ export default function ShiftReportsPage() {
                             <td className="py-1.5 font-medium text-gray-800 dark:text-gray-200">{methodName(l.method)}
                               <ViewMore open={moreV.isOpen(String(l.method))} onClick={() => moreV.toggle(String(l.method))} />
                             </td>
-                            <td className={`text-right ${DESK}`}>{money(l.cashier, currency, { blank: '—' })}</td>
-                            <td className={`text-right ${DESK}`}>{confirmed ? money(l.manager, currency, { blank: '—' }) : '—'}</td>
-                            <td className={`text-right ${DESK}`}>{money(l.recorded, currency, { blank: '—' })}</td>
-                            <td className={`text-right font-medium ${Math.round(v * 100) === 0 ? 'text-gray-500' : v < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600'}`}>
+                            <td dir="ltr" className={`text-end ${DESK}`}>{money(l.cashier, currency, { blank: '—' })}</td>
+                            <td dir="ltr" className={`text-end ${DESK}`}>{confirmed ? money(l.manager, currency, { blank: '—' }) : '—'}</td>
+                            <td dir="ltr" className={`text-end ${DESK}`}>{money(l.recorded, currency, { blank: '—' })}</td>
+                            <td dir="ltr" className={`text-end font-medium ${Math.round(v * 100) === 0 ? 'text-gray-500' : v < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600'}`}>
                               {l.variance === null ? '—' : Math.round(v * 100) === 0 ? '0' : `${v > 0 ? '+' : '−'}${num(Math.abs(v), 2)}`}
                             </td>
                           </tr>
                           <MoreRow open={moreV.isOpen(String(l.method))} colSpan={2} items={[
-                            ['Cashier said', money(l.cashier, currency, { blank: '—' })],
-                            ['Manager counted', confirmed ? money(l.manager, currency, { blank: '—' }) : '—'],
-                            ['POS recorded', money(l.recorded, currency, { blank: '—' })],
+                            [w('colCashierSaid'), money(l.cashier, currency, { blank: '—' })],
+                            [w('colManagerCounted'), confirmed ? money(l.manager, currency, { blank: '—' }) : '—'],
+                            [w('colPosRecorded'), money(l.recorded, currency, { blank: '—' })],
                           ]} />
                           </Fragment>
                         );
@@ -311,15 +339,15 @@ export default function ShiftReportsPage() {
               <ExpectedCashBreakdown b={viewBreakdown} currency={currency} />
 
               <div className="text-xs text-gray-500 space-y-1">
-                {st !== 'running' && <p>Variance = {confirmed ? 'the manager\'s count' : 'the cashier\'s figure (not yet confirmed)'} − what the POS recorded. Cash “POS recorded” is the expected cash in the drawer (float + cash sales + pay-ins − pay-outs − expenses).</p>}
-                {lines.some((l) => l.mismatch) && <p className="text-amber-700 dark:text-amber-300">Highlighted: the manager's count differs from what the cashier said.</p>}
-                {st === 'self' && <p className="text-amber-700 dark:text-amber-300">Self-confirmed: the manager who confirmed this shift also worked it.</p>}
-                {view.notes && <p className="whitespace-pre-wrap">Notes: {view.notes}</p>}
+                {st !== 'running' && <p>{w(confirmed ? 'varianceNoteConfirmed' : 'varianceNoteCashier')}</p>}
+                {lines.some((l) => l.mismatch) && <p className="text-amber-700 dark:text-amber-300">{w('highlighted')}</p>}
+                {st === 'self' && <p className="text-amber-700 dark:text-amber-300">{w('selfNote')}</p>}
+                {view.notes && <p className="whitespace-pre-wrap">{w('notesLine', { notes: view.notes })}</p>}
               </div>
 
               <div className="flex justify-end gap-2 print:hidden">
-                <button onClick={() => printShift(view, viewByMethod)} data-testid="print-shift" className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200">Print report</button>
-                <button onClick={() => setView(null)} className="px-4 py-1.5 text-sm rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-medium">Close</button>
+                <button onClick={() => printShift(view, viewByMethod)} data-testid="print-shift" className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200">{w('printReport')}</button>
+                <button onClick={() => setView(null)} className="px-4 py-1.5 text-sm rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-medium">{w('close')}</button>
               </div>
             </div>
           </div>

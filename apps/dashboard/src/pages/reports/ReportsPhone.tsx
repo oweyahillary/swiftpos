@@ -9,6 +9,10 @@
  */
 import { useState } from 'react';
 import { useBackDismiss } from '../../hooks/useBackDismiss';
+import { useWords } from '@zaptill/ui/i18n';
+import { REPORTS_PHONE_WORDS } from '@zaptill/core/words/office/reports/phone';
+
+type PhoneWord = keyof typeof REPORTS_PHONE_WORDS.en;
 
 interface TabRef { id: string; label: string }
 
@@ -22,28 +26,29 @@ export interface ReportsPhoneProps {
   renderBody: (tab: string) => React.ReactNode;
 }
 
-// A short code + one-line description per report, for the list rows. Falls back to the tab's own label.
-const INFO: Record<string, { code: string; title: string; sub: string }> = {
-  master:          { code: 'DSR',  title: 'Daily sales',        sub: 'Sales, tax and discounts — by day' },
-  monthly:         { code: 'PACK', title: 'Monthly pack',       sub: 'The full books, one month' },
-  hourly:          { code: 'HRS',  title: 'Hourly sales',       sub: 'Peaks across the day and week' },
-  items:           { code: 'MIX',  title: 'Item mix',           sub: 'What sold, by product and category' },
-  matrix:          { code: 'MTX',  title: 'Menu matrix',        sub: 'Items against categories, at a glance' },
-  food_cost:       { code: 'FC',   title: 'Food cost',          sub: 'Recipe cost against selling price' },
-  voids:           { code: 'VX',   title: 'Voids & exceptions', sub: 'What was cancelled, and by who' },
-  refunds:         { code: 'RF',   title: 'Refunds',            sub: 'What was refunded, and by who' },
-  mpesa_unmatched: { code: 'M?',   title: 'M-Pesa unmatched',   sub: 'Till / Paybill payments with no sale' },
-  mpesa_statement: { code: 'M=',   title: 'M-Pesa statement',   sub: 'Your statement against POS M-Pesa sales' },
-  inventory:       { code: 'INV',  title: 'Inventory',          sub: 'Stock on hand and movements' },
-  exports:         { code: 'XLS',  title: 'Exports',            sub: 'Download the spreadsheets' },
-  tax:             { code: 'TAX',  title: 'Tax report',         sub: 'VAT collected and taxable sales' },
-  staff:           { code: 'STF',  title: 'Staff',              sub: 'Sales and shifts per person' },
-  splh:            { code: 'SPLH', title: 'SPLH & labour',      sub: 'Sales per labour hour' },
-  fuel_sales:      { code: 'FUEL', title: 'Fuel sales',         sub: 'Litres and revenue by grade' },
-  wet_stock:       { code: 'TANK', title: 'Wet stock',          sub: 'Tank dips and variance' },
+// A short code + one-line description per report (their words: REPORTS_PHONE_WORDS), for the list rows. Falls back to the tab's own label.
+const INFO: Record<string, { code: string; title: PhoneWord; sub: PhoneWord }> = {
+  master:          { code: 'DSR',  title: 'masterTitle',          sub: 'masterSub' },
+  monthly:         { code: 'PACK', title: 'monthlyTitle',         sub: 'monthlySub' },
+  hourly:          { code: 'HRS',  title: 'hourlyTitle',          sub: 'hourlySub' },
+  items:           { code: 'MIX',  title: 'itemsTitle',           sub: 'itemsSub' },
+  matrix:          { code: 'MTX',  title: 'matrixTitle',          sub: 'matrixSub' },
+  food_cost:       { code: 'FC',   title: 'foodCostTitle',        sub: 'foodCostSub' },
+  voids:           { code: 'VX',   title: 'voidsTitle',           sub: 'voidsSub' },
+  refunds:         { code: 'RF',   title: 'refundsTitle',         sub: 'refundsSub' },
+  mpesa_unmatched: { code: 'M?',   title: 'mpesaUnmatchedTitle',  sub: 'mpesaUnmatchedSub' },
+  mpesa_statement: { code: 'M=',   title: 'mpesaStatementTitle',  sub: 'mpesaStatementSub' },
+  inventory:       { code: 'INV',  title: 'inventoryTitle',       sub: 'inventorySub' },
+  exports:         { code: 'XLS',  title: 'exportsTitle',         sub: 'exportsSub' },
+  tax:             { code: 'TAX',  title: 'taxTitle',             sub: 'taxSub' },
+  staff:           { code: 'STF',  title: 'staffTitle',           sub: 'staffSub' },
+  splh:            { code: 'SPLH', title: 'splhTitle',            sub: 'splhSub' },
+  fuel_sales:      { code: 'FUEL', title: 'fuelSalesTitle',       sub: 'fuelSalesSub' },
+  wet_stock:       { code: 'TANK', title: 'wetStockTitle',        sub: 'wetStockSub' },
 };
 
 export default function ReportsPhone({ visibleTabs, activeTab, setActiveTab, initialTab, dateBar, staffNote, renderBody }: ReportsPhoneProps) {
+  const w = useWords(REPORTS_PHONE_WORDS);   // multilingual phase 4 (the page, ReportsPage, turns the page)
   const deepLinked = !!initialTab && visibleTabs.some(t => t.id === initialTab);
   const [view, setView] = useState<'list' | 'detail'>(deepLinked ? 'detail' : 'list');
 
@@ -52,20 +57,21 @@ export default function ReportsPhone({ visibleTabs, activeTab, setActiveTab, ini
 
   const open = (id: string) => { setActiveTab(id); setView('detail'); };
   const info = (id: string, label: string) => {
-    const base = INFO[id] ?? { code: label.slice(0, 3).toUpperCase(), title: label, sub: '' };
+    const i = INFO[id];
+    const base = i ? { code: i.code, title: w(i.title), sub: w(i.sub) } : { code: label.slice(0, 3).toUpperCase(), title: label, sub: '' };
     // A573: the Matrix report's name follows the business type (visibleTabs carries it) — a shop reads
     // "Product performance matrix", not "Menu matrix".
     return id === 'matrix' ? { ...base, title: label } : base;
   };
 
   if (view === 'detail') {
-    const meta = info(activeTab, visibleTabs.find(t => t.id === activeTab)?.label ?? 'Report');
+    const meta = info(activeTab, visibleTabs.find(t => t.id === activeTab)?.label ?? w('report'));
     return (
       <div className="px-4 pt-2 pb-8">
-        <div className="flex items-center gap-1 -ml-2 mb-1">
-          <button onClick={() => setView('list')} aria-label="Back to reports"
+        <div className="flex items-center gap-1 -ms-2 mb-1">
+          <button onClick={() => setView('list')} aria-label={w('backToReports')}
             className="flex items-center gap-1.5 px-2 py-2 text-white font-bold text-[17px] active:opacity-60">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="rtl:rotate-180"><path d="M15 6l-6 6 6 6" /></svg>
             {meta.title}
           </button>
         </div>
@@ -78,20 +84,20 @@ export default function ReportsPhone({ visibleTabs, activeTab, setActiveTab, ini
 
   return (
     <div className="px-4 pt-3 pb-8">
-      <h1 className="px-0.5 text-[22px] font-extrabold tracking-tight text-white">Reports</h1>
-      <p className="px-0.5 mt-0.5 mb-4 text-[13px] text-gray-500">Tap a report to open it full-screen.</p>
+      <h1 className="px-0.5 text-[22px] font-extrabold tracking-tight text-white">{w('title')}</h1>
+      <p className="px-0.5 mt-0.5 mb-4 text-[13px] text-gray-500">{w('tapToOpen')}</p>
       <div className="rounded-2xl overflow-hidden bg-gray-900 border border-gray-800">
         {visibleTabs.map(t => {
           const m = info(t.id, t.label);
           return (
             <button key={t.id} onClick={() => open(t.id)}
-              className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left border-b border-gray-800 last:border-b-0 active:bg-gray-800/60">
+              className="w-full flex items-center gap-3.5 px-4 py-3.5 text-start border-b border-gray-800 last:border-b-0 active:bg-gray-800/60">
               <span className="w-11 h-11 rounded-xl bg-gray-800 text-gray-400 flex-shrink-0 grid place-items-center text-[11px] font-bold tracking-wide">{m.code}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-white truncate">{m.title}</span>
                 {m.sub && <span className="block text-[13px] text-gray-500 truncate">{m.sub}</span>}
               </span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-600 flex-shrink-0"><path d="M9 6l6 6-6 6" /></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-600 flex-shrink-0 rtl:rotate-180"><path d="M9 6l6 6-6 6" /></svg>
             </button>
           );
         })}

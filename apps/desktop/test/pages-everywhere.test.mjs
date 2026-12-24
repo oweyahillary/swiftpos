@@ -101,7 +101,7 @@ for (const s of SCREENS) {
 ok('Orders: the count, the range total and the 500 note stay every order in the range', () => {
   const t = SCREENS[0].src();
   assert(t.includes('const rangeTotal = orders.reduce((s, o) => s + Number(o.total ?? 0), 0);'), 'total over orders');
-  assert(t.includes("`${orders.length} order${orders.length === 1 ? '' : 's'} · ${fmt(rangeTotal, currency)}`"), 'count line');
+  assert(t.includes("w('ordersSummary', { count: orders.length, amount: fmt(rangeTotal, currency) })"), 'count line');
   assert(t.includes('{orders.length === 500 &&'), '500 note');
   assert(t.includes('exportKind="orders"'), 'the download is the range export, not the page');
   assert(!/ordersPaged\.(items|total)[^;]*reduce/.test(t), 'no total over the page');
@@ -110,18 +110,18 @@ ok('Expenses: the summary, the per-method subtotals and the Total row stay every
   const t = SCREENS[1].src();
   assert(t.includes('const shownTotal = rows.reduce((a, e) => a + Number(e.amount || 0), 0);'), 'shownTotal over rows');
   assert(t.includes('const byMethod = [...rows.reduce('), 'subtotals over rows');
-  assert(t.includes("{fmt(shownTotal, currency)}</td>") && t.includes("{filtered ? 'Total (filtered)' : 'Total'}"), 'Total row');
-  assert(t.includes("`${rows.length} expense${rows.length === 1 ? '' : 's'}"), 'summary counts rows');
+  assert(t.includes("{fmt(shownTotal, currency)}</td>") && t.includes("{filtered ? w('totalFiltered') : c('total')}"), 'Total row');
+  assert(t.includes("w('summary', { count: rows.length, amount: fmt(shownTotal, currency) })"), 'summary counts rows');
   assert(t.indexOf('<Pager paged={expensesPaged}') > t.indexOf('</tfoot>'), 'pager under the Total row');
 });
 ok('Stock Levels: the counts and the tabs count every product', () => {
   const t = SCREENS[2].src();
-  assert(t.includes('{stock.length} products · {low.length} low or critical'), 'count line');
-  assert(t.includes("`All (${stock.length})` : `Low stock (${low.length})`"), 'tab counts');
+  assert(t.includes("w('stockSummary', { products: stock.length, low: low.length })"), 'count line');
+  assert(t.includes("w('allN', { count: stock.length }) : w('lowN', { count: low.length })"), 'tab counts');
 });
 ok('Branch Prices: the counts stay every product', () => {
   const t = SCREENS[3].src();
-  assert(t.includes('{rows.length} products · {overrides} with a branch price'), 'count line');
+  assert(t.includes("w('pricesSummary', { products: rows.length, overrides })"), 'count line');
   assert(t.includes('const overrides = rows.filter(r => r.branch_price !== null).length;'), 'overrides over rows');
 });
 

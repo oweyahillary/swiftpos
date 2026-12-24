@@ -122,7 +122,9 @@ await ok('a tip is collected too', async () => {
 });
 await ok('the web shows it first, and the payment shares are of what was paid (they add to 100%)', async () => {
   const src = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/ReportsPage.tsx'), 'utf8');
-  assert(/label="Total Collected \(incl\. VAT\)"/.test(src) && /p\.amount \/ paidTotal\) \* 100/.test(src), 'ReportsPage');
+  // multilingual phase 4: the card's label is a word (REPORTS_PAGE_WORDS), its English pinned in the list
+  const words = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/reports/page.ts'), 'utf8');
+  assert(/label=\{w\('totalCollected'\)\}/.test(src) && /totalCollected: 'Total Collected \(incl\. VAT\)'/.test(words) && /p\.amount \/ paidTotal\) \* 100/.test(src), 'ReportsPage');
 });
 
 server.close();

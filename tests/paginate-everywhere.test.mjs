@@ -54,7 +54,7 @@ const D = 'apps/dashboard/src/';
 const LISTS = [
   { file: 'pages/expenses/ExpensesPage.tsx', name: 'expenses', key: 'expenses', full: 'shown', paged: 'paged', page: 'page',
     deps: '[filterFrom, filterTo, filterCategory, filterMethod, filterPayer, activeBranchId]', old: '{shown.map(e => (',
-    keep: ['const shownTotal = shown.reduce(', '{shown.length} expense{shown.length !== 1', 'money(narrowed ? shownTotal : total, currency)', 'const byMethod = [...shown.reduce('] },
+    keep: ['const shownTotal = shown.reduce(', "w('expensesN', { count: shown.length })", 'money(narrowed ? shownTotal : total, currency)', 'const byMethod = [...shown.reduce('] },
   { file: 'pages/customers/CreditAccountsPage.tsx', name: 'credit accounts', key: 'creditAccounts', full: 'rows', paged: 'paged', page: 'page',
     deps: '[search]', old: '{rows.map(c => (', keep: ['const totalOwed = rows.reduce('] },
   { file: 'pages/customers/CreditAccountsPage.tsx', name: 'a credit statement', key: 'creditStatement', full: 'ledger', paged: 'ledgerPaged', page: 'ledgerPage',
@@ -90,7 +90,7 @@ const LISTS = [
   { file: 'pages/BranchDetailPage.tsx', name: 'a branch\'s stock', key: 'branchStock', full: 'stock', paged: 'stockPaged', page: 'stockPage',
     reset: 'useEffect(() => { setStaffPage(1); setStockPage(1); }, [id]);', old: '{stock.map(item => {', keep: ['const lowStock = stock.filter('] },
   { file: 'pages/settings/StaffTab.tsx', scope: 'export default function StaffTab(', name: 'staff (settings)', key: 'staff', full: 'staff', paged: 'paged', page: 'page',
-    deps: '[activeBranchId]', old: '{staff.map(s => {', keep: ["{staff.filter(s => s.status === 'active').length} active"] },
+    deps: '[activeBranchId]', old: '{staff.map(s => {', keep: ["w('activeN', { count: staff.filter(s => s.status === 'active').length })"] },   // multilingual phase 4: a word
   { file: 'pages/FleetPage.tsx', name: 'devices (fleet)', key: 'fleet', full: 'fleet', paged: 'paged', page: 'page',
     deps: '[showRetired]', old: '{fleet.map(d => {', keep: ['const silent = fleet.filter(', 'const behind = fleet.filter('] },
   { file: 'pages/settings/DevicesTab.tsx', name: 'devices (settings)', key: 'devices', full: 'filtered', paged: 'paged', page: 'page',

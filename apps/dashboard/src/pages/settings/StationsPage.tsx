@@ -25,6 +25,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { useTerm } from '../../lib/terminology';   // A573: a shop has no kitchen; "categories", not "menu categories"
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import type { WordOf } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_STATIONS_WORDS } from '@zaptill/core/words/office/settings/stations';
 
 type Kind = 'kitchen' | 'dispatch' | 'receipt';
 
@@ -41,14 +45,19 @@ interface Category { id: string; name: string }
 
 // A573: a shop has no kitchen — the "kitchen" kind (shown only to food-service below) reads neutrally for the rare
 // shop that already has such a station.
-const kindHelp = (k: Kind, food: boolean): string =>
+const kindHelp = (k: Kind, food: boolean): WordOf<typeof SETTINGS_STATIONS_WORDS> =>
   k === 'kitchen'
-    ? (food ? 'Prints only what is cooked. No prices.' : 'Prints only items that need preparing. No prices.')
-    : k === 'dispatch' ? 'Prints everything that goes in the bag, including drinks. No prices.'
-    : 'Prints the customer receipt and opens the cash drawer.';
+    ? (food ? 'helpKitchenFood' : 'helpKitchenShop')
+    : k === 'dispatch' ? 'helpDispatch'
+    : 'helpReceipt';
+/** The stored kind, as it is shown. */
+const KIND_WORD: Record<Kind, WordOf<typeof SETTINGS_STATIONS_WORDS>> = { kitchen: 'kitchen', dispatch: 'dispatch', receipt: 'receipt' };
 
 export default function StationsPage() {
+  usePageLanguage();
   const { isFood } = useTerm();
+  const w = useWords(SETTINGS_STATIONS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [stations, setStations]   = useState<Station[]>([]);
   const [categories, setCats]     = useState<Category[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -69,7 +78,7 @@ export default function StationsPage() {
       setStations(s);
       setCats(c);
     } catch (e: any) {
-      setError(e.message ?? 'Could not load stations');
+      setError(e.message ?? w('couldNotLoad'));
     } finally {
       setLoading(false);
     }
@@ -88,7 +97,7 @@ export default function StationsPage() {
     } catch (e: any) {
       // 409 is a real conflict, not a fault: two stations with the same name are
       // indistinguishable on every ticket header and in every dropdown.
-      setError(e.message ?? 'Could not create that station');
+      setError(e.message ?? w('couldNotCreate'));
     } finally {
       setSaving(false);
     }
@@ -112,7 +121,7 @@ export default function StationsPage() {
     try {
       await api.put(`/api/stations/${station.id}/categories`, { category_ids: next });
     } catch (e: any) {
-      setError(e.message ?? 'Could not save routing');
+      setError(e.message ?? w('couldNotRoute'));
       await load();                       // put the truth back on screen
     }
   }
@@ -122,31 +131,25 @@ export default function StationsPage() {
     try {
       await api.patch(`/api/stations/${station.id}`, { name: name.trim() });
       await load();
-    } catch (e: any) { setError(e.message ?? 'Could not rename'); }
+    } catch (e: any) { setError(e.message ?? w('couldNotRename')); }
   }
 
   async function remove(station: Station) {
-    if (!confirm(
-      `Delete "${station.name}"?\n\n`
-      + `Its category routing goes with it. Any terminal with a printer bound to `
-      + `this station stops printing that ticket.`
-    )) return;
+    if (!window.confirm(w('confirmDelete', { name: station.name }))) return;
     try {
       await api.delete(`/api/stations/${station.id}`);
       await load();
-    } catch (e: any) { setError(e.message ?? 'Could not delete'); }
+    } catch (e: any) { setError(e.message ?? w('couldNotDelete')); }
   }
 
-  if (loading) return <p className="text-sm text-gray-500">Loading stations…</p>;
+  if (loading) return <p className="text-sm text-gray-500">{w('loading')}</p>;
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Print stations</h1>
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{w('title')}</h1>
         <p className="text-sm text-gray-500 mt-1 max-w-2xl">
-          A station is a job — {isFood ? 'the grill, the bar, the packing bench' : 'the counter, the packing bench'}. Point
-          {isFood ? ' menu categories' : ' categories'} at it here, then bind a printer to it on each POS under
-          Manager → Printers. The printer is per terminal; the station is shared.
+          {isFood ? w('introFood') : w('introShop')}
         </p>
       </div>
 
@@ -159,25 +162,25 @@ export default function StationsPage() {
       {/* Add */}
       <div className="flex flex-wrap gap-2 items-end">
         <label className="space-y-1">
-          <span className="block text-xs uppercase tracking-wide text-gray-500">New station</span>
+          <span className="block text-xs uppercase tracking-wide text-gray-500">{w('newStation')}</span>
           <input
             value={newName}
             onChange={e => setNewName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') void addStation(); }}
-            placeholder={isFood ? 'Barista' : 'Packing'}
+            placeholder={isFood ? w('egFood') : w('egShop')}
             className="border border-gray-300 dark:border-gray-700 dark:bg-gray-900 rounded-lg px-3 py-2 text-sm"
           />
         </label>
         <label className="space-y-1">
-          <span className="block text-xs uppercase tracking-wide text-gray-500">Type</span>
+          <span className="block text-xs uppercase tracking-wide text-gray-500">{c('type')}</span>
           <select
             value={newKind}
             onChange={e => setNewKind(e.target.value as Kind)}
             className="border border-gray-300 dark:border-gray-700 dark:bg-gray-900 rounded-lg px-3 py-2 text-sm"
           >
-            {isFood && <option value="kitchen">Kitchen</option>}
-            <option value="dispatch">Dispatch</option>
-            <option value="receipt">Receipt</option>
+            {isFood && <option value="kitchen">{w('kitchen')}</option>}
+            <option value="dispatch">{w('dispatch')}</option>
+            <option value="receipt">{w('receipt')}</option>
           </select>
         </label>
         <button
@@ -185,16 +188,15 @@ export default function StationsPage() {
           disabled={saving || !newName.trim()}
           className="rounded-lg bg-gray-900 dark:bg-white dark:text-gray-900 text-white px-4 py-2 text-sm font-medium disabled:opacity-40"
         >
-          Add
+          {c('add')}
         </button>
-        <p className="w-full text-xs text-gray-500">{kindHelp(newKind, isFood)}</p>
+        <p className="w-full text-xs text-gray-500">{w(kindHelp(newKind, isFood))}</p>
       </div>
 
       {/* List */}
       {stations.length === 0 ? (
         <p className="text-sm text-gray-500">
-          No stations yet. Until one exists, tills fall back to the built-in
-          Kitchen / Dispatch / Till stations and keep printing as they do today.
+          {w('none')}
         </p>
       ) : (
         <div className="space-y-4">
@@ -207,19 +209,19 @@ export default function StationsPage() {
                   className="font-medium bg-transparent border-b border-transparent hover:border-gray-300
                              focus:border-gray-500 focus:outline-none text-gray-900 dark:text-white"
                 />
-                <span className="text-xs uppercase tracking-wide text-gray-500">{s.kind}</span>
+                <span className="text-xs uppercase tracking-wide text-gray-500">{w(KIND_WORD[s.kind])}</span>
                 <button
                   onClick={() => void remove(s)}
-                  className="ml-auto text-xs text-red-600 hover:underline"
+                  className="ms-auto text-xs text-red-600 hover:underline"
                 >
-                  Delete
+                  {c('delete')}
                 </button>
               </div>
-              <p className="text-xs text-gray-500">{kindHelp(s.kind, isFood)}</p>
+              <p className="text-xs text-gray-500">{w(kindHelp(s.kind, isFood))}</p>
 
               {s.kind === 'receipt' ? (
                 <p className="text-xs text-gray-500">
-                  A receipt station prints the whole bill, so it is not routed by category.
+                  {w('receiptNote')}
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">

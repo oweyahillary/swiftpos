@@ -18,7 +18,8 @@ import { useBackDismiss } from '../hooks/useBackDismiss';
 import BranchSelector from './BranchSelector';
 import CloudTrialNotice from './CloudTrialNotice';
 import { NavIcon, isGroup, type NavEntry } from './navShared';
-import { LanguageToggle } from '@zaptill/ui/i18n';   // multilingual
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';   // multilingual
+import { OFFICE_NAV_WORDS, navLabel } from '@zaptill/core/words/office/nav';   // multilingual phase 4: the chrome's words
 
 interface Business { id?: string; name?: string | null; type?: string | null }
 /** Only the brand fields the shell reads (ThemeLayer's BrandLook is structurally compatible). */
@@ -56,6 +57,7 @@ export default function MobileShell(props: MobileShellProps) {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
+  const w = useWords(OFFICE_NAV_WORDS);   // multilingual phase 4: labels stay the entries' identity; what shows is translated
 
   // Close the sheet whenever the route changes (a tap inside it navigated).
   useEffect(() => { setMoreOpen(false); }, [pathname]);
@@ -101,14 +103,14 @@ export default function MobileShell(props: MobileShellProps) {
           <div className="mt-0.5"><BranchSelector /></div>
         </div>
         <button data-testid="nav-search-mobile" onClick={() => window.dispatchEvent(new Event('zaptill:open-search'))}
-          aria-label="Search" className="h-10 w-10 flex-shrink-0 grid place-items-center rounded-xl bg-gray-800 text-gray-300 active:bg-gray-700">
+          aria-label={w('search')} className="h-10 w-10 flex-shrink-0 grid place-items-center rounded-xl bg-gray-800 text-gray-300 active:bg-gray-700">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
         </button>
-        <button onClick={() => setBellOpen(!bellOpen)} aria-label="Notifications"
+        <button onClick={() => setBellOpen(!bellOpen)} aria-label={w('notifications')}
           className="relative h-10 w-10 flex-shrink-0 grid place-items-center rounded-xl bg-gray-800 text-gray-300 active:bg-gray-700">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-0.5">{unreadCount > 99 ? '99+' : unreadCount}</span>
+            <span className="absolute -top-0.5 -end-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-0.5">{unreadCount > 99 ? '99+' : unreadCount}</span>
           )}
         </button>
       </header>
@@ -126,36 +128,36 @@ export default function MobileShell(props: MobileShellProps) {
           would leave a big empty margin under the tabs. Each tab's own py-1.5 is the only padding it needs. */}
       <style>{`@keyframes zt-pill-grow{0%{transform:scale(.35);opacity:0}55%{opacity:1}100%{transform:scale(1);opacity:1}}.zt-pill{animation:zt-pill-grow .26s cubic-bezier(.2,.8,.3,1);transform-origin:50% 38%}@media (prefers-reduced-motion:reduce){.zt-pill{animation-duration:.01ms}}`}</style>
       <nav className="flex-shrink-0 flex items-stretch gap-2 px-2 py-2 bg-gray-900/95 backdrop-blur border-t border-gray-700 shadow-[0_-2px_10px_rgba(0,0,0,0.35)]" data-testid="mobile-tabbar">
-        <NavLink to="/dashboard" end className={tabClass(onHome)} aria-label="Home">
-          {onHome && <GrowPill />}<NavIcon name="overview" size={23} /><span>Home</span>
+        <NavLink to="/dashboard" end className={tabClass(onHome)} aria-label={w('home')}>
+          {onHome && <GrowPill />}<NavIcon name="overview" size={23} /><span>{w('home')}</span>
         </NavLink>
-        <NavLink to="/dashboard/reports" className={tabClass(onReports)} aria-label="Reports">
-          {onReports && <GrowPill />}<NavIcon name="reports" size={23} /><span>Reports</span>
+        <NavLink to="/dashboard/reports" className={tabClass(onReports)} aria-label={w('reports')}>
+          {onReports && <GrowPill />}<NavIcon name="reports" size={23} /><span>{w('reports')}</span>
         </NavLink>
-        <NavLink to="/dashboard/products" className={tabClass(onMenu)} aria-label="Menu">
-          {onMenu && <GrowPill />}<NavIcon name="menu" size={23} /><span>Menu</span>
+        <NavLink to="/dashboard/products" className={tabClass(onMenu)} aria-label={w('menu')}>
+          {onMenu && <GrowPill />}<NavIcon name="menu" size={23} /><span>{w('menu')}</span>
         </NavLink>
-        <button onClick={() => setMoreOpen(true)} className={tabClass(moreOpen)} aria-label="More" data-testid="mobile-more">
+        <button onClick={() => setMoreOpen(true)} className={tabClass(moreOpen)} aria-label={w('more')} data-testid="mobile-more">
           {moreOpen && <GrowPill />}
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
-          <span>More</span>
+          <span>{w('more')}</span>
         </button>
       </nav>
 
       {/* ── More sheet (the full menu) ───────────────────────────────────────── */}
       <div aria-hidden={!moreOpen} className={`fixed inset-0 z-40 bg-black/60 transition-opacity duration-200 ${moreOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={() => setMoreOpen(false)} />
-      <div role="dialog" aria-label="More" data-testid="mobile-more-sheet"
+      <div role="dialog" aria-label={w('more')} data-testid="mobile-more-sheet"
         className={`fixed inset-x-0 bottom-0 z-50 max-h-[82dvh] flex flex-col bg-gray-900 border-t border-gray-800 rounded-t-3xl transition-transform duration-300 ${moreOpen ? 'translate-y-0' : 'translate-y-full'}`}>
         <div className="flex-shrink-0 pt-2.5 pb-1"><div className="mx-auto w-9 h-1 rounded-full bg-gray-700" /></div>
         <div className="flex-1 overflow-y-auto px-3 pb-4">
           {nav.map((entry) => isGroup(entry) ? (
             <div key={entry.label} className="mt-3 first:mt-1">
-              <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500">{entry.label}</p>
+              <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500">{navLabel(entry.label, w)}</p>
               {entry.items.map(item => (
                 <button key={item.to} onClick={() => goMore(item.to)}
                   className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-200 active:bg-gray-800">
                   <NavIcon name={item.icon} className="flex-shrink-0 text-gray-400" />
-                  <span className="flex-1 text-left truncate">{item.label}</span>
+                  <span className="flex-1 text-start truncate">{navLabel(item.label, w)}</span>
                   {item.badgeKey && (badges[item.badgeKey] ?? 0) > 0 && (
                     <span className="min-w-[1.25rem] px-1.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold text-center">{badges[item.badgeKey] > 99 ? '99+' : badges[item.badgeKey]}</span>
                   )}
@@ -166,7 +168,7 @@ export default function MobileShell(props: MobileShellProps) {
             <button key={entry.to} onClick={() => goMore(entry.to)}
               className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-200 active:bg-gray-800 mt-0.5">
               <NavIcon name={entry.icon} className="flex-shrink-0 text-gray-400" />
-              <span className="flex-1 text-left truncate">{entry.label}</span>
+              <span className="flex-1 text-start truncate">{navLabel(entry.label, w)}</span>
               {entry.badgeKey && (badges[entry.badgeKey] ?? 0) > 0 && (
                 <span className="min-w-[1.25rem] px-1.5 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-bold text-center">{badges[entry.badgeKey] > 99 ? '99+' : badges[entry.badgeKey]}</span>
               )}
@@ -176,19 +178,19 @@ export default function MobileShell(props: MobileShellProps) {
           <div className="mt-4 pt-3 border-t border-gray-800">
             <button onClick={toggleTheme} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-300 active:bg-gray-800">
               <NavIcon name={theme === 'dark' ? 'sun' : 'moon'} className="flex-shrink-0 text-gray-400" />
-              <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+              <span>{theme === 'dark' ? w('lightMode') : w('darkMode')}</span>
             </button>
             {/* Multilingual: English ⇄ the business's second language for this user (nothing without one). */}
             <LanguageToggle testId="mobile-language-toggle"
               className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-300 active:bg-gray-800" />
             <button onClick={() => goMore('/help')} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-gray-300 active:bg-gray-800">
-              <NavIcon name="dot" className="flex-shrink-0 text-gray-400" /><span>Help</span>
+              <NavIcon name="dot" className="flex-shrink-0 text-gray-400" /><span>{w('help')}</span>
             </button>
             <button onClick={() => { setMoreOpen(false); signOut(); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] text-red-400 active:bg-gray-800">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
-              <span>Sign out</span>
+              <span>{w('signOut')}</span>
             </button>
-            <p className="px-3 pt-2 text-[10px] text-gray-600 select-none">Powered by ZapTill</p>
+            <p className="px-3 pt-2 text-[10px] text-gray-600 select-none">{w('poweredBy')}</p>
           </div>
         </div>
       </div>

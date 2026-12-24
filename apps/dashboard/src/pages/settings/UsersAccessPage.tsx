@@ -8,19 +8,22 @@ import ChangePassword from '../../components/ChangePassword';   // A402
 import SignInSecurity from '../../components/SignInSecurity';
 import EmailAlertsSection from '../../components/EmailAlertsSection';   // A627 W3
 import { usePermissions } from '../../context/PermissionsContext';   // A550
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { SETTINGS_SECTIONS_WORDS } from '@zaptill/core/words/office/settings/sections';
 
 // Settings › Users and access (register A133).
 // Consolidates the staff/roles half of the old Staff Management page.
 
 interface Branch { id: string; name: string; is_main: boolean; }
 
-const TABS = [
-  { to: 'staff', label: 'Staff members' },
-  { to: 'roles', label: 'Roles and permissions' },
-  { to: 'security', label: 'My sign-in' },   // A391: the owner's sign-in code
-];
-
 export default function UsersAccessPage() {
+  usePageLanguage();
+  const w = useWords(SETTINGS_SECTIONS_WORDS);
+  const TABS = [
+    { to: 'staff', label: w('staffMembers') },
+    { to: 'roles', label: w('rolesPermissions') },
+    { to: 'security', label: w('mySignIn') },   // A391: the owner's sign-in code
+  ];
   const [branches, setBranches] = useState<Branch[]>([]);
 
   useEffect(() => {
@@ -29,7 +32,7 @@ export default function UsersAccessPage() {
       .catch(() => {});
   }, []);
 
-  return <SettingsSection title="Users and access" tabs={TABS} context={{ branches }} />;
+  return <SettingsSection title={w('usersAccess')} tabs={TABS} context={{ branches }} />;
 }
 
 // Child route wrappers — kept here so the section owns its data (branches).
@@ -57,6 +60,7 @@ export function RolesRoute() {
 
 // A391: the owner's own sign-in code — email or an authenticator app.
 export function SignInSecurityRoute() {
+  const w = useWords(SETTINGS_SECTIONS_WORDS);
   return (
     <div className="p-4 sm:p-6 space-y-8">
       <SignInSecurity />
@@ -64,8 +68,8 @@ export function SignInSecurityRoute() {
       <ChangePassword />
       {/* A627 W3: the signed-in person's own email alerts — turn off the mails you don't want (affects only you). */}
       <div data-testid="my-email-alerts">
-        <h3 className="text-white font-semibold">My email alerts</h3>
-        <p className="text-gray-500 text-sm mt-0.5 mb-3">The alert e-mails you receive. Turn off the ones you don't want — this changes only your own mail.</p>
+        <h3 className="text-white font-semibold">{w('myEmailAlerts')}</h3>
+        <p className="text-gray-500 text-sm mt-0.5 mb-3">{w('myEmailAlertsNote')}</p>
         <EmailAlertsSection path="/api/staff/me/notification-prefs" />
       </div>
     </div>

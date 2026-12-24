@@ -173,7 +173,12 @@ export { renderToStaticMarkup } from 'react-dom/server';`);
     && /'settings\.pos_layout'\],\s+\/\/ 8n/.test(read('apps/dashboard/src/components/DashboardLayout.tsx'))
     && deskSet.includes('posApi.manage.setCategoryLayout(next)')
     && webSet.includes('<BranchCategoryLayout value={overrides[CATEGORY_LAYOUT_KEY]} onSave={(v) => save(CATEGORY_LAYOUT_KEY, v)} />')
-    && [deskSet, webSet].every((s) => s.includes('CATEGORY_LAYOUT_WORDS.options.map(') && s.includes('{CATEGORY_LAYOUT_WORDS.title}') && s.includes('{CATEGORY_LAYOUT_WORDS.explain}')));
+    && deskSet.includes('CATEGORY_LAYOUT_WORDS.options.map(') && deskSet.includes('{CATEGORY_LAYOUT_WORDS.title}') && deskSet.includes('{CATEGORY_LAYOUT_WORDS.explain}')
+    // multilingual phase 4: the web shows the same words from its word list (office.settings.branch), English word for word
+    && webSet.includes('CATEGORY_LAYOUT_WORDS.options.map(') && webSet.includes("{w('layoutTitle')}") && webSet.includes("{w('layoutExplain')}")
+    && (() => { const bw = read('packages/core/src/words/office/settings/branch.ts'), cl = read('packages/core/src/categoryLayout.ts');
+      const en = (src, k) => (src.match(new RegExp(`${k}: '((?:[^'\\\\]|\\\\.)*)'`)) || [])[1];
+      return en(bw, 'layoutTitle') === en(cl, 'title') && en(bw, 'layoutExplain') === en(cl, 'explain') && !!en(cl, 'title'); })());
   ok('not premium: nothing about it asks for the online licence',
     ![deskSet, desk.slice(desk.indexOf('8n (owner, 2026-11-05)'), desk.indexOf('8n (owner, 2026-11-05)') + 600)].some((s) => /online|webPosEnabled|requireOnlineLicence/.test(s))
     && !/requireOnlineLicence\(\);\s*requireKey\(\['settings\.branches'\]/.test(read('apps/desktop/src/main/ipc/branchSettings.ts')));

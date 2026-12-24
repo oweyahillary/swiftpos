@@ -239,8 +239,10 @@ try {
     const cloud = (staff.match(/APPROVAL_PIN_KEYS: readonly string\[\] = (\[[^\]]*\])/) ?? [])[1];
     assert.ok(cloud, 'APPROVAL_PIN_KEYS');
     assert.ok(tab.includes(`${cloud}.some(k => effectiveKeys.has(k))`), 'StaffTab mayApprove uses the cloud list');
-    assert.match(tab, /Approval PIN/);
-    assert.doesNotMatch(tab, /Entered by the supervisor/);
+    // Multilingual phase 4: the words are in office.settings.staff.
+    const words = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/staff.ts'), 'utf8');
+    assert.match(tab, /w\('approvalPin'\)/); assert.match(words, /approvalPin: 'Approval PIN/);
+    assert.doesNotMatch(tab + words, /Entered by the supervisor/);
   });
 } finally {
   server.close();

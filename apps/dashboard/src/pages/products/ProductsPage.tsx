@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState, useRef, Fragment, lazy, Suspense } from 'react';
-import { useTerm } from '../../lib/terminology';
 import { api } from '../../lib/api';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_PRODUCTS_WORDS } from '@zaptill/core/words/office/catalogue/products';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { businessTerms, isFoodService } from '@zaptill/core/businessTerms';
 import { useBusiness } from '../../context/BusinessContext';
 import { uploadImage } from '../../lib/upload';
 import type { Product, Category } from '../../types';
@@ -15,13 +19,12 @@ import RecipeDrawer from './RecipeDrawer';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import Sheet from '../../components/Sheet';   // bottom sheet on the phone, centred card on web/desktop
 import { ProductTableSkeleton } from '../pos/cashier/POSSkeletons';
-import { cleanShowDays, showDaysLabel, DAY_SHORT } from '@zaptill/core/productDays';
+import { cleanShowDays } from '@zaptill/core/productDays';
 import { DESK, useRowMore, ViewMore, MoreRow } from '../../components/RowMore';   // A464
 import { money, pct } from '../../lib/format';
 import Pager, { usePageSize } from '../../components/Pager';   // A472
 import { paginate, groupDigits } from '@zaptill/core/paginate';
 import { nextInStoreCodes } from '@zaptill/core/barcode';   // A571
-import { analyticsWords } from '@zaptill/core/analyticsTerms';   // A575: the matrix report's name per type
 import GenerateBarcodes from './GenerateBarcodes';      // A571
 import PlatformPriceFields, { platformDraftOf, savePlatformPrices, usePlatformsTaken, type PlatformPriceDraft } from './PlatformPriceFields';   // A619
 import { useNavigate } from 'react-router-dom';
@@ -49,7 +52,15 @@ const EMPTY_FORM = {
 
 export default function ProductsPage() {
   const { business } = useBusiness();
-  const { term, lower } = useTerm();
+  usePageLanguage();
+  const w = useWords(CATALOGUE_PRODUCTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  // A573 + multilingual phase 4: the business type's words, in the person's language (shown only)
+  const terms = businessTerms(business?.type, useWords(TERMS_WORDS));
+  const term = (k: 'products' | 'product') => terms[k];
+  const lower = (k: 'products' | 'product') => terms[k].toLowerCase();
+  const DAYS = [w('sun'), w('mon'), w('tue'), w('wed'), w('thu'), w('fri'), w('sat')];
+  const daysLabel = (d: number[]) => { const x = cleanShowDays(d); return x ? x.map((n) => DAYS[n]).join(', ') : w('everyDay'); };
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const more = useRowMore();   // A464: a phone shows select, Product, Price and the actions
   const { second } = useSecondLanguageName();   // multilingual phase 3: the second language in force (null = none)
@@ -126,10 +137,10 @@ export default function ProductsPage() {
       const r = await api.patch<{ updated: number; skipped: number; errors: { id: string; error: string }[] }>(
         '/api/products/bulk-cost/by-ids', { items });
       await fetchAll();
-      if (r?.errors?.length) setBulkResult(`Saved ${r.updated}. ${r.errors.length} failed.`);
+      if (r?.errors?.length) setBulkResult(w('savedSomeFailed', { updated: r.updated, failed: r.errors.length }));
       else setShowBulkCost(false);
     } catch (e: any) {
-      setBulkResult(e.message ?? 'Save failed');
+      setBulkResult(e.message ?? w('saveFailed'));
     } finally {
       setBulkSaving(false);
     }
@@ -151,7 +162,7 @@ export default function ProductsPage() {
       clearSelection();
       await fetchAll();
     } catch (e: any) {
-      alert(e?.message ?? 'Could not update stock tracking');
+      alert(e?.message ?? w('couldNotUpdateTracking'));
     }
   };
 
@@ -239,7 +250,7 @@ export default function ProductsPage() {
         const r = await api.post<{ assigned: { id: string; barcode: string }[] }>('/api/products/barcodes/generate', { product_ids: [editing.id] });
         const got = r.assigned.find((a) => a.id === editing.id);
         if (got) { setForm(f => ({ ...f, barcode: got.barcode })); await fetchAll(); }
-        else setError('This product already has a barcode on the cloud — reload to see it.');
+        else setError(w('barcodeOnCloud'));
       } else {
         const [code] = nextInStoreCodes(products.map(p => p.barcode), 1);
         setForm(f => ({ ...f, barcode: code }));
@@ -250,7 +261,7 @@ export default function ProductsPage() {
 
   const handleSave = async () => {
     // A257: surface the reason instead of a silent no-op on an empty name.
-    if (!form.name.trim()) { setError('Name is required'); return; }
+    if (!form.name.trim()) { setError(w('nameRequired')); return; }
     if (!business) return;
     setSaving(true);
     setError('');
@@ -262,7 +273,7 @@ export default function ProductsPage() {
       try {
         image_url = await uploadImage(imageFile);
       } catch (e: any) {
-        setError('Image upload failed: ' + e.message);
+        setError(w('imageUploadFailed', { error: e.message }));
         setSaving(false);
         setUploading(false);
         return;
@@ -299,7 +310,7 @@ export default function ProductsPage() {
         savedId = (await api.post<{ id?: string }>('/api/products', payload))?.id ?? '';
       }
       // A619: the item's own platform prices, through their own route (the item is saved whatever happens to them).
-      const platformError = savedId ? await savePlatformPrices(savedId, platformDraft, platformBefore) : '';
+      const platformError = savedId ? await savePlatformPrices(savedId, platformDraft, platformBefore, w) : '';
       // A625: the item's per-branch availability — the branches it is off the menu at (the item is saved whatever happens here).
       if (savedId && branches.length > 1) {
         try { await api.put(`/api/products/${savedId}/branches`, { hidden: [...hiddenDraft] }); } catch { /* non-critical */ }
@@ -328,7 +339,7 @@ export default function ProductsPage() {
     const raw = priceDraft.trim();
     setEditPriceId(null);
     const n = Number(raw);
-    if (raw === '' || !Number.isFinite(n) || n < 0) { setFlash('Enter a valid price'); return; }
+    if (raw === '' || !Number.isFinite(n) || n < 0) { setFlash(w('enterValidPrice')); return; }
     if (n === Number(p.base_price)) return;
     const prev = p.base_price;
     setProducts(cur => cur.map(x => x.id === p.id ? { ...x, base_price: n } : x));
@@ -337,7 +348,7 @@ export default function ProductsPage() {
       setFlash(`${p.name} → ${money(n, currency)}`);
     } catch (e: any) {
       setProducts(cur => cur.map(x => x.id === p.id ? { ...x, base_price: prev } : x));
-      setFlash(e?.message ?? 'Price update failed');
+      setFlash(e?.message ?? w('priceUpdateFailed'));
     }
   };
 
@@ -350,10 +361,10 @@ export default function ProductsPage() {
 
   const handleDelete = async (id: string) => {
     showConfirm({
-      title: 'Delete product?',
-      message: 'This permanently removes the product and its variants. Sales history is preserved.',
+      title: w('deleteTitle'),
+      message: w('deleteMessage'),
       intent: 'destructive',
-      confirmLabel: 'Delete',
+      confirmLabel: c('delete'),
       onConfirm: async () => {
         await api.delete(`/api/products/${id}`);
         await fetchAll();
@@ -384,7 +395,7 @@ export default function ProductsPage() {
   const bizType = business?.type ?? '';
   const isFood = bizType === 'restaurant' || bizType === 'cafe';
   const isPetrol = bizType === 'petrol_station';
-  const aw = analyticsWords(bizType);   // A575: "Menu engineering matrix" (food) / "Product performance matrix" (shop)
+  const matrixName = isFoodService(bizType) ? w('matrixFood') : w('matrixShop');   // A575: the matrix report's name per type
 
   return (
     <div>
@@ -399,7 +410,7 @@ export default function ProductsPage() {
           filterCategory={filterCategory} setFilterCategory={setFilterCategory}
           productRecipes={productRecipes}
           isFood={isFood} isPetrol={isPetrol}
-          termProducts={term('products')}
+          termProducts={term('products')} termProduct={term('product')}
           onAdd={openNew} onEdit={openEdit} onDelete={handleDelete}
           onVariants={setDrawerProduct} onRecipe={setRecipeProduct}
           onToggleStatus={toggleStatus}
@@ -408,60 +419,60 @@ export default function ProductsPage() {
       <div className="p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{term('products')}<span className="text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5 ml-2 align-middle">All branches</span></h1>
-          <p className="text-gray-400 text-sm mt-0.5">{products.length} product{products.length !== 1 ? 's' : ''}</p>
+          <h1 className="text-2xl font-bold text-white">{term('products')}<span className="text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5 ms-2 align-middle">{c('allBranches')}</span></h1>
+          <p className="text-gray-400 text-sm mt-0.5">{w('productsN', { count: products.length })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setShowMenuUpload(true)} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-            {isFood ? 'Menu upload' : 'Product upload'}
+            {isFood ? w('menuUpload') : w('productUpload')}
           </button>
           <button onClick={() => setShowBulkImages(true)} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-            Bulk images
+            {w('bulkImages')}
           </button>
           <button onClick={() => { setBulkPriceIds(null); setShowBulkPrice(true); }} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-            Bulk price
+            {w('bulkPrice')}
           </button>
           <button onClick={openBulkCost} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-            Set costs
+            {w('setCosts')}
           </button>
           {/* A571: in-store barcodes for products without one, and labels for any printer. A shop's feature — a restaurant
               or café doesn't label goods, so these are hidden for food-service (same as the sidebar's Print labels). */}
           {!isFood && (
             <>
               <button onClick={() => setShowGenerate(true)} className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-                Generate barcodes
+                {w('generateBarcodes')}
               </button>
               <button onClick={() => navigate(`/dashboard/products/labels${selectedIds.size ? `?ids=${Array.from(selectedIds).join(',')}` : ''}`)}
                 className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-                Print labels
+                {w('printLabels')}
               </button>
             </>
           )}
           <button onClick={openNew} className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-4 py-2 rounded-lg text-sm transition-colors">
-            + New product
+            {w('newProduct')}
           </button>
         </div>
       </div>
 
       {selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 mb-4 bg-swift/10 border border-swift/30 rounded-lg px-4 py-2">
-          <span className="text-sm text-swift-text font-medium">{selectedIds.size} selected</span>
+          <span className="text-sm text-swift-text font-medium">{w('selectedN', { count: selectedIds.size })}</span>
           <button
             onClick={() => { setBulkPriceIds(Array.from(selectedIds)); setShowBulkPrice(true); }}
             className="bg-swift hover:bg-swift-light text-gray-950 font-semibold px-3 py-1.5 rounded-lg text-sm transition-colors">
-            Change price
+            {w('changePrice')}
           </button>
           <button
             onClick={() => bulkTrack(true)}
             className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-3 py-1.5 rounded-lg text-sm transition-colors">
-            Track stock
+            {w('trackStock')}
           </button>
           <button
             onClick={() => bulkTrack(false)}
             className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-3 py-1.5 rounded-lg text-sm transition-colors">
-            Untrack
+            {w('untrack')}
           </button>
-          <button onClick={clearSelection} className="text-sm text-gray-400 hover:text-white ml-auto">Clear</button>
+          <button onClick={clearSelection} className="text-sm text-gray-400 hover:text-white ms-auto">{c('clear')}</button>
         </div>
       )}
 
@@ -469,7 +480,7 @@ export default function ProductsPage() {
       <div className="flex flex-wrap gap-3 mb-6">
         <input
           type="text"
-          placeholder={`Search ${lower('products')}…`}
+          placeholder={w('searchWhat', { what: lower('products') })}
           value={search}
           onChange={e => setSearch(e.target.value)}
           className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-swift transition-colors w-full sm:w-64"
@@ -479,19 +490,19 @@ export default function ProductsPage() {
           onChange={e => setFilterCategory(e.target.value)}
           className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-swift transition-colors"
         >
-          <option value="">All categories</option>
+          <option value="">{w('allCategories')}</option>
           {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         {/* A472: with more than one page, choose the page shown or every filtered product. */}
         {!loading && paged.pages > 1 && (
-          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
             <button type="button" data-testid="select-page" onClick={selectPage} disabled={pageSelected}
               className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-3 py-2 rounded-lg text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-              Select this page ({paged.items.length})
+              {w('selectThisPage', { count: paged.items.length })}
             </button>
             <button type="button" data-testid="select-all-filtered" onClick={() => setSelectedIds(new Set(filtered.map(p => p.id)))} disabled={allSelected}
               className="bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium px-3 py-2 rounded-lg text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-              Select all {groupDigits(filtered.length)}
+              {w('selectAllN', { count: groupDigits(filtered.length) })}
             </button>
           </div>
         )}
@@ -501,8 +512,8 @@ export default function ProductsPage() {
         <ProductTableSkeleton />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-500">
-          <p className="text-lg">No products found</p>
-          <p className="text-sm mt-1">{products.length === 0 ? 'Create your first product' : 'Try a different search'}</p>
+          <p className="text-lg">{w('noProductsFound')}</p>
+          <p className="text-sm mt-1">{products.length === 0 ? w('createFirst') : w('tryDifferentSearch')}</p>
         </div>
       ) : (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
@@ -512,23 +523,23 @@ export default function ProductsPage() {
           <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-gray-800 text-left">
+              <tr className="border-b border-gray-800 text-start">
                 <th className="px-4 py-3 w-10">
                   <input
                     type="checkbox"
-                    aria-label={`Select all ${groupDigits(filtered.length)}`}
-                    title={`Select all ${groupDigits(filtered.length)} — every page`}
+                    aria-label={w('selectAllN', { count: groupDigits(filtered.length) })}
+                    title={w('selectAllEveryPage', { count: groupDigits(filtered.length) })}
                     checked={allSelected}
                     ref={el => { if (el) el.indeterminate = filtered.some(p => selectedIds.has(p.id)) && !allSelected; }}
                     onChange={e => setSelectedIds(e.target.checked ? new Set(filtered.map(p => p.id)) : new Set())}
                   />
                 </th>
-                <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">Product</th>
-                <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>Category</th>
-                <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">Price</th>
-                <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>Cost</th>
-                <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>Status</th>
-                <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider sticky right-0 bg-gray-900"></th>
+                <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">{w('product')}</th>
+                <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>{c('category')}</th>
+                <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">{c('price')}</th>
+                <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>{c('cost')}</th>
+                <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>{c('status')}</th>
+                <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider sticky end-0 bg-gray-900"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
@@ -536,23 +547,23 @@ export default function ProductsPage() {
                 <Fragment key={p.id}>
                 <tr className={`hover:bg-gray-800/50 transition-colors ${selectedIds.has(p.id) ? 'bg-gray-800/40' : ''}`}>
                   <td className="px-4 py-3">
-                    <input type="checkbox" aria-label={`Select ${p.name}`} checked={selectedIds.has(p.id)} onChange={() => toggleRow(p.id)} />
+                    <input type="checkbox" aria-label={w('selectName', { name: p.name })} checked={selectedIds.has(p.id)} onChange={() => toggleRow(p.id)} />
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       {p.image_url ? (
                         <img src={p.image_url} alt={p.name} className="w-9 h-9 rounded-lg object-cover flex-shrink-0" />
                       ) : (
-                        <div className="w-9 h-9 rounded-lg bg-gray-800 flex items-center justify-center text-gray-500 flex-shrink-0 text-xs">IMG</div>
+                        <div className="w-9 h-9 rounded-lg bg-gray-800 flex items-center justify-center text-gray-500 flex-shrink-0 text-xs">{w('noImage')}</div>
                       )}
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-white text-sm font-medium">{p.name}</p>
                           {p.has_variants && (
-                            <span className="text-xs bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded">Variants</span>
+                            <span className="text-xs bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded">{w('variants')}</span>
                           )}
                           {p.has_modifiers && (
-                            <span className="text-xs bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded">Modifiers</span>
+                            <span className="text-xs bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded">{w('modifiers')}</span>
                           )}
                         </div>
                         {p.description && <p className="text-gray-500 text-xs truncate max-w-xs">{p.description}</p>}
@@ -584,7 +595,8 @@ export default function ProductsPage() {
                     ) : (
                       <button
                         onClick={() => { setEditPriceId(p.id); setPriceDraft(String(p.base_price)); }}
-                        title="Click to edit price"
+                        title={w('clickToEditPrice')}
+                        dir="ltr"
                         className="text-white hover:text-swift-text-hover decoration-dotted hover:underline"
                       >
                         {money(p.base_price, currency)}
@@ -594,24 +606,24 @@ export default function ProductsPage() {
                   <td className={`px-4 py-3 text-sm ${DESK}`}>
                     {(p as any).cost_price != null
                       ? <span className="text-gray-300">{money((p as any).cost_price, currency)}</span>
-                      : <span className="text-amber-500/70 text-xs">no cost</span>}
+                      : <span className="text-amber-500/70 text-xs">{w('noCost')}</span>}
                   </td>
                   <td className={`px-4 py-3 ${DESK}`}>
                     <span className={`text-xs px-2 py-1 rounded-full ${p.status === 'active' ? 'bg-green-500/10 text-green-400' : 'bg-gray-700 text-gray-400'}`}>
-                      {p.status}
+                      {p.status === 'active' ? w('statusActive') : w('statusInactive')}
                     </span>
                   </td>
                   {/* A318: actions pinned to the right edge of the scroller, so Edit/Delete are on screen
                       as rendered at any width — not only after a sideways scroll whose bar sits at the
                       bottom of a 69-row table. Opaque background so scrolled cells pass beneath it. */}
-                  <td className="px-4 py-3 sticky right-0 bg-gray-900 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.6)]">
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-2 justify-end sm:whitespace-nowrap max-w-[10rem] sm:max-w-none ml-auto">
+                  <td className="px-4 py-3 sticky end-0 bg-gray-900 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.6)]">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-2 justify-end sm:whitespace-nowrap max-w-[10rem] sm:max-w-none ms-auto">
                       {!isPetrol && (
                         <button
                           onClick={() => setDrawerProduct(p)}
                           className="text-xs text-swift-text hover:text-swift-text-hover px-2 py-1 rounded hover:bg-gray-700 transition-colors"
                         >
-                          Variants
+                          {w('variants')}
                         </button>
                       )}
                       {isFood && (
@@ -621,28 +633,28 @@ export default function ProductsPage() {
                             productRecipes.has(p.id) ? 'text-swift-text hover:text-swift-text-hover' : 'text-gray-400 hover:text-white'
                           }`}
                         >
-                          {productRecipes.has(p.id) ? '🧂 Recipe' : 'Recipe'}
+                          {productRecipes.has(p.id) ? `🧂 ${w('recipe')}` : w('recipe')}
                         </button>
                       )}
                       <button onClick={() => toggleStatus(p)} className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded hover:bg-gray-700 transition-colors">
-                        {p.status === 'active' ? 'Disable' : 'Enable'}
+                        {p.status === 'active' ? w('disable') : w('enable')}
                       </button>
                       <button onClick={() => openEdit(p)} className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded hover:bg-gray-700 transition-colors">
-                        Edit
+                        {c('edit')}
                       </button>
                       <button onClick={() => handleDelete(p.id)} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded hover:bg-gray-700 transition-colors">
-                        Delete
+                        {c('delete')}
                       </button>
                     </div>
                   </td>
                 </tr>
                 <MoreRow open={more.isOpen(String(p.id))} colSpan={4} items={[
-                  ['Category', p.categories ? p.categories.name : '—'],
-                  ['Cost', (p as any).cost_price != null
+                  [c('category'), p.categories ? p.categories.name : '—'],
+                  [c('cost'), (p as any).cost_price != null
                     ? <span className="text-gray-300">{money((p as any).cost_price, currency)}</span>
-                    : <span className="text-amber-500/70 text-xs">no cost</span>],
-                  ['Status', <span className={`text-xs px-2 py-1 rounded-full ${p.status === 'active' ? 'bg-green-500/10 text-green-400' : 'bg-gray-700 text-gray-400'}`}>
-                      {p.status}
+                    : <span className="text-amber-500/70 text-xs">{w('noCost')}</span>],
+                  [c('status'), <span className={`text-xs px-2 py-1 rounded-full ${p.status === 'active' ? 'bg-green-500/10 text-green-400' : 'bg-gray-700 text-gray-400'}`}>
+                      {p.status === 'active' ? w('statusActive') : w('statusInactive')}
                     </span>],
                 ]} />
                 </Fragment>
@@ -675,21 +687,21 @@ export default function ProductsPage() {
       {/* Product Modal */}
       {showModal && (
         <Sheet onClose={() => setShowModal(false)} maxWidth="md" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
-            <h2 className="text-white font-semibold text-lg">{editing ? `Edit ${lower('product')}` : `New ${lower('product')}`}</h2>
+            <h2 className="text-white font-semibold text-lg">{editing ? w('editWhat', { what: lower('product') }) : w('newWhat', { what: lower('product') })}</h2>
 
             {/* Image upload */}
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Image</label>
+              <label className="block text-sm text-gray-400 mb-1.5">{w('image')}</label>
               <div
                 onClick={() => fileRef.current?.click()}
                 className="w-full h-32 bg-gray-800 border border-gray-700 border-dashed rounded-lg flex items-center justify-center cursor-pointer hover:border-swift transition-colors overflow-hidden"
               >
                 {imagePreview ? (
-                  <img src={imagePreview} alt="preview" className="w-full h-full object-cover rounded-lg" />
+                  <img src={imagePreview} alt={w('preview')} className="w-full h-full object-cover rounded-lg" />
                 ) : (
                   <div className="text-center">
-                    <p className="text-gray-500 text-sm">Click to upload</p>
-                    <p className="text-gray-600 text-xs mt-0.5">PNG, JPG up to 5MB</p>
+                    <p className="text-gray-500 text-sm">{w('clickToUpload')}</p>
+                    <p className="text-gray-600 text-xs mt-0.5">{w('imageHint')}</p>
                   </div>
                 )}
               </div>
@@ -697,12 +709,12 @@ export default function ProductsPage() {
             </div>
 
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Name</label>
+              <label className="block text-sm text-gray-400 mb-1.5">{c('name')}</label>
               <input
                 type="text"
                 value={form.name}
                 onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                placeholder={isPetrol ? 'e.g. Super Petrol' : isFood ? 'e.g. Chicken Burger' : 'e.g. Product name'}
+                placeholder={isPetrol ? w('egPetrol') : isFood ? w('egFood') : w('egProduct')}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors"
               />
             </div>
@@ -711,11 +723,11 @@ export default function ProductsPage() {
               englishName={form.name} testId="product-name-second" />
 
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Description <span className="text-gray-600">(optional)</span></label>
+              <label className="block text-sm text-gray-400 mb-1.5">{c('description')} <span className="text-gray-600">({c('optional')})</span></label>
               <textarea
                 value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                placeholder="Short description…"
+                placeholder={w('shortDescription')}
                 rows={2}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors resize-none"
               />
@@ -724,7 +736,7 @@ export default function ProductsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm text-gray-400 mb-1.5">
-                  {form.is_fuel ? `Price per ${form.fuel_unit || 'L'} (${currency})` : form.sold_by === 'weight' ? `Price per kg (${currency})` : `Price (${currency})`}
+                  {form.is_fuel ? w('pricePerUnit', { unit: form.fuel_unit || 'L', currency }) : form.sold_by === 'weight' ? w('pricePerKg', { currency }) : w('priceIn', { currency })}
                 </label>
                 <input
                   type="number"
@@ -737,7 +749,7 @@ export default function ProductsPage() {
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1.5">
-                  Cost ({currency}) <span className="text-gray-600">— for margin</span>
+                  {w('costIn', { currency })} <span className="text-gray-600">{w('forMargin')}</span>
                 </label>
                 <input
                   type="number"
@@ -749,18 +761,18 @@ export default function ProductsPage() {
                 />
                 {form.base_price && form.cost_price && parseFloat(form.base_price) > 0 && (
                   <p className="text-[11px] text-gray-500 mt-1">
-                    Margin: {pct(((parseFloat(form.base_price) - parseFloat(form.cost_price)) / parseFloat(form.base_price)) * 100, 0)}
+                    {w('marginIs', { pct: pct(((parseFloat(form.base_price) - parseFloat(form.cost_price)) / parseFloat(form.base_price)) * 100, 0) })}
                   </p>
                 )}
               </div>
               <div>
-                <label className="block text-sm text-gray-400 mb-1.5">Category</label>
+                <label className="block text-sm text-gray-400 mb-1.5">{c('category')}</label>
                 <select
                   value={form.category_id}
                   onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-swift transition-colors"
                 >
-                  <option value="">None</option>
+                  <option value="">{w('none')}</option>
                   {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
@@ -768,21 +780,21 @@ export default function ProductsPage() {
 
             {/* A571: the barcode — scanned, typed (any format) or generated (an in-store EAN-13, never over one) */}
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Barcode</label>
+              <label className="block text-sm text-gray-400 mb-1.5">{w('barcode')}</label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={form.barcode}
                   onChange={e => setForm(f => ({ ...f, barcode: e.target.value }))}
-                  placeholder="Scan or type, or Generate"
+                  placeholder={w('barcodePlaceholder')}
                   maxLength={64}
                   data-testid="product-barcode"
                   className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors"
                 />
                 <button type="button" disabled={!!form.barcode.trim() || genBusy} onClick={generateOne}
-                  title={form.barcode.trim() ? 'This product has a barcode — clear it first to generate one' : 'Give it an in-store barcode'}
+                  title={form.barcode.trim() ? w('hasBarcode') : w('giveBarcode')}
                   className="bg-gray-800 hover:bg-gray-700 disabled:opacity-40 text-gray-200 font-medium px-3 py-2 rounded-lg text-sm transition-colors">
-                  Generate
+                  {w('generate')}
                 </button>
               </div>
             </div>
@@ -790,26 +802,26 @@ export default function ProductsPage() {
             {/* KRA eTIMS tax classification */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm text-gray-400 mb-1.5">KRA Tax Type</label>
+                <label className="block text-sm text-gray-400 mb-1.5">{w('kraTaxType')}</label>
                 <select
                   value={form.tax_type}
                   onChange={e => setForm(f => ({ ...f, tax_type: e.target.value }))}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-swift transition-colors"
                 >
-                  <option value="A">A — Exempt</option>
-                  <option value="B">B — 16% (Standard)</option>
-                  <option value="C">C — Zero-rated</option>
-                  <option value="D">D — Non-VAT</option>
-                  <option value="E">E — 8%</option>
+                  <option value="A">{w('taxA')}</option>
+                  <option value="B">{w('taxB')}</option>
+                  <option value="C">{w('taxC')}</option>
+                  <option value="D">{w('taxD')}</option>
+                  <option value="E">{w('taxE')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm text-gray-400 mb-1.5">KRA Item Class Code</label>
+                <label className="block text-sm text-gray-400 mb-1.5">{w('kraItemClass')}</label>
                 <input
                   type="text"
                   value={form.kra_item_class_code}
                   onChange={e => setForm(f => ({ ...f, kra_item_class_code: e.target.value }))}
-                  placeholder="e.g. 50161509"
+                  placeholder={w('egCode', { code: '50161509' })}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-600 focus:outline-none focus:border-swift transition-colors"
                 />
               </div>
@@ -820,9 +832,9 @@ export default function ProductsPage() {
                 onClick={() => setForm(f => ({ ...f, track_stock: !f.track_stock }))}
                 className={`w-10 h-5 rounded-full transition-colors relative ${form.track_stock ? 'bg-swift-strong' : 'bg-gray-700'}`}
               >
-                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${form.track_stock ? 'left-5' : 'left-0.5'}`} />
+                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${form.track_stock ? 'start-5' : 'start-0.5'}`} />
               </button>
-              <label className="text-sm text-gray-400">Track stock for this product</label>
+              <label className="text-sm text-gray-400">{w('trackStockFor')}</label>
             </div>
 
             {/* A619: the item's own Glovo / Uber Eats / Bolt Food price — only when the business takes a platform. */}
@@ -830,9 +842,9 @@ export default function ProductsPage() {
 
             {/* 0.6.31: show on the POS grid / QR menu only on chosen days. Still sold any day — a search finds it. */}
             <div data-testid="show-days">
-              <label className="block text-sm text-gray-400 mb-1.5">Show on the POS on</label>
+              <label className="block text-sm text-gray-400 mb-1.5">{w('showOnPosOn')}</label>
               <div className="flex flex-wrap gap-1.5">
-                {DAY_SHORT.map((label, day) => {
+                {DAYS.map((label, day) => {
                   const on = form.show_days.includes(day);
                   return (
                     <button key={label} type="button"
@@ -845,15 +857,14 @@ export default function ProductsPage() {
                 })}
               </div>
               <p className="text-xs text-gray-500 mt-1.5">
-                {showDaysLabel(form.show_days)}. On other days it is off the product grid and the QR menu, but a search
-                still finds it and it sells at its normal price. Pick none (or all) for every day.
+                {w('showDaysHelp', { days: daysLabel(form.show_days) })}
               </p>
             </div>
 
             {/* A625: per-branch menu — which branches this item is on. Shown only when the business has more than one branch. */}
             {branches.length > 1 && (
               <div data-testid="available-at">
-                <label className="block text-sm text-gray-400 mb-1.5">Available at</label>
+                <label className="block text-sm text-gray-400 mb-1.5">{w('availableAt')}</label>
                 <div className="flex flex-wrap gap-1.5">
                   {branches.map((b) => {
                     const on = !hiddenDraft.has(b.id);
@@ -868,7 +879,7 @@ export default function ProductsPage() {
                   })}
                 </div>
                 <p className="text-xs text-gray-500 mt-1.5">
-                  {hiddenDraft.size === 0 ? (isFood ? 'On every branch’s menu.' : 'On sale at every branch.') : `Off ${hiddenDraft.size} branch${hiddenDraft.size > 1 ? 'es' : ''} — tap a branch to turn it on or off.`}
+                  {hiddenDraft.size === 0 ? (isFood ? w('onEveryMenu') : w('onSaleEvery')) : w('offBranches', { count: hiddenDraft.size })}
                 </p>
               </div>
             )}
@@ -880,40 +891,39 @@ export default function ProductsPage() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    aria-label="Sold by weight"
+                    aria-label={w('soldByWeightAria')}
                     onClick={() => setForm(f => ({ ...f, sold_by: f.sold_by === 'weight' ? 'each' : 'weight' }))}
                     className={`w-10 h-5 rounded-full transition-colors relative ${form.sold_by === 'weight' ? 'bg-swift-strong' : 'bg-gray-700'}`}
                   >
-                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${form.sold_by === 'weight' ? 'left-5' : 'left-0.5'}`} />
+                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${form.sold_by === 'weight' ? 'start-5' : 'start-0.5'}`} />
                   </button>
-                  <label className="text-sm text-gray-300">⚖️ Sold by weight (price per kg)</label>
+                  <label className="text-sm text-gray-300">{w('soldByWeight')}</label>
                 </div>
                 {form.sold_by === 'weight' && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm text-gray-400 mb-1.5">Show the weight in</label>
+                      <label className="block text-sm text-gray-400 mb-1.5">{w('showWeightIn')}</label>
                       <select
                         value={form.unit_label}
                         onChange={e => setForm(f => ({ ...f, unit_label: e.target.value }))}
                         className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-swift transition-colors"
                       >
-                        <option value="kg">Kilograms (0.452 kg)</option>
-                        <option value="g">Grams (452 g)</option>
+                        <option value="kg">{w('kilograms')}</option>
+                        <option value="g">{w('grams')}</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-400 mb-1.5">Scale code (PLU)</label>
+                      <label className="block text-sm text-gray-400 mb-1.5">{w('scaleCode')}</label>
                       <input
                         value={form.plu_code}
                         onChange={e => setForm(f => ({ ...f, plu_code: e.target.value.replace(/\D/g, '').slice(0, 7) }))}
-                        placeholder="e.g. 1234"
+                        placeholder={w('egCode', { code: '1234' })}
                         inputMode="numeric"
                         className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-swift transition-colors"
                       />
                     </div>
                     <p className="col-span-2 text-gray-600 text-xs">
-                      Tapped on the POS it asks for the weight. Give it the same code as on your weighing scale and the
-                      scale's labels scan straight in (0.452 kg, the right amount). Label layout: Settings › Scale labels.
+                      {w('weightHelp')}
                     </p>
                   </div>
                 )}
@@ -931,23 +941,23 @@ export default function ProductsPage() {
                     onClick={() => setForm(f => ({ ...f, is_fuel: !f.is_fuel, sold_by: !f.is_fuel ? 'volume' : 'each' }))}
                     className={`w-10 h-5 rounded-full transition-colors relative ${form.is_fuel ? 'bg-swift-strong' : 'bg-gray-700'}`}
                   >
-                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${form.is_fuel ? 'left-5' : 'left-0.5'}`} />
+                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${form.is_fuel ? 'start-5' : 'start-0.5'}`} />
                   </button>
-                  <label className="text-sm text-gray-300">⛽ This is a fuel grade (sold by volume)</label>
+                  <label className="text-sm text-gray-300">{w('fuelGrade')}</label>
                 </div>
                 {form.is_fuel && (
                   <div>
-                    <label className="block text-sm text-gray-400 mb-1.5">Sold per</label>
+                    <label className="block text-sm text-gray-400 mb-1.5">{w('soldPer')}</label>
                     <select
                       value={form.fuel_unit}
                       onChange={e => setForm(f => ({ ...f, fuel_unit: e.target.value }))}
                       className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-swift transition-colors"
                     >
-                      <option value="L">Litre (L)</option>
-                      <option value="kg">Kilogram (kg)</option>
+                      <option value="L">{w('litre')}</option>
+                      <option value="kg">{w('kilogram')}</option>
                     </select>
                     <p className="text-gray-600 text-xs mt-1.5">
-                      Set the price above to the price per {form.fuel_unit || 'L'}. Map this grade to a pump in Settings → Petrol Setup.
+                      {w('fuelHelp', { unit: form.fuel_unit || 'L' })}
                     </p>
                   </div>
                 )}
@@ -958,16 +968,16 @@ export default function ProductsPage() {
 
             <div className="flex gap-3 pt-1">
               <button onClick={() => setShowModal(false)} className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg py-2.5 text-sm transition-colors">
-                Cancel
+                {c('cancel')}
               </button>
               <button onClick={handleSave} disabled={saving} className="flex-1 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 font-semibold rounded-lg py-2.5 text-sm transition-colors">
-                {uploading ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
+                {uploading ? w('uploading') : saving ? c('saving') : c('save')}
               </button>
             </div>
         </Sheet>
       )}
       {flash && (
-        <div className="fixed bottom-6 left-4 sm:left-auto right-6 z-50 bg-gray-800 border border-gray-700 text-sm text-white px-4 py-2 rounded-lg shadow-lg">
+        <div className="fixed bottom-6 start-4 sm:start-auto end-6 z-50 bg-gray-800 border border-gray-700 text-sm text-white px-4 py-2 rounded-lg shadow-lg">
           {flash}
         </div>
       )}
@@ -975,7 +985,7 @@ export default function ProductsPage() {
         <GenerateBarcodes
           ids={selectedIds.size ? Array.from(selectedIds) : null}
           onClose={() => setShowGenerate(false)}
-          onDone={async (n) => { setShowGenerate(false); await fetchAll(); setFlash(`${n} barcode${n === 1 ? '' : 's'} generated`); }}
+          onDone={async (n) => { setShowGenerate(false); await fetchAll(); setFlash(w('barcodesGenerated', { count: n })); }}
         />
       )}
       {showBulkPrice && (
@@ -991,9 +1001,9 @@ export default function ProductsPage() {
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4">
           <div className="bg-gray-900 border border-gray-800 rounded-xl w-full max-w-2xl max-h-[85vh] flex flex-col">
             <div className="px-5 py-4 border-b border-gray-800">
-              <h2 className="text-white font-semibold text-lg">Set cost prices</h2>
+              <h2 className="text-white font-semibold text-lg">{w('setCostPrices')}</h2>
               <p className="text-gray-400 text-sm mt-0.5">
-                The unit cost drives margin, COGS and the {aw.matrix}. Leave blank to clear.
+                {w('setCostsHelp', { matrix: matrixName })}
               </p>
             </div>
 
@@ -1008,10 +1018,10 @@ export default function ProductsPage() {
                   <div key={p.id} className="flex items-center gap-3 px-5 py-2.5">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-white truncate">{p.name}</p>
-                      <p className="text-xs text-gray-500">{money(price, currency)}</p>
+                      <p className="text-xs text-gray-500" dir="ltr">{money(price, currency)}</p>
                     </div>
                     {margin != null && (
-                      <span className={`text-xs tabular-nums w-14 text-right ${margin >= 60 ? 'text-green-400' : margin >= 30 ? 'text-amber-400' : 'text-red-400'}`}>
+                      <span dir="ltr" className={`text-xs tabular-nums w-14 text-end ${margin >= 60 ? 'text-green-400' : margin >= 30 ? 'text-amber-400' : 'text-red-400'}`}>
                         {pct(margin, 0)}
                       </span>
                     )}
@@ -1030,7 +1040,7 @@ export default function ProductsPage() {
                 );
               })}
               {products.length === 0 && (
-                <p className="text-gray-500 text-sm text-center py-10">No products yet.</p>
+                <p className="text-gray-500 text-sm text-center py-10">{w('noProductsYet')}</p>
               )}
             </div>
 
@@ -1038,10 +1048,10 @@ export default function ProductsPage() {
 
             <div className="flex gap-3 px-5 py-4 border-t border-gray-800">
               <button onClick={() => setShowBulkCost(false)} className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg py-2.5 text-sm transition-colors">
-                Cancel
+                {c('cancel')}
               </button>
               <button onClick={saveBulkCost} disabled={bulkSaving} className="flex-1 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 font-semibold rounded-lg py-2.5 text-sm transition-colors">
-                {bulkSaving ? 'Saving…' : 'Save costs'}
+                {bulkSaving ? c('saving') : w('saveCosts')}
               </button>
             </div>
           </div>
@@ -1060,7 +1070,7 @@ export default function ProductsPage() {
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4" onClick={() => setShowBulkImages(false)}>
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex justify-end mb-2">
-              <button onClick={() => setShowBulkImages(false)} className="text-gray-400 hover:text-white text-sm px-2 py-1">✕ Close</button>
+              <button onClick={() => setShowBulkImages(false)} className="text-gray-400 hover:text-white text-sm px-2 py-1">✕ {c('close')}</button>
             </div>
             <BulkImageUpload products={products} onDone={() => fetchAll()} />
           </div>

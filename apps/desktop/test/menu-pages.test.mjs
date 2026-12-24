@@ -81,7 +81,9 @@ ok('Menu: a new filter → page 1 (search, category, type); a save / Refresh kee
   assert(/useEffect\(\(\) => \{ if \(paged\.page !== page\) setPage\(paged\.page\); \}, \[paged\.page, page\]\);/.test(menu), 'clamp');
 });
 ok('Menu: the count line and the type counts still count every filtered item', () => {
-  assert(menu.includes('`${filtered.length} of ${products.length} items`'), 'count line');
+  // multilingual phase 4: the count line is the catalogue word list's (ofItems)
+  assert(menu.includes("w('ofItems', { shown: filtered.length, total: products.length })"), 'count line');
+  assert(read('../../packages/core/src/words/office/catalogue/workbench.ts').includes("ofItems: '{shown} of {total} items',"), 'count line words');
   assert(/count: scoped\.length \}/.test(menu), 'type counts');
 });
 

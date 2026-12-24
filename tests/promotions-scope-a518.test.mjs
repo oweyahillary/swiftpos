@@ -139,8 +139,8 @@ await ok('the page picks products and categories (search, chips), saves them and
   const page = read('apps/dashboard/src/pages/PromotionsPage.tsx');
   assert.match(page, /client\.get<any\[\]>\('\/api\/products'\)/);
   assert.match(page, /client\.get<any\[\]>\('\/api\/categories'\)/);
-  assert.match(page, /<ScopePicker label="Products"/);
-  assert.match(page, /<ScopePicker label="Categories"/);
+  assert.match(page, /<ScopePicker kind="products"/);   // multilingual phase 4: the picker says its own words
+  assert.match(page, /<ScopePicker kind="categories"/);
   assert.match(page, /product_ids:\s+form\.applies_to === 'product' \? form\.product_ids : \[\]/);
   assert.match(page, /category_ids:\s+form\.applies_to === 'category' \? form\.category_ids : \[\]/);
   assert.match(page, /product_ids:\s+p\.product_ids \?\? \[\]/, 'shown when editing');

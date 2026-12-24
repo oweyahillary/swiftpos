@@ -19,8 +19,10 @@
  * owner phone). Each keeps its own choices on the device, so a tap on one never changes the other — even for the same
  * person (the owner selling with Open POS has one id on both). The provider never touches the page: only a translated
  * screen turns <html lang dir> to its language, with usePageLanguage, and the page goes back to English, left to right,
- * the moment that screen goes. The back office is not translated yet (phase 4), so it never does. Outside a provider
- * useI18n is plain English (a screen moved to keys still renders in a test or a window without one).
+ * the moment the last such screen goes. The back office is being translated page by page (phase 4): its chrome (the
+ * sidebar, the top bar) reads the user's language at once, and each page turns the page right to left only once its own
+ * words are moved — never English words mirrored. Outside a provider useI18n is plain English (a screen moved to keys
+ * still renders in a test or a window without one).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTranslator, type MessageEntry, type MessageVars, type Translator } from '@zaptill/core/i18n';
@@ -158,22 +160,39 @@ export function I18nProvider({ surface, second, businessDefault = 'en', person, 
 
 /**
  * A translated screen's whole page in its language while `on`: <html lang> (the browser's fonts and hyphenation) and
- * <html dir> (Arabic mirrors). When the screen goes (or `on` turns false) the page is English, left to right, again —
- * so the back office, which is not translated, is never laid out right to left. Call it inside a provider, from the
- * POS screens only.
+ * <html dir> (Arabic mirrors). When the screen goes (or `on` turns false) its claim goes with it, and with no translated
+ * screen left the page is English, left to right, again — so a screen not translated yet is never laid out right to left.
+ *
+ * Every translated screen calls it: the POS screens, and (phase 4) each back-office page once its words are moved. Call
+ * it inside a provider.
  */
 export function usePageLanguage(on = true): void {
   const { lang, dir } = useI18n();
   useEffect(() => {
     if (!on) return;
-    const root = document.documentElement;
-    root.lang = lang;
-    root.dir = dir;
+    const claim = { id: nextClaim++, lang, dir };
+    pageClaims.push(claim);
+    applyPage();
     return () => {
-      root.lang = BASE_LANGUAGE;
-      root.dir = 'ltr';
+      const at = pageClaims.findIndex((c) => c.id === claim.id);
+      if (at >= 0) pageClaims.splice(at, 1);
+      applyPage();
     };
   }, [on, lang, dir]);
+}
+
+/**
+ * The translated screens showing now, in the order they came: the page wears the newest one's language. A stack, not a
+ * single owner, so a translated dialog over a translated page, or a page whose tab is translated too, can come and go in
+ * any order — the page goes back to English, left to right, only when the LAST translated screen goes.
+ */
+const pageClaims: Array<{ id: number; lang: string; dir: TextDirection }> = [];
+let nextClaim = 1;
+function applyPage(): void {
+  const top = pageClaims[pageClaims.length - 1];
+  const root = document.documentElement;
+  root.lang = top ? top.lang : BASE_LANGUAGE;
+  root.dir = top ? top.dir : 'ltr';
 }
 
 /** The screen's language and its words. Plain English outside a provider. */

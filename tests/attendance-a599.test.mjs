@@ -735,7 +735,9 @@ try {
   await ok('the web offers the read-mode choice and warns about internet exposure', () => {
     const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
     assert.match(page, /data-testid="att-device-mode"/);
-    assert.match(page, /Read directly over the internet/);
+    assert.match(page, /\{w\('modeCloud'\)\}/);   // its English is in the people words (multilingual phase 4)
+    const words = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/people/attendance.ts'), 'utf8');
+    assert.match(words, /Read directly over the internet/);
     assert.match(page, /data-testid="att-cloud-warning"/);
   });
 
@@ -855,9 +857,10 @@ try {
   await ok('the page renders the Branch column, the away dot and the enrol control', () => {
     const page = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/attendance/AttendancePage.tsx'), 'utf8');
     assert.match(page, /data-away=\{away \|\| undefined\}/, 'the week-grid away dot');
-    assert.match(page, /\{roamed && <th className="pr-3">Branch<\/th>\}/, 'the Branch column on a person\'s days');
+    assert.match(page, /\{roamed && <th className="pe-3">\{c\('branch'\)\}<\/th>\}/, 'the Branch column on a person\'s days');
     assert.match(page, /api\.post\(`\/api\/attendance\/people\/\$\{person\.id\}\/enroll`/, 'the enrol control posts to the enrol route');
-    assert.match(page, /Also enrol at…/);
+    assert.match(page, /\{w\('alsoEnrolAt'\)\}/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/people/attendance.ts'), 'utf8'), /Also enrol at…/);
   });
 
   console.log('\nH. bulk import (A628): bring in a device full of pre-enrolled people in one click\n');

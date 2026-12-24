@@ -159,8 +159,10 @@ console.log('\nThe screen (source)\n');
   const tab = read('src/renderer/components/MonthlyPackTab.tsx');
   ok('the record form and Remove only for expenses.manage', /\{canRecord && \(\s*<div className="flex flex-wrap gap-2 items-end" data-testid="pack-record-form">/.test(tab)
     && /\{canRecord && \(confirming === m\.id/.test(tab));
-  ok('the three views and Download Excel, as on the web', /'Daily sales'/.test(tab) && /`Expenses \(\$\{money\(pack\.expenses\.total\)\}\)`/.test(tab)
-    && /'Cash & M-Pesa books'/.test(tab) && /posApi\.monthly\.export\(month\)/.test(tab) && /data-testid="pack-download"/.test(tab));
+  // multilingual phase 4: the view names are words (REPORTS_MONTHLY_WORDS), their English pinned in the list
+  const mw = read('../../packages/core/src/words/office/reports/monthly.ts');
+  ok('the three views and Download Excel, as on the web', /w\('dailySales'\)/.test(tab) && /w\('expensesTotal', \{ amount: money\(pack\.expenses\.total\) \}\)/.test(tab)
+    && /w\('books'\)/.test(tab) && /dailySales: 'Daily sales'/.test(mw) && /expensesTotal: 'Expenses \(\{amount\}\)'/.test(mw) && /books: 'Cash & M-Pesa books'/.test(mw) && /posApi\.monthly\.export\(month\)/.test(tab) && /data-testid="pack-download"/.test(tab));
   ok('the month on the till\'s own clock (the 1st at 01:00 is the new month)', /`\$\{now\.getFullYear\(\)\}-\$\{String\(now\.getMonth\(\) \+ 1\)\.padStart\(2, '0'\)\}`/.test(tab));
 }
 

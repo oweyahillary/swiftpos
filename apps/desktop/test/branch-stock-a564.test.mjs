@@ -172,8 +172,12 @@ console.log('\nThe screens\n');
     && /posApi\.branchStock\.requests\(\)\.then\(\(r\) => \{ if \(r\.ok && r\.data\) setBranchRequests/.test(page));
   const tab = read('src/renderer/components/BranchStockTab.tsx');
   ok('the page: "Westlands: 24 · Kilimani: 0", Request from a branch that holds some, Accept and send / Decline (a reason) / Cancel request',
-    /\.join\(' · '\)/.test(tab) && /Request from \{s\.branch_name\}/.test(tab) && /Accept and send/.test(tab)
-    && /disabled=\{busy \|\| !reason\.trim\(\)\}/.test(tab) && /Cancel request/.test(tab) && !/setInterval/.test(tab));
+    /\.join\(' · '\)/.test(tab) && /w\('requestFrom', \{ branch: s\.branch_name \}\)/.test(tab) && /w\('acceptSend'\)/.test(tab)
+    && /disabled=\{busy \|\| !reason\.trim\(\)\}/.test(tab) && /w\('cancelRequest'\)/.test(tab) && !/setInterval/.test(tab)
+    // multilingual phase 4: the words are in the catalogue's word list
+    && /requestFrom: 'Request from \{branch\}',/.test(read('../../packages/core/src/words/office/catalogue/branches.ts'))
+    && /acceptSend: 'Accept and send',/.test(read('../../packages/core/src/words/office/catalogue/branches.ts'))
+    && /cancelRequest: 'Cancel request',/.test(read('../../packages/core/src/words/office/catalogue/branches.ts')));
   ok('offline is said, not hidden (the amber "Needs a connection" line)', /data-testid=\{offline \? 'branch-stock-offline' : 'branch-stock-error'\}/.test(tab));
   const R = await import(pathToFileURL(path.join(here, '..', 'src', 'renderer', 'lib', 'branchStock.ts')).href);
   ok('the request form: a blank quantity is never sent ("Enter how many."), 0 / words refused, not more than they hold',

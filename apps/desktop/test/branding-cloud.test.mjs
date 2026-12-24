@@ -94,7 +94,10 @@ ok('a refusal is reported with the reason, and pulls resume (not pending)', r.st
 
 // 6. The editor says how it went.
 const editor = fs.readFileSync(path.join(here, '..', 'src/renderer/pages/BrandingEditor.tsx'), 'utf8');
-ok('the tech screen says saved / pending / refused', /Saved on this POS and to the cloud/.test(editor) && /the cloud refused it/.test(editor) && /Until then, syncing keeps this logo/.test(editor));
+// Multilingual phase 4: the words are in office.settings.techBranding (packages/core/src/words/office/settings/printing.ts).
+const editorWords = fs.readFileSync(path.join(here, '..', '..', '..', 'packages/core/src/words/office/settings/printing.ts'), 'utf8');
+ok('the tech screen says saved / pending / refused', /w\('savedBoth'\)/.test(editor) && /w\('refused'/.test(editor) && /w\('pending'/.test(editor)
+  && /Saved on this POS and to the cloud/.test(editorWords) && /the cloud refused it/.test(editorWords) && /Until then, syncing keeps this logo/.test(editorWords));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

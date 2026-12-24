@@ -249,7 +249,9 @@ await ok('the screens that had their own formatter now use lib/format', () => {
 await ok('a hard-coded KES became the business currency where the screen had none', () => {
   for (const f of ['pages/OpenShiftsPage.tsx', 'pages/products/CombosPage.tsx', 'pages/customers/CreditAccountsPage.tsx',
     'pages/products/RecipeDrawer.tsx', 'pages/products/VariantsDrawer.tsx', 'pages/PromotionsPage.tsx']) {
-    assert(/useBusiness\(\)\.business\?\.currency \?\? 'KES'/.test(read(f)), `${f}: currency from the business`);
+    // CombosPage (multilingual phase 4) also reads the business's type, so it keeps `business` and takes its currency from it
+    assert(/useBusiness\(\)\.business\?\.currency \?\? 'KES'/.test(read(f))
+      || (/const \{ business \} = useBusiness\(\);/.test(read(f)) && /const currency = business\?\.currency \?\? 'KES';/.test(read(f))), `${f}: currency from the business`);
   }
   assert(!/currency="KES"/.test(read('pages/OpenShiftsPage.tsx')), 'OpenShiftsPage passes the business currency to the count dialog');
 });

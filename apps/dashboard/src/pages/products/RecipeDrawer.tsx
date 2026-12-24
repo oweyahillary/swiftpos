@@ -18,6 +18,9 @@ import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import { money, pct } from '../../lib/format';
 import { useBusiness } from '../../context/BusinessContext';
 import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the drawer
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_RECIPE_WORDS } from '@zaptill/core/words/office/catalogue/recipe';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -58,6 +61,8 @@ interface Props {
 export default function RecipeDrawer({ product, onClose }: Props) {
   useBackDismiss(onClose, true);   // Android hardware back closes the drawer (mounted only while open). Inert on web/desktop.
   const currency = useBusiness().business?.currency ?? 'KES';   // A471: the business currency, not a hard-coded KES
+  const w = useWords(CATALOGUE_RECIPE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [confirmState, showConfirm, closeConfirm] = useConfirm();
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [lines, setLines]             = useState<RecipeLine[]>([]);
@@ -149,7 +154,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
   const save = async () => {
     const valid = lines.filter(l => l.ingredient_id && l.quantity_per_serving && Number(l.quantity_per_serving) > 0);
     if (valid.length === 0) {
-      setError('Add at least one ingredient with a quantity, or clear all lines to remove the recipe.');
+      setError(w('addOneIngredient'));
       return;
     }
 
@@ -166,7 +171,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
       setTimeout(() => setSaved(false), 2000);
       await load(); // reload to get server-assigned IDs
     } catch (e: any) {
-      setError(e.message ?? 'Save failed');
+      setError(e.message ?? w('saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -174,10 +179,10 @@ export default function RecipeDrawer({ product, onClose }: Props) {
 
   const clearRecipe = async () => {
     showConfirm({
-      title: `Remove recipe for "${product.name}"?`,
-      message: 'The ingredient list will be cleared. This cannot be undone.',
+      title: w('removeRecipeTitle', { name: product.name }),
+      message: w('removeRecipeMessage'),
       intent: 'destructive',
-      confirmLabel: 'Remove recipe',
+      confirmLabel: w('removeRecipe'),
       onConfirm: async () => {
         await api.delete(`/api/recipes/${product.id}`);
         setLines([{ ingredient_id: '', ingredient_name: '', ingredient_unit: '', ingredient_unit_cost: null, quantity_per_serving: '' }]);
@@ -199,7 +204,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
     const valid = pkgLines.filter(l => l.ingredient_id && Number(l.quantity) > 0);
     // Guard against picking the same packaging item twice.
     const ids = valid.map(l => l.ingredient_id);
-    if (new Set(ids).size !== ids.length) { setPkgError('Each packaging item can only be added once.'); return; }
+    if (new Set(ids).size !== ids.length) { setPkgError(w('packagingOnce')); return; }
     setPkgSaving(true); setPkgError('');
     try {
       await api.post(`/api/recipes/${product.id}/packaging`, {
@@ -208,7 +213,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
       setPkgSaved(true);
       setTimeout(() => setPkgSaved(false), 2000);
     } catch (e: any) {
-      setPkgError(e.message ?? 'Save failed');
+      setPkgError(e.message ?? w('saveFailed'));
     } finally {
       setPkgSaving(false);
     }
@@ -227,19 +232,18 @@ export default function RecipeDrawer({ product, onClose }: Props) {
       />
 
       {/* Drawer */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-lg bg-gray-900 border-l border-gray-800 z-50 flex flex-col shadow-2xl">
+      <div className="fixed end-0 top-0 h-full w-full max-w-lg bg-gray-900 border-s border-gray-800 z-50 flex flex-col shadow-2xl">
 
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-800 flex items-start justify-between gap-4 flex-shrink-0">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-lg">🧂</span>
-              <h2 className="text-white font-bold text-base">Recipe</h2>
+              <h2 className="text-white font-bold text-base">{w('recipe')}</h2>
             </div>
             <p className="text-gray-400 text-sm mt-0.5">{product.name}</p>
             <p className="text-gray-600 text-xs mt-1">
-              Define the raw ingredients used per serving. When this product is sold,
-              stock is automatically deducted.
+              {w('recipeIntro')}
             </p>
           </div>
           <button
@@ -251,13 +255,13 @@ export default function RecipeDrawer({ product, onClose }: Props) {
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
           {loading ? (
-            <div className="py-16 text-center text-gray-500 text-sm">Loading…</div>
+            <div className="py-16 text-center text-gray-500 text-sm">{c('loading')}</div>
           ) : (
             <>
               {/* Column headers */}
               <div className="grid grid-cols-12 gap-3 px-1">
-                <p className="col-span-7 text-gray-600 text-xs font-medium uppercase tracking-wider">Ingredient</p>
-                <p className="col-span-4 text-gray-600 text-xs font-medium uppercase tracking-wider">Qty per serving</p>
+                <p className="col-span-7 text-gray-600 text-xs font-medium uppercase tracking-wider">{w('ingredient')}</p>
+                <p className="col-span-4 text-gray-600 text-xs font-medium uppercase tracking-wider">{w('qtyPerServing')}</p>
                 <div className="col-span-1" />
               </div>
 
@@ -292,18 +296,18 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                         <div className="relative">
                           <input
                             type="text"
-                            placeholder="Search ingredient…"
+                            placeholder={w('searchIngredient')}
                             value={search}
                             onChange={e => setSearches(p => p.map((s, i) => i === idx ? e.target.value : s))}
                             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift"
                           />
                           {search && (
-                            <div className="absolute top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-20 max-h-52 overflow-y-auto">
+                            <div className="absolute top-full start-0 end-0 mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-20 max-h-52 overflow-y-auto">
                               {options.length > 0 ? options.slice(0, 20).map(ing => (
                                 <button
                                   key={ing.id}
                                   onClick={() => selectIngredient(idx, ing)}
-                                  className="w-full text-left px-3 py-2.5 hover:bg-gray-700 transition-colors border-b border-gray-700/50 last:border-0"
+                                  className="w-full text-start px-3 py-2.5 hover:bg-gray-700 transition-colors border-b border-gray-700/50 last:border-0"
                                 >
                                   <p className="text-white text-sm">{ing.name}</p>
                                   <p className="text-gray-500 text-xs">
@@ -311,13 +315,13 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                                     {ing.category ? ` · ${ing.category}` : ''}
                                     {' · '}
                                     <span className={ing.current_stock <= 0 ? 'text-red-400' : 'text-gray-500'}>
-                                      {ing.current_stock} in stock
+                                      {w('inStock', { count: ing.current_stock })}
                                     </span>
                                   </p>
                                 </button>
                               )) : (
                                 <div className="px-3 py-3">
-                                  <p className="text-gray-500 text-xs">No ingredients match. Add them in Stock → Ingredients first.</p>
+                                  <p className="text-gray-500 text-xs">{w('noIngredientsMatch')}</p>
                                 </div>
                               )}
                             </div>
@@ -336,10 +340,10 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                           placeholder="0"
                           value={line.quantity_per_serving}
                           onChange={e => setQty(idx, e.target.value)}
-                          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift pr-10"
+                          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift pe-10"
                         />
                         {line.ingredient_unit && (
-                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">
+                          <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">
                             {line.ingredient_unit}
                           </span>
                         )}
@@ -364,18 +368,18 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                 onClick={addLine}
                 className="flex items-center gap-2 text-swift-text hover:text-swift-text-hover text-sm font-medium transition-colors mt-2"
               >
-                <span className="text-lg leading-none">+</span> Add ingredient
+                <span className="text-lg leading-none">+</span> {w('addIngredient')}
               </button>
 
               {/* Recipe summary */}
               {hasRecipe && (
                 <div className="mt-4 bg-gray-800/50 rounded-xl border border-gray-700 p-4">
-                  <p className="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-3">Per serving deduction</p>
+                  <p className="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-3">{w('perServingDeduction')}</p>
                   <div className="space-y-1.5">
                     {lines.filter(l => l.ingredient_id && l.quantity_per_serving).map((l, i) => (
                       <div key={i} className="flex items-center justify-between">
                         <p className="text-gray-300 text-sm">{l.ingredient_name}</p>
-                        <p className="text-white text-sm font-medium tabular-nums">
+                        <p className="text-white text-sm font-medium tabular-nums" dir="ltr">
                           {l.quantity_per_serving} {l.ingredient_unit}
                         </p>
                       </div>
@@ -391,21 +395,21 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                     return (
                       <div className="mt-3 pt-3 border-t border-gray-700">
                         <div className="flex items-center justify-between">
-                          <span className="text-gray-400 text-xs">Cost per serving</span>
-                          <span className="text-white text-sm font-bold tabular-nums">
+                          <span className="text-gray-400 text-xs">{w('costPerServing')}</span>
+                          <span className="text-white text-sm font-bold tabular-nums" dir="ltr">
                             {money(costPerServing, currency)}
                           </span>
                         </div>
                         {sellingPrice > 0 && (
                           <div className="flex items-center justify-between mt-1">
-                            <span className="text-gray-400 text-xs">Selling price</span>
-                            <span className="text-gray-300 text-sm tabular-nums">{money(sellingPrice, currency)}</span>
+                            <span className="text-gray-400 text-xs">{w('sellingPrice')}</span>
+                            <span className="text-gray-300 text-sm tabular-nums" dir="ltr">{money(sellingPrice, currency)}</span>
                           </div>
                         )}
                         {margin !== null && (
                           <div className="flex items-center justify-between mt-1">
-                            <span className="text-gray-400 text-xs">Gross margin</span>
-                            <span className={`text-sm font-bold tabular-nums ${margin >= 60 ? 'text-green-400' : margin >= 30 ? 'text-amber-400' : 'text-red-400'}`}>
+                            <span className="text-gray-400 text-xs">{w('grossMargin')}</span>
+                            <span dir="ltr" className={`text-sm font-bold tabular-nums ${margin >= 60 ? 'text-green-400' : margin >= 30 ? 'text-amber-400' : 'text-red-400'}`}>
                               {pct(margin)}
                             </span>
                           </div>
@@ -414,7 +418,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                     );
                   })()}
                   <p className="text-gray-600 text-xs mt-3">
-                    These quantities will be deducted from ingredient stock every time <span className="text-gray-400">{product.name}</span> is sold.
+                    {w('deductedEveryTimeA')} <span className="text-gray-400">{product.name}</span> {w('deductedEveryTimeB')}
                   </p>
                 </div>
               )}
@@ -423,15 +427,15 @@ export default function RecipeDrawer({ product, onClose }: Props) {
               <div className="mt-6 pt-5 border-t border-gray-800">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-lg">📦</span>
-                  <h3 className="text-white font-semibold text-sm">Takeaway packaging</h3>
+                  <h3 className="text-white font-semibold text-sm">{w('takeawayPackaging')}</h3>
                 </div>
                 <p className="text-gray-600 text-xs mb-3">
-                  Deducted from stock when <span className="text-gray-400">{product.name}</span> is sold as <span className="text-gray-400">takeaway</span> (never dine-in). Flag items as packaging in Stock → Ingredients first.
+                  {w('packagingHelpA')} <span className="text-gray-400">{product.name}</span> {w('packagingHelpB')} <span className="text-gray-400">{w('takeaway')}</span> {w('packagingHelpC')}
                 </p>
 
                 {packagingItems.length === 0 ? (
                   <p className="text-gray-600 text-xs text-center py-4 border border-dashed border-gray-800 rounded-lg">
-                    No packaging items yet. Add one in Stock → Ingredients and tick "This is a packaging item".
+                    {w('noPackaging')}
                   </p>
                 ) : (
                   <>
@@ -444,7 +448,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                               onChange={e => setPkgLine(idx, { ingredient_id: e.target.value })}
                               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift"
                             >
-                              <option value="">— Select packaging —</option>
+                              <option value="">{w('selectPackaging')}</option>
                               {packagingItems.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                             </select>
                           </div>
@@ -453,10 +457,10 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                               type="number" min="0.001" step="0.001" placeholder="1"
                               value={line.quantity}
                               onChange={e => setPkgLine(idx, { quantity: e.target.value })}
-                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift pr-10"
+                              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift pe-10"
                             />
                             {line.ingredient_id && (
-                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">{pkgUnit(line.ingredient_id)}</span>
+                              <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">{pkgUnit(line.ingredient_id)}</span>
                             )}
                           </div>
                           <div className="col-span-1 flex items-center justify-center">
@@ -467,7 +471,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                     </div>
 
                     <button onClick={addPkgLine} className="flex items-center gap-2 text-swift-text hover:text-swift-text-hover text-sm font-medium transition-colors mt-2">
-                      <span className="text-lg leading-none">+</span> Add packaging
+                      <span className="text-lg leading-none">+</span> {w('addPackaging')}
                     </button>
 
                     {pkgError && (
@@ -480,7 +484,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                         disabled={pkgSaving}
                         className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${pkgSaved ? 'bg-green-600 text-white' : 'bg-gray-800 hover:bg-gray-700 text-swift-text border border-gray-700'}`}
                       >
-                        {pkgSaving ? 'Saving…' : pkgSaved ? '✓ Saved' : 'Save packaging'}
+                        {pkgSaving ? c('saving') : pkgSaved ? w('savedTick') : w('savePackaging')}
                       </button>
                     </div>
                   </>
@@ -499,16 +503,16 @@ export default function RecipeDrawer({ product, onClose }: Props) {
           {hasRecipe && (
             <button
               onClick={clearRecipe}
-              className="text-gray-600 hover:text-red-400 text-xs transition-colors mr-auto"
+              className="text-gray-600 hover:text-red-400 text-xs transition-colors me-auto"
             >
-              Clear recipe
+              {w('clearRecipe')}
             </button>
           )}
           <button
             onClick={onClose}
             className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors"
           >
-            Close
+            {c('close')}
           </button>
           <button
             onClick={save}
@@ -519,7 +523,7 @@ export default function RecipeDrawer({ product, onClose }: Props) {
                 : 'bg-swift hover:bg-swift-light disabled:opacity-50 text-black'
             }`}
           >
-            {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save Recipe'}
+            {saving ? c('saving') : saved ? w('savedTick') : w('saveRecipe')}
           </button>
         </div>
       </div>

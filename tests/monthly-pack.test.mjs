@@ -317,7 +317,9 @@ try {
   await ok('wired: mounted before /reports; the tab and the scheduler switch exist', () => {
     const idx = read('apps/server/src/routes/index.ts');
     assert.ok(idx.indexOf("router.use('/reports/monthly', reportsMonthlyRoutes)") < idx.indexOf("router.use('/reports',        reportsRoutes)"));
-    assert.match(read('apps/dashboard/src/pages/ReportsPage.tsx'), /\{ id: 'monthly',    label: 'Monthly pack' \}/);
+    // multilingual phase 4: the tab's label is a word key; its English is in the reports area's word list
+    assert.match(read('apps/dashboard/src/pages/ReportsPage.tsx'), /\{ id: 'monthly',    label: 'tab_monthly' \}/);
+    assert.match(read('packages/core/src/words/office/reports/page.ts'), /tab_monthly: 'Monthly pack'/);
     assert.match(read('apps/dashboard/src/pages/settings/ReportSchedulerTab.tsx'), /monthly_pack: !s\.monthly_pack/);
     assert.match(read('migrations/130_money_movements.sql'), /CHECK \(kind IN \('opening', 'other_income', 'drawing', 'bank_deposit', 'charges'\)\)/);
   });

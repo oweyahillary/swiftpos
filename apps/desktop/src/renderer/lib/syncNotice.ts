@@ -70,15 +70,19 @@ const two = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "today 10:15", "yesterday 18:02", "28 Sep 18:02", or "never" — in the till's local time. */
-export function lastSyncedLabel(iso: string | null | undefined, now: Date = new Date()): string {
-  if (!iso) return 'never';
+/** Multilingual phase 4: the words of the label in the screen's language (office.nav syncedNever / syncedToday / syncedYesterday). */
+export interface SyncedWords { never: string; today: (time: string) => string; yesterday: (time: string) => string }
+const SYNCED_ENGLISH: SyncedWords = { never: 'never', today: (t) => `today ${t}`, yesterday: (t) => `yesterday ${t}` };
+
+export function lastSyncedLabel(iso: string | null | undefined, now: Date = new Date(), words: SyncedWords = SYNCED_ENGLISH): string {
+  if (!iso) return words.never;
   const t = new Date(iso);
-  if (isNaN(t.getTime())) return 'never';
+  if (isNaN(t.getTime())) return words.never;
   const hm = `${two(t.getHours())}:${two(t.getMinutes())}`;
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diff = Math.round((day(now) - day(t)) / 86_400_000);
-  if (diff === 0) return `today ${hm}`;
-  if (diff === 1) return `yesterday ${hm}`;
+  if (diff === 0) return words.today(hm);
+  if (diff === 1) return words.yesterday(hm);
   return `${t.getDate()} ${MONTHS[t.getMonth()]} ${hm}`;
 }
 

@@ -194,7 +194,9 @@ try {
     /When is the Alcohol department available\?/.test(e4) && /Alcohol only in licensed hours/.test(e4) && /runs past midnight/.test(e4) && !/Breakfast/.test(e4));
   const mp = read('apps/dashboard/src/pages/products/MenusPage.tsx');
   ok('MenusPage: an Hours button per menu, its hours in words ("Always available" when none), saved with PATCH { availability }',
-    /data-testid="menu-hours-button"/.test(mp) && /'Always available'/.test(mp) && /api\.patch\(`\/api\/menus\/\$\{m\.id\}`, \{ availability \}\)/.test(mp)
+    // multilingual phase 4: "Always available" is the catalogue word list's (alwaysAvailable)
+    /data-testid="menu-hours-button"/.test(mp) && /w\('alwaysAvailable'\)/.test(mp)
+    && /alwaysAvailable: 'Always available',/.test(read('packages/core/src/words/office/catalogue/menus.ts')) && /api\.patch\(`\/api\/menus\/\$\{m\.id\}`, \{ availability \}\)/.test(mp)
     && /<MenuHoursEditor name=\{m\.name\} one=\{one\} food=\{isFoodService\(business\?\.type\)\}/.test(mp));
 
   console.log('\nS. the cloud\n');

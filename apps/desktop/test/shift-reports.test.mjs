@@ -144,7 +144,7 @@ const mp = read('src/renderer/pages/ManagerPage.tsx');
 ok('Shift report: a picker of this till\'s previous shifts, each opened via shift:zreport and printable',
   /posApi\.shift\.history\(\)/.test(mp)
   && /remote\(selected\) \? posApi\.manager\.remoteZReport\(selected\) : posApi\.shift\.zreport\(selected\)/.test(mp)
-  && /Print report/.test(mp));
+  && /w\('printReport'\)/.test(mp));
 // A351: the sidebar is built in lib/managerNav.ts now; Expenses stays its own sidebar item there.
 // A490: shown to expenses.view / expenses.manage holders (canExpenses).
 ok('Expenses: its own manager tab, by date range', /\{ key: 'expenses', label: 'Expenses', tabs: a\.canExpenses \? \[\{ key: 'expenses', label: 'Expenses' \}\] : \[\] \}/.test(read('src/renderer/lib/managerNav.ts')) && /posApi\.expense\.range\(range\)/.test(mp));

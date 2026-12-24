@@ -35,6 +35,8 @@ if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.A327_TS) {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tab = fs.readFileSync(path.join(ROOT, 'apps/dashboard/src/pages/settings/BrandingTab.tsx'), 'utf8');
+// multilingual phase 4: the page's English is in its word list (office.settings.branding).
+const words = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/branding.ts'), 'utf8');
 let pass = 0, fail = 0;
 const ok = (l, c, d = '') => { if (c) { pass++; console.log(`PASS  ${l}`); } else { fail++; console.log(`FAIL  ${l}  ${d}`); } };
 
@@ -47,11 +49,11 @@ ok('the theme resolves through the registry with themes, or (A617) a free theme 
 
 // ── What the page shows ──
 ok('A617: the picker is shown to every business, listing the registry themes; without themes the others are locked "Premium"',
-  /\{\/\* ── App theme \(A327\)[\s\S]{0,300}?\*\/\}\s*<Section title="App theme"/.test(tab) && /\{THEMES\.map\(\(t\) => \{/.test(tab)
-  && /const locked = !themesEnabled && !isFreeThemeId\(t\.id\);/.test(tab) && /disabled=\{locked\}/.test(tab) && /\{locked && <span[^>]*>Premium<\/span>\}/.test(tab));
+  /\{\/\* ── App theme \(A327\)[\s\S]{0,300}?\*\/\}\s*<Section title=\{w\('appTheme'\)\}/.test(tab) && /\{THEMES\.map\(\(t\) => \{/.test(tab)
+  && /const locked = !themesEnabled && !isFreeThemeId\(t\.id\);/.test(tab) && /disabled=\{locked\}/.test(tab) && /\{locked && <span[^>]*>\{w\('premium'\)\}<\/span>\}/.test(tab) && /premium: 'Premium',/.test(words));
 ok('A617: without themes, a "ZapTill default" choice (null: the default look) and the note naming the free themes from the one list',
   /\{!themesEnabled && \(\s*\/\/[^\n]*\n\s*<button[^>]*onClick=\{\(\) => setThemeId\(null\)\} data-testid="theme-default"/.test(tab)
-  && /const freeThemeNames = THEMES\.filter\(\(t\) => isFreeThemeId\(t\.id\)\)/.test(tab) && /ZapTill default and \{freeThemeNames\} are free/.test(tab));
+  && /const freeThemeNames = THEMES\.filter\(\(t\) => isFreeThemeId\(t\.id\)\)/.test(tab) && /w\('freeThemes', \{ names: freeThemeNames \}\)/.test(tab) && /freeThemes: 'ZapTill default and \{names\} are free/.test(words));
 ok('the till preview appears with a theme (A605: in the App theme section, while no primary colour — worn only with themes — replaces it)',
   /\{theme && !primaryWorn && \(<div>\s*<TillPreview theme=\{theme\}/.test(tab) && /const primaryWorn = themesEnabled \? primaryHex : null;/.test(tab));
 ok('lock preview wears the theme without a brand colour (the PinPage rule of the POS); otherwise the Phase 1 accent',
@@ -62,7 +64,7 @@ ok('the till preview draws action from the theme tokens and the strip/sidebar fr
   // A597: a primary brand colour's shades replace the theme tokens; the accent still makes the brand layer.
   /const k = p \? \{[^}]*\} : themeTokens\(theme\);/.test(tab) && /const accent = resolveBrandLayer\(brandHex\);/.test(tab)
   && /background: brand \? brand\.tint : k\.tint/.test(tab));
-ok('…and keeps money and Paid green in the preview', /\{money\(p\)\}/.test(tab) && /color: '#4ade80'/.test(tab) && />Paid</.test(tab));
+ok('…and keeps money and Paid green in the preview', /\{money\(p\)\}/.test(tab) && /color: '#4ade80'/.test(tab) && />\{w\('pvPaid'\)\}</.test(tab));
 ok('the suggestion comes from the shared pairing rule', /const suggested = themesEnabled \? suggestThemeFor\(accentHex\.trim\(\) \|\| null\) : null;/.test(tab));
 
 // ── Selection must read in DARK mode (the dashboard's default) as well as light ──

@@ -586,7 +586,8 @@ try {
 export { LossAlertsSettingsView } from '${path.join(DASH, 'src/pages/settings/LossAlertsTab.tsx').replace(/\\/g, '/')}';
 export { MemoryRouter } from 'react-router-dom';\n`);
   dreq('esbuild').buildSync({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: path.join(bundleDir, 'out.mjs'),
-    logLevel: 'silent', jsx: 'automatic', external: ['react', 'react-dom'], define: { 'import.meta.env': JSON.stringify({ VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'test-only', VITE_API_URL: '' }) } });
+    // preserveSymlinks: @zaptill/ui/i18n (multilingual phase 4) finds @zaptill/core through this app's node_modules, as Vite does
+    logLevel: 'silent', jsx: 'automatic', preserveSymlinks: true, external: ['react', 'react-dom'], define: { 'import.meta.env': JSON.stringify({ VITE_SUPABASE_URL: 'http://127.0.0.1:9', VITE_SUPABASE_ANON_KEY: 'test-only', VITE_API_URL: '' }) } });
   // The pages' modules read the browser's location and storage when loaded (the api client); a minimal stand-in.
   const store = new Map();
   globalThis.window ??= { location: new URL('http://localhost:5173/dashboard'), addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };

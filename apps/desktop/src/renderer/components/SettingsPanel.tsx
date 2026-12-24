@@ -6,6 +6,9 @@ import ReversalRulesPanel from './ReversalRulesPanel';
 import MpesaPanel from './MpesaPanel';   // A492
 import CategoryLayoutPanel from './CategoryLayoutPanel';   // 8n
 import OnscreenKeyboardPanel from './OnscreenKeyboardPanel';   // owner 2026-11-09
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETUP_DESKTOP_SETTINGS_WORDS } from '@zaptill/core/words/office/setup/desktopSettings';
 
 // The till's Settings screen (A104) — business-wide options plus the payment
 // methods manager moved in here. 24-hour operation controls whether an unclosed
@@ -15,6 +18,9 @@ import OnscreenKeyboardPanel from './OnscreenKeyboardPanel';   // owner 2026-11-
 // branch's POS shows its categories — settings.pos_layout or settings.branches (@zaptill/core/categoryLayout).
 export default function SettingsPanel({ canBusiness = false, canPayments = false, canMpesa = false, canPosLayout = false, isOwner = false }:
   { canBusiness?: boolean; canPayments?: boolean; canMpesa?: boolean; canPosLayout?: boolean; isOwner?: boolean }) {
+  usePageLanguage();
+  const w = useWords(SETUP_DESKTOP_SETTINGS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const canEdit = canBusiness;
   const [continuous, setContinuous] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,30 +42,23 @@ export default function SettingsPanel({ canBusiness = false, canPayments = false
       setSaved(true); setTimeout(() => setSaved(false), 1500);
     } catch (e: any) {
       setContinuous(!next);                       // roll back the optimistic flip
-      setError(e?.message ?? 'Could not save — this change needs a connection.');
+      setError(e?.message ?? w('couldNotSave'));
     } finally { setBusy(false); }
   };
 
   return (
     <div className="max-w-xl space-y-8">
       <div>
-        <h2 className="text-lg font-semibold text-white">Settings</h2>
-        <p className="text-sm text-gray-400 mt-1">Business-wide options for every POS.</p>
+        <h2 className="text-lg font-semibold text-white">{w('title')}</h2>
+        <p className="text-sm text-gray-400 mt-1">{w('intro')}</p>
       </div>
 
       {/* 24-hour operation */}
       {canBusiness && <section>
         <div className="flex items-start justify-between gap-4 border border-gray-800 rounded-xl p-4">
           <div className="flex-1">
-            <p className="text-white text-sm font-medium">24-hour operation</p>
-            <p className="text-xs text-gray-400 mt-1">
-              For a business that never closes overnight. When on, an unclosed trading
-              day doesn't stop the POS the moment the date changes — it keeps running
-              for a 2-hour grace window behind a reminder, so a manager can count the
-              cash and close the day without halting service. After the grace window
-              the POS still locks until the day is closed. Off: the POS locks
-              immediately at rollover, as before.
-            </p>
+            <p className="text-white text-sm font-medium">{w('continuous')}</p>
+            <p className="text-xs text-gray-400 mt-1">{w('continuousHelp')}</p>
           </div>
           <button
             onClick={toggle}
@@ -71,13 +70,13 @@ export default function SettingsPanel({ canBusiness = false, canPayments = false
             }`}
           >
             <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${
-              continuous ? 'left-6' : 'left-1'
+              continuous ? 'start-6' : 'start-1'
             }`} />
           </button>
         </div>
         <div className="h-4 mt-1">
           {error && <span className="text-xs text-red-400">{error}</span>}
-          {saved && !error && <span className="text-xs text-emerald-400">Saved</span>}
+          {saved && !error && <span className="text-xs text-emerald-400">{c('saved')}</span>}
         </div>
       </section>}
 

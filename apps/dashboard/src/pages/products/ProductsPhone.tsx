@@ -12,6 +12,9 @@ import { createPortal } from 'react-dom';
 import type { Product, Category } from '../../types';
 import { money } from '../../lib/format';
 import { useBackDismiss } from '../../hooks/useBackDismiss';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_PRODUCTS_WORDS } from '@zaptill/core/words/office/catalogue/products';
 
 export interface ProductsPhoneProps {
   products: Product[];               // already filtered by ProductsPage (search + category)
@@ -21,7 +24,8 @@ export interface ProductsPhoneProps {
   filterCategory: string; setFilterCategory: Dispatch<SetStateAction<string>>;
   productRecipes: Set<string>;
   isFood: boolean; isPetrol: boolean;
-  termProducts: string;              // the business-type word for "products" (e.g. "Menu items")
+  termProducts: string;              // the business-type word for "products" (e.g. "Menu items"), in the person's language
+  termProduct: string;               // … and for one
   onAdd: () => void;
   onEdit: (p: Product) => void;
   onDelete: (id: string) => void;
@@ -41,7 +45,9 @@ function Thumb({ p }: { p: Product }) {
 
 export default function ProductsPhone(props: ProductsPhoneProps) {
   const { products, categories, currency, search, setSearch, filterCategory, setFilterCategory,
-    productRecipes, isFood, isPetrol, termProducts, onAdd, onEdit, onDelete, onVariants, onRecipe, onToggleStatus } = props;
+    productRecipes, isFood, isPetrol, termProducts, termProduct, onAdd, onEdit, onDelete, onVariants, onRecipe, onToggleStatus } = props;
+  const w = useWords(CATALOGUE_PRODUCTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [sheet, setSheet] = useState<Product | null>(null);
 
   // Hardware back closes the action sheet first (LIFO stack) — no page jump.
@@ -56,10 +62,10 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
       <div className="flex items-center gap-2.5 rounded-xl bg-gray-900 border border-gray-800 px-3.5 py-2.5">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500 flex-shrink-0"><circle cx="11" cy="11" r="7" /><path d="m20 20-3-3" /></svg>
         <input value={search} onChange={e => setSearch(e.target.value)} inputMode="search"
-          placeholder={`Search ${termProducts.toLowerCase()}…`}
+          placeholder={w('searchWhat', { what: termProducts.toLowerCase() })}
           className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-500 text-[15px] focus:outline-none" />
         {search && (
-          <button onClick={() => setSearch('')} aria-label="Clear" className="text-gray-500 flex-shrink-0 active:text-white">
+          <button onClick={() => setSearch('')} aria-label={c('clear')} className="text-gray-500 flex-shrink-0 active:text-white">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         )}
@@ -67,26 +73,26 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
 
       {/* Category segments */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 mt-3 pb-0.5">
-        {[{ id: '', name: 'All' }, ...categories].map(c => {
-          const on = filterCategory === c.id;
+        {[{ id: '', name: w('all') }, ...categories].map(cat => {
+          const on = filterCategory === cat.id;
           return (
-            <button key={c.id || 'all'} onClick={() => setFilterCategory(c.id)}
+            <button key={cat.id || 'all'} onClick={() => setFilterCategory(cat.id)}
               className={`flex-shrink-0 px-3.5 py-2 rounded-full text-[13.5px] font-semibold border transition-colors ${
                 on ? 'bg-white text-gray-950 border-white' : 'bg-gray-900 text-gray-400 border-gray-800'}`}>
-              {c.name}
+              {cat.name}
             </button>
           );
         })}
       </div>
 
       <p className="mt-3 mb-2 px-0.5 text-[13px] font-semibold text-gray-500">
-        {products.length} {products.length === 1 ? termProducts.replace(/s$/i, '').toLowerCase() : termProducts.toLowerCase()}
+        {w('countWhat', { count: products.length, what: (products.length === 1 ? termProduct : termProducts).toLowerCase() })}
       </p>
 
       {/* Rows */}
       {products.length === 0 ? (
         <p className="px-1 py-10 text-center text-sm text-gray-500">
-          {search || filterCategory ? 'Nothing matches that.' : `No ${termProducts.toLowerCase()} yet. Tap + to add one.`}
+          {search || filterCategory ? w('nothingMatches') : w('noneYetTap', { what: termProducts.toLowerCase() })}
         </p>
       ) : (
         <div className="rounded-2xl overflow-hidden bg-gray-900 border border-gray-800">
@@ -94,20 +100,20 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
             const off = p.status !== 'active';
             return (
               <button key={p.id} onClick={() => setSheet(p)}
-                className="w-full flex items-center gap-3 px-3.5 py-3 text-left border-b border-gray-800 last:border-b-0 active:bg-gray-800/60">
+                className="w-full flex items-center gap-3 px-3.5 py-3 text-start border-b border-gray-800 last:border-b-0 active:bg-gray-800/60">
                 <Thumb p={p} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className={`font-semibold truncate ${off ? 'text-gray-500' : 'text-white'}`}>{p.name}</span>
-                    {p.has_variants && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-swift/15 text-swift-text">Variants</span>}
-                    {off && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-700 text-gray-400">Off</span>}
+                    {p.has_variants && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-swift/15 text-swift-text">{w('variants')}</span>}
+                    {off && <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-700 text-gray-400">{w('off')}</span>}
                   </span>
                   <span className="block text-[13px] text-gray-500 truncate">
-                    {p.description || p.categories?.name || 'Uncategorised'}
+                    {p.description || p.categories?.name || w('uncategorised')}
                   </span>
                 </span>
                 <span className="flex items-center gap-1.5 flex-shrink-0">
-                  <span className={`font-bold tabular-nums ${off ? 'text-gray-500' : 'text-white'}`}>{money(p.base_price, currency)}</span>
+                  <span dir="ltr" className={`font-bold tabular-nums ${off ? 'text-gray-500' : 'text-white'}`}>{money(p.base_price, currency)}</span>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-gray-600"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
                 </span>
               </button>
@@ -117,8 +123,8 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
       )}
 
       {/* Add (floats above the bottom tabs) */}
-      <button onClick={onAdd} aria-label={`Add ${termProducts.toLowerCase()}`}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 h-14 w-14 rounded-2xl bg-swift-strong text-white grid place-items-center shadow-lg shadow-swift-strong/30 active:scale-95 transition-transform">
+      <button onClick={onAdd} aria-label={w('addWhat', { what: termProducts.toLowerCase() })}
+        className="fixed end-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 h-14 w-14 rounded-2xl bg-swift-strong text-white grid place-items-center shadow-lg shadow-swift-strong/30 active:scale-95 transition-transform">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
       </button>
 
@@ -130,22 +136,22 @@ export default function ProductsPhone(props: ProductsPhoneProps) {
             <div className="pt-2.5 pb-1"><div className="mx-auto w-9 h-1 rounded-full bg-gray-700" /></div>
             <div className="px-5 pt-1 pb-2">
               <p className="text-white font-bold text-[17px] truncate">{sheet.name}</p>
-              <p className="text-gray-500 text-[13px]">{sheet.categories?.name ?? 'Uncategorised'} · {sheet.status === 'active' ? (isFood ? 'on the menu' : 'on sale') : (isFood ? 'off the menu' : 'off sale')} · {money(sheet.base_price, currency)}</p>
+              <p className="text-gray-500 text-[13px]">{sheet.categories?.name ?? w('uncategorised')} · {sheet.status === 'active' ? (isFood ? w('onMenu') : w('onSale')) : (isFood ? w('offMenu') : w('offSale'))} · <span dir="ltr">{money(sheet.base_price, currency)}</span></p>
             </div>
             <div className="px-2 pb-1">
-              <SheetItem onClick={() => act(onEdit)} label="Edit product"
+              <SheetItem onClick={() => act(onEdit)} label={w('editProduct')}
                 icon={<path d="M4 20h16M6 16l10-10 2 2L8 18z" />} />
               {!isPetrol && (
-                <SheetItem onClick={() => act(onVariants)} label="Variants & add-ons"
+                <SheetItem onClick={() => act(onVariants)} label={w('variantsAddons')}
                   icon={<path d="M4 7h16M4 12h16M4 17h10" />} />
               )}
               {isFood && (
-                <SheetItem onClick={() => act(onRecipe)} label={productRecipes.has(sheet.id) ? 'Recipe & cost' : 'Add recipe & cost'}
+                <SheetItem onClick={() => act(onRecipe)} label={productRecipes.has(sheet.id) ? w('recipeCost') : w('addRecipeCost')}
                   icon={<path d="M6 3h12v18l-6-4-6 4z" />} />
               )}
-              <SheetItem onClick={() => act(onToggleStatus)} label={sheet.status === 'active' ? (isFood ? 'Take off the menu' : 'Take off sale') : (isFood ? 'Put on the menu' : 'Put on sale')}
+              <SheetItem onClick={() => act(onToggleStatus)} label={sheet.status === 'active' ? (isFood ? w('takeOffMenu') : w('takeOffSale')) : (isFood ? w('putOnMenu') : w('putOnSale'))}
                 icon={<><circle cx="12" cy="12" r="8" /><path d={sheet.status === 'active' ? 'M8 12h8' : 'M12 8v8M8 12h8'} /></>} />
-              <SheetItem onClick={() => act(p => onDelete(p.id))} label="Delete" danger
+              <SheetItem onClick={() => act(p => onDelete(p.id))} label={c('delete')} danger
                 icon={<path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13" />} />
             </div>
           </div>

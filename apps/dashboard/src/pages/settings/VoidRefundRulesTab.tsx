@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import type { PosApi } from '../../context/POSAuthContext';   // A502
 import {
-  parseReversalRules, defaultReversalRules, windowLabel, type ReversalRules,
+  parseReversalRules, defaultReversalRules, type ReversalRules,
   MIN_VOID_WINDOW_MINUTES, MAX_VOID_WINDOW_MINUTES, MAX_FREE_DELIVERY_OVER,
 } from '@zaptill/core/reversalRules';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETUP_VOID_REFUND_WORDS } from '@zaptill/core/words/office/setup/voidRefundRules';
 
 // Settings › Business › Voids & refunds — 0.6.30 (A336 stage 3). The owner's rules (lib/reversalRules.ts):
 //   • the void window — how long after a sale a manager may still void it (default 30 minutes; the owner always may);
@@ -25,6 +28,19 @@ const BUILT_IN: Array<{ code: string; name: string }> = [
 
 /** A502: the manager portal passes the signed-in person's session (posApi) — for someone given settings.reversals. */
 export default function VoidRefundRulesTab({ client = api }: { client?: PosApi } = {}) {
+  usePageLanguage();
+  const w = useWords(SETUP_VOID_REFUND_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  // A built-in method's name in the page's language (the code is the identity; a business's own method keeps its name).
+  const methodName = (m: { code: string; name: string }) =>
+    (m.code === 'cash' || m.code === 'card' || m.code === 'credit') ? w(`method_${m.code}`) : m.name;
+  // windowLabel (core) in words: "30 minutes", "1 hour", "1 hour 30 minutes".
+  const windowWords = (mins: number) => {
+    const h = Math.floor(mins / 60), m = mins % 60;
+    if (!h) return w('minutes', { count: m });
+    if (!m) return w('hours', { count: h });
+    return w('hoursMinutes', { hours: w('hours', { count: h }), minutes: w('minutes', { count: m }) });
+  };
   const [rules, setRules]     = useState<ReversalRules>(defaultReversalRules());
   const [methods, setMethods] = useState(BUILT_IN);
   const [windowText, setWindowText] = useState(String(defaultReversalRules().voidWindowMinutes));
@@ -49,7 +65,7 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
         .filter((m) => m?.code && m.is_active !== false && !BUILT_IN.some((b) => b.code === m.code))
         .map((m) => ({ code: String(m.code).toLowerCase(), name: m.name }));
       setMethods([...BUILT_IN, ...extra]);
-    }).catch(() => { if (live) showToast('Could not load the void and refund rules'); })
+    }).catch(() => { if (live) showToast(w('couldNotLoad')); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, []);
@@ -59,17 +75,17 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
     setRules(next);
     try {
       await client.post('/api/business/settings', { key, value });
-      showToast('Saved');
+      showToast(c('saved'));
     } catch (e) {
       setRules(before);
-      showToast(e instanceof Error ? e.message : 'Could not save');
+      showToast(e instanceof Error ? e.message : c('couldNotSave'));
     }
   }
 
   function saveWindow() {
     const n = Number(windowText);
     if (!Number.isInteger(n) || n < MIN_VOID_WINDOW_MINUTES || n > MAX_VOID_WINDOW_MINUTES) {
-      showToast(`Enter whole minutes from ${MIN_VOID_WINDOW_MINUTES} to ${MAX_VOID_WINDOW_MINUTES}`);
+      showToast(w('wholeMinutes', { min: MIN_VOID_WINDOW_MINUTES, max: MAX_VOID_WINDOW_MINUTES }));
       setWindowText(String(rules.voidWindowMinutes));
       return;
     }
@@ -83,7 +99,7 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
     void save('offline_refund_methods', list, { ...rules, offlineRefundMethods: list });
   }
 
-  if (loading) return <div className="p-4 sm:p-6 text-gray-500 text-sm">Loading…</div>;
+  if (loading) return <div className="p-4 sm:p-6 text-gray-500 text-sm">{c('loading')}</div>;
 
   const web = rules.offlineReverseWebSales;
   const free = rules.freeDeliveryAllowed;   // 0.6.33
@@ -91,7 +107,7 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
     const t = overText.trim();
     const n = t === '' ? 0 : Number(t);
     if (!Number.isFinite(n) || n < 0 || n > MAX_FREE_DELIVERY_OVER) {
-      showToast(`Enter an amount up to ${MAX_FREE_DELIVERY_OVER.toLocaleString()}, or leave it empty`);
+      showToast(w('amountUpTo', { max: MAX_FREE_DELIVERY_OVER.toLocaleString() }));
       setOverText(rules.freeDeliveryOver ? String(rules.freeDeliveryOver) : '');
       return;
     }
@@ -102,19 +118,18 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
   return (
     <div className="p-4 sm:p-6 max-w-2xl space-y-8" data-testid="void-refund-rules">
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-gray-800 border border-gray-700 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-gray-800 border border-gray-700 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
       )}
 
       <p className="text-sm text-gray-400">
-        Voids and refunds are done by managers and by you — never by cashiers. These rules are the owner's: the owner, or
-        someone the owner gave "Void and refund rules", changes them here or on a POS (Manager → Settings).
+        {w('intro')}
       </p>
 
       {/* ── Void window ── */}
       <section>
-        <h3 className="text-white font-semibold">Void window</h3>
+        <h3 className="text-white font-semibold">{w('voidWindow')}</h3>
         <p className="text-gray-500 text-sm mt-0.5 mb-4">
-          How long after a sale a manager may still void it. After that it can only be refunded. You can void at any time.
+          {w('voidWindowHelp')}
         </p>
         <div className="flex items-center gap-3">
           <input
@@ -126,7 +141,7 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
             className="w-28 bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-swift"
             data-testid="void-window-minutes"
           />
-          <span className="text-sm text-gray-400">minutes ({windowLabel(rules.voidWindowMinutes)} now; default 30)</span>
+          <span className="text-sm text-gray-400">{w('minutesNow', { window: windowWords(rules.voidWindowMinutes) })}</span>
         </div>
       </section>
 
@@ -134,11 +149,9 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
 
       {/* ── Offline refunds ── */}
       <section>
-        <h3 className="text-white font-semibold">Refunds while a POS is offline</h3>
+        <h3 className="text-white font-semibold">{w('offlineRefunds')}</h3>
         <p className="text-gray-500 text-sm mt-0.5 mb-4">
-          A refund hands back each payment in the method it came in. When a POS cannot reach the internet it can only
-          refund a sale paid entirely in the methods you tick — the rest wait until it is back online. The refund is sent
-          to the cloud, with the approving manager, as soon as the POS reconnects.
+          {w('offlineRefundsHelp')}
         </p>
         <div className="grid gap-2">
           {methods.map((m) => {
@@ -147,13 +160,13 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
               <label key={m.code} className="flex items-center gap-3 text-sm text-gray-200 cursor-pointer">
                 <input type="checkbox" checked={on} onChange={() => toggleMethod(m.code)} className="w-4 h-4"
                   data-testid={`offline-method-${m.code}`} />
-                {m.name}
+                {methodName(m)}
               </label>
             );
           })}
         </div>
         {rules.offlineRefundMethods.length === 0 && (
-          <p className="text-xs text-amber-400 mt-2">Nothing ticked — a POS cannot refund anything while it is offline.</p>
+          <p className="text-xs text-amber-400 mt-2">{w('nothingTicked')}</p>
         )}
       </section>
 
@@ -163,10 +176,9 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
       <section>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 className="text-white font-semibold">Offline: also web sales on the POS's drawer</h3>
+            <h3 className="text-white font-semibold">{w('offlineWeb')}</h3>
             <p className="text-gray-500 text-sm mt-0.5">
-              Offline, a POS voids and refunds only the sales it rang itself. Turn this on to let it also reverse the web
-              POS sales it holds on its drawer.
+              {w('offlineWebHelp')}
             </p>
           </div>
           <button
@@ -175,7 +187,7 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
             aria-pressed={web}
             data-testid="offline-web-sales"
           >
-            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${web ? 'left-5' : 'left-0.5'}`} />
+            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${web ? 'start-5' : 'start-0.5'}`} />
           </button>
         </div>
       </section>
@@ -186,11 +198,9 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
       <section>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 className="text-white font-semibold">Allow free delivery</h3>
+            <h3 className="text-white font-semibold">{w('freeDelivery')}</h3>
             <p className="text-gray-500 text-sm mt-0.5">
-              When your deliveries carry a fee, turn this on to let the cashier tick <b>Free delivery</b> — on the points of sale and
-              the web POS. The cashier still enters the fee and the rider is still paid it from the drawer; the customer
-              pays none of it (the shop does). Off: the customer always pays the fee.
+              {w('freeDeliveryHelp1')} <b>{w('freeDeliveryName')}</b> {w('freeDeliveryHelp2')}
             </p>
           </div>
           <button
@@ -199,18 +209,17 @@ export default function VoidRefundRulesTab({ client = api }: { client?: PosApi }
             aria-pressed={free}
             data-testid="free-delivery"
           >
-            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${free ? 'left-5' : 'left-0.5'}`} />
+            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${free ? 'start-5' : 'start-0.5'}`} />
           </button>
         </div>
         {/* 0.6.33: automatic free delivery from a bill amount. */}
         <div className="mt-5">
-          <h3 className="text-white font-semibold">Free delivery from a bill of</h3>
+          <h3 className="text-white font-semibold">{w('freeOver')}</h3>
           <p className="text-gray-500 text-sm mt-0.5 mb-3">
-            A delivery whose bill reaches this amount is free automatically — the customer pays no fee and the rider is
-            still paid it from the drawer. Leave empty for none.
+            {w('freeOverHelp')}
           </p>
           <input
-            type="number" inputMode="decimal" min={0} value={overText} placeholder="None"
+            type="number" inputMode="decimal" min={0} value={overText} placeholder={w('none')}
             onChange={(e) => setOverText(e.target.value)}
             onBlur={saveOver}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}

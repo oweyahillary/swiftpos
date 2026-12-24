@@ -289,7 +289,7 @@ ok('one Save, at the bottom: the sticky save bar is the page\'s last element; no
   assert.ok(main.lastIndexOf('<SaveBar') > main.lastIndexOf('<BranchBrandingSection'), 'after every section');
   assert.equal((main.match(/onClick=\{save\}/g) || []).length, 0, 'the page\'s save is only in the bar');
   assert.match(tab, /className=\{`\$\{sticky \? 'sticky bottom-0 z-20/);
-  assert.match(tab, /Discard changes/);
+  assert.match(tab, /\{w\('discard'\)\}/); assert.match(read('packages/core/src/words/office/settings/branding.ts'), /discard: 'Discard changes',/);
 });
 ok('the bar shows only when something changed (or briefly with the saved message); Discard restores what was saved', () => {
   assert.match(main, /const dirty = !!saved && JSON\.stringify\(draft\) !== JSON\.stringify\(saved\);/);
@@ -300,19 +300,19 @@ ok('the bar shows only when something changed (or briefly with the saved message
 ok('the live preview: the dashboard and the POS, light and dark, from brandPalette; the logo\'s colours; the notes', () => {
   assert.match(tab, /function BrandLivePreview/); assert.match(tab, /data-testid="preview-dashboard"/); assert.match(tab, /data-testid="preview-pos"/);
   assert.match(tab, /const p = brandPalette\(primaryHex\), s = brandPalette\(secondaryHex\);/);
-  assert.match(tab, /Use colours from my logo/); assert.match(tab, /logoColoursFromDataUri\(logoSrc, 5\)/);
+  assert.match(read('packages/core/src/words/office/settings/branding.ts'), /fromLogo: 'Use colours from my logo',/); assert.match(tab, /\{w\('fromLogo'\)\}/); assert.match(tab, /logoColoursFromDataUri\(logoSrc, 5\)/);
   assert.match(tab, /const notes = \[\.\.\.brandNotes\(primaryHex\)/);
 });
 ok('each branch\'s save sits at the bottom of its own panel, with Discard changes', () => {
   const ed = tab.slice(tab.indexOf('function BranchBrandingEditor'), tab.indexOf("// ── A597 / A605: the owner's brand colours"));
-  assert.ok(ed.indexOf('data-testid="branch-save-bar"') > ed.indexOf('POS preview'), 'after the preview');
+  assert.ok(ed.indexOf('data-testid="branch-save-bar"') > ed.indexOf("w('posPreview'"), 'after the preview');
   assert.match(ed, /onClick=\{discard\}/);
 });
 ok('owner-only and premium unchanged: colours sent only by the owner with themes; read-only note for others', () => {
   assert.match(tab, /const sendColours = themesEnabled && coloursEditable;/);
   assert.match(tab, /\.\.\.\(sendColours \? \{ primary_hex: primaryHex, secondary_hex: secondaryHex \} : \{\}\)/);
   assert.match(tab, /\{themesEnabled && \(\s*<BrandColoursField editable=\{coloursEditable\}/);
-  assert.match(tab, /Only the owner can change the brand colours\./);
+  assert.match(tab, /\{w\('ownerOnly'\)\}/); assert.match(read('packages/core/src/words/office/settings/branding.ts'), /ownerOnly: 'Only the owner can change the brand colours\.',/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

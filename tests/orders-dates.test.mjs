@@ -35,7 +35,7 @@ ok('the presets, "All dates", and a from → to range; choosing one reloads the 
 });
 ok('a search by order number looks across every date (and says so)', () => {
   assert.match(src, /if \(r && !q\) \{/);
-  assert.match(src, /Searching every date/);
+  assert.match(src, /w\('searchingEveryDate'\)/);   // multilingual phase 4: 'Searching every date' is a word (office.daily.orders)
 });
 ok('a local day runs 00:00:00.000 → 23:59:59.999 in the browser\'s own time (Kenya), never the UTC day', () => {
   const start = /function localDayStart\(day: string\): Date \{[^}]*new Date\(y, m - 1, d, 0, 0, 0, 0\)/;

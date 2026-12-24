@@ -3,6 +3,9 @@ import { printDocument } from '../lib/printDocument';
 import { money, dateTime } from '../lib/format';
 import Pager, { usePageSize } from './Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4 (the printed count sheets stay English)
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_COUNTS_WORDS } from '@zaptill/core/words/office/catalogue/counts';
 
 /**
  * StockCounts — A394: stock take. One screen for the owner (Stock › Stock counts) and the manager (Manager › Stock
@@ -43,13 +46,16 @@ interface ListRow {
   posted_at: string | null; posted_by_name: string | null; summary: Summary | null; branches?: { name?: string } | null;
 }
 
-const STATUS: Record<Take['status'], { label: string; cls: string }> = {
-  counting:  { label: 'Counting',   cls: 'bg-gray-700 text-gray-200' },
-  review:    { label: 'For review', cls: 'bg-amber-500/10 text-amber-400' },
-  posted:    { label: 'Posted',     cls: 'bg-swift/15 text-swift-text' },
-  cancelled: { label: 'Cancelled',  cls: 'bg-gray-700 text-gray-300' },
+// label = a CATALOGUE_COUNTS_WORDS key
+const STATUS: Record<Take['status'], { label: keyof typeof CATALOGUE_COUNTS_WORDS.en; cls: string }> = {
+  counting:  { label: 'statusCounting',  cls: 'bg-gray-700 text-gray-200' },
+  review:    { label: 'statusReview',    cls: 'bg-amber-500/10 text-amber-400' },
+  posted:    { label: 'statusPosted',    cls: 'bg-swift/15 text-swift-text' },
+  cancelled: { label: 'statusCancelled', cls: 'bg-gray-700 text-gray-300' },
 };
 
+/** The printed sheets' titles — a printout stays English (its labels below too). */
+const PRINTED = { differences: 'STOCK COUNT — DIFFERENCES', sheet: 'STOCK COUNT SHEET' } as const;
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
 const fmtQty = (v: unknown): string => { const n = num(v); return n === null ? '—' : String(Math.round(n * 100) / 100); };
 /** A506: a money figure the cloud may strip (no menu.costs / reports.costs — A494): '—', never "KES 0.00". */
@@ -69,6 +75,8 @@ export default function StockCounts({ client, branchId, branches, currency = 'KE
   /** A502: someone the owner gave inventory.count_freeze sees it too. */
   canFreeze?: boolean;
 }) {
+  const w = useWords(CATALOGUE_COUNTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [list, setList] = useState<ListRow[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -78,7 +86,7 @@ export default function StockCounts({ client, branchId, branches, currency = 'KE
   const loadList = useCallback(async () => {
     setLoading(true); setError('');
     try { setList(await client.get<ListRow[]>(`/api/stock-takes${branchId ? `?branch_id=${branchId}` : ''}`)); }
-    catch (e) { setError(errText(e, 'Could not load stock counts.')); }
+    catch (e) { setError(errText(e, w('couldNotLoadList'))); }
     finally { setLoading(false); }
   }, [branchId]);   // eslint-disable-line react-hooks/exhaustive-deps — client is a new object every render (POSAuthContext)
 
@@ -103,30 +111,30 @@ export default function StockCounts({ client, branchId, branches, currency = 'KE
     <div className="space-y-5" data-testid="stock-counts">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Stock counts</h1>
-          <p className="mt-0.5 text-sm text-gray-400">Count what is on the shelf; the differences are reviewed before stock changes.</p>
+          <h1 className="text-2xl font-bold text-white">{w('title')}</h1>
+          <p className="mt-0.5 text-sm text-gray-400">{w('sub')}</p>
         </div>
         {canStart && !open && (
           <button disabled={!branchId} onClick={() => setStarting(true)} data-testid="start-count"
             className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">
-            Start a count
+            {w('startCount')}
           </button>
         )}
       </div>
       {(isOwner || canFreeze) && <FreezeSwitch client={client} />}
-      {!branchId && <p className="rounded-xl border border-gray-800 bg-gray-900 p-4 text-sm text-gray-400">Choose a branch to start a count.</p>}
+      {!branchId && <p className="rounded-xl border border-gray-800 bg-gray-900 p-4 text-sm text-gray-400">{w('chooseBranch')}</p>}
 
       {open && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-swift/40 bg-swift/5 p-4">
           <div>
-            <div className="text-sm font-semibold text-white">{open.ref} — {STATUS[open.status].label}{open.branches?.name ? ` · ${open.branches.name}` : ''}</div>
+            <div className="text-sm font-semibold text-white">{open.ref} — {w(STATUS[open.status].label)}{open.branches?.name ? ` · ${open.branches.name}` : ''}</div>
             <div className="mt-0.5 text-xs text-gray-400">
-              Started {dateTime(open.started_at)} by {open.started_by_name ?? '—'}
-              {open.freeze ? ' · items cannot be sold until they are counted' : ' · selling carries on'}
+              {w('startedBy', { when: dateTime(open.started_at), name: open.started_by_name ?? '—' })}
+              {open.freeze ? w('frozenTag') : w('sellingTag')}
             </div>
           </div>
           <button onClick={() => setOpenId(open.id)} className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950">
-            {open.status === 'counting' ? 'Continue counting' : 'Open'}
+            {open.status === 'counting' ? w('continueCounting') : w('open')}
           </button>
         </div>
       )}
@@ -135,20 +143,20 @@ export default function StockCounts({ client, branchId, branches, currency = 'KE
 
       <div className="overflow-hidden rounded-xl border border-gray-800">
         <table className="w-full text-sm">
-          <thead className="bg-gray-900 text-left text-xs uppercase tracking-wide text-gray-500">
-            <tr><th className="px-4 py-2">Count</th><th className="px-4 py-2">Status</th><th className="hidden px-4 py-2 sm:table-cell">Started</th>
-              <th className="hidden px-4 py-2 md:table-cell">Posted</th><th className="px-4 py-2 text-right">Difference</th></tr>
+          <thead className="bg-gray-900 text-start text-xs uppercase tracking-wide text-gray-500">
+            <tr><th className="px-4 py-2">{w('count')}</th><th className="px-4 py-2">{c('status')}</th><th className="hidden px-4 py-2 sm:table-cell">{w('started')}</th>
+              <th className="hidden px-4 py-2 md:table-cell">{w('posted')}</th><th className="px-4 py-2 text-end">{w('difference')}</th></tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
-            {loading && <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>}
-            {!loading && !list.length && <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500">No stock counts yet.</td></tr>}
+            {loading && <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500">{c('loading')}</td></tr>}
+            {!loading && !list.length && <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500">{w('noCounts')}</td></tr>}
             {paged.items.map((t) => (
               <tr key={t.id} onClick={() => setOpenId(t.id)} className="cursor-pointer hover:bg-gray-900/60">
                 <td className="px-4 py-3 text-white">{t.ref}<div className="text-xs text-gray-500">{t.branches?.name ?? branchName(null) ?? ''}</div></td>
-                <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS[t.status].cls}`}>{STATUS[t.status].label}</span></td>
+                <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS[t.status].cls}`}>{w(STATUS[t.status].label)}</span></td>
                 <td className="hidden px-4 py-3 text-gray-400 sm:table-cell">{dateTime(t.started_at)}<div className="text-xs text-gray-500">{t.started_by_name ?? ''}</div></td>
                 <td className="hidden px-4 py-3 text-gray-400 md:table-cell">{dateTime(t.posted_at)}<div className="text-xs text-gray-500">{t.posted_by_name ?? ''}</div></td>
-                <td className={`px-4 py-3 text-right ${t.summary && t.summary.netValue < 0 ? 'text-red-400' : 'text-gray-300'}`}>
+                <td dir="ltr" className={`px-4 py-3 text-end ${t.summary && t.summary.netValue < 0 ? 'text-red-400' : 'text-gray-300'}`}>
                   {t.summary && t.status === 'posted' ? cash(t.summary.netValue, currency) : '—'}
                 </td>
               </tr>
@@ -172,6 +180,7 @@ export default function StockCounts({ client, branchId, branches, currency = 'KE
 // ── The owner's freeze switch ───────────────────────────────────────────────
 
 function FreezeSwitch({ client }: { client: CountsClient }) {
+  const w = useWords(CATALOGUE_COUNTS_WORDS);
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -184,22 +193,19 @@ function FreezeSwitch({ client }: { client: CountsClient }) {
     if (on === null) return;
     setBusy(true); setError('');
     try { await client.post('/api/business/settings', { key: 'stock_count_freeze', value: on ? 'false' : 'true' }); setOn(!on); }
-    catch (e) { setError(errText(e, 'Could not save.')); }
+    catch (e) { setError(errText(e, w('couldNotSave'))); }
     finally { setBusy(false); }
   };
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-900 p-4" data-testid="freeze-switch">
       <div className="min-w-[220px] flex-1">
-        <div className="text-sm font-semibold text-white">Freeze items while they are counted <span className="ml-1 rounded-full bg-swift/15 px-2 py-0.5 text-[10px] font-medium text-swift-text">Recommended</span></div>
-        <div className="mt-0.5 text-xs text-gray-400">
-          On: an item in a count cannot be sold — on the desktop POS or the web POS — until it has been counted. Off: selling carries on;
-          each item is compared with what the system held when it was counted. Applies to counts started after the change.
-        </div>
+        <div className="text-sm font-semibold text-white">{w('freezeTitle')} <span className="ms-1 rounded-full bg-swift/15 px-2 py-0.5 text-[10px] font-medium text-swift-text">{w('recommended')}</span></div>
+        <div className="mt-0.5 text-xs text-gray-400">{w('freezeHelp')}</div>
         {error && <div className="mt-1 text-xs text-red-400">{error}</div>}
       </div>
       <button role="switch" aria-checked={!!on} disabled={busy || on === null} onClick={flip}
         className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors ${on ? 'bg-swift' : 'bg-gray-700'} disabled:opacity-50`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? 'start-[22px]' : 'start-0.5'}`} />
       </button>
     </div>
   );
@@ -210,6 +216,8 @@ function FreezeSwitch({ client }: { client: CountsClient }) {
 function StartCount({ client, branchId, branchName, onClose, onStarted }: {
   client: CountsClient; branchId: string; branchName?: string; onClose: () => void; onStarted: (id: string) => void;
 }) {
+  const w = useWords(CATALOGUE_COUNTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [products, setProducts] = useState(true);
   const [ingredients, setIngredients] = useState(false);
   const [cats, setCats] = useState<{ id: string; name: string }[]>([]);
@@ -245,7 +253,7 @@ function StartCount({ client, branchId, branchName, onClose, onStarted }: {
         ingredient_categories: ingredients ? pickIngCats : [], note,
       });
       onStarted(r.id);
-    } catch (e) { setError(errText(e, 'Could not start the count.')); }
+    } catch (e) { setError(errText(e, w('couldNotStart'))); }
     finally { setBusy(false); }
   };
 
@@ -255,54 +263,54 @@ function StartCount({ client, branchId, branchName, onClose, onStarted }: {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-gray-800 bg-gray-900 p-5 sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()} data-testid="start-count-form">
-        <h2 className="text-lg font-semibold text-white">Start a stock count</h2>
-        <p className="mt-0.5 text-sm text-gray-400">{branchName ? `At ${branchName}. ` : ''}Counts are blind — nobody counting sees what the system expects.</p>
+        <h2 className="text-lg font-semibold text-white">{w('startTitle')}</h2>
+        <p className="mt-0.5 text-sm text-gray-400">{branchName ? w('atBranch', { branch: branchName }) : ''}{w('blindHelp')}</p>
 
         <div className="mt-4 space-y-4">
           <div>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">What to count</div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{w('whatToCount')}</div>
             <label className="flex items-center gap-2 text-sm text-gray-200">
-              <input type="checkbox" checked={products} onChange={(e) => setProducts(e.target.checked)} /> Stocked products (shelf items, drinks)
+              <input type="checkbox" checked={products} onChange={(e) => setProducts(e.target.checked)} /> {w('stockedProducts')}
             </label>
             <label className="mt-1 flex items-center gap-2 text-sm text-gray-200">
-              <input type="checkbox" checked={ingredients} onChange={(e) => setIngredients(e.target.checked)} /> Ingredients (raw materials)
+              <input type="checkbox" checked={ingredients} onChange={(e) => setIngredients(e.target.checked)} /> {w('ingredientsRaw')}
             </label>
           </div>
 
           {products && cats.length > 0 && (
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Product categories <span className="normal-case text-gray-600">— none chosen = everything this branch stocks</span></div>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{w('productCats')} <span className="normal-case text-gray-600">{w('noneEverything')}</span></div>
               <div className="flex flex-wrap gap-2">
-                {cats.map((c) => <button key={c.id} type="button" className={chip(pickCats.includes(c.id))} onClick={() => setPickCats(toggle(pickCats, c.id))}>{c.name}</button>)}
+                {cats.map((x) => <button key={x.id} type="button" className={chip(pickCats.includes(x.id))} onClick={() => setPickCats(toggle(pickCats, x.id))}>{x.name}</button>)}
               </div>
             </div>
           )}
           {ingredients && ingCats.length > 0 && (
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Ingredient categories <span className="normal-case text-gray-600">— none chosen = all</span></div>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{w('ingredientCats')} <span className="normal-case text-gray-600">{w('noneAll')}</span></div>
               <div className="flex flex-wrap gap-2">
-                {ingCats.map((c) => <button key={c} type="button" className={chip(pickIngCats.includes(c))} onClick={() => setPickIngCats(toggle(pickIngCats, c))}>{c}</button>)}
+                {ingCats.map((x) => <button key={x} type="button" className={chip(pickIngCats.includes(x))} onClick={() => setPickIngCats(toggle(pickIngCats, x))}>{x}</button>)}
               </div>
             </div>
           )}
 
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Note (optional) — e.g. month-end count"
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={w('notePlaceholder')}
             className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white focus:border-swift focus:outline-none" />
 
           {freeze !== null && (
             <p className="rounded-xl border border-gray-800 bg-gray-950 px-3 py-2 text-xs text-gray-400" data-testid="freeze-note">
               {freeze
-                ? 'The owner has chosen to freeze: an item being counted cannot be sold until it has been counted.'
-                : 'Selling carries on while you count — each item is compared with what the system held when it was counted.'}
+                ? w('freezeOnNote')
+                : w('freezeOffNote')}
             </p>
           )}
         </div>
 
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">Cancel</button>
+          <button onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">{c('cancel')}</button>
           <button disabled={busy || (!products && !ingredients)} onClick={start}
-            className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">{busy ? 'Starting…' : 'Start counting'}</button>
+            className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">{busy ? w('starting') : w('startCounting')}</button>
         </div>
       </div>
     </div>
@@ -315,6 +323,8 @@ function CountScreen({ client, id, currency, business, onClose }: {
   client: CountsClient; id: string; currency: string;
   business?: { name: string; address?: string | null; phone?: string | null } | null; onClose: () => void;
 }) {
+  const w = useWords(CATALOGUE_COUNTS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [take, setTake] = useState<Take | null>(null);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
@@ -327,7 +337,7 @@ function CountScreen({ client, id, currency, business, onClose }: {
 
   const load = useCallback(async () => {
     try { setTake(await client.get<Take>(`/api/stock-takes/${id}`)); setError(''); }
-    catch (e) { setError(errText(e, 'Could not load the count.')); }
+    catch (e) { setError(errText(e, w('couldNotLoad'))); }
   }, [id]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
 
@@ -358,10 +368,10 @@ function CountScreen({ client, id, currency, business, onClose }: {
       for (let i = 0; i < dirty.length; i += 400) {
         await client.post(`/api/stock-takes/${id}/count`, { counts: dirty.slice(i, i + 400) });
       }
-      setTyped({}); setSaved(`Saved ${dirty.length} count${dirty.length === 1 ? '' : 's'}.`);
+      setTyped({}); setSaved(w('savedCounts', { count: dirty.length }));
       await load();
       return true;
-    } catch (e) { setError(errText(e, 'Could not save the counts.')); return false; }
+    } catch (e) { setError(errText(e, w('couldNotSaveCounts'))); return false; }
     finally { setBusy(false); }
   };
 
@@ -369,13 +379,13 @@ function CountScreen({ client, id, currency, business, onClose }: {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(true); setError(''); setSaved('');
     try { await client.post(`/api/stock-takes/${id}/${path}`, body); setPicked([]); await load(); }
-    catch (e) { setError(errText(e, 'That did not work.')); await load(); }
+    catch (e) { setError(errText(e, w('didNotWork'))); await load(); }
     finally { setBusy(false); }
   };
 
   if (!take) {
-    return <div className="space-y-3"><button onClick={onClose} className="text-sm text-gray-400 hover:text-white">← Stock counts</button>
-      {error ? <p className="text-sm text-red-400">{error}</p> : <p className="text-sm text-gray-500">Loading…</p>}</div>;
+    return <div className="space-y-3"><button onClick={onClose} className="text-sm text-gray-400 hover:text-white">{w('backToCounts')}</button>
+      {error ? <p className="text-sm text-red-400">{error}</p> : <p className="text-sm text-gray-500">{c('loading')}</p>}</div>;
   }
 
   const counting = take.status === 'counting';
@@ -384,7 +394,7 @@ function CountScreen({ client, id, currency, business, onClose }: {
   const s = take.summary;
 
   const printSheet = (withFigures: boolean) => printDocument({
-    docType: withFigures ? 'STOCK COUNT — DIFFERENCES' : 'STOCK COUNT SHEET',
+    docType: withFigures ? PRINTED.differences : PRINTED.sheet,
     number: take.ref,
     dateLabel: dateTime(take.started_at),
     accent: withFigures ? '#b45309' : '#475569',
@@ -410,31 +420,31 @@ function CountScreen({ client, id, currency, business, onClose }: {
 
   return (
     <div className="space-y-4" data-testid="count-screen">
-      <button onClick={async () => { if (await save()) onClose(); }} className="text-sm text-gray-400 hover:text-white">← Stock counts</button>
+      <button onClick={async () => { if (await save()) onClose(); }} className="text-sm text-gray-400 hover:text-white">{w('backToCounts')}</button>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-white">{take.ref}</h1>
-            <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS[take.status].cls}`}>{STATUS[take.status].label}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS[take.status].cls}`}>{w(STATUS[take.status].label)}</span>
           </div>
           <p className="mt-0.5 text-sm text-gray-400">
-            {take.branch_name ?? ''} · started {dateTime(take.started_at)} by {take.started_by_name ?? '—'}
-            {take.freeze && (take.status === 'counting' || take.status === 'review') ? ' · items cannot be sold until counted' : ''}
+            {w('startedLine', { branch: take.branch_name ?? '', when: dateTime(take.started_at), name: take.started_by_name ?? '—' })}
+            {take.freeze && (take.status === 'counting' || take.status === 'review') ? w('frozenShort') : ''}
           </p>
           {take.note && <p className="mt-1 text-xs text-gray-500">{take.note}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => printSheet(false)} className="rounded-xl border border-gray-700 px-3 py-2 text-sm text-gray-300 hover:text-white">Print count sheet</button>
-          {showDiff && <button onClick={() => printSheet(true)} className="rounded-xl border border-gray-700 px-3 py-2 text-sm text-gray-300 hover:text-white">Print differences</button>}
+          <button onClick={() => printSheet(false)} className="rounded-xl border border-gray-700 px-3 py-2 text-sm text-gray-300 hover:text-white">{w('printSheet')}</button>
+          {showDiff && <button onClick={() => printSheet(true)} className="rounded-xl border border-gray-700 px-3 py-2 text-sm text-gray-300 hover:text-white">{w('printDiff')}</button>}
         </div>
       </div>
 
       {/* Progress (everyone) */}
       <div>
         <div className="mb-1 flex justify-between text-xs text-gray-400">
-          <span>{take.progress.counted} of {take.progress.items} counted</span>
-          {take.progress.not_counted > 0 && <span>{take.progress.not_counted} left</span>}
+          <span>{w('countedOf', { counted: take.progress.counted, items: take.progress.items })}</span>
+          {take.progress.not_counted > 0 && <span>{w('nLeft', { count: take.progress.not_counted })}</span>}
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-gray-800">
           <div className="h-full bg-swift" style={{ width: `${take.progress.items ? Math.round((take.progress.counted / take.progress.items) * 100) : 0}%` }} />
@@ -444,39 +454,39 @@ function CountScreen({ client, id, currency, business, onClose }: {
       {showDiff && s && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="count-summary">
           {[
-            { label: 'Items with a difference', value: String(s.withVariance), cls: 'text-white' },
-            { label: 'Short', value: cash(s.shortValue, currency), cls: 'text-red-400' },
-            { label: 'Over', value: cash(s.overValue, currency), cls: 'text-swift-text' },
-            { label: 'Net', value: cash(s.netValue, currency), cls: s.netValue < 0 ? 'text-red-400' : 'text-white' },
-          ].map((c) => (
-            <div key={c.label} className="rounded-xl border border-gray-800 bg-gray-900 p-3">
-              <div className="text-xs text-gray-500">{c.label}</div>
-              <div className={`mt-1 text-lg font-semibold ${c.cls}`}>{c.value}</div>
+            { label: w('withDiff'), value: String(s.withVariance), cls: 'text-white' },
+            { label: w('short'), value: cash(s.shortValue, currency), cls: 'text-red-400' },
+            { label: w('over'), value: cash(s.overValue, currency), cls: 'text-swift-text' },
+            { label: w('net'), value: cash(s.netValue, currency), cls: s.netValue < 0 ? 'text-red-400' : 'text-white' },
+          ].map((x) => (
+            <div key={x.label} className="rounded-xl border border-gray-800 bg-gray-900 p-3">
+              <div className="text-xs text-gray-500">{x.label}</div>
+              <div className={`mt-1 text-lg font-semibold ${x.cls}`} dir="ltr">{x.value}</div>
             </div>
           ))}
         </div>
       )}
 
       {take.status === 'review' && !take.can_review && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-300">Handed in {dateTime(take.submitted_at)}. Waiting for the owner to review the differences.</p>
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-300">{w('handedIn', { when: dateTime(take.submitted_at) })}</p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items"
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={w('searchItems')}
           className="min-w-[180px] flex-1 rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white focus:border-swift focus:outline-none" />
-        {counting && <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={onlyLeft} onChange={(e) => setOnlyLeft(e.target.checked)} /> Not counted yet</label>}
-        {showDiff && <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} /> Only differences</label>}
+        {counting && <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={onlyLeft} onChange={(e) => setOnlyLeft(e.target.checked)} /> {w('notCountedYet')}</label>}
+        {showDiff && <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} /> {w('onlyDiff')}</label>}
       </div>
 
       <div className="overflow-hidden rounded-xl border border-gray-800">
         <table className="w-full text-sm">
-          <thead className="bg-gray-900 text-left text-xs uppercase tracking-wide text-gray-500">
+          <thead className="bg-gray-900 text-start text-xs uppercase tracking-wide text-gray-500">
             <tr>
               {review && <th className="w-8 px-3 py-2" />}
-              <th className="px-3 py-2">Item</th>
-              <th className="px-3 py-2 text-right">Counted</th>
-              {showDiff && <><th className="hidden px-3 py-2 text-right sm:table-cell">Expected</th><th className="px-3 py-2 text-right">Difference</th>
-                <th className="hidden px-3 py-2 text-right md:table-cell">Value</th></>}
+              <th className="px-3 py-2">{w('item')}</th>
+              <th className="px-3 py-2 text-end">{w('counted')}</th>
+              {showDiff && <><th className="hidden px-3 py-2 text-end sm:table-cell">{w('expected')}</th><th className="px-3 py-2 text-end">{w('difference')}</th>
+                <th className="hidden px-3 py-2 text-end md:table-cell">{w('value')}</th></>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-800">
@@ -486,39 +496,39 @@ function CountScreen({ client, id, currency, business, onClose }: {
               return (
                 <tr key={l.id} className={l.recount && l.counted_qty === null ? 'bg-amber-500/5' : ''}>
                   {review && (
-                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Count ${l.name} again`} checked={picked.includes(l.id)}
+                    <td className="px-3 py-2"><input type="checkbox" aria-label={w('countAgainOf', { item: l.name })} checked={picked.includes(l.id)}
                       disabled={l.counted_qty === null} onChange={() => setPicked(picked.includes(l.id) ? picked.filter((x) => x !== l.id) : [...picked, l.id])} /></td>
                   )}
                   <td className="px-3 py-2">
                     <div className="text-white">{l.name}</div>
                     <div className="text-xs text-gray-500">
-                      {[l.category, l.unit, l.item_kind === 'ingredient' ? 'ingredient' : null].filter(Boolean).join(' · ')}
-                      {l.recount && l.counted_qty === null ? <span className="ml-1 text-amber-400">· count again</span> : null}
-                      {showDiff && num(l.previous_count) !== null ? <span className="ml-1">· first count {fmtQty(l.previous_count)}</span> : null}
-                      {showDiff && late !== 0 ? <span className="ml-1">· {fmtQty(-late)} sold on a POS before the count, synced after</span> : null}
+                      {[l.category, l.unit, l.item_kind === 'ingredient' ? w('ingredient') : null].filter(Boolean).join(' · ')}
+                      {l.recount && l.counted_qty === null ? <span className="ms-1 text-amber-400">{w('countAgainTag')}</span> : null}
+                      {showDiff && num(l.previous_count) !== null ? <span className="ms-1">{w('firstCount', { count: fmtQty(l.previous_count) })}</span> : null}
+                      {showDiff && late !== 0 ? <span className="ms-1">{w('lateSales', { count: fmtQty(-late) })}</span> : null}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-end" dir="ltr">
                     {counting ? (
-                      <input inputMode="decimal" aria-label={`Counted ${l.name}`} data-testid="count-input"
+                      <input inputMode="decimal" aria-label={w('countedOfItem', { item: l.name })} data-testid="count-input"
                         value={typed[l.id] ?? (l.counted_qty === null ? '' : fmtQty(l.counted_qty))}
                         onChange={(e) => setTyped({ ...typed, [l.id]: e.target.value.replace(/[^\d.]/g, '') })}
                         onKeyDown={(e) => { if (e.key === 'Enter') void save(); }}
-                        placeholder={l.by_piece ? 'pcs' : '0'}
-                        className="w-24 rounded-lg border border-gray-700 bg-gray-950 px-2 py-1.5 text-right text-white focus:border-swift focus:outline-none" />
+                        placeholder={l.by_piece ? w('pcs') : '0'}
+                        className="w-24 rounded-lg border border-gray-700 bg-gray-950 px-2 py-1.5 text-end text-white focus:border-swift focus:outline-none" />
                     ) : <span className="text-gray-200">{fmtQty(l.counted_qty)}</span>}
                   </td>
                   {showDiff && <>
-                    <td className="hidden px-3 py-2 text-right text-gray-400 sm:table-cell">{fmtQty(l.expected_final)}</td>
-                    <td className={`px-3 py-2 text-right font-medium ${v < 0 ? 'text-red-400' : v > 0 ? 'text-swift-text' : 'text-gray-500'}`}>
+                    <td className="hidden px-3 py-2 text-end text-gray-400 sm:table-cell" dir="ltr">{fmtQty(l.expected_final)}</td>
+                    <td dir="ltr" className={`px-3 py-2 text-end font-medium ${v < 0 ? 'text-red-400' : v > 0 ? 'text-swift-text' : 'text-gray-500'}`}>
                       {l.counted_qty === null ? '—' : v > 0 ? `+${fmtQty(v)}` : fmtQty(v)}
                     </td>
-                    <td className="hidden px-3 py-2 text-right text-gray-400 md:table-cell">{l.counted_qty === null || num(l.unit_cost) === null ? '—' : money(num(l.variance_value), currency)}</td>
+                    <td className="hidden px-3 py-2 text-end text-gray-400 md:table-cell" dir="ltr">{l.counted_qty === null || num(l.unit_cost) === null ? '—' : money(num(l.variance_value), currency)}</td>
                   </>}
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={6} className="px-3 py-6 text-center text-gray-500">Nothing here.</td></tr>}
+            {!rows.length && <tr><td colSpan={6} className="px-3 py-6 text-center text-gray-500">{w('nothingHere')}</td></tr>}
           </tbody>
         </table>
         {rows.length > 0 && (
@@ -531,26 +541,24 @@ function CountScreen({ client, id, currency, business, onClose }: {
 
       <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-gray-800 bg-gray-950 py-3">
         {counting && <>
-          <button disabled={busy} onClick={() => act('cancel', {}, 'Cancel this count? Nothing counted will change stock.')}
-            className="rounded-xl px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">Cancel count</button>
+          <button disabled={busy} onClick={() => act('cancel', {}, w('cancelAskCounting'))}
+            className="rounded-xl px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">{w('cancelCount')}</button>
           <button disabled={busy || !dirty.length} onClick={() => void save()}
-            className="rounded-xl border border-gray-700 px-4 py-2 text-sm text-gray-200 disabled:opacity-40">{busy ? 'Saving…' : `Save${dirty.length ? ` (${dirty.length})` : ''}`}</button>
+            className="rounded-xl border border-gray-700 px-4 py-2 text-sm text-gray-200 disabled:opacity-40">{busy ? c('saving') : dirty.length ? w('saveN', { count: dirty.length }) : w('save')}</button>
           <button disabled={busy} data-testid="submit-count" onClick={async () => {
             if (!(await save())) return;
             const left = take.lines.filter((l) => l.counted_qty === null).length - dirty.filter((d) => d.qty !== '').length;
-            await act('submit', {}, left > 0
-              ? `${left} item${left === 1 ? ' is' : 's are'} not counted — their stock will not change. Hand the count in for review?`
-              : 'Hand the count in for review?');
-          }} className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">Hand in for review</button>
+            await act('submit', {}, left > 0 ? w('notCountedAsk', { count: left }) : w('handInAsk'));
+          }} className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">{w('handIn')}</button>
         </>}
         {review && <>
-          <button disabled={busy} onClick={() => act('cancel', {}, 'Cancel this count? Stock will not change.')}
-            className="rounded-xl px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">Cancel count</button>
+          <button disabled={busy} onClick={() => act('cancel', {}, w('cancelAskReview'))}
+            className="rounded-xl px-4 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white">{w('cancelCount')}</button>
           <button disabled={busy || !picked.length} onClick={() => act('recount', { line_ids: picked })}
-            className="rounded-xl border border-gray-700 px-4 py-2 text-sm text-gray-200 disabled:opacity-40">Count again{picked.length ? ` (${picked.length})` : ''}</button>
+            className="rounded-xl border border-gray-700 px-4 py-2 text-sm text-gray-200 disabled:opacity-40">{picked.length ? w('countAgainN', { count: picked.length }) : w('countAgain')}</button>
           <button disabled={busy} data-testid="post-count" onClick={() => act('post', {},
-            `Post ${take.ref}? Stock changes by the differences${s && num(s.netValue) !== null ? ` (net ${cash(s.netValue, currency)})` : ''}. Items not counted stay as they are.`)}
-            className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">{busy ? 'Posting…' : 'Post to stock'}</button>
+            s && num(s.netValue) !== null ? w('postAskNet', { ref: take.ref, amount: cash(s.netValue, currency) }) : w('postAsk', { ref: take.ref }))}
+            className="rounded-xl bg-swift px-4 py-2 text-sm font-semibold text-gray-950 disabled:opacity-40">{busy ? w('posting') : w('postToStock')}</button>
         </>}
       </div>
     </div>

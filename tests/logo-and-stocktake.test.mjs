@@ -42,7 +42,9 @@ ok('A232: Business type carries logo_url', () => {
 ok('A233: Inventory prints a stock-take count sheet', () => {
   assert.match(inv, /import \{ printDocument \}/);
   assert.match(inv, /docType: 'STOCK-TAKE COUNT SHEET'/);
-  assert.match(inv, /Print count sheet/);
+  // multilingual phase 4: the button's words are the catalogue word list's (the printed sheet stays English)
+  assert.match(inv, /\{w\('printCountSheet'\)\}/);
+  assert.match(fs.readFileSync(path.join(root, 'packages/core/src/words/office/catalogue/inventory.ts'), 'utf8'), /printCountSheet: 'Print count sheet',/);
 });
 ok('A233 / A394: the sheet has a blank Counted column and never the system figure (blind)', () => {
   assert.match(inv, /\{ label: 'Product' \}, \{ label: 'Category' \}, \{ label: 'Counted', align: 'right' \}/);

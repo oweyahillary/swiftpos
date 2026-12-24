@@ -7,6 +7,10 @@ import { useBusiness } from '../../context/BusinessContext';
 import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the drawer
 import Sheet from '../../components/Sheet';   // sub-modals as bottom sheets on the phone
 import SecondNameField, { InlineSecondName, secondNamePayload, useSecondLanguageName } from './SecondNameField';   // multilingual phase 3
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_RECIPE_WORDS } from '@zaptill/core/words/office/catalogue/recipe';
+import type { Say } from '@zaptill/core/words/define';
 
 interface Props {
   product: Product;
@@ -81,6 +85,7 @@ function StockImpactEditor({
   ingredients: IngredientLite[];
 }) {
   const mode = stockModeOf(value);
+  const w = useWords(CATALOGUE_RECIPE_WORDS);
 
   const setMode = (m: StockMode) => {
     if (m === 'none') onChange({ ...EMPTY_STOCK, deduct_qty: value.deduct_qty });
@@ -96,37 +101,37 @@ function StockImpactEditor({
   };
 
   return (
-    <div className="mt-2 pl-3 border-l-2 border-gray-800 space-y-2">
+    <div className="mt-2 ps-3 border-s-2 border-gray-800 space-y-2">
       <select
         value={mode}
         onChange={e => setMode(e.target.value as StockMode)}
         className={inputCls}
       >
-        <option value="none">No stock effect (price only)</option>
-        <option value="scale">Scale this item's stock (×)</option>
-        <option value="product">Deduct a stock product</option>
-        <option value="ingredient">Deduct an ingredient</option>
+        <option value="none">{w('stockNone')}</option>
+        <option value="scale">{w('stockScale')}</option>
+        <option value="product">{w('stockProduct')}</option>
+        <option value="ingredient">{w('stockIngredient')}</option>
       </select>
 
       {mode === 'scale' && (
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Multiplier</label>
+          <label className="block text-xs text-gray-500 mb-1">{w('multiplier')}</label>
           <input
             type="number" step="0.1" min="0.1"
             value={value.stock_factor}
             onChange={e => onChange({ ...value, stock_factor: e.target.value })}
             className={inputCls}
           />
-          <p className="text-gray-600 text-xs mt-1">e.g. 1.5 = deducts 1.5× the normal amount (Large).</p>
+          <p className="text-gray-600 text-xs mt-1">{w('multiplierHelp')}</p>
         </div>
       )}
 
       {mode === 'product' && (
         <div className="space-y-2">
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Product to deduct</label>
+            <label className="block text-xs text-gray-500 mb-1">{w('productToDeduct')}</label>
             {products.length === 0 ? (
-              <p className="text-amber-400/80 text-xs">No products found.</p>
+              <p className="text-amber-400/80 text-xs">{w('noProductsFound')}</p>
             ) : (
               <select
                 value={value.linked_product_id}
@@ -138,7 +143,7 @@ function StockImpactEditor({
             )}
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Quantity per sale</label>
+            <label className="block text-xs text-gray-500 mb-1">{w('qtyPerSale')}</label>
             <input
               type="number" step="0.01" min="0.01"
               value={value.deduct_qty}
@@ -146,16 +151,16 @@ function StockImpactEditor({
               className={inputCls}
             />
           </div>
-          <p className="text-gray-600 text-xs">e.g. link a "Soda 1.25L" option to your bottled 1.25L product.</p>
+          <p className="text-gray-600 text-xs">{w('productLinkHelp')}</p>
         </div>
       )}
 
       {mode === 'ingredient' && (
         <div className="space-y-2">
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Ingredient to deduct</label>
+            <label className="block text-xs text-gray-500 mb-1">{w('ingredientToDeduct')}</label>
             {ingredients.length === 0 ? (
-              <p className="text-amber-400/80 text-xs">No ingredients found.</p>
+              <p className="text-amber-400/80 text-xs">{w('noIngredientsFound')}</p>
             ) : (
               <select
                 value={value.linked_ingredient_id}
@@ -169,7 +174,7 @@ function StockImpactEditor({
             )}
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Quantity per sale</label>
+            <label className="block text-xs text-gray-500 mb-1">{w('qtyPerSale')}</label>
             <input
               type="number" step="0.01" min="0.01"
               value={value.deduct_qty}
@@ -177,7 +182,7 @@ function StockImpactEditor({
               className={inputCls}
             />
           </div>
-          <p className="text-gray-600 text-xs">e.g. "Large chips" deducts extra frozen fries (kg).</p>
+          <p className="text-gray-600 text-xs">{w('ingredientLinkHelp')}</p>
         </div>
       )}
     </div>
@@ -189,16 +194,18 @@ function stockBadge(
   o: VariantOption,
   productName: (id: string) => string,
   ingredientName: (id: string) => string,
+  words: Say<typeof CATALOGUE_RECIPE_WORDS.en>,
 ): string | null {
   if (o.linked_product_id) return `→ ${productName(o.linked_product_id)} ×${o.deduct_qty ?? 1}`;
   if (o.linked_ingredient_id) return `→ ${ingredientName(o.linked_ingredient_id)} ×${o.deduct_qty ?? 1}`;
-  if (o.stock_factor != null && Number(o.stock_factor) !== 1) return `×${o.stock_factor} stock`;
+  if (o.stock_factor != null && Number(o.stock_factor) !== 1) return words('stockTimes', { factor: String(o.stock_factor) });
   return null;
 }
 
 // ── Small reusable components ───────────────────────────────
 
 function SectionHeader({ title, onAdd }: { title: string; onAdd: () => void }) {
+  const w = useWords(CATALOGUE_RECIPE_WORDS);
   return (
     <div className="flex items-center justify-between mb-3">
       <h3 className="text-white font-medium text-sm">{title}</h3>
@@ -206,7 +213,7 @@ function SectionHeader({ title, onAdd }: { title: string; onAdd: () => void }) {
         onClick={onAdd}
         className="text-xs bg-gray-800 hover:bg-gray-700 text-swift-text border border-gray-700 px-3 py-1.5 rounded-lg transition-colors"
       >
-        + Add group
+        {w('addGroup')}
       </button>
     </div>
   );
@@ -255,6 +262,8 @@ function AddGroupModal({
   onSave: (state: AddGroupState) => Promise<void>;
   onClose: () => void;
 }) {
+  const w = useWords(CATALOGUE_RECIPE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [form, setForm] = useState<AddGroupState>(EMPTY_GROUP);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -272,8 +281,8 @@ function AddGroupModal({
     }));
 
   const handleSave = async () => {
-    if (!form.name.trim()) { setError('Group name is required'); return; }
-    if (form.options.some(o => !o.name.trim())) { setError('All options need a name'); return; }
+    if (!form.name.trim()) { setError(w('groupNameRequired')); return; }
+    if (form.options.some(o => !o.name.trim())) { setError(w('optionsNeedName')); return; }
     setSaving(true);
     try {
       await onSave(form);
@@ -286,15 +295,15 @@ function AddGroupModal({
   return (
     <Sheet onClose={onClose} maxWidth="md" z="z-[60]" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
         <h3 className="text-white font-semibold">
-          New {mode === 'variant' ? 'variant' : 'modifier'} group
+          {mode === 'variant' ? w('newVariantGroup') : w('newModifierGroup')}
         </h3>
 
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Group name</label>
+          <label className="block text-xs text-gray-400 mb-1">{w('groupName')}</label>
           <input
             value={form.name}
             onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-            placeholder={mode === 'variant' ? 'e.g. Size' : 'e.g. Extras'}
+            placeholder={mode === 'variant' ? w('egSize') : w('egExtras')}
             className={inputCls}
           />
         </div>
@@ -309,14 +318,14 @@ function AddGroupModal({
               onChange={e => setForm(f => ({ ...f, required: e.target.checked }))}
               className="accent-swift"
             />
-            <span className="text-sm text-gray-400">Required selection</span>
+            <span className="text-sm text-gray-400">{w('requiredSelection')}</span>
           </label>
         )}
 
         {mode === 'modifier' && (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-gray-400 mb-1">Min select</label>
+              <label className="block text-xs text-gray-400 mb-1">{w('minSelect')}</label>
               <input
                 type="number" min={0}
                 value={form.min_select}
@@ -325,7 +334,7 @@ function AddGroupModal({
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-400 mb-1">Max select <span className="text-gray-600">(blank = unlimited)</span></label>
+              <label className="block text-xs text-gray-400 mb-1">{w('maxSelect')} <span className="text-gray-600">{w('blankUnlimited')}</span></label>
               <input
                 type="number" min={0}
                 value={form.max_select}
@@ -339,8 +348,8 @@ function AddGroupModal({
 
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="text-xs text-gray-400">Options</label>
-            <button onClick={addOption} className="text-xs text-swift-text hover:text-swift-text-hover transition-colors">+ Add option</button>
+            <label className="text-xs text-gray-400">{w('options')}</label>
+            <button onClick={addOption} className="text-xs text-swift-text hover:text-swift-text-hover transition-colors">{w('addOption')}</button>
           </div>
           <div className="space-y-3">
             {form.options.map((opt, i) => (
@@ -349,17 +358,17 @@ function AddGroupModal({
                   <input
                     value={opt.name}
                     onChange={e => updateOption(i, { name: e.target.value })}
-                    placeholder={mode === 'variant' ? 'e.g. Large' : 'e.g. Extra Cheese'}
+                    placeholder={mode === 'variant' ? w('egLarge') : w('egExtraCheese')}
                     className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift transition-colors"
                   />
                   <div className="relative w-28">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">{currency}</span>
+                    <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">{currency}</span>
                     <input
                       type="number"
                       value={opt.price}
                       onChange={e => updateOption(i, { price: e.target.value })}
                       placeholder="0"
-                      className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-10 pr-3 py-2 text-white text-sm focus:outline-none focus:border-swift transition-colors"
+                      className="w-full bg-gray-800 border border-gray-700 rounded-lg ps-10 pe-3 py-2 text-white text-sm focus:outline-none focus:border-swift transition-colors"
                     />
                   </div>
                   {form.options.length > 1 && (
@@ -389,10 +398,10 @@ function AddGroupModal({
 
         <div className="flex gap-3 pt-1">
           <button onClick={onClose} className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg py-2.5 text-sm transition-colors">
-            Cancel
+            {c('cancel')}
           </button>
           <button onClick={handleSave} disabled={saving} className="flex-1 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 font-semibold rounded-lg py-2.5 text-sm transition-colors">
-            {saving ? 'Saving…' : 'Save group'}
+            {saving ? c('saving') : w('saveGroup')}
           </button>
         </div>
     </Sheet>
@@ -415,6 +424,8 @@ function EditOptionModal({
   onSave: (patch: { name: string; price_adjustment: number; name_second?: string | null } & ReturnType<typeof stockPayload>) => Promise<void>;
   onClose: () => void;
 }) {
+  const w = useWords(CATALOGUE_RECIPE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [name, setName] = useState(option.name);
   const [nameSecond, setNameSecond] = useState(option.name_second ?? '');   // multilingual phase 3
   const { second } = useSecondLanguageName();
@@ -424,7 +435,7 @@ function EditOptionModal({
   const [error, setError] = useState('');
 
   const handleSave = async () => {
-    if (!name.trim()) { setError('Name is required'); return; }
+    if (!name.trim()) { setError(c('required')); return; }
     setSaving(true);
     try {
       await onSave({ name: name.trim(), ...secondNamePayload(second, nameSecond), price_adjustment: parseFloat(price) || 0, ...stockPayload(stock) });
@@ -436,22 +447,22 @@ function EditOptionModal({
 
   return (
     <Sheet onClose={onClose} maxWidth="md" z="z-[60]" scrim="bg-black/70" panelClassName="bg-gray-900 border border-gray-800 p-6 space-y-4">
-        <h3 className="text-white font-semibold">Edit option</h3>
+        <h3 className="text-white font-semibold">{w('editOption')}</h3>
 
         <div className="flex gap-2 items-start">
           <div className="flex-1">
-            <label className="block text-xs text-gray-400 mb-1">Name</label>
+            <label className="block text-xs text-gray-400 mb-1">{c('name')}</label>
             <input value={name} onChange={e => setName(e.target.value)} className={inputCls} />
           </div>
           <div className="w-28">
-            <label className="block text-xs text-gray-400 mb-1">Price +</label>
+            <label className="block text-xs text-gray-400 mb-1">{w('pricePlus')}</label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">{currency}</span>
+              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">{currency}</span>
               <input
                 type="number"
                 value={price}
                 onChange={e => setPrice(e.target.value)}
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg pl-10 pr-3 py-2 text-white text-sm focus:outline-none focus:border-swift transition-colors"
+                className="w-full bg-gray-800 border border-gray-700 rounded-lg ps-10 pe-3 py-2 text-white text-sm focus:outline-none focus:border-swift transition-colors"
               />
             </div>
           </div>
@@ -460,7 +471,7 @@ function EditOptionModal({
         <SecondNameField value={nameSecond} onChange={setNameSecond} englishName={name} testId="option-edit-name-second" />
 
         <div>
-          <label className="block text-xs text-gray-400 mb-1">Stock rule</label>
+          <label className="block text-xs text-gray-400 mb-1">{w('stockRule')}</label>
           <StockImpactEditor value={stock} onChange={setStock} products={products} ingredients={ingredients} />
         </div>
 
@@ -468,10 +479,10 @@ function EditOptionModal({
 
         <div className="flex gap-3 pt-1">
           <button onClick={onClose} className="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg py-2.5 text-sm transition-colors">
-            Cancel
+            {c('cancel')}
           </button>
           <button onClick={handleSave} disabled={saving} className="flex-1 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 font-semibold rounded-lg py-2.5 text-sm transition-colors">
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? c('saving') : c('save')}
           </button>
         </div>
     </Sheet>
@@ -484,6 +495,8 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
   // Android hardware back closes the drawer. A sub-modal (add group / edit option) opened on top closes first — it
   // registers later on the LIFO stack. Inert on web/desktop.
   useBackDismiss(onClose, true);
+  const w = useWords(CATALOGUE_RECIPE_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const [variantGroups, setVariantGroups] = useState<VariantGroup[]>([]);
   const [modifierGroups, setModifierGroups] = useState<ModifierGroup[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -530,8 +543,8 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id]);
 
-  const productName = (id: string) => products.find(p => p.id === id)?.name ?? 'product';
-  const ingredientName = (id: string) => ingredients.find(i => i.id === id)?.name ?? 'ingredient';
+  const productName = (id: string) => products.find(p => p.id === id)?.name ?? w('product');
+  const ingredientName = (id: string) => ingredients.find(i => i.id === id)?.name ?? w('ingredientLower');
 
   const handleAddVariantGroup = async (form: AddGroupState) => {
     await api.post('/api/variants/groups', {
@@ -580,10 +593,10 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
 
   const deleteVariantGroup = async (id: string) => {
     showConfirm({
-      title: 'Delete variant group?',
-      message: 'All options in this group will be deleted. Products using these variants may be affected.',
+      title: w('deleteVariantGroupTitle'),
+      message: w('deleteVariantGroupMessage'),
       intent: 'destructive',
-      confirmLabel: 'Delete group',
+      confirmLabel: w('deleteGroup'),
       onConfirm: async () => {
         await api.delete(`/api/variants/groups/${id}`);
         await fetchAll();
@@ -594,10 +607,10 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
 
   const deleteModifierGroup = async (id: string) => {
     showConfirm({
-      title: 'Delete modifier group?',
-      message: 'All options in this group will be deleted.',
+      title: w('deleteModifierGroupTitle'),
+      message: w('deleteModifierGroupMessage'),
       intent: 'destructive',
-      confirmLabel: 'Delete group',
+      confirmLabel: w('deleteGroup'),
       onConfirm: async () => {
         await api.delete(`/api/modifiers/groups/${id}`);
         await fetchAll();
@@ -637,11 +650,11 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
       <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
 
       {/* Drawer */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-md bg-gray-950 border-l border-gray-800 z-50 flex flex-col">
+      <div className="fixed end-0 top-0 h-full w-full max-w-md bg-gray-950 border-s border-gray-800 z-50 flex flex-col">
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-800 flex items-start justify-between">
           <div>
-            <h2 className="text-white font-semibold text-lg">Variants & Modifiers</h2>
+            <h2 className="text-white font-semibold text-lg">{w('variantsModifiers')}</h2>
             <p className="text-gray-500 text-sm mt-0.5 truncate max-w-xs">{product.name}</p>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors mt-1">✕</button>
@@ -656,14 +669,14 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
             <>
               {/* ── Variants ── */}
               <div>
-                <SectionHeader title="Variant groups" onAdd={() => setAddingMode('variant')} />
+                <SectionHeader title={w('variantGroups')} onAdd={() => setAddingMode('variant')} />
                 <p className="text-gray-600 text-xs mb-4">
-                  Variants change the base price (e.g. Size: Small +0, Large +50) and can move stock. Customer picks one option per group.
+                  {w('variantsHelp')}
                 </p>
 
                 {variantGroups.length === 0 ? (
                   <p className="text-gray-600 text-sm text-center py-6 border border-dashed border-gray-800 rounded-xl">
-                    No variant groups yet
+                    {w('noVariantGroups')}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -673,7 +686,7 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                           <div>
                             <span className="text-white text-sm font-medium">{group.name}</span>
                             {group.required && (
-                              <span className="ml-2 text-xs text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">Required</span>
+                              <span className="ms-2 text-xs text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">{w('required')}</span>
                             )}
                             <InlineSecondName value={group.name_second} onSave={saveSecond(`/api/variants/groups/${group.id}`)}
                               testId={`variant-group-name-second-${group.id}`} />
@@ -682,14 +695,14 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                             onClick={() => deleteVariantGroup(group.id)}
                             className="text-xs text-gray-600 hover:text-red-400 transition-colors"
                           >
-                            Delete group
+                            {w('deleteGroup')}
                           </button>
                         </div>
                         <div className="space-y-1.5">
                           {group.variant_options.map(opt => {
-                            const badge = stockBadge(opt, productName, ingredientName);
+                            const badge = stockBadge(opt, productName, ingredientName, w);
                             const priceLabel = Number(opt.price_adjustment) === 0
-                              ? 'Included'
+                              ? w('included')
                               : money(opt.price_adjustment, currency, { sign: true });
                             return (
                               <div key={opt.id} className="flex items-center justify-between py-1.5 px-3 bg-gray-800/60 rounded-lg text-sm">
@@ -701,12 +714,12 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                                   {badge && (
                                     <span className="text-green-400/80 text-xs bg-green-400/10 px-1.5 py-0.5 rounded">{badge}</span>
                                   )}
-                                  <span className="text-gray-500 text-xs">{priceLabel}</span>
+                                  <span className="text-gray-500 text-xs" dir="ltr">{priceLabel}</span>
                                   <button
                                     onClick={() => setEditingOption(opt)}
                                     className="text-gray-500 hover:text-swift-text-hover transition-colors text-xs"
                                   >
-                                    Edit
+                                    {c('edit')}
                                   </button>
                                   <button
                                     onClick={() => deleteVariantOption(opt.id)}
@@ -727,14 +740,14 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
 
               {/* ── Modifiers ── */}
               <div>
-                <SectionHeader title="Modifier groups" onAdd={() => setAddingMode('modifier')} />
+                <SectionHeader title={w('modifierGroups')} onAdd={() => setAddingMode('modifier')} />
                 <p className="text-gray-600 text-xs mb-4">
-                  Modifiers are add-ons with their own price (e.g. Extras: Extra Cheese +30). Customer can pick multiple.
+                  {w('modifiersHelp')}
                 </p>
 
                 {modifierGroups.length === 0 ? (
                   <p className="text-gray-600 text-sm text-center py-6 border border-dashed border-gray-800 rounded-xl">
-                    No modifier groups yet
+                    {w('noModifierGroups')}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -743,9 +756,9 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                         <div className="flex items-center justify-between mb-3">
                           <div>
                             <span className="text-white text-sm font-medium">{group.name}</span>
-                            <span className="ml-2 text-xs text-gray-500">
-                              {group.min_select > 0 ? `min ${group.min_select}` : 'optional'}
-                              {group.max_select ? `, max ${group.max_select}` : ''}
+                            <span className="ms-2 text-xs text-gray-500">
+                              {group.min_select > 0 ? w('minN', { count: group.min_select }) : c('optional')}
+                              {group.max_select ? w('maxN', { count: group.max_select }) : ''}
                             </span>
                             <InlineSecondName value={group.name_second} onSave={saveSecond(`/api/modifiers/groups/${group.id}`)}
                               testId={`modifier-group-name-second-${group.id}`} />
@@ -754,7 +767,7 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                             onClick={() => deleteModifierGroup(group.id)}
                             className="text-xs text-gray-600 hover:text-red-400 transition-colors"
                           >
-                            Delete group
+                            {w('deleteGroup')}
                           </button>
                         </div>
                         <div className="space-y-1.5">
@@ -766,7 +779,7 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                                   testId={`modifier-option-name-second-${opt.id}`} />
                               </span>
                               <div className="flex items-center gap-3">
-                                <span className="text-gray-500 text-xs">{opt.price === 0 ? 'Free' : money(opt.price, currency, { sign: true })}</span>
+                                <span className="text-gray-500 text-xs" dir="ltr">{opt.price === 0 ? w('free') : money(opt.price, currency, { sign: true })}</span>
                                 <button onClick={() => deleteModifierOption(opt.id)} className="text-gray-600 hover:text-red-400 transition-colors text-xs">✕</button>
                               </div>
                             </div>
@@ -778,7 +791,7 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                                 autoFocus value={addOpt.name}
                                 onChange={e => setAddOpt({ ...addOpt, name: e.target.value })}
                                 onKeyDown={e => { if (e.key === 'Enter') void addModifierOption(); }}
-                                placeholder="Option name"
+                                placeholder={w('optionName')}
                                 className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-swift"
                               />
                               <input
@@ -788,14 +801,14 @@ export default function VariantsDrawer({ product, onClose, onUpdated }: Props) {
                                 placeholder="0"
                                 className="w-20 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-swift"
                               />
-                              <button onClick={() => void addModifierOption()} className="text-xs text-swift-text hover:text-swift-text-hover transition-colors">Add</button>
+                              <button onClick={() => void addModifierOption()} className="text-xs text-swift-text hover:text-swift-text-hover transition-colors">{c('add')}</button>
                               <button onClick={() => setAddOpt(null)} className="text-xs text-gray-500 hover:text-gray-300 transition-colors">✕</button>
                             </div>
                           ) : (
                             <button
                               onClick={() => setAddOpt({ groupId: group.id, name: '', price: '' })}
                               className="text-xs text-swift-text hover:text-swift-text-hover transition-colors mt-1"
-                            >+ Add option</button>
+                            >{w('addOption')}</button>
                           )}
                         </div>
                       </div>

@@ -320,7 +320,9 @@ try {
     assert.ok(read('apps/dashboard/src/App.tsx').includes('path="products/labels"'));
     assert.ok(read('apps/dashboard/src/components/DashboardLayout.tsx').includes("'/dashboard/products/labels'"));
     const prod = read('apps/dashboard/src/pages/products/ProductsPage.tsx');
-    assert.ok(prod.includes("'/api/products/barcodes/generate', { product_ids: [editing.id] }") && prod.includes('Generate barcodes') && prod.includes('barcode: form.barcode.trim() || null'));
+    // multilingual phase 4: the button's words are the catalogue word list's (generateBarcodes)
+    assert.ok(prod.includes("'/api/products/barcodes/generate', { product_ids: [editing.id] }") && prod.includes("{w('generateBarcodes')}") && prod.includes('barcode: form.barcode.trim() || null'));
+    assert.ok(read('packages/core/src/words/office/catalogue/products.ts').includes("generateBarcodes: 'Generate barcodes',"));
     const gen = read('apps/dashboard/src/pages/products/GenerateBarcodes.tsx');
     assert.ok(gen.includes('dry_run: true'), 'a count before the confirm');
   });
@@ -334,8 +336,10 @@ try {
     for (const f of ['apps/dashboard/src/pages/products/LabelsPage.tsx', 'apps/desktop/src/renderer/components/LabelsTab.tsx']) {
       const src = read(f);
       assert.ok(!/\['showBarcode',/.test(src), `${f}: the Barcode switch is gone`);
-      assert.ok(/\['showDigits', 'Digits under the bars'\]/.test(src), `${f}: the digits under the bars stay a choice`);
+      // multilingual phase 4: the label is the catalogue word list's (digitsUnder) — w('digitsUnder') on the web, the key on the desktop
+      assert.ok(/\['showDigits', (w\()?'digitsUnder'\)?\]/.test(src), `${f}: the digits under the bars stay a choice`);
     }
+    assert.ok(read('packages/core/src/words/office/catalogue/labels.ts').includes("digitsUnder: 'Digits under the bars',"));
   });
 
   console.log('\nN. A574: never a label without bars (all four paths)\n');
@@ -496,7 +500,9 @@ try {
     const fn = page.slice(page.indexOf('const print = async'), page.indexOf('return (', page.indexOf('const print = async')));
     assert.ok(fn.length > 100, 'the print function is found');
     const at = (s) => { const i = fn.indexOf(s); assert.ok(i >= 0, `print: ${s}`); return i; };
-    const ask = at("window.confirm(`${n} item${n === 1 ? ' has' : 's have'} no barcode yet — generate ${n === 1 ? 'it' : 'them'} and print?`)");
+    // multilingual phase 4: the question is the catalogue word list's (confirmGenerate, one/other)
+    const ask = at("window.confirm(w('confirmGenerate', { count: n }))");
+    assert.ok(read('packages/core/src/words/office/catalogue/labels.ts').includes("other: '{count} items have no barcode yet — generate them and print?'"));
     const gen = at("api.post<{ assigned: Array<{ id: string; barcode: string }>; kept: string[] }>('/api/products/barcodes/generate',");
     at('{ product_ids: missing.map((p) => p.id) }');
     const refresh = at("api.get<Product[]>('/api/products')");
@@ -504,7 +510,8 @@ try {
     const out = at('printHtml(labelsHtml(labels');
     assert.ok(ask < gen && gen < refresh && refresh < lay && lay < out, 'ask → generate → refresh → lay out → print');
     const noRight = at('if (!canGenerate) {');
-    at('ask a manager to generate barcodes for: ${missing.map((p) => p.name).join');
+    at("w('askManagerFor', { names: missing.map((p) => p.name).join");
+    assert.ok(read('packages/core/src/words/office/catalogue/labels.ts').includes("askManagerFor: 'Not printed: ask a manager to generate barcodes for: {names}.',"));
     at('list = list.filter((p) => !missing.includes(p));');
     assert.ok(noRight < gen);
     assert.ok(page.includes("const canGenerate = usePermissions().can('menu.edit');"));
@@ -536,7 +543,8 @@ try {
     const prod = read('apps/dashboard/src/pages/products/ProductsPage.tsx');
     const m = prod.match(/\{!isFood && \(\s*<>([\s\S]*?)<\/>\s*\)\}/);
     assert.ok(m, 'a {!isFood && (<> … </>)} block wraps the label buttons');
-    assert.ok(/Generate barcodes/.test(m[1]) && /Print labels/.test(m[1]), 'both buttons are inside it');
+    // multilingual phase 4: the buttons' words are the catalogue word list's
+    assert.ok(/w\('generateBarcodes'\)/.test(m[1]) && /w\('printLabels'\)/.test(m[1]), 'both buttons are inside it');
   });
   await ok('the Settings › Scale labels tab is hidden for food-service', () => {
     const biz = read('apps/dashboard/src/pages/settings/BusinessPage.tsx');

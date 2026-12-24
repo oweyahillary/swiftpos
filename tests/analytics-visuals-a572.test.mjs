@@ -53,8 +53,9 @@ ok('legend rows: a fixed grid — the name truncates (title on hover), amount an
   assert.match(donut, /<li key=\{x\.key\} className="grid grid-cols-\[0\.625rem_minmax\(0,1fr\)_auto_2\.75rem\] items-center gap-x-2">/,
     'each row is swatch | name (shrinks) | amount (its own width) | % (fixed)');
   assert.match(donut, /<span className="text-gray-300 truncate" title=\{x\.label\}>\{x\.label\}<\/span>/, 'the name truncates with its full text on hover');
-  assert.match(donut, /tabular-nums text-right whitespace-nowrap">\{fmt\.money\(x\.value/, 'the amount is right-aligned and never wraps');
-  assert.match(donut, /tabular-nums text-right whitespace-nowrap">\{\(x\.share \* 100\)/, 'the % never wraps');
+  // multilingual phase 4: text-end (the logical side) — right in English, left in Arabic
+  assert.match(donut, /tabular-nums text-end whitespace-nowrap">\{fmt\.money\(x\.value/, 'the amount is end-aligned and never wraps');
+  assert.match(donut, /tabular-nums text-end whitespace-nowrap">\{\(x\.share \* 100\)/, 'the % never wraps');
   assert.doesNotMatch(donut, /flex-1 min-w-0">\{x\.label\}/, 'the old row (a name that could shrink to nothing and paint over the amount) is gone');
 });
 
@@ -63,7 +64,7 @@ ok('week items: body-size text, the whole name on up to two lines, the count in 
   assert.match(week, /<span className="text-gray-200 min-w-0 line-clamp-2 break-words" title=\{x\.name\}>\{x\.name\}<\/span>/, 'the name wraps to two lines, not one');
   assert.doesNotMatch(week, /\btruncate\b/, 'nothing in the week cards truncates to one line');
   assert.doesNotMatch(week, /className="[^"]*\btext-xs\b[^"]*"[^>]*>\{(?:d\.day|x\.name|fmt\.qty)/, 'the day, the item and the count are not text-xs');
-  assert.match(week, /<p className="text-sm font-bold text-white">\{d\.day\}/, 'the day name is text-sm');
+  assert.match(week, /<p className="text-sm font-bold text-white">\{daySaid\(w, d\.dow, d\.day\)\}/, 'the day name (in the page\'s language) is text-sm');
   assert.match(week, /text-white font-semibold tabular-nums flex-shrink-0">\{fmt\.qty\(x\.qty\)\}/, 'the count is its own non-shrinking column');
 });
 

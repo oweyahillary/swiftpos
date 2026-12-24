@@ -140,7 +140,8 @@ ok('POS: the header status is inside canSeeSync; the bottom notice only for mana
 });
 ok('manager screen: a neutral "Last synced" line', () => {
   const mp = read('src/renderer/pages/ManagerPage.tsx');
-  assert.match(mp, /data-testid="last-synced" className="text-\[11px\] text-gray-400">Last synced: \{lastSyncedLabel\(lastSynced\)\}/);
+  // Phase 4: the line in the person's language (office.nav lastSynced / syncedToday …), the same neutral line.
+  assert.match(mp, /data-testid="last-synced" className="text-\[11px\] text-gray-400">\{nw\('lastSynced', \{ when: lastSyncedLabel\(lastSynced, new Date\(\), syncedWords\) \}\)\}/);
 });
 ok('Z-report: on screen and on paper, the same words', () => {
   assert.match(read('src/renderer/components/ZReportView.tsx'), /\{zBackupNote\(report\.notBackedUp\) && \(/);

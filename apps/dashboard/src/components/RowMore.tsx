@@ -15,6 +15,8 @@
  *   </Fragment>
  */
 import { useCallback, useState, type ReactNode } from 'react';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 /** A secondary cell: hidden on a phone, a table cell from sm up. */
 export const DESK = 'hidden sm:table-cell';
@@ -32,11 +34,12 @@ export function useRowMore() {
 
 /** "View more" under a row's key value — a phone only. Stops the click reaching a clickable row. */
 export function ViewMore({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const w = useWords(DAILY_PARTS_WORDS);
   return (
     <button type="button" data-testid="row-more"
       onClick={e => { e.stopPropagation(); onClick(); }}
       className="sm:hidden mt-1 block text-[11px] font-medium text-gray-400 hover:text-white underline underline-offset-2">
-      {open ? 'View less' : 'View more'}
+      {open ? w('viewLess') : w('viewMore')}
     </button>
   );
 }

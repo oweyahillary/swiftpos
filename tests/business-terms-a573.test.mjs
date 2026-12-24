@@ -165,8 +165,9 @@ try {
   });
   await ok('the roles screen and a staff card ask for the business\'s words', () => {
     const picker = read('apps/dashboard/src/components/PermissionPicker.tsx');
-    assert.match(picker, /keys: keys\.map\(\(k\) => \(\{ \.\.\.k, \.\.\.permissionWords\(businessType, k\.key, k\.label, k\.description\) \}\)\)/);
-    assert.match(picker, /groups: groups\.map\(\(g\) => \(\{ \.\.\.g, \.\.\.permissionGroupWords\(businessType, g\.id, g\.label, g\.description\) \}\)\)/);
+    // multilingual phase 4: in Arabic or Kiswahili the words come from office.settings.permissions (by key, shop variants too).
+    assert.match(picker, /keys: keys\.map\(\(k\) => \(\{ \.\.\.k, \.\.\.permissionWords\(businessType, k\.key, k\.label, k\.description\),/);
+    assert.match(picker, /groups: groups\.map\(\(g\) => \(\{ \.\.\.g, \.\.\.permissionGroupWords\(businessType, g\.id, g\.label, g\.description\),/);
     for (const f of ['RolesTab', 'StaffTab']) assert.match(read(`apps/dashboard/src/pages/settings/${f}.tsx`), /usePermissionCatalogue\(api, useBusiness\(\)\.business\?\.type\)/, f);
   });
 
@@ -264,7 +265,7 @@ try {
     assert.equal(setup('petrol_station'), '<p>PAGE:petrol</p>');
     assert.match(tabs('retail'), /\|Retail setup\|/);
     assert.match(tabs('restaurant'), /\|Restaurant setup\|/);
-    assert.match(read('apps/dashboard/src/pages/settings/MinimartSettingsPage.tsx'), /\{businessTerms\(business\?\.type\)\.setupLabel\}/);
+    assert.match(read('apps/dashboard/src/pages/settings/MinimartSettingsPage.tsx'), /\{businessTerms\(business\?\.type, terms\)\.setupLabel\}/);
   });
   await ok('Devices and printers: the Kitchen display tab at a restaurant or café only', () => {
     const DP = read('apps/dashboard/src/pages/settings/DevicesPrintersPage.tsx');

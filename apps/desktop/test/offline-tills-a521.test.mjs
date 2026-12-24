@@ -153,7 +153,7 @@ peer('dev-T1', state({ terminal: { code: 'T1', name: 'Front' } }), 5_000);
   if (own) await H['branchClose:confirmShift'](null, { device_id: 'dev-S', shift_id: own.id, counts: { cash: 100 } });
   const tab = read('src/renderer/pages/BranchCloseTab.tsx');
   ok('#1 the screen: one tick per till with money, its warning as the label; the server applies the same rule',
-    /data-testid="close-without"/.test(tab) && /\{w\.warning\}/.test(tab) && /closeBranch\(undefined, totalsOk, ticked\.map/.test(tab));
+    /data-testid="close-without"/.test(tab) && /\{x\.warning\}/.test(tab) && /closeBranch\(undefined, totalsOk, ticked\.map/.test(tab));
   peer('dev-T2', state({ terminal: { code: 'T2', name: 'Center' }, day_open: false, business_date: null }), 3 * HOUR);
 }
 
@@ -246,7 +246,8 @@ console.log('\n#3 Hide from Close Branch keeps the POS; Revoke this POS lets it 
   ok('#3 Revoke this till removes its key — it must join again', f.ok && !I.holdsDeviceKey('dev-T6') && I.checkDeviceKey('dev-T6', key) === 'unknown');
   const tab = read('src/renderer/pages/BranchCloseTab.tsx');
   ok('#3 the screen: "Hide from Close Branch" and "Revoke this till", the revoke warning saying it is refused until it joins again',
-    /Hide from Close Branch/.test(tab) && /Revoke this POS/.test(tab) && /until it joins again/.test(tab) && !/it comes back if it reports again/.test(tab));
+    /b\('hideFromClose'\)/.test(tab) && /b\('revokePos'\)/.test(tab) && /b\('revokeConfirm'/.test(tab)
+    && /revokeConfirm: '[^\n]*until it joins again/.test(read('../../packages/core/src/words/office/daily/branchClose.ts')) && !/it comes back if it reports again/.test(tab));
   const ns = read('src/main/nodeServer.ts');
   ok('#3 the key-refused text says how to re-join (revoke at the server, then Find my server on the till)',
     /To re-join: on the branch server, Close Branch → Show points of sale → Revoke this POS; then on this POS, Find my server/.test(ns) && !/forget it there and let it reconnect/.test(ns));

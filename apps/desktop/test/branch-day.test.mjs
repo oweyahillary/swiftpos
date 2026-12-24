@@ -51,10 +51,12 @@ ok('every Overview says what it shows and has the shift report',
   && (mp.match(/<BranchShiftsAndTills day=\{sales\} currency=\{currency\} when=\{when\} \/>/g) || []).length === 3);
 ok('the shift report: till, cashier, time, sales, expected, counted, difference, status',
   /data-testid="overview-shift-report"/.test(mp)
-  && ['POS', 'Cashier', 'Time', 'Sales', 'Expected cash', 'Counted', 'Difference', 'Status'].every(h => mp.includes(`font-medium${h === 'POS' || h === 'Cashier' || h === 'Time' || h === 'Status' ? '' : ' text-right'}">${h}</th>`)));
+  // multilingual phase 4: the heads are words (office.daily.mgrOverview; Cashier, Time, Status the office's common words)
+  && ["w('colPos')", "c('cashier')", "c('time')", "w('colSales')", "w('colExpectedCash')", "w('colCounted')", "w('colDifference')", "c('status')"].every((h, i) => mp.includes(`font-medium text-${i < 3 || i === 7 ? 'start' : 'end'}">{${h}}</th>`)));
 ok('Top sellers: every till from the cloud; "(this till)" only when it is',
   // A468: the web's section card — "Top sellers", the day (and "(this till)") beside it.
-  (mp.match(/title="Top sellers" sub=\{`\$\{when\}\$\{sales && sales\.source !== 'cloud' && !sales\.localCoversBranch \? ' \(this POS\)' : ''\}`\}/g) || []).length === 2
+  // multilingual phase 4: the title and "(this POS)" are words (office.daily.mgrOverview)
+  (mp.match(/title=\{w\('topSellers'\)\} sub=\{sales && sales\.source !== 'cloud' && !sales\.localCoversBranch \? w\('thisPosOnly', \{ when: whenSaid \}\) : whenSaid\}/g) || []).length === 2
   && mp.includes("setTopItems(s?.source === 'cloud' ? (s.topProducts ?? []).slice(0, 8) : t)"));
 
 console.log(`\n${pass} passed, ${fail} failed`);

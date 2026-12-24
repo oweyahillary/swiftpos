@@ -5,6 +5,28 @@
  * beyond adding up what it sent.
  */
 
+/**
+ * Multilingual phase 4: the word helpers below take an optional `tr` — the analytics charts' word list (useWords of
+ * REPORTS_CHARTS_WORDS, office.reports.charts: the same keys) — and default to these English words, so the cloud's tests
+ * and any caller without a language read them as before. Still no imports.
+ */
+export type Tr = (key: string, vars?: Record<string, string | number>) => string;
+const CM_EN: Record<string, string> = {
+  cm_noEarlier: 'no earlier figure', cm_pts: '{n} pts',
+  cm_m1: 'Jan', cm_m2: 'Feb', cm_m3: 'Mar', cm_m4: 'Apr', cm_m5: 'May', cm_m6: 'Jun',
+  cm_m7: 'Jul', cm_m8: 'Aug', cm_m9: 'Sep', cm_m10: 'Oct', cm_m11: 'Nov', cm_m12: 'Dec', cm_dayMonth: '{d} {m}',
+  cm_noCompare: 'no earlier figure to compare with', cm_aboutSame: 'about the same as {compare}',
+  cm_pointsHigher: '{n} points higher than {compare}', cm_pointsLower: '{n} points lower than {compare}',
+  cm_more: '{n}% more than {compare}', cm_less: '{n}% less than {compare}',
+  cm_dayBefore: 'the day before', cm_daysBefore: 'the {n} days before',
+  cm_outNow: 'out now', cm_underDay: 'under a day', cm_aboutDay: 'about {n} day', cm_aboutDays: 'about {n} days',
+  cm_aboutWeeks: 'about {n} weeks', cm_over10Weeks: 'over 10 weeks', cm_new: 'new', cm_same: 'same',
+};
+/** A tr that is not a function (a helper passed straight to .map gets the index) reads English. */
+const trOf = (tr: unknown): Tr => (typeof tr === 'function' ? tr as Tr : cmEnglish);
+/** The English the helpers default to. */
+export const cmEnglish: Tr = (key, vars) => (CM_EN[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? `{${k}}`));
+
 export type Direction = 'up' | 'down' | 'flat' | 'none';
 export interface Delta { direction: Direction; text: string; good: boolean | null }
 
@@ -13,13 +35,14 @@ export interface Delta { direction: Direction; text: string; good: boolean | nul
  * under half a percent (or half a point) is flat; no previous figure is "none" (nothing to compare against).
  * `points`: the change is already in percentage points (the margin), shown as "pts".
  */
-export function deltaOf(change: number | null | undefined, opts: { upIsGood: boolean; points?: boolean }): Delta {
-  if (change === null || change === undefined || !Number.isFinite(change)) return { direction: 'none', text: 'no earlier figure', good: null };
+export function deltaOf(change: number | null | undefined, opts: { upIsGood: boolean; points?: boolean }, trIn?: Tr): Delta {
+  const tr = trOf(trIn);
+  if (change === null || change === undefined || !Number.isFinite(change)) return { direction: 'none', text: tr('cm_noEarlier'), good: null };
   const pct = change * 100;
-  if (Math.abs(pct) < 0.5) return { direction: 'flat', text: opts.points ? '0.0 pts' : '0%', good: null };
+  if (Math.abs(pct) < 0.5) return { direction: 'flat', text: opts.points ? tr('cm_pts', { n: (0).toFixed(1) }) : '0%', good: null };
   const up = pct > 0;
   const size = Math.abs(pct);
-  const text = opts.points ? `${size.toFixed(1)} pts` : `${size >= 100 ? Math.round(size).toLocaleString('en-US') : size.toFixed(1)}%`;
+  const text = opts.points ? tr('cm_pts', { n: size.toFixed(1) }) : `${size >= 100 ? Math.round(size).toLocaleString('en-US') : size.toFixed(1)}%`;
   return { direction: up ? 'up' : 'down', text: `${up ? '▲' : '▼'} ${text}`, good: up === opts.upIsGood };
 }
 
@@ -74,10 +97,11 @@ export function shares<T extends { value: number }>(slices: T[]): (T & { share: 
 }
 
 /** The time axis label for a business date: "21 Oct". */
-export function dayLabel(iso: string): string {
+export function dayLabel(iso: string, trIn?: Tr): string {
+  const tr = trOf(trIn);
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
-  return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`;
+  return tr('cm_dayMonth', { d, m: tr(`cm_m${m}`) });
 }
 
 // ── A558: plain words for the KPI tiles, the 10-row caps, the item heatmap ────
@@ -88,19 +112,20 @@ export interface ChangeWords { arrow: '▲' | '▼' | ''; text: string; good: bo
  * higher than …" (`points`: the change is already in percentage points). `good` follows `upIsGood` (money at risk: up
  * is bad); null when flat or nothing to compare against.
  */
-export function changeWords(change: number | null | undefined, opts: { upIsGood: boolean; points?: boolean; compare: string }): ChangeWords {
-  if (change === null || change === undefined || !Number.isFinite(change)) return { arrow: '', text: `no earlier figure to compare with`, good: null };
+export function changeWords(change: number | null | undefined, opts: { upIsGood: boolean; points?: boolean; compare: string }, trIn?: Tr): ChangeWords {
+  const tr = trOf(trIn);
+  if (change === null || change === undefined || !Number.isFinite(change)) return { arrow: '', text: tr('cm_noCompare'), good: null };
   const pct = change * 100;
-  if (Math.abs(pct) < 0.5) return { arrow: '', text: `about the same as ${opts.compare}`, good: null };
+  if (Math.abs(pct) < 0.5) return { arrow: '', text: tr('cm_aboutSame', { compare: opts.compare }), good: null };
   const up = pct > 0;
   const size = Math.abs(pct);
   const n = opts.points ? size.toFixed(1) : size >= 100 ? Math.round(size).toLocaleString('en-US') : size.toFixed(1);
-  const text = opts.points ? `${n} points ${up ? 'higher' : 'lower'} than ${opts.compare}` : `${n}% ${up ? 'more' : 'less'} than ${opts.compare}`;
+  const text = tr(opts.points ? (up ? 'cm_pointsHigher' : 'cm_pointsLower') : (up ? 'cm_more' : 'cm_less'), { n, compare: opts.compare });
   return { arrow: up ? '▲' : '▼', text, good: up === opts.upIsGood };
 }
 
 /** "the 30 days before" / "the day before" — what a period is compared against. */
-export const compareWords = (days: number) => (days === 1 ? 'the day before' : `the ${days} days before`);
+export const compareWords = (days: number, trIn?: Tr) => { const tr = trOf(trIn); return days === 1 ? tr('cm_dayBefore') : tr('cm_daysBefore', { n: days }); };
 
 /** Of every 100 sold, how much is left after the cost (a margin of 0.553 → 55). */
 export const per100 = (margin: number | null | undefined) => (margin === null || margin === undefined || !Number.isFinite(margin) ? null : Math.round(margin * 100));
@@ -159,18 +184,20 @@ export function nextArea(list: AreaKey[], current: AreaKey, key: string): AreaKe
 }
 
 /** Days left in words: "out now", "under a day", "about 2 days", "about 3 weeks"; unknown → "—". */
-export function daysLeftWords(d: number | null | undefined): string {
+export function daysLeftWords(d: number | null | undefined, trIn?: Tr): string {
+  const tr = trOf(trIn);
   if (d === null || d === undefined || !Number.isFinite(d)) return '—';
-  if (d <= 0) return 'out now';
-  if (d < 1) return 'under a day';
-  if (d < 14) { const n = Math.round(d); return `about ${n} ${n === 1 ? 'day' : 'days'}`; }
-  if (d < 70) return `about ${Math.round(d / 7)} weeks`;
-  return 'over 10 weeks';
+  if (d <= 0) return tr('cm_outNow');
+  if (d < 1) return tr('cm_underDay');
+  if (d < 14) { const n = Math.round(d); return tr(n === 1 ? 'cm_aboutDay' : 'cm_aboutDays', { n }); }
+  if (d < 70) return tr('cm_aboutWeeks', { n: Math.round(d / 7) });
+  return tr('cm_over10Weeks');
 }
 
 /** A change against the previous period in words for a table cell: "+25%", "−10%", "new", "—". */
-export function changeCell(change: number | null | undefined, prev: number): string {
-  if (change === null || change === undefined || !Number.isFinite(change)) return prev > 0 ? '—' : 'new';
+export function changeCell(change: number | null | undefined, prev: number, trIn?: Tr): string {
+  const tr = trOf(trIn);
+  if (change === null || change === undefined || !Number.isFinite(change)) return prev > 0 ? '—' : tr('cm_new');
   const p = Math.round(change * 100);
-  return p === 0 ? 'same' : `${p > 0 ? '+' : '−'}${Math.abs(p)}%`;
+  return p === 0 ? tr('cm_same') : `${p > 0 ? '+' : '−'}${Math.abs(p)}%`;
 }

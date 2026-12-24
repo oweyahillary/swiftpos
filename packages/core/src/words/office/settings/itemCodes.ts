@@ -1,0 +1,30 @@
+/** office.settings.itemCodes — the bulk KRA item codes window (web BulkItemCodeModal). The CSV file and its column names stay English (other tools read them). English here; Arabic and Kiswahili in messages/office/settings.{ar,sw}.ts. */
+import { defineWords } from '../../define';
+
+export const SETTINGS_ITEM_CODES_WORDS = defineWords('office.settings.itemCodes', {
+  taxA: 'A — Exempt',
+  taxB: 'B — 16% (Standard)',
+  taxC: 'C — Zero-rated',
+  taxD: 'D — Non-VAT',
+  taxE: 'E — 8%',
+  loadFailed: 'Failed to load',
+  updatedN: 'Updated {count} product(s)',
+  updateFailed: 'Update failed',
+  needsId: 'CSV must have an "id" column',
+  importResult: 'Updated {updated}, skipped {skipped}, errors {errors}',
+  importFailed: 'Import failed',
+  title: 'Bulk KRA item codes',
+  byCategory: 'By category',
+  csvTab: 'CSV import / export',
+  allCategories: 'All categories',
+  inScope: '{count} product(s) in scope · {unset} without a code',
+  taxType: 'Tax type',
+  classCode: 'Item class code',
+  egCode: 'e.g. 50161509',
+  onlyUnset: "Only fill products that don't have a code yet",
+  applying: 'Applying…',
+  apply: 'Apply to scope',
+  csvExplain: 'Export your products, fill the {code} column (and adjust {tax} if needed), then import the file back.',
+  exportN: '⬇ Export {count} products to CSV',
+  importFilled: 'Import filled CSV',
+});

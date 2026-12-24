@@ -20,8 +20,16 @@ import { useBusiness } from '../../context/BusinessContext';
 import { foodAreas } from '@zaptill/core/businessTerms';
 import { useTerm } from '../../lib/terminology';   // A573: "Catalogue → Categories" at a shop; no kitchen wording
 import KitchenTicketSettings from './KitchenTicketSettings';   // A620
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_PRINTERS_WORDS } from '@zaptill/core/words/office/settings/printers';
+
+type PrinterWord = keyof typeof SETTINGS_PRINTERS_WORDS.en;
 
 interface Category { id: string; name: string; }
+
+/** The print server's own files, named as they are on disk. */
+const PRINT_SERVER_FILES = { exe: 'SwiftPOS-PrintServer.exe', bat: 'install-startup.bat' } as const;
 
 // ── Station definitions ────────────────────────────────────────────────────────
 
@@ -31,47 +39,49 @@ type StationType   = 'kitchen' | 'bar';
 interface FullOrderSlot {
   type:  FullOrderType;
   icon:  string;
-  label: string;
-  desc:  string;
+  label: string;   // the English name the printer is saved under (the cloud's printers.name)
+  word:  PrinterWord;
+  desc:  PrinterWord;
 }
 
 const FULL_ORDER_SLOTS: FullOrderSlot[] = [
-  { type: 'receipt',   icon: '🧾', label: 'Customer Receipt', desc: 'Full receipt printed for the customer after payment. Prints all items.' },
-  { type: 'kot',       icon: '📋', label: 'Master KOT',       desc: 'Full order copy — all items. Kitchen expeditors use this to see the complete order.' },
-  { type: 'expeditor', icon: '🚀', label: 'Dispatcher',       desc: 'Packaging and presentation copy. All items. Used at the pass or packing station.' },
+  { type: 'receipt',   icon: '🧾', label: 'Customer Receipt', word: 'receiptLabel',  desc: 'receiptDesc' },
+  { type: 'kot',       icon: '📋', label: 'Master KOT',       word: 'kotLabel',      desc: 'kotDesc' },
+  { type: 'expeditor', icon: '🚀', label: 'Dispatcher',       word: 'dispatchLabel', desc: 'dispatchDesc' },
 ];
 
 // A573: a shop has no kitchen — the "kitchen" station type (the value is unchanged) reads as a neutral prep/pick
 // station, and the examples drop the food references.
-const stationTypes = (food: boolean): { type: StationType; icon: string; label: string; hint: string }[] =>
+const stationTypes = (food: boolean): { type: StationType; icon: string; label: PrinterWord; hint: PrinterWord }[] =>
   food
     ? [
-        { type: 'kitchen', icon: '👨‍🍳', label: 'Kitchen',   hint: 'e.g. Grill, Salads, Oven — pick which food categories go here' },
-        { type: 'bar',     icon: '☕',  label: 'Beverages', hint: 'e.g. Hot drinks, Cold drinks — pick which drink categories go here' },
+        { type: 'kitchen', icon: '👨‍🍳', label: 'kitchen',   hint: 'kitchenHint' },
+        { type: 'bar',     icon: '☕',  label: 'beverages', hint: 'beveragesHintFood' },
       ]
     : [
-        { type: 'kitchen', icon: '📦', label: 'Prep',      hint: 'e.g. Packing, Chilled — pick which categories print here' },
-        { type: 'bar',     icon: '🧃', label: 'Beverages', hint: 'e.g. Drinks, Chilled — pick which categories go here' },
+        { type: 'kitchen', icon: '📦', label: 'prep',      hint: 'prepHint' },
+        { type: 'bar',     icon: '🧃', label: 'beverages', hint: 'beveragesHintShop' },
       ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function QZStatus({ status }: { status: QZStatus }) {
-  const map: Record<QZStatus, { label: string; cls: string }> = {
-    connected:    { label: '🟢 Print Server Connected', cls: 'text-green-400 bg-green-500/10 border-green-500/20' },
-    connecting:   { label: '🟡 Connecting…',            cls: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
-    disconnected: { label: '⚪ Print Server Offline',    cls: 'text-gray-400 bg-gray-800 border-gray-700' },
-    unavailable:  { label: '⚫ Print Server Not Found',  cls: 'text-gray-500 bg-gray-800 border-gray-700' },
+  const w = useWords(SETTINGS_PRINTERS_WORDS);
+  const map: Record<QZStatus, { label: PrinterWord; cls: string }> = {
+    connected:    { label: 'qzConnected', cls: 'text-green-400 bg-green-500/10 border-green-500/20' },
+    connecting:   { label: 'qzConnecting', cls: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
+    disconnected: { label: 'qzOffline', cls: 'text-gray-400 bg-gray-800 border-gray-700' },
+    unavailable:  { label: 'qzNotFound', cls: 'text-gray-500 bg-gray-800 border-gray-700' },
   };
   const { label, cls } = map[status];
-  return <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${cls}`}>{label}</span>;
+  return <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${cls}`}>{w(label)}</span>;
 }
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void }) {
   return (
     <button onClick={onChange}
       className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 ${checked ? 'bg-swift-strong' : 'bg-gray-700'}`}>
-      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
+      <span className={`absolute top-0.5 start-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${checked ? 'translate-x-5 rtl:-translate-x-5' : ''}`} />
     </button>
   );
 }
@@ -100,16 +110,17 @@ function HardwareFields({
   qzPrinters: string[];
   showDefaultReceipt?: boolean;
 }) {
+  const w = useWords(SETTINGS_PRINTERS_WORDS);
   return (
     <div className="space-y-4">
       {/* Paper width */}
       <div>
-        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Paper width</label>
+        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('paperWidth')}</label>
         <div className="flex rounded-lg overflow-hidden border border-gray-700">
-          {([58, 80] as const).map(w => (
-            <button key={w} onClick={() => setForm(f => ({ ...f, paper_width: w }))}
-              className={`flex-1 py-2 text-sm font-medium transition-colors ${form.paper_width === w ? 'bg-swift text-black' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-              {w}mm
+          {([58, 80] as const).map(width => (
+            <button key={width} onClick={() => setForm(f => ({ ...f, paper_width: width }))}
+              className={`flex-1 py-2 text-sm font-medium transition-colors ${form.paper_width === width ? 'bg-swift text-black' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
+              {w('mm', { width })}
             </button>
           ))}
         </div>
@@ -117,39 +128,39 @@ function HardwareFields({
 
       {/* Connection type */}
       <div>
-        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Print method</label>
+        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('printMethod')}</label>
         <div className="flex rounded-lg overflow-hidden border border-gray-700">
           {(['browser', 'qz'] as const).map(ct => (
             <button key={ct} onClick={() => setForm(f => ({ ...f, connection_type: ct }))}
               className={`flex-1 py-2 text-sm font-medium transition-colors ${form.connection_type === ct ? 'bg-swift text-black' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-              {ct === 'qz' ? '⚡ Print Server' : '🌐 Browser dialog'}
+              {ct === 'qz' ? w('printServer') : w('browserDialog')}
             </button>
           ))}
         </div>
         {form.connection_type === 'qz' && qzStatus !== 'connected' && (
-          <p className="text-amber-400 text-xs mt-1">⚠ Print server is not running on this device.</p>
+          <p className="text-amber-400 text-xs mt-1">{w('serverNotRunning')}</p>
         )}
       </div>
 
       {/* OS printer name */}
       <div>
         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-          OS Printer name
-          {form.connection_type === 'qz' && <span className="text-red-400 ml-1 normal-case font-normal">* required for Print Server</span>}
+          {w('osPrinterName')}
+          {form.connection_type === 'qz' && <span className="text-red-400 ms-1 normal-case font-normal">{w('requiredForServer')}</span>}
         </label>
         {qzStatus === 'connected' && qzPrinters.length > 0 ? (
           <select value={form.printer_name} onChange={e => setForm(f => ({ ...f, printer_name: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-swift">
-            <option value="">— Select printer —</option>
+            <option value="">{w('selectPrinter')}</option>
             {qzPrinters.map(p => <option key={p} value={p}>{p}</option>)}
           </select>
         ) : (
-          <input type="text" placeholder="e.g. EPSON TM-T20III"
+          <input type="text" placeholder={w('printerExample')} dir="ltr"
             value={form.printer_name} onChange={e => setForm(f => ({ ...f, printer_name: e.target.value }))}
             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm font-mono placeholder-gray-600 focus:outline-none focus:border-swift" />
         )}
         <p className="text-gray-600 text-xs mt-1">
-          {qzStatus === 'connected' ? 'Printers detected from your device.' : 'Must match the exact name in your OS printer list.'}
+          {qzStatus === 'connected' ? w('detected') : w('mustMatch')}
         </p>
       </div>
 
@@ -157,8 +168,8 @@ function HardwareFields({
       {showDefaultReceipt && (
         <div className="flex items-center justify-between py-1">
           <div>
-            <p className="text-gray-300 text-sm">Default receipt printer</p>
-            <p className="text-gray-500 text-xs">Customer receipts print here automatically</p>
+            <p className="text-gray-300 text-sm">{w('defaultReceipt')}</p>
+            <p className="text-gray-500 text-xs">{w('defaultReceiptNote')}</p>
           </div>
           <Toggle checked={form.is_default_receipt} onChange={() => setForm(f => ({ ...f, is_default_receipt: !f.is_default_receipt }))} />
         </div>
@@ -166,7 +177,7 @@ function HardwareFields({
 
       {/* Enabled */}
       <div className="flex items-center justify-between py-1">
-        <p className="text-gray-300 text-sm">Printer enabled</p>
+        <p className="text-gray-300 text-sm">{w('printerEnabled')}</p>
         <Toggle checked={form.enabled} onChange={() => setForm(f => ({ ...f, enabled: !f.enabled }))} />
       </div>
     </div>
@@ -176,6 +187,9 @@ function HardwareFields({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 export default function PrintersPage({ branchId: propBranchId, branchName }: { branchId?: string; branchName?: string } = {}) {
+  usePageLanguage();
+  const w = useWords(SETTINGS_PRINTERS_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
   const { activeBranchId, branches: contextBranches } = useBranch();
   const kitchenTicket = foodAreas(useBusiness().business?.type).tables;   // A620: where Restaurant setup showed it (a business with tables)
   const { isFood, terms } = useTerm();   // A573: a shop has no kitchen; "Catalogue → Categories"
@@ -230,9 +244,9 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       setCategories(cd ?? []);
       setLoadError('');
     } catch (e) {
-      setLoadError((e as Error)?.message || 'Could not load the printers.');
+      setLoadError((e as Error)?.message || w('couldNotLoad'));
     } finally { setLoading(false); }
-  }, [branchId]);
+  }, [branchId, w]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => onQZStatusChange(setQzStatus), []);
@@ -292,10 +306,10 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       } else {
         await api.post('/api/printers', payload);
       }
-      showToast('Printer saved');
+      showToast(w('printerSaved'));
       setFoModal(null);
       load();
-    } catch (e: any) { setError(e.message ?? 'Save failed'); }
+    } catch (e: any) { setError(e.message ?? w('saveFailed')); }
     finally { setSaving(false); }
   }
 
@@ -304,7 +318,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
   function openAddStation() {
     setStEditId(null);
     setStType('kitchen');
-    setStName('Kitchen');
+    setStName(w(STATION_TYPES[0].label));   // a starting name the owner may change (saved as typed)
     setStCats([]);
     setStHw(DEFAULT_HW);
     setStCustomLabel('');
@@ -330,7 +344,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
   }
 
   async function saveSt() {
-    if (!stName.trim()) { setError('Station name is required'); return; }
+    if (!stName.trim()) { setError(w('nameRequired')); return; }
     setSaving(true); setError('');
     try {
       const payload = {
@@ -349,10 +363,10 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       } else {
         await api.post('/api/printers', payload);
       }
-      showToast('Station saved');
+      showToast(w('stationSaved'));
       setStModal(false);
       load();
-    } catch (e: any) { setError(e.message ?? 'Save failed'); }
+    } catch (e: any) { setError(e.message ?? w('saveFailed')); }
     finally { setSaving(false); }
   }
 
@@ -367,8 +381,8 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       await api.delete(`/api/printers/${p.id}`);
       setDeleteConfirm(null);
       load();
-      showToast('Printer removed');
-    } catch (e: any) { setError(e.message ?? 'Delete failed'); }
+      showToast(w('printerRemoved'));
+    } catch (e: any) { setError(e.message ?? w('deleteFailed')); }
   }
 
   // ── Render ────────────────────────────────────────────────────────────────────
@@ -378,7 +392,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
   if (!branchId) {
     return (
       <div className="p-6 text-center text-gray-500">
-        Select a branch from the selector above to configure printers.
+        {w('selectBranch')}
       </div>
     );
   }
@@ -387,21 +401,21 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
     <div className="p-4 sm:p-6 max-w-4xl space-y-8">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">{toast}</div>
       )}
 
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Printers</h1>
-          <p className="text-sm text-gray-500 mt-1">Configure receipt and {isFood ? 'kitchen' : 'station'} printers for this branch</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">{w('title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{isFood ? w('subtitleFood') : w('subtitleShop')}</p>
         </div>
         <div className="flex items-center gap-3">
           <QZStatus status={qzStatus} />
           {qzStatus === 'disconnected' && (
             <button onClick={() => connectQZ()}
               className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium rounded-lg transition-colors">
-              Reconnect
+              {w('reconnect')}
             </button>
           )}
         </div>
@@ -412,9 +426,12 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
         <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-4 flex gap-3">
           <span className="text-xl flex-shrink-0">🖨️</span>
           <div>
-            <p className="text-blue-300 text-sm font-medium">Enable silent printing with ZapTill Print Server</p>
+            <p className="text-blue-300 text-sm font-medium">{w('enableSilent')}</p>
             <p className="text-blue-400/60 text-xs mt-0.5">
-              Install <span className="font-mono text-blue-300">SwiftPOS-PrintServer.exe</span> from your installation folder, then run <span className="font-mono text-blue-300">install-startup.bat</span> to start it automatically at logon. Receipts and KOTs will print instantly with no dialog — and no token to paste on this dashboard.
+              {w('installNote', { exe: '\u0001', bat: '\u0002' }).split(/([\u0001\u0002])/).map((piece, i) =>
+                piece === '\u0001' ? <span key={i} dir="ltr" className="font-mono text-blue-300">{PRINT_SERVER_FILES.exe}</span>
+                : piece === '\u0002' ? <span key={i} dir="ltr" className="font-mono text-blue-300">{PRINT_SERVER_FILES.bat}</span>
+                : <span key={i}>{piece}</span>)}
             </p>
           </div>
         </div>
@@ -424,45 +441,44 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       {qzStatus === 'connected' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 space-y-3">
           <div>
-            <p className="text-white text-sm font-medium">Silent receipt printing</p>
+            <p className="text-white text-sm font-medium">{w('silentTitle')}</p>
             <p className="text-gray-500 text-xs mt-0.5">
-              Just pick the receipt printer — this dashboard is trusted by the print server, so no
-              pairing token is needed. Sales then print instantly with no dialog on this device.
+              {w('silentNote')}
             </p>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Pairing token <span className="normal-case text-gray-600">(optional)</span></label>
+              <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">{w('pairingToken')} <span className="normal-case text-gray-600">{w('optional')}</span></label>
               <input
                 type="password" value={pairToken}
                 onChange={e => { setPairToken(e.target.value); setPrintToken(e.target.value); }}
-                placeholder="Only needed for an untrusted domain"
+                placeholder={w('tokenPlaceholder')} dir="ltr"
                 className="bg-gray-950 border border-gray-700 rounded-lg px-3 py-1.5 text-white text-sm font-mono focus:outline-none focus:border-swift" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Receipt printer</label>
+              <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">{w('receiptPrinter')}</label>
               {qzPrinters.length > 0 ? (
                 <select
                   value={rxSettings.receiptPrinterName ?? ''}
                   onChange={e => saveRxSettings({ receiptPrinterName: e.target.value })}
                   className="bg-gray-950 border border-gray-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-swift">
-                  <option value="">— browser dialog (no silent print) —</option>
+                  <option value="">{w('browserNoSilent')}</option>
                   {qzPrinters.map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
               ) : (
                 <input
                   type="text" value={rxSettings.receiptPrinterName ?? ''}
                   onChange={e => saveRxSettings({ receiptPrinterName: e.target.value })}
-                  placeholder="Exact Windows printer name (e.g. EPSON TM-T20)"
+                  placeholder={w('windowsName')} dir="ltr"
                   className="bg-gray-950 border border-gray-700 rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-swift" />
               )}
             </div>
           </div>
           {rxSettings.receiptPrinterName && (
             <button
-              onClick={async () => { try { await testPrint(rxSettings.receiptPrinterName!, rxSettings.paperWidth); showToast('Test receipt sent'); } catch (e: any) { showToast(e?.message ?? 'Test failed'); } }}
+              onClick={async () => { try { await testPrint(rxSettings.receiptPrinterName!, rxSettings.paperWidth); showToast(w('testSent')); } catch (e: any) { showToast(e?.message ?? w('testFailed')); } }}
               className="text-xs font-medium px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors">
-              Send test receipt
+              {w('sendTest')}
             </button>
           )}
         </div>
@@ -470,14 +486,14 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
 
       {loadError && <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2" role="alert" data-testid="printers-load-error">{loadError}</p>}
       {loading ? (
-        <div className="text-center text-gray-500 text-sm py-12">Loading printers…</div>
+        <div className="text-center text-gray-500 text-sm py-12">{w('loading')}</div>
       ) : (
         <>
           {/* ── Section 1: Full-order printers ── */}
           <div>
             <div className="mb-3">
-              <h2 className="text-base font-bold text-white">Full order printers</h2>
-              <p className="text-xs text-gray-500 mt-0.5">These always print all items — no category filter needed.</p>
+              <h2 className="text-base font-bold text-white">{w('fullOrder')}</h2>
+              <p className="text-xs text-gray-500 mt-0.5">{w('fullOrderNote')}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -496,20 +512,20 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                     onClick={() => openFoModal(slot)}
                   >
                     <div className="text-2xl mb-2">{slot.icon}</div>
-                    <div className="text-sm font-bold text-white mb-0.5">{slot.label}</div>
-                    <div className="text-xs text-gray-500 leading-relaxed mb-3">{slot.desc}</div>
+                    <div className="text-sm font-bold text-white mb-0.5">{w(slot.word)}</div>
+                    <div className="text-xs text-gray-500 leading-relaxed mb-3">{w(slot.desc)}</div>
 
                     {existing ? (
                       <div className="space-y-1">
                         <div className="flex items-center gap-1.5">
                           <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${existing.enabled ? 'bg-green-400' : 'bg-gray-600'}`} />
-                          <span className="text-xs text-gray-400 truncate">{existing.printer_name || 'Browser dialog'}</span>
+                          <span className="text-xs text-gray-400 truncate">{existing.printer_name || w('browserDialogPlain')}</span>
                         </div>
-                        <div className="text-xs text-gray-600">{existing.paper_width}mm · {existing.connection_type === 'qz' ? 'Print Server' : 'Browser'}</div>
-                        <div className="text-xs text-swift-text mt-1">Click to edit →</div>
+                        <div className="text-xs text-gray-600">{w('mm', { width: existing.paper_width })} · {existing.connection_type === 'qz' ? w('printServerPlain') : w('browser')}</div>
+                        <div className="text-xs text-swift-text mt-1">{w('clickToEdit')}</div>
                       </div>
                     ) : (
-                      <div className="text-xs text-gray-600">Not configured — click to set up</div>
+                      <div className="text-xs text-gray-600">{w('notConfigured')}</div>
                     )}
                   </div>
                 );
@@ -521,25 +537,25 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h2 className="text-base font-bold text-white">Station printers</h2>
+                <h2 className="text-base font-bold text-white">{w('stationPrinters')}</h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Each station only receives items from its assigned categories. Add as many stations as you need.
+                  {w('stationNote')}
                 </p>
               </div>
               <button
                 onClick={openAddStation}
                 className="px-4 py-2 bg-swift-strong hover:bg-swift-deep text-white text-sm font-bold rounded-lg transition-colors"
               >
-                + Add Station
+                {w('addStation')}
               </button>
             </div>
 
             {stations.length === 0 ? (
               <div className="border border-dashed border-gray-700 rounded-xl py-10 text-center">
                 <div className="text-3xl mb-2">🖨️</div>
-                <p className="text-sm text-gray-500">No station printers yet</p>
-                <p className="text-xs text-gray-600 mt-1">{isFood ? 'Add a Kitchen, Beverages, or custom station to route KOTs to specific printers.' : 'Add a station to route orders to specific printers.'}</p>
-                <button onClick={openAddStation} className="mt-4 text-xs text-swift-text hover:text-swift-text-hover transition-colors">+ Add first station →</button>
+                <p className="text-sm text-gray-500">{w('noStations')}</p>
+                <p className="text-xs text-gray-600 mt-1">{isFood ? w('noStationsFood') : w('noStationsShop')}</p>
+                <button onClick={openAddStation} className="mt-4 text-xs text-swift-text hover:text-swift-text-hover transition-colors">{w('addFirst')}</button>
               </div>
             ) : (
               <div className="space-y-3">
@@ -554,10 +570,10 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-white font-semibold">{p.name}</span>
                               <span className="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-400">
-                                {stInfo?.label ?? p.type}
+                                {stInfo ? w(stInfo.label) : p.type}
                               </span>
                               {!p.enabled && (
-                                <span className="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-600">Disabled</span>
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-600">{w('disabled')}</span>
                               )}
                             </div>
 
@@ -565,7 +581,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                             <div className="flex flex-wrap gap-1.5 mt-2">
                               {p.category_ids.length === 0 ? (
                                 <span className="text-xs text-amber-400/80 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-                                  ⚠ No categories — prints nothing
+                                  {w('noCategories')}
                                 </span>
                               ) : p.category_ids.map(id => (
                                 <span key={id} className="text-xs bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full">
@@ -575,9 +591,9 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                             </div>
 
                             <div className="flex items-center gap-3 mt-2">
-                              <span className="text-xs text-gray-600">{p.paper_width}mm</span>
-                              <span className="text-xs text-gray-600">{p.connection_type === 'qz' ? '⚡ Print Server' : '🌐 Browser'}</span>
-                              {p.printer_name && <span className="text-xs text-gray-600 font-mono truncate">{p.printer_name}</span>}
+                              <span className="text-xs text-gray-600">{w('mm', { width: p.paper_width })}</span>
+                              <span className="text-xs text-gray-600">{p.connection_type === 'qz' ? w('printServer') : w('browserIcon')}</span>
+                              {p.printer_name && <span className="text-xs text-gray-600 font-mono truncate" dir="ltr">{p.printer_name}</span>}
                             </div>
                           </div>
                         </div>
@@ -586,22 +602,22 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                           {p.connection_type === 'qz' && p.printer_name && qzStatus === 'connected' && (
                             <button
                               onClick={async () => {
-                                try { await testPrint(p.printer_name!, p.paper_width); showToast(`Test sent to ${p.name}`); }
-                                catch (e: any) { showToast(`Test failed: ${e.message}`); }
+                                try { await testPrint(p.printer_name!, p.paper_width); showToast(w('testSentTo', { name: p.name })); }
+                                catch (e: any) { showToast(w('testFailedWhy', { reason: e.message })); }
                               }}
                               className="text-xs text-gray-500 hover:text-amber-400 px-2 py-1 rounded hover:bg-gray-800 transition-colors"
-                            >Test</button>
+                            >{w('test')}</button>
                           )}
                           <button onClick={() => openEditStation(p)}
-                            className="text-xs text-gray-500 hover:text-white px-2 py-1 rounded hover:bg-gray-800 transition-colors">Edit</button>
+                            className="text-xs text-gray-500 hover:text-white px-2 py-1 rounded hover:bg-gray-800 transition-colors">{c('edit')}</button>
                           <button onClick={() => showConfirm({
-              title: `Remove "${p.name}"?`,
-              message: 'KOTs will no longer route to this printer.',
+              title: w('removeTitle', { name: p.name }),
+              message: w('removeMessage'),
               intent: 'warning',
-              confirmLabel: 'Remove',
+              confirmLabel: c('remove'),
               onConfirm: () => deletePrinter(p),
             })}
-                            className="text-xs text-gray-500 hover:text-red-400 px-2 py-1 rounded hover:bg-gray-800 transition-colors">Remove</button>
+                            className="text-xs text-gray-500 hover:text-red-400 px-2 py-1 rounded hover:bg-gray-800 transition-colors">{c('remove')}</button>
                         </div>
                       </div>
                     </div>
@@ -620,14 +636,14 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
             <div className="px-6 py-4 border-b border-gray-800 flex-shrink-0 flex items-center gap-3">
               <span className="text-2xl">{foModal.icon}</span>
               <div>
-                <h2 className="text-white font-bold">{foModal.label}</h2>
-                <p className="text-xs text-gray-500">{foModal.desc}</p>
+                <h2 className="text-white font-bold">{w(foModal.word)}</h2>
+                <p className="text-xs text-gray-500">{w(foModal.desc)}</p>
               </div>
             </div>
 
             <div className="overflow-y-auto flex-1 px-6 py-5">
               <div className="mb-5 bg-green-500/5 border border-green-500/20 rounded-lg px-4 py-2.5">
-                <p className="text-xs text-green-400">✓ Prints all order items — no category setup needed</p>
+                <p className="text-xs text-green-400">{w('printsAll')}</p>
               </div>
               <HardwareFields
                 form={foHw} setForm={setFoHw}
@@ -640,13 +656,13 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
             <div className="px-6 py-4 border-t border-gray-800 flex justify-between items-center flex-shrink-0">
               {foEditId ? (
                 <button onClick={() => { setDeleteConfirm(printerOfType(foModal.type)!); setFoModal(null); }}
-                  className="text-xs text-red-400 hover:text-red-300 transition-colors">Remove printer</button>
+                  className="text-xs text-red-400 hover:text-red-300 transition-colors">{w('removePrinter')}</button>
               ) : <div />}
               <div className="flex gap-3">
-                <button onClick={() => setFoModal(null)} className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors">Cancel</button>
+                <button onClick={() => setFoModal(null)} className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors">{c('cancel')}</button>
                 <button onClick={saveFo} disabled={saving}
                   className="px-5 py-2 bg-swift-strong hover:bg-swift-deep disabled:opacity-50 text-white text-sm font-bold rounded-lg transition-colors">
-                  {saving ? 'Saving…' : foEditId ? 'Save changes' : 'Add printer'}
+                  {saving ? c('saving') : foEditId ? w('saveChanges') : w('addPrinter')}
                 </button>
               </div>
             </div>
@@ -659,31 +675,31 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-gray-800 flex-shrink-0">
-              <h2 className="text-white font-bold">{stEditId ? `Edit — ${stName}` : 'Add station printer'}</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Choose which categories print at this station</p>
+              <h2 className="text-white font-bold">{stEditId ? w('editStation', { name: stName }) : w('addStationPrinter')}</h2>
+              <p className="text-xs text-gray-500 mt-0.5">{w('chooseCategories')}</p>
             </div>
 
             <div className="overflow-y-auto flex-1 px-6 py-5 space-y-5">
               {/* Station type */}
               {!stEditId && (
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Station type</label>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{w('stationType')}</label>
                   <div className="grid grid-cols-2 gap-2">
                     {STATION_TYPES.map(st => (
                       <button key={st.type}
                         onClick={() => {
                           setStType(st.type);
-                          setStName(stCustomLabel || st.label);
+                          setStName(stCustomLabel || w(st.label));
                         }}
-                        className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors ${
+                        className={`flex items-center gap-2.5 p-3 rounded-xl border text-start transition-colors ${
                           stType === st.type
                             ? 'border-swift bg-swift/10'
                             : 'border-gray-700 bg-gray-800 hover:border-gray-600'
                         }`}>
                         <span className="text-xl">{st.icon}</span>
                         <div>
-                          <p className={`text-sm font-semibold ${stType === st.type ? 'text-swift-text' : 'text-white'}`}>{st.label}</p>
-                          <p className="text-xs text-gray-500">{st.hint}</p>
+                          <p className={`text-sm font-semibold ${stType === st.type ? 'text-swift-text' : 'text-white'}`}>{w(st.label)}</p>
+                          <p className="text-xs text-gray-500">{w(st.hint)}</p>
                         </div>
                       </button>
                     ))}
@@ -693,8 +709,8 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
 
               {/* Station name */}
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Station name</label>
-                <input type="text" placeholder={isFood ? 'e.g. Kitchen, Grill, Hot Drinks' : 'e.g. Packing, Chilled, Drinks'}
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('stationName')}</label>
+                <input type="text" placeholder={isFood ? w('nameExampleFood') : w('nameExampleShop')}
                   value={stName} onChange={e => setStName(e.target.value)}
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-swift" />
               </div>
@@ -702,10 +718,10 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
               {/* Category selector */}
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-                  Categories that print here
+                  {w('categoriesHere')}
                 </label>
                 {categories.length === 0 ? (
-                  <p className="text-xs text-gray-500">No categories found — add categories in {terms.catalogueGroup} → Categories first.</p>
+                  <p className="text-xs text-gray-500">{w('noCategoriesFound', { group: terms.catalogueGroup })}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {categories.map(cat => (
@@ -722,19 +738,19 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
                 )}
                 {stCats.length === 0 && (
                   <p className="text-xs text-amber-400/80 mt-2">
-                    ⚠ Select at least one category — otherwise this printer receives nothing.
+                    {w('selectOne')}
                   </p>
                 )}
                 {stCats.length > 0 && (
                   <p className="text-xs text-green-400/80 mt-2">
-                    ✓ Items from {stCats.length} categor{stCats.length === 1 ? 'y' : 'ies'} will print here.
+                    {w('itemsFrom', { count: stCats.length })}
                   </p>
                 )}
               </div>
 
               {/* Hardware */}
               <div className="border-t border-gray-800 pt-5">
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Hardware setup</p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">{w('hardware')}</p>
                 <HardwareFields
                   form={stHw} setForm={setStHw}
                   qzStatus={qzStatus} qzPrinters={qzPrinters}
@@ -745,10 +761,10 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
             </div>
 
             <div className="px-6 py-4 border-t border-gray-800 flex justify-end gap-3 flex-shrink-0">
-              <button onClick={() => setStModal(false)} className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors">Cancel</button>
+              <button onClick={() => setStModal(false)} className="px-4 py-2 text-gray-400 hover:text-white text-sm transition-colors">{c('cancel')}</button>
               <button onClick={saveSt} disabled={saving}
                 className="px-5 py-2 bg-swift-strong hover:bg-swift-deep disabled:opacity-50 text-white text-sm font-bold rounded-lg transition-colors">
-                {saving ? 'Saving…' : stEditId ? 'Save changes' : 'Add station'}
+                {saving ? c('saving') : stEditId ? w('saveChanges') : w('addStationButton')}
               </button>
             </div>
           </div>
@@ -758,7 +774,7 @@ export default function PrintersPage({ branchId: propBranchId, branchName }: { b
       {/* A620 (owner, 2026-11-01): what goes on the kitchen ticket — moved here from Restaurant setup. The whole business's. */}
       {kitchenTicket && (
         <section>
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Kitchen ticket · every branch</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">{w('kitchenTicket')}</p>
           <KitchenTicketSettings />
         </section>
       )}

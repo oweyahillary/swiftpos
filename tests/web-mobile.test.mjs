@@ -77,7 +77,9 @@ for (const f of ['pages/OrdersPage.tsx', 'pages/expenses/ExpensesPage.tsx', 'pag
 ok('expenses: the categories panel stacks above the list on a phone',
   /flex flex-col lg:flex-row/.test(read(D + 'pages/expenses/ExpensesPage.tsx')));
 ok('purchase orders: on a phone a PO opens full width with a way back',
-  /setSelected\(null\)\} className="lg:hidden[^"]*">← Back to the list/.test(read(D + 'pages/stock/PurchaseOrdersPage.tsx')));
+  // multilingual phase 4: the words are the catalogue word list's (backToList)
+  /setSelected\(null\)\} className="lg:hidden[^"]*">\{w\('backToList'\)\}/.test(read(D + 'pages/stock/PurchaseOrdersPage.tsx'))
+  && /backToList: '← Back to the list',/.test(read('packages/core/src/words/office/catalogue/purchases.ts')));
 ok('the toast fits a phone', /w-\[calc\(100%-2rem\)\] max-w-sm/.test(read(D + 'components/Toast.tsx')));
 ok('the counted close dialog scrolls on a short screen', /max-h-\[90vh\] overflow-y-auto/.test(read(D + 'components/CountedCloseModal.tsx')));
 

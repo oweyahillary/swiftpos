@@ -18,7 +18,7 @@ ok('A258: the OWNER Overview also pairs Payment methods with Top sellers (not st
   // one 2-col grid, Payment methods must be immediately followed by Top sellers/grades.
   const o = r('apps/dashboard/src/pages/OverviewPage.tsx');
   assert.match(o, /A258:[\s\S]{0,120}side by side/); // the A258 intent comment (wraps two lines)
-  assert.match(o, /title="Payment methods"[\s\S]{0,1600}\{\/\* Top sellers \*\/\}/);
+  assert.match(o, /title=\{w\('paymentMethods'\)\}[\s\S]{0,1600}\{\/\* Top sellers \*\/\}/);   // multilingual phase 4: the title is a word
 });
 ok('A259: OWNER staff report reads staff_name/staff_id (not the stale name/cashier_id)', () => {
   // The A259d server fix emits staff_name/staff_id; the owner ReportsPage still read
@@ -33,9 +33,11 @@ ok('A257: empty category/product submit shows a message, not a silent no-op', ()
   for (const f of ['apps/dashboard/src/pages/products/CategoriesPage.tsx',
                    'apps/dashboard/src/pages/products/ProductsPage.tsx']) {
     const s = r(f);
-    assert.match(s, /if \(!form\.name\.trim\(\)\) \{ setError\('Name is required'\); return; \}/);
+    // multilingual phase 4: the message is the catalogue word list's (nameRequired)
+    assert.match(s, /if \(!form\.name\.trim\(\)\) \{ setError\(w\('nameRequired'\)\); return; \}/);
     assert.doesNotMatch(s, /disabled=\{saving \|\| !form\.name\.trim\(\)\}/); // button enabled so the click surfaces the message
   }
+  for (const f of ['menus', 'products']) assert.match(r(`packages/core/src/words/office/catalogue/${f}.ts`), /nameRequired: 'Name is required',/);
 });
 ok('A259: staff report falls back to email when name is null (not "Unknown")', () => {
   const rep = r('apps/server/src/routes/reports.ts');
@@ -65,7 +67,8 @@ ok('A261: reprint reuses the built receipt renderer with the duplicate marker', 
   assert.match(rp, /printBytesToServer\(`printer:\$\{receipt\.printer_name\}`, bytes\)/);
   const op = r('apps/dashboard/src/pages/OrdersPage.tsx');
   assert.match(op, /reprintOrderReceipt\(o\.id\)/);
-  assert.match(op, /Reprint receipt/);
+  assert.match(op, /w\('reprintReceipt'\)/);   // multilingual phase 4: a word (office.daily.orders)
+  assert.match(r('packages/core/src/words/office/daily/orders.ts'), /reprintReceipt: 'Reprint receipt',/);
   // A261b: the manager's Orders tab is the CARD view (POSOrderHistoryTab), not the table.
   const pos = r('apps/dashboard/src/pages/pos/POSOrderHistoryTab.tsx');
   assert.match(pos, /reprintOrderReceipt\(order\.id\)/);
@@ -98,7 +101,7 @@ ok('A262: shift report reuses the shared renderer + prints via the bridge, wired
   // A608 (2026-10-29): the button moved from the retired manager Shifts tab to the dashboard's Open drawers page.
   const tab = r('apps/dashboard/src/pages/OpenShiftsPage.tsx');
   assert.match(tab, /printShiftReport\(s\.id\)/);
-  assert.match(tab, /Shift report/);
+  assert.match(tab, /w\('shiftReport'\)/);   // multilingual phase 4: a word (office.daily.shifts)
 });
 
 console.log(`\n${fail ? '== ' + fail + ' FAILED ==' : 'all green'} (${pass} passed)`);

@@ -16,6 +16,8 @@ import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { uploadImage } from '../../lib/upload';
 import type { Product } from '../../types';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { CATALOGUE_BULK_WORDS } from '@zaptill/core/words/office/catalogue/bulk';
 
 const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
 const stemOf = (filename: string) => norm(filename.replace(/\.[^.]+$/, ''));
@@ -29,6 +31,7 @@ export default function BulkImageUpload({
   products: Product[];
   onDone?: () => void;
 }) {
+  const w = useWords(CATALOGUE_BULK_WORDS);
   const [items, setItems]         = useState<Item[]>([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress]   = useState(0);
@@ -75,7 +78,7 @@ export default function BulkImageUpload({
         await api.patch(`/api/products/${it.productId}`, { image_url: url });
         ok++;
       } catch (e) {
-        failed++; errors.push(`${it.file.name}: ${e instanceof Error ? e.message : 'failed'}`);
+        failed++; errors.push(`${it.file.name}: ${e instanceof Error ? e.message : w('failed')}`);
       }
       setProgress(i + 1);
     }
@@ -86,21 +89,21 @@ export default function BulkImageUpload({
 
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-      <h2 className="text-base font-bold text-white mb-1">Bulk product images</h2>
+      <h2 className="text-base font-bold text-white mb-1">{w('bulkImagesTitle')}</h2>
       <p className="text-sm text-gray-500 mb-4">
-        Choose image files — each is matched to a product by <strong className="text-gray-400">barcode, PLU, or name</strong>
-        {' '}(the filename without its extension). Check the matches below and fix any before uploading.
+        {w('imagesHelpA')} <strong className="text-gray-400">{w('imagesHelpB')}</strong>
+        {' '}{w('imagesHelpC')}
       </p>
 
       <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-sm font-medium cursor-pointer">
-        📷 Choose images
+        {w('chooseImages')}
         <input type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
       </label>
 
       {items.length > 0 && (
         <>
           <div className="text-xs text-gray-500 mt-3 mb-2">
-            {matchedCount} of {items.length} matched · {items.length - matchedCount} to skip
+            {w('matchedOf', { matched: matchedCount, total: items.length, skip: items.length - matchedCount })}
           </div>
           <div className="space-y-2 max-h-72 overflow-y-auto">
             {items.map((it, i) => (
@@ -113,16 +116,16 @@ export default function BulkImageUpload({
                     onChange={e => setProductFor(i, e.target.value)}
                     className={`mt-1 w-full bg-gray-900 border rounded-md px-2 py-1.5 text-sm ${it.productId ? 'border-gray-700 text-white' : 'border-amber-600/50 text-amber-300'}`}
                   >
-                    <option value="">— skip —</option>
+                    <option value="">{w('skipOption')}</option>
                     {sorted.map(p => (
                       <option key={p.id} value={p.id}>{p.name}{p.barcode ? ` (${p.barcode})` : ''}</option>
                     ))}
                   </select>
                 </div>
                 {it.productId ? (
-                  <span className="text-xs text-green-400 flex-shrink-0">matched</span>
+                  <span className="text-xs text-green-400 flex-shrink-0">{w('matched')}</span>
                 ) : (
-                  <span className="text-xs text-amber-400 flex-shrink-0">no match</span>
+                  <span className="text-xs text-amber-400 flex-shrink-0">{w('noMatch')}</span>
                 )}
               </div>
             ))}
@@ -130,10 +133,10 @@ export default function BulkImageUpload({
 
           {done && (
             <div className="bg-green-500/8 border border-green-500/30 rounded-lg p-4 mt-4 text-sm">
-              <div className="font-semibold text-green-300 mb-1">Upload complete</div>
+              <div className="font-semibold text-green-300 mb-1">{w('uploadComplete')}</div>
               <div className="text-gray-300">
-                {done.ok} uploaded · {done.skipped} skipped
-                {done.failed > 0 && <span className="text-red-300"> · {done.failed} failed</span>}
+                {w('uploadedSkipped', { ok: done.ok, skipped: done.skipped })}
+                {done.failed > 0 && <span className="text-red-300">{w('nFailed', { count: done.failed })}</span>}
               </div>
               {done.errors.slice(0, 8).map((e, i) => (
                 <div key={i} className="text-xs text-red-300 py-0.5">{e}</div>
@@ -147,7 +150,7 @@ export default function BulkImageUpload({
               disabled={uploading || matchedCount === 0}
               className="mt-3 px-4 py-2.5 rounded-xl bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white text-sm font-semibold"
             >
-              {uploading ? `Uploading ${progress}/${matchedCount}…` : `Upload ${matchedCount} image${matchedCount !== 1 ? 's' : ''}`}
+              {uploading ? w('uploadingProgress', { done: progress, total: matchedCount }) : w('uploadImages', { count: matchedCount })}
             </button>
           )}
         </>

@@ -5,11 +5,14 @@
  */
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
 
 interface Alert { key: string; label: string; description: string; enabled: boolean }
 
 export default function EmailAlertsSection({ path, canEdit = true }: { path: string; canEdit?: boolean }) {
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
+  const w = useWords(DAILY_PARTS_WORDS);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -26,11 +29,11 @@ export default function EmailAlertsSection({ path, canEdit = true }: { path: str
     try {
       await api.put(path, { alert_type: a.key, enabled });   // A627: a bare path var (not a template literal) so check-api-routes resolves it, like the GET above
       setAlerts((cur) => (cur ?? []).map((x) => (x.key === a.key ? { ...x, enabled } : x)));
-    } catch (e: any) { setError(e?.message ?? 'Could not save that change.'); } finally { setBusy(null); }
+    } catch (e: any) { setError(e?.message ?? w('couldNotSaveChange')); } finally { setBusy(null); }
   };
 
-  if (alerts === null) return <p className="text-xs text-gray-500">Loading email alerts…</p>;
-  if (!alerts.length) return <p className="text-xs text-gray-500" data-testid="email-alerts-none">No email alerts — this person sees none of the reports an alert is based on.</p>;
+  if (alerts === null) return <p className="text-xs text-gray-500">{w('loadingEmailAlerts')}</p>;
+  if (!alerts.length) return <p className="text-xs text-gray-500" data-testid="email-alerts-none">{w('noEmailAlerts')}</p>;
 
   return (
     <div data-testid="email-alerts" className="space-y-2.5">

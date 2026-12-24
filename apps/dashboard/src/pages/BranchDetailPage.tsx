@@ -5,6 +5,9 @@ import { api } from "../lib/api";
 import { DESK, useRowMore, ViewMore, MoreRow } from "../components/RowMore";
 import Pager, { usePageSize } from "../components/Pager";   // A475
 import { paginate } from "@zaptill/core/paginate";
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETUP_BRANCHES_WORDS } from '@zaptill/core/words/office/setup/branches';
 
 interface Branch {
   id: string;
@@ -34,6 +37,10 @@ interface StockItem {
 }
 
 export default function BranchDetailPage() {
+  usePageLanguage();
+  const w = useWords(SETUP_BRANCHES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const statusWord = (s: string) => (s === 'active' ? c('active') : s === 'inactive' ? c('inactive') : s);   // stored values; their words shown
   const { id } = useParams<{ id: string }>();
   const [branch, setBranch] = useState<Branch | null>(null);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -77,13 +84,13 @@ export default function BranchDetailPage() {
 
   if (loading) return (
     <div className="flex-1 flex items-center justify-center bg-gray-950">
-      <p className="text-gray-500 text-sm">Loading branch...</p>
+      <p className="text-gray-500 text-sm">{w('loadingBranch')}</p>
     </div>
   );
 
   if (!branch) return (
     <div className="flex-1 flex items-center justify-center bg-gray-950">
-      <p className="text-gray-500 text-sm">Branch not found.</p>
+      <p className="text-gray-500 text-sm">{w('notFound')}</p>
     </div>
   );
 
@@ -95,20 +102,20 @@ export default function BranchDetailPage() {
       <div className="flex items-start justify-between flex-wrap gap-3 mb-6">
         <div>
           <Link to="/dashboard/branches" className="text-xs text-gray-500 hover:text-gray-300 transition-colors">
-            ← Branches
+            <span className="inline-block rtl:rotate-180">←</span> {w('title')}
           </Link>
           <div className="flex items-center gap-2 mt-1">
             <h1 className="text-xl font-semibold text-white">{branch.name}</h1>
             {branch.is_main && (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-500/10 text-green-400 border border-green-500/20">
-                Main
+                {w('main')}
               </span>
             )}
           </div>
           {branch.address && <p className="text-gray-500 text-xs mt-1">📍 {branch.address}</p>}
         </div>
         <span className={`text-xs px-2 py-1 rounded-full ${branch.status === "active" ? "bg-green-500/10 text-green-400" : "bg-gray-800 text-gray-500"}`}>
-          {branch.status}
+          {statusWord(branch.status)}
         </span>
       </div>
 
@@ -116,15 +123,15 @@ export default function BranchDetailPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-white">{staff.length}</p>
-          <p className="text-gray-500 text-xs mt-1">Staff</p>
+          <p className="text-gray-500 text-xs mt-1">{c('staff')}</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-white">{stock.length}</p>
-          <p className="text-gray-500 text-xs mt-1">Products</p>
+          <p className="text-gray-500 text-xs mt-1">{w('products')}</p>
         </div>
         <div className={`bg-gray-900 border rounded-xl p-4 text-center ${lowStock.length > 0 ? "border-yellow-500/30" : "border-gray-800"}`}>
           <p className={`text-2xl font-bold ${lowStock.length > 0 ? "text-yellow-400" : "text-white"}`}>{lowStock.length}</p>
-          <p className="text-gray-500 text-xs mt-1">Low Stock</p>
+          <p className="text-gray-500 text-xs mt-1">{w('lowStock')}</p>
         </div>
       </div>
 
@@ -137,11 +144,11 @@ export default function BranchDetailPage() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-4 py-1.5 text-sm rounded-md transition-colors capitalize ${
+            className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
               tab === t ? "bg-gray-800 text-white" : "text-gray-500 hover:text-gray-300"
             }`}
           >
-            {t === "staff" ? `Staff (${staff.length})` : `Stock (${stock.length})`}
+            {t === "staff" ? w('staffN', { count: staff.length }) : w('stockN', { count: stock.length })}
           </button>
         ))}
       </div>
@@ -151,16 +158,16 @@ export default function BranchDetailPage() {
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           {staff.length === 0 ? (
             <div className="p-6 sm:p-10 text-center">
-              <p className="text-gray-500 text-sm">No staff assigned to this branch yet.</p>
+              <p className="text-gray-500 text-sm">{w('noStaff')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-800">
-                  <th className="text-left px-4 py-3 text-gray-500 text-xs font-medium">Name</th>
-                  <th className={`text-left px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>Role</th>
-                  <th className={`text-left px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>Phone</th>
-                  <th className="text-left px-4 py-3 text-gray-500 text-xs font-medium">Status</th>
+                  <th className="text-start px-4 py-3 text-gray-500 text-xs font-medium">{c('name')}</th>
+                  <th className={`text-start px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>{w('role')}</th>
+                  <th className={`text-start px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>{c('phone')}</th>
+                  <th className="text-start px-4 py-3 text-gray-500 text-xs font-medium">{c('status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -175,16 +182,16 @@ export default function BranchDetailPage() {
                         {member.role_name ?? "—"}
                       </span>
                     </td>
-                    <td className={`px-4 py-3 text-gray-400 ${DESK}`}>{member.phone ?? "—"}</td>
+                    <td className={`px-4 py-3 text-gray-400 ${DESK}`} dir="ltr">{member.phone ?? "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`text-xs ${member.status === "active" ? "text-green-400" : "text-gray-500"}`}>
-                        {member.status}
+                        {statusWord(member.status)}
                       </span>
                     </td>
                   </tr>
                   <MoreRow open={moreStaff.isOpen(member.id)} colSpan={2} items={[
-                    ["Role", <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300">{member.role_name ?? "—"}</span>],
-                    ["Phone", member.phone ?? "—"],
+                    [w('role'), <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300">{member.role_name ?? "—"}</span>],
+                    [c('phone'), <span dir="ltr">{member.phone ?? "—"}</span>],
                   ]} />
                   </Fragment>
                 ))}
@@ -192,7 +199,7 @@ export default function BranchDetailPage() {
             </table></div>
           )}
           {staff.length > 0 && (
-            <Pager paged={staffPaged} noun="staff" onPage={setStaffPage} onSize={n => { setStaffPageSize(n); setStaffPage(1); }} />
+            <Pager paged={staffPaged} noun={w('staffNoun')} onPage={setStaffPage} onSize={n => { setStaffPageSize(n); setStaffPage(1); }} />
           )}
         </div>
       )}
@@ -202,17 +209,17 @@ export default function BranchDetailPage() {
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           {stock.length === 0 ? (
             <div className="p-6 sm:p-10 text-center">
-              <p className="text-gray-500 text-sm">No stock records for this branch.</p>
+              <p className="text-gray-500 text-sm">{w('noStock')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-800">
-                  <th className="text-left px-4 py-3 text-gray-500 text-xs font-medium">Product</th>
-                  <th className={`text-left px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>Category</th>
-                  <th className="text-left px-4 py-3 text-gray-500 text-xs font-medium">Qty</th>
-                  <th className={`text-left px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>Threshold</th>
-                  <th className={`text-left px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>Status</th>
+                  <th className="text-start px-4 py-3 text-gray-500 text-xs font-medium">{w('product')}</th>
+                  <th className={`text-start px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>{c('category')}</th>
+                  <th className="text-start px-4 py-3 text-gray-500 text-xs font-medium">{c('qty')}</th>
+                  <th className={`text-start px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>{w('threshold')}</th>
+                  <th className={`text-start px-4 py-3 text-gray-500 text-xs font-medium ${DESK}`}>{c('status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -229,17 +236,17 @@ export default function BranchDetailPage() {
                       <td className={`px-4 py-3 text-gray-400 ${DESK}`}>{item.low_stock_threshold}</td>
                       <td className={`px-4 py-3 ${DESK}`}>
                         {isLow
-                          ? <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">Low Stock</span>
-                          : <span className="text-xs text-green-400">OK</span>
+                          ? <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">{w('lowStock')}</span>
+                          : <span className="text-xs text-green-400">{w('ok')}</span>
                         }
                       </td>
                     </tr>
                     <MoreRow open={moreStock.isOpen(item.id)} colSpan={2} items={[
-                      ["Category", item.products?.categories?.name ?? "—"],
-                      ["Threshold", item.low_stock_threshold],
-                      ["Status", isLow
-                        ? <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">Low Stock</span>
-                        : <span className="text-xs text-green-400">OK</span>],
+                      [c('category'), item.products?.categories?.name ?? "—"],
+                      [w('threshold'), item.low_stock_threshold],
+                      [c('status'), isLow
+                        ? <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">{w('lowStock')}</span>
+                        : <span className="text-xs text-green-400">{w('ok')}</span>],
                     ]} />
                     </Fragment>
                   );
@@ -248,7 +255,7 @@ export default function BranchDetailPage() {
             </table></div>
           )}
           {stock.length > 0 && (
-            <Pager paged={stockPaged} noun="products" onPage={setStockPage} onSize={n => { setStockPageSize(n); setStockPage(1); }} />
+            <Pager paged={stockPaged} noun={w('productsNoun')} onPage={setStockPage} onSize={n => { setStockPageSize(n); setStockPage(1); }} />
           )}
         </div>
       )}

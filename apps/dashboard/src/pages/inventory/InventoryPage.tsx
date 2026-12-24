@@ -1,6 +1,10 @@
 import { useEffect, useState, useRef, Fragment } from 'react';
 import { DESK, useRowMore, ViewMore, MoreRow } from '../../components/RowMore';   // A464
-import { useTerm } from '../../lib/terminology';
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4 (the printed count sheet stays English)
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { CATALOGUE_INVENTORY_WORDS } from '@zaptill/core/words/office/catalogue/inventory';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { businessTerms } from '@zaptill/core/businessTerms';
 import { api } from '../../lib/api';
 import { useBusiness } from '../../context/BusinessContext';
 import { printDocument } from '../../lib/printDocument';
@@ -36,17 +40,22 @@ function getStatus(row: StockRow): 'ok' | 'low' | 'out' | 'untracked' {
   return 'ok';
 }
 
+// label = a CATALOGUE_INVENTORY_WORDS key
 const STATUS_CONFIG = {
-  ok:        { label: 'OK',        bg: 'bg-green-500/10',  text: 'text-green-400'  },
-  low:       { label: 'Low',       bg: 'bg-amber-500/10',  text: 'text-amber-400'  },
-  out:       { label: 'Out',       bg: 'bg-red-500/10',    text: 'text-red-400'    },
-  untracked: { label: 'Untracked', bg: 'bg-gray-700',      text: 'text-gray-500'   },
-};
+  ok:        { label: 'statusOk',        bg: 'bg-green-500/10',  text: 'text-green-400'  },
+  low:       { label: 'statusLow',       bg: 'bg-amber-500/10',  text: 'text-amber-400'  },
+  out:       { label: 'statusOut',       bg: 'bg-red-500/10',    text: 'text-red-400'    },
+  untracked: { label: 'statusUntracked', bg: 'bg-gray-700',      text: 'text-gray-500'   },
+} as const;
 
 export default function InventoryPage() {
   const { business } = useBusiness();
   const more = useRowMore();   // A464: a phone shows Product, Stock and the actions
-  const { term } = useTerm();
+  usePageLanguage();
+  const w = useWords(CATALOGUE_INVENTORY_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const terms = businessTerms(business?.type, useWords(TERMS_WORDS));   // A573, shown only
+  const term = (k: 'inventory') => terms[k];
   const { activeBranchId } = useBranch();
   const [rows, setRows] = useState<StockRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,7 +130,7 @@ export default function InventoryPage() {
       setEditThreshId(null);
       fetchAll();
     } catch (e) {
-      setThreshErr(e instanceof Error ? e.message : 'Could not update threshold');
+      setThreshErr(e instanceof Error ? e.message : w('couldNotUpdateThreshold'));
     } finally {
       setSavingThresh(false);
     }
@@ -132,8 +141,8 @@ export default function InventoryPage() {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3 text-center p-4 sm:p-8">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-gray-600"><path d="M20 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="12.01"/></svg>
-        <p className="text-white font-medium">Select a branch to view inventory</p>
-        <p className="text-gray-500 text-sm max-w-xs">Each branch has its own independent stock levels. Choose a branch from the sidebar to manage its inventory.</p>
+        <p className="text-white font-medium">{w('selectBranch')}</p>
+        <p className="text-gray-500 text-sm max-w-xs">{w('selectBranchHelp')}</p>
       </div>
     );
   }
@@ -143,7 +152,7 @@ export default function InventoryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white">{term('inventory')}</h1>
-          <p className="text-gray-400 text-sm mt-0.5">{rows.length} products</p>
+          <p className="text-gray-400 text-sm mt-0.5">{w('productsN', { count: rows.length })}</p>
         </div>
         <button
           onClick={() => {
@@ -165,22 +174,22 @@ export default function InventoryPage() {
             });
           }}
           className="text-sm font-medium px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors">
-          Print count sheet
+          {w('printCountSheet')}
         </button>
       </div>
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {([ 
-          { key: 'ok',        label: 'In stock',   icon: '✓', color: 'border-green-500/30 bg-green-500/5' },
-          { key: 'low',       label: 'Low stock',  icon: '⚠', color: 'border-amber-500/30 bg-amber-500/5' },
-          { key: 'out',       label: 'Out of stock', icon: '✕', color: 'border-red-500/30 bg-red-500/5' },
-          { key: 'untracked', label: 'Untracked',  icon: '—', color: 'border-gray-700 bg-gray-900' },
+          { key: 'ok',        label: w('inStock'),   icon: '✓', color: 'border-green-500/30 bg-green-500/5' },
+          { key: 'low',       label: w('lowStock'),  icon: '⚠', color: 'border-amber-500/30 bg-amber-500/5' },
+          { key: 'out',       label: w('outOfStock'), icon: '✕', color: 'border-red-500/30 bg-red-500/5' },
+          { key: 'untracked', label: w('statusUntracked'),  icon: '—', color: 'border-gray-700 bg-gray-900' },
         ] as const).map(card => (
           <button
             key={card.key}
             onClick={() => setFilter(filter === card.key ? 'all' : card.key)}
-            className={`border rounded-xl p-4 text-left transition-all ${card.color} ${filter === card.key ? 'ring-1 ring-white/20' : 'hover:ring-1 hover:ring-white/10'}`}
+            className={`border rounded-xl p-4 text-start transition-all ${card.color} ${filter === card.key ? 'ring-1 ring-white/20' : 'hover:ring-1 hover:ring-white/10'}`}
           >
             <p className="text-gray-400 text-xs mb-1">{card.label}</p>
             <p className="text-white text-2xl font-bold">{counts[card.key]}</p>
@@ -192,7 +201,7 @@ export default function InventoryPage() {
       <div className="flex flex-wrap gap-3 mb-6">
         <input
           type="text"
-          placeholder="Search products…"
+          placeholder={w('searchProducts')}
           value={search}
           onChange={e => setSearch(e.target.value)}
           className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 text-white placeholder-gray-600 text-sm focus:outline-none focus:border-swift transition-colors w-full sm:w-64"
@@ -202,7 +211,7 @@ export default function InventoryPage() {
             onClick={() => setFilter('all')}
             className="text-xs text-gray-400 hover:text-white px-3 py-2 bg-gray-900 border border-gray-800 rounded-lg transition-colors"
           >
-            Clear filter ✕
+            {w('clearFilter')}
           </button>
         )}
       </div>
@@ -211,19 +220,19 @@ export default function InventoryPage() {
         <ProductTableSkeleton />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-500">
-          <p className="text-lg">No products found</p>
+          <p className="text-lg">{w('noProductsFound')}</p>
         </div>
       ) : (
         <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-800 text-left">
-                  <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">Product</th>
-                  <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>Category</th>
-                  <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">Stock</th>
-                  <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>Threshold</th>
-                  <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>Status</th>
+                <tr className="border-b border-gray-800 text-start">
+                  <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">{w('product')}</th>
+                  <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>{c('category')}</th>
+                  <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider">{w('stock')}</th>
+                  <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>{w('threshold')}</th>
+                  <th className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider ${DESK}`}>{c('status')}</th>
                   <th className="px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider"></th>
                 </tr>
               </thead>
@@ -256,7 +265,7 @@ export default function InventoryPage() {
                         ) : branchId ? (
                           <button
                             onClick={() => { setEditThreshId(row.product_id); setThreshDraft(String(row.low_stock_threshold)); setThreshErr(''); }}
-                            title="Click to edit reorder threshold"
+                            title={w('editThreshold')}
                             className="text-gray-400 text-sm hover:text-white underline decoration-dotted decoration-gray-600 underline-offset-4"
                           >{row.low_stock_threshold}</button>
                         ) : (
@@ -271,7 +280,7 @@ export default function InventoryPage() {
                           {row.products.image_url ? (
                             <img src={row.products.image_url} alt={row.products.name} className="w-9 h-9 rounded-lg object-cover flex-shrink-0" />
                           ) : (
-                            <div className="w-9 h-9 rounded-lg bg-gray-800 flex items-center justify-center text-gray-600 flex-shrink-0 text-xs">IMG</div>
+                            <div className="w-9 h-9 rounded-lg bg-gray-800 flex items-center justify-center text-gray-600 flex-shrink-0 text-xs">{w('noImage')}</div>
                           )}
                           <p className={`text-sm font-medium ${isUntracked ? 'text-gray-500' : 'text-white'}`}>
                             {row.products.name}
@@ -300,7 +309,7 @@ export default function InventoryPage() {
                       </td>
                       <td className={`px-4 py-3 ${DESK}`}>
                         <span className={`text-xs px-2 py-1 rounded-full ${cfg.bg} ${cfg.text}`}>
-                          {cfg.label}
+                          {w(cfg.label)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -311,13 +320,13 @@ export default function InventoryPage() {
                                 onClick={() => setAdjusting(row)}
                                 className="text-xs text-swift-text hover:text-swift-text-hover px-2 py-1 rounded hover:bg-gray-700 transition-colors"
                               >
-                                Adjust
+                                {w('adjust')}
                               </button>
                               <button
                                 onClick={() => setViewing(row)}
                                 className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded hover:bg-gray-700 transition-colors"
                               >
-                                History
+                                {w('history')}
                               </button>
                             </>
                           )}
@@ -325,10 +334,10 @@ export default function InventoryPage() {
                       </td>
                     </tr>
                     <MoreRow open={more.isOpen(String(row.product_id))} colSpan={3} items={[
-                      ['Category', row.products.categories ? row.products.categories.name : '—'],
-                      ['Threshold', threshCell],
-                      ['Status', <span className={`text-xs px-2 py-1 rounded-full ${cfg.bg} ${cfg.text}`}>
-                          {cfg.label}
+                      [c('category'), row.products.categories ? row.products.categories.name : '—'],
+                      [w('threshold'), threshCell],
+                      [c('status'), <span className={`text-xs px-2 py-1 rounded-full ${cfg.bg} ${cfg.text}`}>
+                          {w(cfg.label)}
                         </span>],
                     ]} />
                     </Fragment>

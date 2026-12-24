@@ -18,6 +18,10 @@ import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
 import PermissionPicker, { usePermissionCatalogue } from '../../components/PermissionPicker';
 import { useBusiness } from '../../context/BusinessContext';   // A573
 import { posWording } from '@zaptill/core/businessTerms';           // A586: a built-in role's stored words say "till"
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETTINGS_ROLES_WORDS } from '@zaptill/core/words/office/settings/roles';
 
 export interface RoleRow {
   id: string;
@@ -35,18 +39,19 @@ interface Props { onRolesChange?: (roles: RoleRow[]) => void; }
 
 const input = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-swift';
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((k) => b.has(k));
-const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+type RoleSay = Say<typeof SETTINGS_ROLES_WORDS.en>;
 
-/** The 409 the cloud answers while someone still holds the role. */
-export function roleInUseMessage(name: string, members: unknown): string {
+/** The 409 the cloud answers while someone still holds the role — in the page's language when it passes its words. */
+export function roleInUseMessage(name: string, members: unknown, words: RoleSay = inEnglish(SETTINGS_ROLES_WORDS)): string {
   const n = Number(members);
-  return Number.isFinite(n) && n > 0
-    ? `${people(n)} ${n === 1 ? 'has' : 'have'} the ${name} role. Give ${n === 1 ? 'them' : 'each of them'} another role first, then delete it.`
-    : `Someone still has the ${name} role. Give them another role first, then delete it.`;
+  return Number.isFinite(n) && n > 0 ? words('inUse', { count: n, name }) : words('inUseSomeone', { name });
 }
 
 export default function RolesTab({ onRolesChange }: Props) {
   const catalogue = usePermissionCatalogue(api, useBusiness().business?.type);   // A573: a shop's words
+  const w = useWords(SETTINGS_ROLES_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const people = (n: number) => w('people', { count: n });
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -75,7 +80,7 @@ export default function RolesTab({ onRolesChange }: Props) {
       onRolesChange?.(data ?? []);
       return data ?? [];
     } catch (e: any) {
-      setLoadError(e?.message ?? 'Could not load the roles');
+      setLoadError(e?.message ?? w('couldNotLoad'));
       return [];
     } finally { setLoading(false); }
   };
@@ -98,9 +103,9 @@ export default function RolesTab({ onRolesChange }: Props) {
   const leaveEditor = (go: () => void) => {
     if (!dirty) { go(); return; }
     showConfirm({
-      title: 'Leave without saving?',
-      message: `Your changes to ${editingRole?.name ?? 'this role'} are not saved.`,
-      intent: 'warning', confirmLabel: 'Leave without saving', cancelLabel: 'Keep editing',
+      title: w('leaveTitle'),
+      message: w('leaveMessage', { name: editingRole?.name ?? w('thisRole') }),
+      intent: 'warning', confirmLabel: w('leave'), cancelLabel: w('keepEditing'),
       onConfirm: () => go(),
     });
   };
@@ -120,14 +125,14 @@ export default function RolesTab({ onRolesChange }: Props) {
       const fresh = await fetchRoles();
       const r = fresh.find((x) => x.id === editingRole.id);
       if (r) setDraft(roleKeys(r));
-      setSaveMsg({ ok: true, text: 'Saved — it applies the next time each person signs in or their POS refreshes.' });
+      setSaveMsg({ ok: true, text: w('savedNote') });
     } catch (e: any) {
-      setSaveMsg({ ok: false, text: e?.message ?? 'Could not save' });
+      setSaveMsg({ ok: false, text: e?.message ?? w('couldNotSave') });
     } finally { setSaving(false); }
   };
 
   const create = async () => {
-    if (!newName.trim()) { setError('Give the role a name.'); return; }
+    if (!newName.trim()) { setError(w('needName')); return; }
     setBusy(true); setError('');
     try {
       const role = await api.post<RoleRow>('/api/staff/roles', {
@@ -141,43 +146,43 @@ export default function RolesTab({ onRolesChange }: Props) {
       const r = fresh.find((x) => x.id === role?.id);
       if (r) { setEditingId(r.id); setDraft(roleKeys(r)); setSaveMsg(null); }
     } catch (e: any) {
-      setError(e?.message ?? 'Could not create the role');
+      setError(e?.message ?? w('couldNotCreate'));
     } finally { setBusy(false); }
   };
 
   const rename = async () => {
     if (!renaming) return;
-    if (!renaming.name.trim()) { setError('The role needs a name.'); return; }
+    if (!renaming.name.trim()) { setError(w('needsName')); return; }
     setBusy(true); setError('');
     try {
       await api.patch(`/api/staff/roles/${renaming.id}`, { name: renaming.name.trim(), description: renaming.description.trim() || null });
       setRenaming(null);
       await fetchRoles();
     } catch (e: any) {
-      setError(e?.message ?? 'Could not rename the role');
+      setError(e?.message ?? w('couldNotRename'));
     } finally { setBusy(false); }
   };
 
   const remove = (r: RoleRow) => {
     setError('');
-    if ((r.members ?? 0) > 0) { setError(roleInUseMessage(r.name, r.members)); return; }
+    if ((r.members ?? 0) > 0) { setError(roleInUseMessage(r.name, r.members, w)); return; }
     showConfirm({
-      title: `Delete the ${r.name} role?`,
-      message: 'Nobody has it. This cannot be undone.',
-      intent: 'destructive', confirmLabel: 'Delete role',
+      title: w('deleteTitle', { name: r.name }),
+      message: w('deleteMessage'),
+      intent: 'destructive', confirmLabel: w('deleteRole'),
       onConfirm: async () => {
         try {
           await api.delete(`/api/staff/roles/${r.id}`);
           if (editingId === r.id) setEditingId(null);
           await fetchRoles();
         } catch (e: any) {
-          setError(e?.code === 'ROLE_IN_USE' || e?.status === 409 ? roleInUseMessage(r.name, e?.members) : (e?.message ?? 'Could not delete the role'));
+          setError(e?.code === 'ROLE_IN_USE' || e?.status === 409 ? roleInUseMessage(r.name, e?.members, w) : (e?.message ?? w('couldNotDelete')));
         }
       },
     });
   };
 
-  if (loading || catalogue.loading) return <div className="text-gray-500 text-sm py-10 text-center">Loading…</div>;
+  if (loading || catalogue.loading) return <div className="text-gray-500 text-sm py-10 text-center">{c('loading')}</div>;
 
   const total = catalogue.keys.length;
 
@@ -185,12 +190,12 @@ export default function RolesTab({ onRolesChange }: Props) {
     <div className="space-y-4">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div className="min-w-0">
-          <h2 className="text-white font-semibold text-lg">Roles and permissions</h2>
-          <p className="text-gray-500 text-sm">What each role may see and do — every screen, report and action, on the web and the points of sale. A person can also be given or refused single permissions on their staff card.</p>
+          <h2 className="text-white font-semibold text-lg">{w('title')}</h2>
+          <p className="text-gray-500 text-sm">{w('explain')}</p>
         </div>
         <button onClick={() => leaveEditor(() => { setEditingId(null); setShowNew(true); setError(''); })} data-testid="new-role"
           className="px-4 py-2 bg-swift hover:bg-swift-light text-gray-950 text-sm font-semibold rounded-xl transition-colors">
-          + New role
+          {w('newRolePlus')}
         </button>
       </div>
 
@@ -199,26 +204,26 @@ export default function RolesTab({ onRolesChange }: Props) {
 
       {showNew && (
         <div className="rounded-xl border border-gray-700 bg-gray-800/50 p-4 space-y-3">
-          <p className="text-white text-sm font-medium">New role</p>
+          <p className="text-white text-sm font-medium">{w('newRole')}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block text-xs text-gray-400">Name
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Supervisor" className={`${input} mt-1`} />
+            <label className="block text-xs text-gray-400">{c('name')}
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={w('egSupervisor')} className={`${input} mt-1`} />
             </label>
-            <label className="block text-xs text-gray-400">Description (optional)
-              <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What this role does" className={`${input} mt-1`} />
+            <label className="block text-xs text-gray-400">{w('descOptional')}
+              <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder={w('whatItDoes')} className={`${input} mt-1`} />
             </label>
-            <label className="block text-xs text-gray-400 sm:col-span-2">Start from
+            <label className="block text-xs text-gray-400 sm:col-span-2">{w('startFrom')}
               <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} className={`${input} mt-1`} data-testid="new-role-copy">
-                <option value="">Nothing — I'll tick what it may do</option>
-                {roles.filter((r) => !r.is_owner_role).map((r) => <option key={r.id} value={r.id}>A copy of {r.name}</option>)}
+                <option value="">{w('startNothing')}</option>
+                {roles.filter((r) => !r.is_owner_role).map((r) => <option key={r.id} value={r.id}>{w('copyOf', { name: r.name })}</option>)}
               </select>
             </label>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={() => { setShowNew(false); setError(''); }} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded-lg transition-colors">Cancel</button>
+            <button onClick={() => { setShowNew(false); setError(''); }} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded-lg transition-colors">{c('cancel')}</button>
             <button onClick={create} disabled={busy || !newName.trim()}
               className="px-4 py-2 bg-swift hover:bg-swift-light disabled:opacity-50 text-gray-950 text-sm font-semibold rounded-lg transition-colors">
-              {busy ? 'Creating…' : 'Create and set permissions'}
+              {busy ? w('creating') : w('createAndSet')}
             </button>
           </div>
         </div>
@@ -237,37 +242,37 @@ export default function RolesTab({ onRolesChange }: Props) {
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 bg-gray-800/50">
                 {isRenaming ? (
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} aria-label="Role name" className={input} />
-                    <input value={renaming.description} onChange={(e) => setRenaming({ ...renaming, description: e.target.value })} aria-label="Description" placeholder="Description (optional)" className={input} />
+                    <input value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} aria-label={w('roleName')} className={input} />
+                    <input value={renaming.description} onChange={(e) => setRenaming({ ...renaming, description: e.target.value })} aria-label={c('description')} placeholder={w('descOptional')} className={input} />
                   </div>
                 ) : (
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-white font-medium capitalize">{r.name}</span>
-                      {owner && <span className="text-[10px] uppercase tracking-wide rounded border border-gray-600 px-1.5 py-px text-gray-400">Locked</span>}
+                      {owner && <span className="text-[10px] uppercase tracking-wide rounded border border-gray-600 px-1.5 py-px text-gray-400">{w('locked')}</span>}
                       <span className="text-xs text-gray-500">{people(r.members ?? 0)}</span>
                     </div>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {owner ? 'Everything — the owner\'s role' : `${count} of ${total} permissions`}{r.description ? ` · ${posWording(r.description)}` : ''}
+                      {owner ? w('ownersRole') : w('countOf', { count, total })}{r.description ? ` · ${posWording(r.description)}` : ''}
                     </p>
                   </div>
                 )}
                 <div className="flex items-center gap-1 flex-wrap">
                   {isRenaming ? (<>
-                    <button onClick={() => setRenaming(null)} className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700">Cancel</button>
-                    <button onClick={rename} disabled={busy} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-swift hover:bg-swift-light text-gray-950 disabled:opacity-50">Save name</button>
+                    <button onClick={() => setRenaming(null)} className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700">{c('cancel')}</button>
+                    <button onClick={rename} disabled={busy} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-swift hover:bg-swift-light text-gray-950 disabled:opacity-50">{w('saveName')}</button>
                   </>) : canEdit ? (<>
                     <button onClick={() => (isEditing ? closeEditor() : openEditor(r))} data-testid={`edit-role-${r.id}`}
                       className="text-xs font-medium px-3 py-1.5 rounded-lg border border-swift/50 text-swift-text hover:bg-swift/10">
-                      {isEditing ? 'Close' : 'Edit permissions'}
+                      {isEditing ? c('close') : w('editPermissions')}
                     </button>
                     <button onClick={() => leaveEditor(() => { setEditingId(null); setRenaming({ id: r.id, name: r.name, description: r.description ?? '' }); })}
-                      className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700">Rename</button>
+                      className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700">{w('rename')}</button>
                     <button onClick={() => remove(r)} data-testid={`delete-role-${r.id}`}
-                      className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg hover:bg-red-500/10">Delete</button>
+                      className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg hover:bg-red-500/10">{c('delete')}</button>
                   </>) : owner ? null : (
                     <button onClick={() => (isEditing ? closeEditor() : openEditor(r))}
-                      className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700">{isEditing ? 'Close' : 'View'}</button>
+                      className="text-xs text-gray-400 hover:text-white px-3 py-1.5 rounded-lg hover:bg-gray-700">{isEditing ? c('close') : c('view')}</button>
                   )}
                 </div>
               </div>
@@ -278,14 +283,14 @@ export default function RolesTab({ onRolesChange }: Props) {
                     onChange={setDraft} readOnly={!canEdit} idPrefix={`role-${r.id}`} />
                   {canEdit && (
                     <div className="sticky bottom-0 -mx-3 sm:-mx-4 -mb-3 sm:-mb-4 px-3 sm:px-4 py-3 border-t border-gray-700 bg-gray-900 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2">
-                      {saveMsg && <span className={`text-xs sm:mr-auto ${saveMsg.ok ? 'text-gray-400' : 'text-red-400'}`}>{saveMsg.text}</span>}
-                      {dirty && !saveMsg && <span className="text-xs text-amber-300 sm:mr-auto">Unsaved changes</span>}
+                      {saveMsg && <span className={`text-xs sm:me-auto ${saveMsg.ok ? 'text-gray-400' : 'text-red-400'}`}>{saveMsg.text}</span>}
+                      {dirty && !saveMsg && <span className="text-xs text-amber-300 sm:me-auto">{w('unsaved')}</span>}
                       <div className="flex gap-2">
                         <button onClick={() => { setDraft(roleKeys(r)); setSaveMsg(null); }} disabled={!dirty || saving}
-                          className="flex-1 sm:flex-none px-4 py-2 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-sm rounded-lg">Cancel</button>
+                          className="flex-1 sm:flex-none px-4 py-2 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-sm rounded-lg">{c('cancel')}</button>
                         <button onClick={save} disabled={!dirty || saving} data-testid="save-role"
                           className="flex-1 sm:flex-none px-5 py-2 bg-swift hover:bg-swift-light disabled:opacity-40 text-gray-950 text-sm font-semibold rounded-lg">
-                          {saving ? 'Saving…' : 'Save'}
+                          {saving ? c('saving') : c('save')}
                         </button>
                       </div>
                     </div>

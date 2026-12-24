@@ -242,7 +242,9 @@ who.keys = ['inventory.view'];
 ok('without menu.edit: the numbering cannot be changed', /right to edit products/.test(await rejects(call('labels:numbering', { numbering: { prefix: '21' } })) ?? ''));
 who.keys = ['inventory.view'];
 const tab = read('src/renderer/components/LabelsTab.tsx');
-ok('the Labels tab asks before generating, sends generate, and has no Barcode switch', tab.includes("no barcode yet — generate ${n === 1 ? 'it' : 'them'} and print?")
+// multilingual phase 4: the question is the catalogue word list's (confirmGenerate, one/other)
+ok('the Labels tab asks before generating, sends generate, and has no Barcode switch', tab.includes("window.confirm(w('confirmGenerate', { count: n }))")
+  && read('../../packages/core/src/words/office/catalogue/labels.ts').includes("confirmGenerate: { one: '{count} item has no barcode yet — generate it and print?', other: '{count} items have no barcode yet — generate them and print?' },")
   && tab.includes('settings, generate });') && !tab.includes("['showBarcode',") && tab.includes('data-testid="barcode-numbering"'));
 ok('the channel is validated and exposed', read('src/main/ipcSchemas.ts').includes("'labels:numbering':") && read('src/main/preload.ts').includes("ipcRenderer.invoke('labels:numbering'")
   && read('src/main/ipcSchemas.ts').includes("generate: { t: 'boolean', optional: true }"));
@@ -293,7 +295,7 @@ ok('petrol_station: the shop items are listed, pump fuel is not listed (no label
 ok('petrol_station / restaurant / shop / parking: the intro is in their words', /Pump fuel/.test(W.labelsIntro('petrol_station')) && /grab-and-go/.test(W.labelsIntro('restaurant'))
   && /grab-and-go/.test(W.labelsIntro('cafe')) && /shelf/.test(W.labelsIntro('retail')) && /parking/.test(W.labelsIntro('parking')));
 ok('the tab reads the type for its words (intro, search)', read('src/renderer/components/LabelsTab.tsx').includes('{labelsIntro(setup.business.type)}')
-  && read('src/renderer/components/LabelsTab.tsx').includes('businessTerms(setup.business.type).products'));
+  && read('src/renderer/components/LabelsTab.tsx').includes('businessTerms(setup.business.type, termWords).products'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

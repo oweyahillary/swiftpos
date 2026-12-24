@@ -12,6 +12,10 @@ import Pager, { usePageSize } from '../../components/Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
 import { useBusiness } from '../../context/BusinessContext';
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573: the setup tab of every shop (retail, minimart, other)
+import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { TERMS_WORDS } from '@zaptill/core/words/terms';
+import { SETUP_MINIMART_WORDS } from '@zaptill/core/words/office/setup/minimart';
 
 interface Product {
   id: string; name: string; base_price: number;
@@ -23,11 +27,9 @@ interface BizSetting { key: string; value: string; }
 
 type Tab = 'scan' | 'products' | 'import';
 
-const SOLD_BY_OPTS = [
-  { value: 'each',   label: 'Each / unit' },
-  { value: 'weight', label: 'By weight (kg)' },
-  { value: 'volume', label: 'By volume (L)' },
-];
+// The stored values (sold_by); each one's words are 'soldBy_<value>' in the word list.
+const SOLD_BY_OPTS = ['each', 'weight', 'volume'] as const;
+const soldByOf = (v: string | undefined) => ((SOLD_BY_OPTS as readonly string[]).includes(v ?? 'each') ? (v ?? 'each') as (typeof SOLD_BY_OPTS)[number] : null);
 
 function Badge({ children, color }: { children: React.ReactNode; color: 'blue' | 'violet' | 'amber' | 'cyan' | 'slate' }) {
   const map = {
@@ -53,12 +55,16 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
       onClick={() => onChange(!checked)}
       className={`relative flex-shrink-0 w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none ${checked ? 'bg-swift-strong' : 'bg-gray-700'}`}
     >
-      <span className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
+      <span className={`absolute top-1 start-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'}`} />
     </button>
   );
 }
 
 export default function MinimartSettingsPage() {
+  usePageLanguage();
+  const w = useWords(SETUP_MINIMART_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const terms = useWords(TERMS_WORDS);
   const { business } = useBusiness();
   const currency = business?.currency ?? 'KES';   // A471: the business currency, not a hard-coded KES
   const [tab, setTab]             = useState<Tab>('scan');
@@ -90,9 +96,9 @@ export default function MinimartSettingsPage() {
     try {
       await api.post('/api/business/settings', { key, value });
       setSettings(prev => ({ ...prev, [key]: value }));
-      showToast('Saved');
+      showToast(c('saved'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not save');
+      showToast(e instanceof Error ? e.message : c('couldNotSave'));
     } finally { setSaving(false); }
   }
 
@@ -105,9 +111,9 @@ export default function MinimartSettingsPage() {
       });
       setProducts(prev => prev.map(p => p.id === product.id ? product : p));
       setEditProduct(null);
-      showToast('Product updated');
+      showToast(w('productUpdated'));
     } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Could not update the product');
+      showToast(e instanceof Error ? e.message : w('couldNotUpdate'));
     }
   }
 
@@ -125,24 +131,24 @@ export default function MinimartSettingsPage() {
   useEffect(() => { if (paged.page !== page) setPage(paged.page); }, [paged.page, page]);
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: 'scan',     label: '📡 Scanner' },
-    { key: 'products', label: '📦 Products & Barcodes' },
-    { key: 'import',   label: '📤 Bulk Import' },
+    { key: 'scan',     label: w('tabScan') },
+    { key: 'products', label: w('tabProducts') },
+    { key: 'import',   label: w('tabImport') },
   ];
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 left-4 sm:left-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">
+        <div className="fixed bottom-6 end-6 start-4 sm:start-auto bg-green-500 text-white px-5 py-2.5 rounded-lg font-semibold z-50 shadow-lg">
           {toast}
         </div>
       )}
 
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-xl sm:text-2xl font-bold text-white">{businessTerms(business?.type).setupLabel}</h1>
-        <p className="text-sm text-gray-500 mt-1">Configure your POS behaviour, products and barcode scanner</p>
+        <h1 className="text-xl sm:text-2xl font-bold text-white">{businessTerms(business?.type, terms).setupLabel}</h1>
+        <p className="text-sm text-gray-500 mt-1">{w('intro')}</p>
       </div>
 
       {/* Tabs */}
@@ -165,12 +171,12 @@ export default function MinimartSettingsPage() {
       {/* ── SCAN SETTINGS ── */}
       {tab === 'scan' && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-          <h2 className="text-base font-bold text-white mb-4">Scanner behaviour</h2>
+          <h2 className="text-base font-bold text-white mb-4">{w('scannerBehaviour')}</h2>
 
           {[
-            { key: 'hold_requires_pin', label: 'Hold order requires manager PIN', hint: 'When enabled, cashiers need a manager PIN to hold or unhold orders' },
-            { key: 'minimart_catalogue_default', label: 'Show product catalogue by default', hint: 'Catalogue is hidden by default — enable to always show it on load' },
-            { key: 'scanner_beep', label: 'Scanner beep on successful scan', hint: 'Play audio confirmation when barcode is found', defaultTrue: true },
+            { key: 'hold_requires_pin', label: w('holdPin'), hint: w('holdPinHint') },
+            { key: 'minimart_catalogue_default', label: w('catalogueDefault'), hint: w('catalogueDefaultHint') },
+            { key: 'scanner_beep', label: w('beep'), hint: w('beepHint'), defaultTrue: true },
           ].map(({ key, label, hint, defaultTrue }) => (
             <div key={key} className="flex items-center justify-between py-3.5 border-b border-gray-800 last:border-0">
               <div>
@@ -194,7 +200,7 @@ export default function MinimartSettingsPage() {
           <div className="mb-4">
             <input
               className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 text-white text-sm placeholder-gray-600 focus:outline-none focus:border-gray-600"
-              placeholder="Search by name, barcode or PLU…"
+              placeholder={w('searchPlaceholder')}
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -204,8 +210,8 @@ export default function MinimartSettingsPage() {
             <div className="overflow-x-auto"><table className="w-full">
               <thead>
                 <tr className="border-b border-gray-800">
-                  {['Product', 'Category', 'Price', 'Barcode', 'PLU', 'Sold by', ''].map((h, i) => (
-                    <th key={h} className={`px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider${i !== 0 && i !== 2 && i !== 6 ? ` ${DESK}` : ''}`}>
+                  {[w('product'), c('category'), c('price'), w('barcode'), 'PLU', w('soldBy'), ''].map((h, i) => (
+                    <th key={i} className={`px-3 py-2.5 text-start text-xs font-semibold text-gray-500 uppercase tracking-wider${i !== 0 && i !== 2 && i !== 6 ? ` ${DESK}` : ''}`}>
                       {h}
                     </th>
                   ))}
@@ -219,7 +225,7 @@ export default function MinimartSettingsPage() {
                       <ViewMore open={more.isOpen(p.id)} onClick={() => more.toggle(p.id)} />
                     </td>
                     <td className={`px-3 py-3 text-xs text-gray-500 ${DESK}`}>{p.categories?.name ?? '—'}</td>
-                    <td className="px-3 py-3 text-sm font-semibold text-green-400">{money(p.base_price, currency)}</td>
+                    <td className="px-3 py-3 text-sm font-semibold text-green-400" dir="ltr">{money(p.base_price, currency)}</td>
                     <td className={`px-3 py-3 ${DESK}`}>
                       {p.barcode ? <Badge color="blue">{p.barcode}</Badge> : <span className="text-gray-700 text-xs">—</span>}
                     </td>
@@ -228,7 +234,7 @@ export default function MinimartSettingsPage() {
                     </td>
                     <td className={`px-3 py-3 ${DESK}`}>
                       <Badge color={p.sold_by === 'weight' ? 'amber' : p.sold_by === 'volume' ? 'cyan' : 'slate'}>
-                        {p.sold_by ?? 'each'}
+                        {soldByOf(p.sold_by) ? w(`soldByShort_${soldByOf(p.sold_by)!}`) : p.sold_by}
                       </Badge>
                     </td>
                     <td className="px-3 py-3">
@@ -236,23 +242,23 @@ export default function MinimartSettingsPage() {
                         onClick={() => setEditProduct({ ...p })}
                         className="px-3 py-1 text-xs text-swift-text border border-gray-700 rounded-md hover:border-swift/50 hover:bg-swift/5 transition-colors"
                       >
-                        Edit
+                        {c('edit')}
                       </button>
                     </td>
                   </tr>
                   <MoreRow open={more.isOpen(p.id)} colSpan={3} items={[
-                    ['Category', p.categories?.name ?? '—'],
-                    ['Barcode', p.barcode ? <Badge color="blue">{p.barcode}</Badge> : <span className="text-gray-700 text-xs">—</span>],
+                    [c('category'), p.categories?.name ?? '—'],
+                    [w('barcode'), p.barcode ? <Badge color="blue">{p.barcode}</Badge> : <span className="text-gray-700 text-xs">—</span>],
                     ['PLU', p.plu_code ? <Badge color="violet">{p.plu_code}</Badge> : <span className="text-gray-700 text-xs">—</span>],
-                    ['Sold by', <Badge color={p.sold_by === 'weight' ? 'amber' : p.sold_by === 'volume' ? 'cyan' : 'slate'}>
-                        {p.sold_by ?? 'each'}
+                    [w('soldBy'), <Badge color={p.sold_by === 'weight' ? 'amber' : p.sold_by === 'volume' ? 'cyan' : 'slate'}>
+                        {soldByOf(p.sold_by) ? w(`soldByShort_${soldByOf(p.sold_by)!}`) : p.sold_by}
                       </Badge>],
                   ]} />
                   </Fragment>
                 ))}
               </tbody>
             </table></div>
-            <Pager paged={paged} noun="products" onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
+            <Pager paged={paged} noun={w('products')} onPage={setPage} onSize={n => { setPageSize(n); setPage(1); }} />
           </div>
 
           {/* Edit product modal */}
@@ -260,43 +266,43 @@ export default function MinimartSettingsPage() {
             <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
               <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-5">
-                  <h3 className="text-base font-bold text-white">Edit: {editProduct.name}</h3>
+                  <h3 className="text-base font-bold text-white">{w('editTitle', { name: editProduct.name })}</h3>
                   <button onClick={() => setEditProduct(null)} className="w-7 h-7 bg-gray-800 hover:bg-gray-700 border-none rounded-md text-gray-400 text-sm cursor-pointer">✕</button>
                 </div>
 
                 <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Barcode (EAN-13, Code128, etc.)</label>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('barcodeLabel')}</label>
                   <input
                     className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-gray-600"
-                    placeholder="e.g. 5900215123456"
+                    placeholder={w('example', { value: '5900215123456' })}
                     value={editProduct.barcode ?? ''}
                     onChange={e => setEditProduct(p => p ? { ...p, barcode: e.target.value } : p)}
                   />
                 </div>
                 <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">PLU Code (for scale-printed barcodes)</label>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('pluLabel')}</label>
                   <input
                     className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-gray-600"
-                    placeholder="e.g. 00142" maxLength={5}
+                    placeholder={w('example', { value: '00142' })} maxLength={5}
                     value={editProduct.plu_code ?? ''}
                     onChange={e => setEditProduct(p => p ? { ...p, plu_code: e.target.value } : p)}
                   />
-                  <p className="text-xs text-gray-600 mt-1">5-digit code embedded in weighed-item EAN-13 barcodes</p>
+                  <p className="text-xs text-gray-600 mt-1">{w('pluHelp')}</p>
                 </div>
                 <div className="mb-4">
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Sold by</label>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">{w('soldBy')}</label>
                   <select
                     className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-white text-sm"
                     value={editProduct.sold_by ?? 'each'}
                     onChange={e => setEditProduct(p => p ? { ...p, sold_by: e.target.value } : p)}
                   >
-                    {SOLD_BY_OPTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    {SOLD_BY_OPTS.map(o => <option key={o} value={o}>{w(`soldBy_${o}`)}</option>)}
                   </select>
                 </div>
 
                 <div className="flex gap-2.5 mt-5">
-                  <button onClick={() => setEditProduct(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">Cancel</button>
-                  <button onClick={() => saveProduct(editProduct!)} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">Save changes</button>
+                  <button onClick={() => setEditProduct(null)} className="flex-1 py-2.5 bg-transparent border border-gray-700 rounded-lg text-gray-400 text-sm cursor-pointer hover:border-gray-600 transition-colors">{c('cancel')}</button>
+                  <button onClick={() => saveProduct(editProduct!)} className="flex-1 py-2.5 bg-swift-strong hover:bg-swift-deep border-none rounded-lg text-white text-sm font-bold cursor-pointer transition-colors">{c('saveChanges')}</button>
                 </div>
               </div>
             </div>
