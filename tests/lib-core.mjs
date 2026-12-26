@@ -15,13 +15,13 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// esbuild from whichever app is installed: the dashboard's (the offline suites), else the desktop's (its CI job installs
-// only apps/desktop — esbuild comes with its vite).
+// esbuild from whichever is installed: the dashboard's (the offline suites), the desktop's (its CI job installs only
+// apps/desktop — esbuild comes with its vite), else the root's (the migration jobs install only the root packages).
 const esbuild = (() => {
-  for (const app of ['apps/dashboard', 'apps/desktop']) {
+  for (const app of ['apps/dashboard', 'apps/desktop', '.']) {
     try { return createRequire(path.join(ROOT, app, 'package.json'))('esbuild'); } catch { /* not installed here */ }
   }
-  throw new Error('lib-core.mjs: esbuild not found — run npm ci in apps/dashboard or apps/desktop');
+  throw new Error('lib-core.mjs: esbuild not found — run npm ci in apps/dashboard or apps/desktop, or npm install at the root');
 })();
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zaptill-core-'));
 const loaded = new Map();

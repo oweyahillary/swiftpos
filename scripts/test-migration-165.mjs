@@ -20,6 +20,7 @@
  */
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 import assert from 'node:assert'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from '../tests/lib-core.mjs';   // menuHours imports its word list (multilingual): bundled as the apps build it
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let PGlite;
@@ -53,7 +54,7 @@ const maxSeq = async () => Number((await one(`SELECT COALESCE(max(seq), 0) AS m 
 const since = async (from) => (await q(`SELECT table_name, row_id, topic, op FROM public.sync_changes WHERE seq > $1 ORDER BY seq`, [from]))
   .map((r) => `${r.table_name}:${r.row_id}:${r.topic}:${r.op}`);
 const ver = async (biz) => Number((await one(`SELECT version FROM public.sync_versions WHERE business_id = $1 AND topic = 'catalogue'`, [biz]))?.version ?? -1);
-const H = await import(pathToFileURL(path.join(ROOT, 'packages', 'core', 'src', 'menuHours.ts')).href);
+const H = await loadCore('menuHours.ts');
 
 console.log('\nMigration 165 (menu hours) — PGlite, every migration\n');
 const A = '00000000-0000-0000-0000-00000000000a';
