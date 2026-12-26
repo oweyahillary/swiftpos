@@ -458,7 +458,7 @@ try {
     assert.equal(R.askedSent({ status: 'requested', quantity: 30, sent_quantity: null }), '');
     const p = read('apps/dashboard/src/components/OtherBranchesPanel.tsx');
     assert.match(p, /const \[n, setN\] = useState\(''\);/, 'the request form opens blank');
-    assert.match(p, /const why = quantityProblem\(n, s\.quantity, s\.branch_name\);\n\s+if \(why\) \{ setErr\(why\); return; \}/);
+    assert.match(p, /const why = quantityProblem\(n, s\.quantity, s\.branch_name, w\);\n\s+if \(why\) \{ setErr\(why\); return; \}/);
     assert.match(p, /void decide\(r, 'accept', undefined, Number\(accepting\.qty\)\)/, 'accept sends the quantity the sender set');
     assert.match(p, /reason \? \{ reason \} : quantity !== undefined \? \{ quantity \} : \{\}/);
     assert.equal(read('apps/dashboard/src/lib/branchStock.ts'), read('apps/desktop/src/renderer/lib/branchStock.ts'), 'the till and the web: one text');

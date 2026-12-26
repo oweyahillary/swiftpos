@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { money } from '../lib/format';
-import { candidatesPath, limitFromInput, limitRequest } from '../lib/creditLimit';
+import { candidateNote, candidatesPath, limitFromInput, limitRequest } from '../lib/creditLimit';
 import { useWords } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_CREDIT_WORDS } from '@zaptill/core/words/office/people/credit';
-import { sayCandidateNote, sayLimitError } from '@zaptill/core/words/office/people/creditSay';
 
 interface Candidate { id: string; name: string; phone: string | null; credit_limit: number; credit_balance: number }
 
@@ -46,8 +45,8 @@ export default function GiveCreditPicker({ currency, onClose, onGiven }: {
 
   const confirm = async () => {
     if (!picked) return;
-    const r = limitFromInput(limit);
-    if (r.ok === false) { setError(sayLimitError(r.error, w)); return; }
+    const r = limitFromInput(limit, w);
+    if (r.ok === false) { setError(r.error); return; }
     if (r.value <= 0) { setError(w('aboveZero')); return; }
     setBusy(true); setError('');
     try {
@@ -82,7 +81,7 @@ export default function GiveCreditPicker({ currency, onClose, onGiven }: {
                     <button onClick={() => pick(c)} className="w-full text-start px-4 py-2.5 hover:bg-gray-800/60">
                       <span className="text-white text-sm">{c.name}</span>
                       <span className="text-gray-500 text-xs ms-2">{c.phone ? <span dir="ltr">{c.phone}</span> : w('noPhone')}</span>
-                      <span className="block text-xs text-gray-500">{sayCandidateNote(c, fmt, w)}</span>
+                      <span className="block text-xs text-gray-500">{candidateNote(c, fmt, w)}</span>
                     </button>
                   </li>
                 ))}
@@ -93,7 +92,7 @@ export default function GiveCreditPicker({ currency, onClose, onGiven }: {
           <>
             <div className="bg-gray-800 rounded-lg p-3 mb-4">
               <p className="text-white font-medium">{picked.name}</p>
-              <p className="text-xs text-gray-500">{picked.phone ? <span dir="ltr">{picked.phone}</span> : w('noPhone')} · {sayCandidateNote(picked, fmt, w)}</p>
+              <p className="text-xs text-gray-500">{picked.phone ? <span dir="ltr">{picked.phone}</span> : w('noPhone')} · {candidateNote(picked, fmt, w)}</p>
             </div>
             <label className="block text-sm text-gray-400 mb-1.5">{w('limitCurrency', { currency })}</label>
             <input autoFocus type="number" min={0} value={limit} onChange={e => setLimit(e.target.value)} placeholder={w('eg5000')} className={`${field} mb-3`} />

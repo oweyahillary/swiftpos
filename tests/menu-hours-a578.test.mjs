@@ -35,6 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from './lib-core.mjs';   // menuHours imports its word list (multilingual)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DASH = path.join(ROOT, 'apps/dashboard');
@@ -52,7 +53,7 @@ const bundle = (entry, out) => {
 const at = (s) => new Date(s);   // local clock (the till's / the browser's)
 
 try {
-  const H = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/menuHours.ts')).href);
+  const H = await loadCore('menuHours.ts');
   const M = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/menuFilter.ts')).href);
   const BF = H.readAvailability({ days: [1, 2, 3, 4, 5], windows: [{ start: '06:00', end: '11:00' }] });
   const LUNCH = H.readAvailability({ windows: [{ start: '11:00', end: '16:00' }] });

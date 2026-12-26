@@ -81,4 +81,19 @@ export const SCREEN_DESKTOP_WORDS = defineWords('server.screen.desktop', {
   retryRefused: 'Only someone who may close the day can retry this.',
   notConnectedNote: 'The POS is not connected — this applies when it reconnects.',
   noDrawerOpen: 'No drawer is open. Open a shift with its counted float to start selling.',
+  // ── what the Overview and the reports cover, and why the cloud's figures are not shown (main/managerReports.ts getReportScope, main/branchDay.ts) ──
+  scopeAllBranch: 'All points of sale at this branch',
+  scopeAllSeen: 'All points of sale at this branch ({n} seen)',
+  scopeServerHolds: 'What this branch server holds — every POS that has synced to it',
+  scopeWithOthers: { one: 'This POS and {count} other POS of the branch, as copied from the branch server — the newest sales of other points of sale may not be here yet', other: 'This POS and {count} other points of sale of the branch, as copied from the branch server — the newest sales of other points of sale may not be here yet' },
+  scopeWithOthersCode: { one: 'This POS ({code}) and {count} other POS of the branch, as copied from the branch server — the newest sales of other points of sale may not be here yet', other: 'This POS ({code}) and {count} other points of sale of the branch, as copied from the branch server — the newest sales of other points of sale may not be here yet' },
+  scopeOnly: 'This POS only — other points of sale are not included',
+  scopeOnlyCode: 'This POS only ({code}) — other points of sale are not included',
+  cloudNotUpdated: 'The cloud is not updated for this yet',
+  onlyManagerEvery: 'Only a manager sees every POS',
+  cloudNoAnswer: 'The cloud did not answer (HTTP {status})',
+  cloudUnreachable: 'The cloud could not be reached',
+  // ── why the cloud's figures are not shown (main/branchDay.ts cloudBranchDay) ──
+  signedInHere: 'signed in on this POS — the cloud view returns once the sign-in reaches the cloud',
+  cloudTooSlow: 'The cloud took too long to answer',
 });

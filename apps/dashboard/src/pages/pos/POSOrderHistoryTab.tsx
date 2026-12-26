@@ -15,6 +15,7 @@ import { canRefundOrder, canVoidOrder, isRefunded, REFUND_REASONS } from '../ord
 import { historyView, orderMethod, type HistorySort } from '@zaptill/core/historyView';
 import { customerDeliveryFee } from '@zaptill/core/delivery';
 import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_PRINTING_WORDS } from '@zaptill/core/words/office/daily/printing';
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { ORDER_WORDS } from '@zaptill/core/words/orders';
 import { SALE_WORDS } from '@zaptill/core/words/sale';
@@ -82,6 +83,7 @@ const REASON_KEY: Record<string, keyof typeof ORDER_WORDS.en> = {
 export default function POSOrderHistoryTab({ currency }: { currency: string }) {
   const w = useWords(ORDER_WORDS);
   const sw = useWords(SALE_WORDS);
+  const pw = useWords(DAILY_PRINTING_WORDS);   // what the print server answered, in the screen's language
   const mw = useMethodWords();
   const typeWords = (t: string | null | undefined, rider?: string | null) => {
     const r = String(rider ?? '').trim();
@@ -320,7 +322,7 @@ export default function POSOrderHistoryTab({ currency }: { currency: string }) {
                     onClick={async (e) => {
                       e.stopPropagation();
                       setReprintingId(order.id); setReprintMsg(null);
-                      const res = await reprintOrderReceipt(order.id);
+                      const res = await reprintOrderReceipt(order.id, pw);
                       setReprintMsg({ id: order.id, text: res.message }); setReprintingId(null);
                     }}
                     disabled={reprintingId === order.id}

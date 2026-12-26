@@ -15,10 +15,12 @@ import { visibleDestinations, rankDestinations } from '../lib/commandDestination
 import { useBackDismiss } from '../hooks/useBackDismiss';
 import { useWords } from '@zaptill/ui/i18n';
 import { DAILY_PARTS_WORDS } from '@zaptill/core/words/office/daily/parts';
+import { DAILY_COMMAND_WORDS } from '@zaptill/core/words/office/daily/command';
 
 export default function CommandPalette() {
   const navigate = useNavigate();
   const w = useWords(DAILY_PARTS_WORDS);
+  const places = useWords(DAILY_COMMAND_WORDS);   // the places' names and groups, in the page's language
   const { can } = usePermissions();
   const { business } = useBusiness();
   const [open, setOpen] = useState(false);
@@ -30,8 +32,8 @@ export default function CommandPalette() {
   const vertical = business?.type ?? '';
   // Recomputed when the palette opens, the query changes or the business changes — permissions are stable within a session.
   const results = useMemo(
-    () => (open ? rankDestinations(visibleDestinations(can, vertical), query) : []),
-    [open, query, vertical, can],
+    () => (open ? rankDestinations(visibleDestinations(can, vertical, places), query) : []),
+    [open, query, vertical, can, places],
   );
 
   const close = useCallback(() => { setOpen(false); setQuery(''); setSel(0); }, []);

@@ -29,6 +29,7 @@ import PumpMonitorPhone from './overview/PumpMonitorPhone';   // petrol pump mon
 import PeriodPicker from './overview/PeriodPicker';
 import { type Period, presetPeriods, comparisonRange, compareWord, periodDateLabel, dateLocale, PRESET_WORD } from './overview/periods';
 import { useWords, usePageLanguage, useI18n } from '@zaptill/ui/i18n';
+import { DAILY_WHEN_WORDS } from '@zaptill/core/words/office/daily/when';   // how long ago, in the page's language
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { DAILY_OVERVIEW_WORDS } from '@zaptill/core/words/office/daily/overview';
@@ -185,6 +186,7 @@ export default function OverviewPage() {
   const w = useWords(DAILY_OVERVIEW_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
   const pw = useWords(DAILY_PARTS_WORDS);
+  const ago = useWords(DAILY_WHEN_WORDS);
   const mw = useMethodWords();
   const { lang } = useI18n();
   const { business, loading: businessLoading } = useBusiness();
@@ -569,7 +571,7 @@ export default function OverviewPage() {
               <div key={s.id} className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-white text-xs font-medium truncate">{s.cashier_name}</p>
-                  <p className="text-gray-600 text-[10px]">{w('elapsedFloat', { elapsed: elapsed(s.opened_at), amount: money(s.opening_float, currency) })}</p>
+                  <p className="text-gray-600 text-[10px]">{w('elapsedFloat', { elapsed: elapsed(s.opened_at, Date.now(), ago), amount: money(s.opening_float, currency) })}</p>
                 </div>
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 flex-shrink-0" />
               </div>

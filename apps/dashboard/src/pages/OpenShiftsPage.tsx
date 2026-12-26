@@ -49,6 +49,7 @@ import Pager, { usePageSize } from '../components/Pager';   // A475
 import { paginate } from '@zaptill/core/paginate';
 import { syncRecent } from '../lib/tillSync';   // A522
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { DAILY_PRINTING_WORDS } from '@zaptill/core/words/office/daily/printing';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { DAILY_SHIFTS_WORDS } from '@zaptill/core/words/office/daily/shifts';
 
@@ -82,6 +83,7 @@ export default function OpenShiftsPage() {
   usePageLanguage();
   const w = useWords(DAILY_SHIFTS_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
+  const pw = useWords(DAILY_PRINTING_WORDS);   // what the print server answered, in the page's language
   const sync = useTillSync();
   const currency = useBusiness().business?.currency ?? 'KES';
   const [shifts, setShifts] = useState<OpenShift[]>([]);
@@ -204,7 +206,7 @@ export default function OpenShiftsPage() {
                       </td>
                       <td className="px-4 py-3 text-end whitespace-nowrap">
                         <button data-testid={`shift-report-${s.id}`} disabled={reportId === s.id}
-                          onClick={async () => { setReportId(s.id); const r = await printShiftReport(s.id); setReportId(null); showToast(r.message, r.ok ? 'success' : 'error'); }}
+                          onClick={async () => { setReportId(s.id); const r = await printShiftReport(s.id, pw); setReportId(null); showToast(r.message, r.ok ? 'success' : 'error'); }}
                           className="me-2 text-xs px-3 py-1.5 rounded-md border border-swift/50 text-swift-text hover:bg-swift/10 transition-colors disabled:opacity-50">
                           {reportId === s.id ? w('printing') : w('shiftReport')}
                         </button>

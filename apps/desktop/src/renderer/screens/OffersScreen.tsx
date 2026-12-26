@@ -8,11 +8,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { posApi } from '../lib/posApi';
-import { cleanOffer, offerRunsAt, type Offer, type MealPart } from '@zaptill/core/offers';
+import { cleanOffer, offerRunsAt, offerWhatLabel, offerWhenLabel, offerRefusalWord, type Offer, type MealPart } from '@zaptill/core/offers';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_OFFERS_WORDS } from '@zaptill/core/words/office/people/offers';
-import { dayWord, offerKinds, sayOfferError, sayOfferWhat, sayOfferWhen } from '@zaptill/core/words/office/people/offersSay';
+import { dayWord, offerKinds } from '@zaptill/core/words/office/people/offersSay';
 import { isFoodService } from '@zaptill/core/businessTerms';   // A573: neutral offer examples for shops, not burgers / pizza
 
 type Row = Offer & { editable?: boolean; created_by_name?: string | null };
@@ -62,13 +62,13 @@ export default function OffersScreen({ isOwner, currency }: { isOwner: boolean; 
 
   const save = async (o: Partial<Offer>) => {
     const c = cleanOffer(o);
-    if (!c.ok) { setError(sayOfferError((c as { error: string }).error, w)); return; }
+    if (!c.ok) { setError(w(c.reason)); return; }
     setSaving(true); setError('');
     try {
       await posApi.manage.saveOffer({ ...(c as { offer: Offer }).offer, id: o.id ?? '' });
       setEditing(null);
       load();
-    } catch (e: any) { setError(e?.message ?? w('couldNotSave')); }
+    } catch (e: any) { { const why = offerRefusalWord(e?.message); setError(why ? w(why) : e?.message ?? w('couldNotSave')); }; }
     finally { setSaving(false); }
   };
   const remove = async (id: string) => {
@@ -107,8 +107,8 @@ export default function OffersScreen({ isOwner, currency }: { isOwner: boolean; 
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-white font-medium">{o.name}</p>
-                  <p className="text-sm text-gray-300 mt-0.5">{sayOfferWhat(o, productName, w)}</p>
-                  <p className="text-xs text-gray-400 mt-1">{sayOfferWhen(o, w)} · {where(o)}</p>
+                  <p className="text-sm text-gray-300 mt-0.5">{offerWhatLabel(o, productName, w)}</p>
+                  <p className="text-xs text-gray-400 mt-1">{offerWhenLabel(o, w)} · {where(o)}</p>
                 </div>
                 <span className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium ${
                   !o.active ? 'bg-gray-700 text-gray-300' : running ? 'bg-amber-500/20 text-amber-200' : 'bg-blue-500/15 text-blue-200'}`}>

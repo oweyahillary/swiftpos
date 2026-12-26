@@ -8,6 +8,11 @@
  *
  * One module in packages/core (@zaptill/core/posFeatures), used by the desktop POS, the web, the cloud and the admin portal.
  */
+import type { Say } from './words/define';
+import type { SHIFT_WORDS } from './words/shift';
+
+/** The shift screens' words (useWords(SHIFT_WORDS)). */
+export type ShiftSay = Say<(typeof SHIFT_WORDS)['en']>;
 
 export const POS_FEATURES = [
   {
@@ -248,9 +253,26 @@ export const DRAWER_COUNT_WARNING = 'This looks like a drawer count — did you 
 /** The refusal's code (cloud: 409) until the person confirms it is a real cash in (`count_ack` / `countAck`). */
 export const DRAWER_COUNT_CODE = 'CASH_IN_LOOKS_LIKE_COUNT';
 
-/** The first confirmation of a cash in, with the amount as the screen shows money ("KES 4,450.00"). */
-export function cashInAddsText(amountLabel: string): string {
-  return `This ADDS ${amountLabel} to the cash expected in the drawer. To count the drawer, use Close shift.`;
+/**
+ * The cash texts as a screen says them (multilingual): the shift words (@zaptill/core/words/shift — reasonNeeded,
+ * cashAskManager, expenseAskManager, looksLikeCount, cashInAdds), said through the screen's `say`
+ * (useWords(SHIFT_WORDS)). The constants above are their English — what the cloud and the desktop's main process answer
+ * with (tests/i18n-server-screen.test.mjs pins that they read the same). Only the list's TYPE is imported here: the POS,
+ * the cloud and the tests load this file without the words.
+ */
+export function cashTexts(say: ShiftSay): { reasonRequired: string; askManager: string; expenseAskManager: string; drawerCountWarning: string; adds: (amountLabel: string) => string } {
+  return {
+    reasonRequired: say('reasonNeeded'),
+    askManager: say('cashAskManager'),
+    expenseAskManager: say('expenseAskManager'),
+    drawerCountWarning: say('looksLikeCount'),
+    adds: (amountLabel) => say('cashInAdds', { amount: amountLabel }),
+  };
+}
+
+/** The first confirmation of a cash in, with the amount as the screen shows money ("KES 4,450.00"), in the screen's words. */
+export function cashInAddsText(amountLabel: string, say: ShiftSay): string {
+  return cashTexts(say).adds(amountLabel);
 }
 
 /**

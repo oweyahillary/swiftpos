@@ -28,6 +28,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTs } from './lib-core.mjs';   // multilingual: the helper imports its words — bundled, as the dashboard builds it
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = process.env.SERVER_DIST || path.join(ROOT, 'apps/server/dist');
@@ -45,7 +46,7 @@ const require = createRequire(path.join(ROOT, 'apps/server/package.json'));
 const jwt = require('jsonwebtoken');
 const { supabase } = require(path.join(DIST, 'lib/supabase.js'));
 const state = require(path.join(DIST, 'lib/permissionsState.js'));
-const L = await import(pathToFileURL(path.join(ROOT, 'apps/dashboard/src/lib/creditLimit.ts')).href);
+const L = await loadTs('apps/dashboard/src/lib/creditLimit.ts');
 
 const id = () => randomUUID();
 const BZ = id(), BZ2 = id(), BR = id(), OWNER = id(), MGR = id(), CASH = id(), CUST = id(), NEWBIE = id(), OTHER = id();

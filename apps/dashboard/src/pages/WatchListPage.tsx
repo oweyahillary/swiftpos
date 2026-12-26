@@ -5,6 +5,7 @@ import { usePermissions } from '../context/PermissionsContext';
 import { useBranch } from '../context/BranchContext';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { useServerSay } from '@zaptill/ui/serverWords';   // multilingual phase 5
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { inEnglish, type Say } from '@zaptill/core/words/define';
 import { REPORTS_WATCH_WORDS } from '@zaptill/core/words/office/reports/watch';
@@ -20,6 +21,8 @@ export interface WatchAlert {
   branch_id: string | null; branch_name: string; staff_id: string | null; staff_name: string;
   count: number; amount: number | null; peer_low: number | null; peer_high: number | null;
   message: string; link: string | null; notified_at: string | null;
+  /** The same sentence as words to say (multilingual; a cloud with migration 218) — said in the reader's language. */
+  say?: { message?: Phrase };
 }
 export interface WatchList { alerts: WatchAlert[]; total: number; top: number; ready: boolean }
 
@@ -72,7 +75,7 @@ export function WatchListView({ data, isOwner, onDismiss, busy, portal = false }
                   <span aria-hidden="true">·</span><span>{dayLabel(a, w)}</span>
                   {a.branch_name && <><span aria-hidden="true">·</span><span>{a.branch_name}</span></>}
                 </div>
-                <p className="text-sm text-gray-900 dark:text-gray-100">{a.message}</p>
+                <p className="text-sm text-gray-900 dark:text-gray-100">{say(a.message, a.say?.message)}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   {a.link && !portal && <Link to={a.link} className="text-sm font-medium text-swift-text hover:underline">{w('seeList')}</Link>}
                   {onDismiss && (

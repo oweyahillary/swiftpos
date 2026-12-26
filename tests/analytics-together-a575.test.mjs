@@ -215,7 +215,7 @@ await ok('Help: a shop never reads the kitchen-ticket step; a restaurant (or a t
   for (const t of TYPES) assert.equal(H.helpTopicsFor(BT.isFoodService(t)).some((x) => x.steps.some((s) => /kitchen/i.test(s))), t === 'restaurant' || t === 'cafe', t);
   // Multilingual phase 4: the web Help page then says each topic in the page's language (.map(tr)).
   assert.match(read('apps/dashboard/src/pages/HelpPage.tsx'), /const HELP_TOPICS = helpTopicsFor\(isFoodService\(businessType\)\)(\.map\(tr\))?;/);
-  assert.match(read('apps/desktop/src/renderer/components/HelpScreen.tsx'), /const HELP_TOPICS = helpTopicsFor\(isFoodService\(businessType\)\);/);
+  assert.match(read('apps/desktop/src/renderer/components/HelpScreen.tsx'), /const HELP_TOPICS = helpTopicsFor\(isFoodService\(businessType\)\)(\.map\(tr\))?;/);
   assert.match(read('apps/server/src/routes/business.ts'), /res\.json\(\{ support, businessType:/);
 });
 await ok('the upload template\'s menu line and the till\'s category list in a shop\'s words', () => {

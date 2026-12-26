@@ -8,7 +8,7 @@
 //     a page (a tab, a modal) leaves that to its page.
 //
 // Example:
-//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS'], page: true },
+//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS', 'DAILY_WHEN_WORDS'], page: true },
 export const SCREENS = {
   'apps/dashboard/src/pages/ApprovalsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_APPROVALS_WORDS'], page: true },
   'apps/dashboard/src/pages/customers/CreditAccountsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_CREDIT_WORDS'], page: true },
@@ -24,7 +24,7 @@ export const SCREENS = {
   'apps/dashboard/src/pages/DiscountsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_DISCOUNTS_WORDS'], page: true },
   'apps/dashboard/src/pages/PromotionsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_PROMOTIONS_WORDS', 'TERMS_WORDS'], page: true },
   'apps/dashboard/src/pages/ReservationsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_RESERVATIONS_WORDS'], page: true },
-  'apps/dashboard/src/pages/attendance/AttendancePage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_ATTENDANCE_WORDS'], page: true },
+  'apps/dashboard/src/pages/attendance/AttendancePage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_ATTENDANCE_WORDS', 'DAILY_WHEN_WORDS'], page: true },
   'apps/desktop/src/renderer/pages/AttendanceReportPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'PEOPLE_ATTENDANCE_WORDS'], page: true },
 };
 

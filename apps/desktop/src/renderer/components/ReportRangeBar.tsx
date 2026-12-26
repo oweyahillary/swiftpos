@@ -19,6 +19,8 @@ import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import type { ReportRangeArg } from '../lib/posApi';
 import { useWords } from '@zaptill/ui/i18n';
+import { useServerSay } from '@zaptill/ui/serverWords';
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';
 import { DAILY_DAY_CLOSE_WORDS } from '@zaptill/core/words/office/daily/dayClose';
 
 type Preset = NonNullable<ReportRangeArg['preset']>;
@@ -45,7 +47,8 @@ interface Props {
 
 export default function ReportRangeBar({ value, onChange, exportKind, showDailyReport, scopeOverride }: Props) {
   const w = useWords(DAILY_DAY_CLOSE_WORDS);
-  const [scope, setScope] = useState<{ scopeLabel: string; coversBranch: boolean; earliestOrder: string | null } | null>(null);
+  const say = useServerSay();   // the scope, in the screen's language (its phrase from main)
+  const [scope, setScope] = useState<{ scopeLabel: string; scopeSay?: Phrase; coversBranch: boolean; earliestOrder: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -157,7 +160,7 @@ export default function ReportRangeBar({ value, onChange, exportKind, showDailyR
         <p data-testid="scope-cloud" className="text-[11px] text-gray-500">✓ {scopeOverride}</p>
       ) : scope && (
         <p className={`text-[11px] ${scope.coversBranch ? 'text-gray-500' : 'text-amber-400/80'}`}>
-          {scope.coversBranch ? '✓ ' : '⚠ '}{scope.scopeLabel}
+          {scope.coversBranch ? '✓ ' : '⚠ '}{say(scope.scopeLabel, scope.scopeSay)}
           {scope.earliestOrder && (
             <span className="text-gray-600">
               {w('localFrom', { date: scope.earliestOrder.slice(0, 10) })}

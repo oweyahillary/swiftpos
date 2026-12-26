@@ -18,7 +18,7 @@
  * The words: each family's list (@zaptill/core/words/server/notices/*) said in a language by wordsIn(list, lang) —
  * lib/noticeWords.ts (pure: the email builders import it without the database).
  */
-export { wordsIn, noticeDir, noticeDate } from './noticeWords';
+export { wordsIn, noticeDir, noticeDate, phraseIn } from './noticeWords';
 import {
   activeLanguage, secondLanguageIn, defaultLanguageOf, BASE_LANGUAGE, SECOND_LANGUAGE_KEY, DEFAULT_LANGUAGE_KEY,
   MULTILINGUAL_FEATURE, type DefaultLanguageMode,

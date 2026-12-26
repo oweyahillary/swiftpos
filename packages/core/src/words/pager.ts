@@ -18,4 +18,18 @@ export const PAGER_WORDS = defineWords('ui.pager', {
   prev: 'Prev',
   next: 'Next',
   last: 'Last',
+  // ── what a page holds, for "50 products a page" (the Pager noun: a screen passes a key, or its own words) ──
+  'noun.items': 'items',
+  'noun.products': 'products',
+  'noun.categories': 'categories',
+  'noun.combos': 'combos',
+  'noun.counts': 'counts',
+  'noun.entries': 'entries',
+  'noun.expenses': 'expenses',
+  'noun.ingredients': 'ingredients',
+  'noun.movements': 'movements',
+  'noun.orders': 'orders',
+  'noun.staff': 'staff',
+  'noun.suppliers': 'suppliers',
+  'noun.batches': 'batches',
 });

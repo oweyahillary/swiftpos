@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from './lib-core.mjs';
 
 const [maj, min] = process.versions.node.split('.').map(Number);
 if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.OFFERS_TS) {
@@ -28,7 +29,9 @@ if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.OFFERS_TS) {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 const O = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/offers.ts')).href);
-const MH = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/menuHours.ts')).href);   // the days in the same words
+const MH = await loadCore('menuHours.ts');   // the days in the same words (it imports its word list)
+const OFFERS_WORDS = (await loadCore('words/office/people/offers.ts')).PEOPLE_OFFERS_WORDS;
+const EN_OFFERS = (await loadCore('words/define.ts')).inEnglish(OFFERS_WORDS);   // the Offers screens' English
 
 let pass = 0, fail = 0;
 const ok = (name, fn) => { try { fn(); console.log(`  ok   ${name}`); pass++; } catch (e) { console.log(`  FAIL ${name}\n       ${e.message}`); fail++; } };
@@ -196,16 +199,21 @@ ok('every day of the week is stored as "every day"', () => {
   assert.equal(offer({ name: 'X', kind: 'percent_off', value: 10, days: [0, 1, 2, 3, 4, 5, 6] }).days, null);
 });
 ok('the screens\' words', () => {
-  assert.equal(O.offerWhenLabel(happy), 'Mon–Fri · 16:00–19:00 · 2026-10-01 to 2026-10-31');
+  assert.equal(O.offerWhenLabel(happy, EN_OFFERS), 'Mon–Fri · 16:00–19:00 · 2026-10-01 to 2026-10-31');
   // Monday first, as menu hours word them (owner, 2026-11-01: offers said "Sun, Sat", menu hours "Sat, Sun")
-  const days = (d) => O.offerWhenLabel({ days: d, start_time: null, end_time: null, start_date: null, end_date: null });
+  const days = (d) => O.offerWhenLabel({ days: d, start_time: null, end_time: null, start_date: null, end_date: null }, EN_OFFERS);
   assert.equal(days([0, 6]), 'Sat, Sun');
   assert.equal(days([5, 6, 0]), 'Fri–Sun');
   assert.equal(days([1, 2, 3, 5]), 'Mon–Wed, Fri');
   assert.equal(days([1, 3, 5]), 'Mon, Wed, Fri');
   assert.equal(days([0, 1, 2, 3, 4, 5, 6]), 'Every day');
   for (const d of [[0, 6], [5, 6, 0], [1, 2, 3, 5], [1, 2, 3, 4, 5], [0], [2, 4]]) assert.equal(days(d), MH.daysLabel(d), `same words as menu hours for ${d}`);
-  assert.equal(O.offerWhatLabel(offer({ name: 'x', kind: 'buy_get', buy_qty: 2, get_qty: 1, get_product_id: 'soda', applies_to: 'all' }), (id) => id === 'soda' ? 'Soda' : id), 'Buy 2 get 1 Soda free');
+  assert.equal(O.offerWhatLabel(offer({ name: 'x', kind: 'buy_get', buy_qty: 2, get_qty: 1, get_product_id: 'soda', applies_to: 'all' }), (id) => id === 'soda' ? 'Soda' : id, EN_OFFERS), 'Buy 2 get 1 Soda free');
+  // a refusal names its word, and its English is the word's English (the screens say it; the cloud answers with it)
+  const r = O.cleanOffer({ name: 'X', kind: 'percent_off', value: 120 });
+  assert.equal(r.reason, 'errPercent'); assert.equal(r.error, EN_OFFERS('errPercent'));
+  for (const [k, en] of Object.entries(O.OFFER_REFUSALS)) assert.equal(en, OFFERS_WORDS.en[k], k);
+  assert.equal(O.offerRefusalWord('Enter the special price.'), 'errSpecial'); assert.equal(O.offerRefusalWord('Something else'), null);
 });
 
 export { ok, read, ROOT, pass, fail };

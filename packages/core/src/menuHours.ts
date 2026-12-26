@@ -41,6 +41,14 @@
  * (@zaptill/core/menuHours), used by the desktop POS (its sale screen), the web dashboard (the web POS and the Menus
  * page) and the cloud (it checks what it stores).
  */
+import { inEnglish, type Say, type WordOf } from './words/define';
+import { CATALOGUE_HOURS_WORDS } from './words/office/catalogue/hours';
+
+/** A screen's words for the hours (useWords(CATALOGUE_HOURS_WORDS)); the POS's hints read the English. */
+export type HoursSay = Say<(typeof CATALOGUE_HOURS_WORDS)['en']>;
+type HoursWord = WordOf<typeof CATALOGUE_HOURS_WORDS>;
+const ENGLISH_HOURS = inEnglish(CATALOGUE_HOURS_WORDS);
+
 
 export const MAX_MENU_WINDOWS = 6;
 export const HOURS_DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -196,21 +204,25 @@ export function menuTimerDelay(next: Date | null, nowMs: number): number | null 
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** The days in words, Monday first: "Every day", "Mon–Fri", "Sat, Sun", "Mon, Wed, Fri". */
-export function daysLabel(days: readonly number[] | null): string {
-  if (!days || days.length === 0 || days.length >= 7) return 'Every day';
+export function daysLabel(days: readonly number[] | null, say: HoursSay = ENGLISH_HOURS): string {
+  if (!days || days.length === 0 || days.length >= 7) return say('everyDay');
+  const day = (i: number) => say(`d${WEEK_MON_FIRST[i]}` as HoursWord);
   const idx = WEEK_MON_FIRST.map((d, i) => (days.includes(d) ? i : -1)).filter((i) => i >= 0);
   const runs: number[][] = [];
   for (const i of idx) { const r = runs[runs.length - 1]; if (r && r[r.length - 1] === i - 1) r.push(i); else runs.push([i]); }
-  return runs.map((r) => r.length >= 3
-    ? `${HOURS_DAY_SHORT[WEEK_MON_FIRST[r[0]]]}–${HOURS_DAY_SHORT[WEEK_MON_FIRST[r[r.length - 1]]]}`
-    : r.map((i) => HOURS_DAY_SHORT[WEEK_MON_FIRST[i]]).join(', ')).join(', ');
+  return runs.map((r) => r.length >= 3 ? `${day(r[0])}–${day(r[r.length - 1])}` : r.map(day).join(', ')).join(', ');
 }
 
-/** The schedule in words: "Always", "Mon–Fri, 06:00–11:00", "Every day, 11:00–16:00 and 18:00–22:00", "Sun, all day". */
-export function availabilityLabel(av: MenuAvailability | null): string {
-  if (!av) return 'Always';
-  const t = av.windows.length === 0 ? 'all day' : av.windows.map((w) => `${w.start}–${w.end}`).join(' and ');
-  return `${daysLabel(av.days)}, ${t}`;
+/**
+ * The schedule in words: "Always", "Mon–Fri, 06:00–11:00", "Every day, 11:00–16:00 and 18:00–22:00", "Sun, all day" — in the
+ * screen's words (useWords(CATALOGUE_HOURS_WORDS)); English by default (the POS's own hints, a test).
+ */
+export function availabilityLabel(av: MenuAvailability | null, say: HoursSay = ENGLISH_HOURS): string {
+  if (!av) return say('always');
+  const spans = av.windows.map((w) => `${w.start}–${w.end}`);
+  const times = spans.length === 0 ? say('allDay')
+    : spans.reduce((rest, last) => say('and', { rest, last }));   // "a and b and c", as it always read
+  return say('schedule', { days: daysLabel(av.days, say), times });
 }
 
 // ── The POS's view ───────────────────────────────────────────────────────────────────────────────────────────────────

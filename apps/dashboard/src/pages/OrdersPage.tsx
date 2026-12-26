@@ -21,6 +21,7 @@ import { parseReversalRules, DEFAULT_VOID_WINDOW_MINUTES } from '@zaptill/core/r
 import { DESK, useRowMore, ViewMore, MoreRow } from '../components/RowMore';   // A464
 import { money, dayTime } from '../lib/format';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { DAILY_PRINTING_WORDS } from '@zaptill/core/words/office/daily/printing';
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { DAILY_ORDERS_WORDS } from '@zaptill/core/words/office/daily/orders';
@@ -90,6 +91,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
   usePageLanguage();
   const w = useWords(DAILY_ORDERS_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
+  const pw = useWords(DAILY_PRINTING_WORDS);   // what the print server answered, in the page's language
   const mw = useMethodWords();
   // What is stored stays English (status, type); its word is shown — an unknown value as it came.
   const statusWord = (s: string) => (s in STATUS_WORD ? w(STATUS_WORD[s as keyof typeof STATUS_WORD]) : s);
@@ -360,7 +362,7 @@ export default function OrdersPage({ currency = 'KES' }: { currency?: string }) 
                             <button
                               onClick={async () => {
                                 setReprintingId(o.id); setReprintMsg('');
-                                const res = await reprintOrderReceipt(o.id);
+                                const res = await reprintOrderReceipt(o.id, pw);
                                 setReprintMsg(res.message); setReprintingId(null);
                               }}
                               disabled={reprintingId === o.id}

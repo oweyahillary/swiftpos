@@ -38,6 +38,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTs } from './lib-core.mjs';   // multilingual: the helper imports its words — bundled, as the dashboard builds it
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = process.env.SERVER_DIST || path.join(ROOT, 'apps/server/dist');
@@ -57,7 +58,7 @@ const bcrypt = require('bcrypt');
 const { supabase } = require(path.join(DIST, 'lib/supabase.js'));
 const state = require(path.join(DIST, 'lib/permissionsState.js'));
 const CA = require(path.join(DIST, 'lib/creditApprovers.js'));
-const LA = await import(pathToFileURL(path.join(ROOT, 'apps/dashboard/src/lib/creditApprovers.ts')).href);
+const LA = await loadTs('apps/dashboard/src/lib/creditApprovers.ts');
 
 const id = () => randomUUID();
 const BZ = id(), BR = id(), BR2 = id(), OWNER = id(), MGR = id(), GM = id(), FM = id(), SUP = id(), CASH = id(), ADMIN = id(), MGR2 = id(), GONE = id(), FAKE = id();
@@ -402,7 +403,7 @@ try {
   });
   await ok('the screens: the limit editors are the owner\'s; the history panel on the profile; the setting in Settings › Business', () => {
     // A587: the owner, or a partner at one of their branches (hooks/useSetsLimits.ts)
-    assert.match(read('apps/dashboard/src/components/CreditLimitEditor.tsx'), /const \{ setsLimits: mayCredit, line \} = useSetsLimits\(\);[\s\S]*\{sayLimitLine\(line, w\)\}/);
+    assert.match(read('apps/dashboard/src/components/CreditLimitEditor.tsx'), /const \{ setsLimits: mayCredit, line \} = useSetsLimits\(\);[\s\S]*\{line\}/);
     assert.match(read('apps/dashboard/src/pages/customers/CreditAccountsPage.tsx'), /const \{ setsLimits, line: limitLine \} = useSetsLimits\(\);/);
     // A608 (2026-10-29): the web manager portal is retired — its checks are gone; the portal's credit-limit box
     // (ManagerDashboard.tsx, limitBoxForRole) is gone; CreditLimitEditor / CreditAccountsPage (useSetsLimits, above) cover the dashboard.

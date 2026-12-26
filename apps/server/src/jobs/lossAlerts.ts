@@ -32,8 +32,10 @@ import { lossAlertsSection } from './ownerEmails';
 import { resolveOwnerUserId } from '../lib/ownerBusiness';   // A631: owner's users row, not the auth id
 import type { InLanguage } from './ownerAlertsData';
 import { payingBranchesFor } from '../lib/branchBilling';   // A624: the paying branches (one read, for the job)
+import { languagesOfUsers, phraseIn } from '../lib/noticeLanguage';   // multilingual: each reader's language
+import { isPhrase, type Phrase } from '@zaptill/core/words/server/screen/phrase';
 import {
-  readLossSettings, detectLossAlerts, toNotify, teamRecipients, ownerTold, notificationTitle, lossPrevDate, kindsFor,
+  readLossSettings, detectLossAlerts, toNotify, teamRecipients, ownerTold, notificationTitle, notificationTitlePhrase, lossPrevDate, kindsFor,
   emailLines, LOSS_WEEK_DAYS, type LossInput, type LossAlert, type LossSettings, type Person, type StoredAlert,
 } from '../lib/lossAlertRules';
 
@@ -207,6 +209,15 @@ export async function loadPeople(businessId: string): Promise<{ users: any[]; pe
 }
 
 const missingTable = (msg: string) => /loss_alerts/.test(msg) && /does not exist|not find|schema cache/i.test(msg);
+/** Migration 218 not applied yet: loss_alerts has no message_phrase column — the English alone is stored, as before. */
+const missingPhraseColumn = (msg: string) => /message_phrase/.test(msg);
+let phraseColumnMissing = false;
+
+/** An alert's sentence in a reader's language: its phrase said, else the English stored (an older row, an unknown key). */
+export function lossMessageIn(row: { message: string; message_phrase?: unknown }, lang: string): string {
+  if (lang === 'en' || !isPhrase(row.message_phrase)) return row.message;
+  try { return phraseIn(row.message_phrase as Phrase, lang) ?? row.message; } catch { return row.message; }
+}
 
 /**
  * One business: detect, store (idempotent), notify the new ones once. Returns what was stored and what was told — the
@@ -229,9 +240,18 @@ export async function runLossAlertsForBusiness(biz: Biz, now: Date = new Date())
       business_id: biz.id, alert_key: a.key, kind: a.kind, period: a.period, business_date: a.business_date,
       branch_id: a.branch_id, staff_id: a.staff_id, count: a.count, amount: a.amount, peer_low: a.peer_low, peer_high: a.peer_high,
       score: a.score, message: a.message.slice(0, 600), link: a.link.slice(0, 600), updated_at: nowIso,
+      message_phrase: a.phrase,   // multilingual: the same sentence as words to say (migration 218)
     }));
     for (let i = 0; i < rows.length; i += 200) {
-      const { error } = await supabase.from('loss_alerts').upsert(rows.slice(i, i + 200), { onConflict: 'business_id,alert_key' });
+      const chunk = rows.slice(i, i + 200);
+      const write = (rs: typeof chunk) => supabase.from('loss_alerts').upsert(
+        phraseColumnMissing ? rs.map(({ message_phrase: _p, ...r }) => r) : rs, { onConflict: 'business_id,alert_key' });
+      let { error } = await write(chunk);
+      if (error && !phraseColumnMissing && missingPhraseColumn(error.message)) {
+        console.warn('[lossAlerts] loss_alerts.message_phrase is missing — run migration 218 (the English alone is stored).');
+        phraseColumnMissing = true;
+        ({ error } = await write(chunk));
+      }
       if (error) {
         if (missingTable(error.message)) { console.warn('[lossAlerts] loss_alerts is missing — run migration 166.'); return { stored: [], notified: [] }; }
         throw new Error(error.message);
@@ -257,15 +277,19 @@ export async function runLossAlertsForBusiness(biz: Biz, now: Date = new Date())
   // below carry real users ids and were unaffected). Resolved once per business; the owner copy is skipped only if their
   // users row can't be identified (never leak a loss alert to staff via a null-addressed, business-wide row).
   const ownerUid = biz.owner_id && fresh.length ? await resolveOwnerUserId(biz.id) : null;
+  // Multilingual: each copy in its reader's language (the bell shows a notice as it came). English — and every reader
+  // while the business's languages are off — reads exactly the English stored.
+  const readers = fresh.length ? [...new Set([ownerUid, ...fresh.flatMap((a) => teamRecipients(a, people, settings))].filter(Boolean) as string[])] : [];
+  const langs = readers.length ? await languagesOfUsers(biz.id, readers).catch(() => new Map<string | null, string>()) : new Map<string | null, string>();
+  const note = (a: LossAlert, uid: string, type: string) => {
+    const lang = langs.get(uid) ?? 'en';
+    const title = lang === 'en' ? notificationTitle(a.kind, biz.type) : (phraseIn(notificationTitlePhrase(a.kind, biz.type), lang) ?? notificationTitle(a.kind, biz.type));
+    return { business_id: biz.id, branch_id: a.branch_id, user_id: uid, type, title, message: lossMessageIn({ message: a.message, message_phrase: a.phrase }, lang), link: a.link };
+  };
   for (const a of fresh) {
     const notes: any[] = [];
-    const title = notificationTitle(a.kind, biz.type);
-    if (ownerUid && ownerTold(a, ownerIds, settings)) {
-      notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: ownerUid, type: LOSS_NOTIFY_TYPE, title, message: a.message, link: a.link });
-    }
-    for (const uid of teamRecipients(a, people, settings)) {
-      notes.push({ business_id: biz.id, branch_id: a.branch_id, user_id: uid, type: LOSS_TEAM_NOTIFY_TYPE, title, message: a.message, link: a.link });
-    }
+    if (ownerUid && ownerTold(a, ownerIds, settings)) notes.push(note(a, ownerUid, LOSS_NOTIFY_TYPE));
+    for (const uid of teamRecipients(a, people, settings)) notes.push(note(a, uid, LOSS_TEAM_NOTIFY_TYPE));
     if (notes.length) {
       const { error } = await supabase.from('notifications').insert(notes);
       if (error) { console.error(`[lossAlerts] ${biz.name}: notifications not written:`, error.message); continue; }   // not stamped: tried again
@@ -292,7 +316,7 @@ export async function lossEmailHtml(biz: { id: string; name: string; owner_id: s
 
 /**
  * lossEmailHtml read once, said in each recipient's language (multilingual phase 5 — the block's heading and columns;
- * an alert's own sentence is worked out by lib/lossAlertRules.ts and stays as it was stored).
+ * and each alert's own sentence, said from the phrase stored beside its English — migration 218).
  */
 export async function lossEmail(biz: { id: string; name: string; owner_id: string | null; currency: string | null }, recipients: string[], now: Date): Promise<InLanguage> {
   const none: InLanguage = () => '';
@@ -303,8 +327,9 @@ export async function lossEmail(biz: { id: string; name: string; owner_id: strin
     const { data: b } = await supabase.from('businesses').select('type').eq('id', biz.id).maybeSingle();
     await runLossAlertsForBusiness({ ...biz, type: (b as any)?.type ?? null }, now);
     const today = businessDateEAT(now, await getDayCutoff(biz.id));
+    // '*': message_phrase only once migration 218 is applied — before it the English alone, as always.
     const { data, error } = await supabase.from('loss_alerts')
-      .select('id, staff_id, score, business_date, count, message, link')
+      .select('*')
       .eq('business_id', biz.id).eq('business_date', today).is('dismissed_at', null).limit(500);
     if (error || !data?.length) return none;
     const rows = (data as any[]).map((r) => ({ ...r, score: Number(r.score) || 0, count: Number(r.count) || 0, business_date: String(r.business_date).slice(0, 10) }));
@@ -312,7 +337,7 @@ export async function lossEmail(biz: { id: string; name: string; owner_id: strin
     const emails = new Map<string, string>();
     if (ids.length) for (const u of await chunkIn<any>('users', 'id', ids, (q) => q.select('id, email'))) if (u.email) emails.set(u.id, String(u.email));
     const lines = emailLines(rows, emails, recipients);
-    return (lang) => lossAlertsSection(lines, lang);
+    return (lang) => lossAlertsSection(lines.map((l) => ({ ...l, message: lossMessageIn(l, lang) })), lang);
   } catch (e: any) {
     console.error(`[lossAlerts] daily email block failed for ${biz.name}:`, e?.message);
     return none;

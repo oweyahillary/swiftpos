@@ -1,5 +1,5 @@
 /**
- * office.setup.help — the web's Help page (/help): its own words, the "How to" guides and the "What to do when" topics
+ * office.setup.help — the web's Help page (/help) and the desktop POS's Help screen (HelpScreen, the desktop_* words): its own words, the "How to" guides and the "What to do when" topics
  * (packages/core helpTopics.ts, keyed `<topic id with _>_title` and `<topic id with _>_s<step index>`), and "Who to call".
  * English matches helpTopics.ts word for word (tests/i18n-office/setup.mjs checks it); Arabic and Kiswahili in
  * messages/office/setup.{ar,sw}.ts. Phone numbers are never translated.
@@ -20,6 +20,11 @@ export const SETUP_HELP_WORDS = defineWords('office.setup.help', {
   whatHeading: 'What to do when…',
   cardWho: 'Help: {name} — {phones} (call or WhatsApp)',
   or: 'or',
+  desktop_posName: 'POS {name}',
+  desktop_offline: 'works without internet',
+  desktop_callNote: 'Call or WhatsApp. Have ready the shop name, this POS\'s name and version (above) and a photo of the error.',
+  desktop_opensBrowser: 'Opens in your web browser · needs internet',
+  desktop_cardTitle: '{name} — what to do when…',
   call_title: 'Who to call',
   call_s0: '{name}: {phones} (call or WhatsApp).',
   call_s1: 'Have ready: the shop name, the POS name and version (shown on this Help page) and a photo of the error.',

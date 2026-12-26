@@ -359,4 +359,18 @@ export const AR_SERVER_NOTICES: Readonly<Record<NoticeKey, MessageEntry>> = {
   'server.notices.inApp.devicePendingMessage': 'يحاول كاشير الدخول من جهاز جديد ({device}). اذهب إلى الإعدادات ← الأجهزة للموافقة أو الرفض.',
   'server.notices.inApp.deviceApprovedTitle': 'تمت الموافقة على الجهاز',
   'server.notices.inApp.deviceApprovedMessage': 'تمت الموافقة على جهازك. يمكنك الدخول الآن.',
+  // ── who may sign in: the partner's invitation, the owner's sign-in email changed ──
+  'server.notices.access.hiName': 'مرحبًا {name}،',
+  'server.notices.access.hi': 'مرحبًا،',
+  'server.notices.access.inviteSubject': 'يمكنك الآن الدخول إلى {business} على ZapTill',
+  'server.notices.access.yourBusiness': 'نشاطك التجاري',
+  'server.notices.access.inviteGiven': 'منحك مالك {business} صلاحية الدخول إلى لوحة تحكم ZapTill الخاصة به.',
+  'server.notices.access.inviteStep1': '1. افتح {address} واختر {button}',
+  'server.notices.access.inviteStep2': '2. أدخل عنوان البريد الإلكتروني هذا — يصلك رمز من 6 أرقام بالبريد.',
+  'server.notices.access.inviteStep3': '3. أدخل الرمز واختر كلمة المرور، ثم ادخل بهذا البريد وكلمة المرور تلك.',
+  'server.notices.access.inviteOtp': 'في كل مرة تدخل فيها تُدخل أيضًا رمزًا لمرة واحدة (يصلك بالبريد، أو من تطبيق المصادقة).',
+  'server.notices.access.inviteIgnore': 'إن لم تكن تتوقع هذه الرسالة، فتجاهلها.',
+  'server.notices.access.emailChangedSubject': 'ZapTill: تم تغيير بريد الدخول الخاص بنشاطك التجاري',
+  'server.notices.access.emailChangedBody': 'غيّر دعم ZapTill بريد الدخول الخاص بـ {business} على ZapTill من هذا العنوان إلى {email}.',
+  'server.notices.access.emailChangedCall': 'إن لم تطلب ذلك، فاتصل بدعم ZapTill فورًا.',
 };

@@ -25,6 +25,8 @@ import { CATALOGUE_SUPPLIERS_WORDS } from './suppliers';
 import { CATALOGUE_TRANSFERS_WORDS } from './transfers';
 import { CATALOGUE_WASTAGE_WORDS } from './wastage';
 import { CATALOGUE_WORKBENCH_WORDS } from './workbench';
+import { CATALOGUE_HOURS_WORDS } from './hours';
+import { CATALOGUE_NUMBERING_WORDS } from './numbering';
 
 export const CATALOGUE_SETS = [
   CATALOGUE_BRANCHES_WORDS,
@@ -45,6 +47,8 @@ export const CATALOGUE_SETS = [
   CATALOGUE_TRANSFERS_WORDS,
   CATALOGUE_WASTAGE_WORDS,
   CATALOGUE_WORKBENCH_WORDS,
+  CATALOGUE_HOURS_WORDS,
+  CATALOGUE_NUMBERING_WORDS,
 ] as const satisfies readonly WordSet[];
 
 /** Every word of this area, as the other languages' catalogues write it. */

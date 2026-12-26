@@ -25,6 +25,8 @@ import { pinKey, pinLocked, notePinFailure, notePinSuccess, PIN_LOCKED_BODY } fr
 import { readPartners, writePartners, partnerLive, withMetaLink, unusablePassword, type PartnerMap } from '../lib/webPartners';   // A550
 import { forgetUser } from '../lib/authCache';   // A550
 import { sendEmailChecked } from '../lib/mailer';   // A550
+import { partnerInviteEmail } from '../lib/accessEmails';   // the invite, in the invited person's language (multilingual)
+import { languageOfUser } from '../lib/noticeLanguage';
 import { signInAddress } from '../lib/tenant';   // A550
 import { businessPosFeatures } from '../lib/posFeatureFlags';   // A562
 import { approvalPinOn } from '@zaptill/core/posFeatures';   // A562
@@ -1008,27 +1010,10 @@ async function partnerSignInAccount(email: string): Promise<{ id: string; app_me
   return null;
 }
 
-function escapeHtml(s: unknown): string {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-}
-
-/** The invite: where to sign in and how to set a password (the A402 emailed code — no link that could be forwarded). */
-async function sendPartnerInvite(to: string, name: string | null, businessName: string, address: string): Promise<boolean> {
-  // The email goes in the fragment (#), never the query: a fragment is not sent to servers, so it stays out of web logs.
-  const setUp = `${address}/login#set_password=1&email=${encodeURIComponent(to)}`;
-  const sent = await sendEmailChecked({
-    to,
-    subject: `You can now sign in to ${businessName} on ZapTill`,
-    html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#0f172a">
-  <p>${name ? `Hi ${escapeHtml(name)},` : 'Hi,'}</p>
-  <p>The owner of <b>${escapeHtml(businessName)}</b> has given you access to its ZapTill dashboard.</p>
-  <p>1. Open <a href="${escapeHtml(setUp)}">${escapeHtml(address)}</a> and choose <b>Forgot password?</b><br>
-     2. Enter this email address — a 6-digit code is emailed to you.<br>
-     3. Enter the code and choose your password, then sign in with this email and that password.</p>
-  <p>Each time you sign in you also enter a one-time code (emailed to you, or from an authenticator app).</p>
-  <p>If you were not expecting this, ignore this email.</p>
-</div>`,
-  });
+/** The invite, in the invited person's language (multilingual — lib/accessEmails.ts). */
+async function sendPartnerInvite(to: string, name: string | null, businessName: string | null, address: string, lang: string): Promise<boolean> {
+  const mail = partnerInviteEmail({ to, name, businessName, address, lang });
+  const sent = await sendEmailChecked({ to, subject: mail.subject, html: mail.html });
   if (!sent.ok) console.error('[staff] A550: the invite email was not sent', sent.error);
   return sent.ok;
 }
@@ -1099,7 +1084,8 @@ async function giveWebAccess(req: any, t: WebAccessTarget): Promise<WebAccessGra
   }
 
   const address = signInAddress((biz as { subdomain?: string | null }).subdomain) ?? (process.env.DASHBOARD_URL ?? 'https://app.zaptill.co.ke');
-  const emailed = await sendPartnerInvite(email, t.name, (biz as { name?: string }).name ?? 'your business', address);
+  const lang = await languageOfUser(req.businessId, t.id).catch(() => 'en');   // multilingual: the invited person's (else the business's)
+  const emailed = await sendPartnerInvite(email, t.name, (biz as { name?: string | null }).name ?? null, address, lang);
   console.log(`[staff] A550: web dashboard access given${prior ? ' (again)' : ''}`, { businessId: req.businessId, userId: t.id });
   return { ok: true, status: keepActive ? 'active' : 'invited', emailed };
 }

@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { posApi, type BranchStockFind, type StockRequest } from '../lib/posApi';
-import { quantityProblem, askedSent } from '../lib/branchStock';   // its quantity messages stay English (shared with the web, not this area's file)
+import { quantityProblem, askedSent } from '../lib/branchStock';   // shared with the web, said in this screen's words
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_BRANCHES_WORDS } from '@zaptill/core/words/office/catalogue/branches';
@@ -205,7 +205,7 @@ function Card({ r, side, children }: { r: StockRequest; side: string; children?:
       <p className="text-xs text-gray-400">
         {w('askedBy', { name: r.requested_by_name ?? w('someone') })}
         {r.decided_by_name && r.status !== 'requested' ? w('decidedBy', { status: text, name: r.decided_by_name, when: when(r.decided_at) }) : ''}
-        {askedSent(r) ? ` · ${askedSent(r)}` : ''}
+        {askedSent(r, w) ? ` · ${askedSent(r, w)}` : ''}
       </p>
       {r.note && <p className="text-xs text-gray-300">{w('noteX', { note: r.note })}</p>}
       {r.decline_reason && <p className="text-xs text-amber-300">{w('declinedX', { reason: r.decline_reason })}</p>}
@@ -234,7 +234,7 @@ function AcceptForm({ r, busy, onBack, onSend }: { r: StockRequest; busy: boolea
   const [n, setN] = useState(String(Number(r.quantity)));
   const [err, setErr] = useState('');
   const send = () => {
-    const why = quantityProblem(n);
+    const why = quantityProblem(n, undefined, undefined, w);
     if (why) { setErr(why); return; }
     setErr(''); onSend(Number(n));
   };
@@ -261,7 +261,7 @@ function RequestForm({ p, s, onCancel, onSent }: { p: Found; s: Spot; onCancel: 
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
-    const why = quantityProblem(n, s.quantity, s.branch_name);
+    const why = quantityProblem(n, s.quantity, s.branch_name, w);
     if (why) { setErr(why); return; }
     const v = Number(n);
     setBusy(true); setErr('');

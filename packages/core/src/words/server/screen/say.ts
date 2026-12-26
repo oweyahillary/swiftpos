@@ -17,6 +17,7 @@ import type { RawLookup, WordSet } from '../../define';
 import { wordMatcher } from '../errors/say';
 import { isPhrase, type Phrase, type PhraseValue } from './phrase';
 import { SCREEN_SETS } from './index';
+import { SCREEN_LOSS_MSG_WORDS } from './lossMsg';
 
 let index: Map<string, MessageEntry> | null = null;
 /** The English of every screen key. */
@@ -88,12 +89,17 @@ export function inEnglish(p: Phrase): string {
 /**
  * The sentences found by their words: every fixed one (no placeholder — only the whole text matches it), and those with
  * values only when they hold enough plain words to be sure (24 letters or more outside the placeholders) — never a
- * fragment ("{n} more", "POS {code}") that would take any text for itself.
+ * fragment ("{n} more", "POS {code}") that would take any text for itself. Never a Watch-list alert's sentence
+ * (./lossMsg.ts): it is always stored with its phrase, and found by its words its values ("today", "(others: 0–1)")
+ * would stay English inside the translated sentence — the stored English reads better than half of each.
  */
 export const TEXT_MIN_WORDS = 24;
 const forms = (e: MessageEntry) => (typeof e === 'string' ? [e] : Object.values(e).filter((f): f is string => typeof f === 'string'));
 const findable = (e: MessageEntry) => forms(e).every((f) => !/\{\w+\}/.test(f) || f.replace(/\{\w+\}/g, '').length >= TEXT_MIN_WORDS);
-const TEXT_SETS: readonly WordSet[] = SCREEN_SETS.map((set) => ({
+/** The lists said only by their phrases — never looked for by their words (a Watch-list message's pieces: "today",
+ *  "once", "the branch" would take any text for themselves). */
+export const PHRASE_ONLY: ReadonlySet<string> = new Set<string>([SCREEN_LOSS_MSG_WORDS.ns]);
+const TEXT_SETS: readonly WordSet[] = SCREEN_SETS.filter((set) => !PHRASE_ONLY.has(set.ns)).map((set) => ({
   ns: set.ns, en: Object.fromEntries(Object.entries(set.en as Record<string, MessageEntry>).filter(([, e]) => findable(e))),
 }));
 const match = wordMatcher([], TEXT_SETS);

@@ -38,6 +38,7 @@ import {
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_LABELS_WORDS } from '@zaptill/core/words/office/catalogue/labels';
+import { CATALOGUE_NUMBERING_WORDS } from '@zaptill/core/words/office/catalogue/numbering';   // the numbering in words (core/barcode)
 
 /** Each numbering format's shown name (CATALOGUE_LABELS_WORDS keys). */
 const FORMAT_LABEL = {
@@ -75,6 +76,7 @@ export default function LabelsPage() {
   const { business } = useBusiness();
   usePageLanguage();
   const w = useWords(CATALOGUE_LABELS_WORDS);
+  const nw = useWords(CATALOGUE_NUMBERING_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
   const [params] = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
@@ -127,7 +129,7 @@ export default function LabelsPage() {
   }));
   const rows = toRows(picked);
   const total = rows.reduce((s, r) => s + r.copies, 0);
-  const numPreview = useMemo(() => numberingPreview(numbering, allCodes), [numbering, allCodes]);
+  const numPreview = useMemo(() => numberingPreview(numbering, allCodes, nw), [numbering, allCodes, nw]);
   // A574: an item without a barcode is previewed with the next code it would get (an example) — never without bars.
   const sampleNeedsExample = !!picked[0] && !encodeBarcode(picked[0].barcode);
   const sample = useMemo(() => (rows.length

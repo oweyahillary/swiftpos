@@ -92,7 +92,10 @@ ok('a drawer count: the cash sales, the expected cash, or float + cash sales —
   && !F.looksLikeDrawerCount(4452, { openingFloat: 1000, cashSales: 4450, expected: 9900 })
   && !F.looksLikeDrawerCount(500, { openingFloat: 1000, cashSales: 4450, expected: 9900 })
   && !F.looksLikeDrawerCount(0, { openingFloat: 0, cashSales: 0, expected: 0 }));
-ok('the confirmation names the amount and Close shift', F.cashInAddsText('KES 4,450.00') === 'This ADDS KES 4,450.00 to the cash expected in the drawer. To count the drawer, use Close shift.');
+// Multilingual: said through the screen's shift words — here their English (words/shift.ts), so the sentence reads as it always did.
+const SHIFT_EN = require('@zaptill/core/words/define').inEnglish(require('@zaptill/core/words/shift').SHIFT_WORDS);
+ok('the confirmation names the amount and Close shift', F.cashInAddsText('KES 4,450.00', SHIFT_EN) === 'This ADDS KES 4,450.00 to the cash expected in the drawer. To count the drawer, use Close shift.');
+ok('the English constants are the shift words\' English (the cloud and the main process answer with them)', F.CASH_MOVEMENT_REASON_REQUIRED === SHIFT_EN('reasonNeeded') && F.DRAWER_COUNT_WARNING === SHIFT_EN('looksLikeCount') && F.CASH_MOVEMENT_ASK_MANAGER === SHIFT_EN('cashAskManager') && F.EXPENSE_ASK_MANAGER === SHIFT_EN('expenseAskManager'));
 
 console.log('\nA cashier without Record cash in (the new default)\n');
 signIn('u-tom', 'Tom', 'cashier', CASHIER);
@@ -163,7 +166,8 @@ ok('…asks the manager\'s PIN for a cash in by someone without the right, and r
   /const floatNeedsPin = cashMovementNeedsApprover\(floatType, mayCashIn\) && !isManager;/.test(sp) && /setError\(w\('reasonNeeded'\)\)/.test(sp)   // multilingual 2b: the shift panel's words — the same sentence
     && read('../../packages/core/src/words/shift.ts').includes(`reasonNeeded: 'Say why the cash came in or went out (a reason) — e.g. "change from the bank".',`));
 const bc = read('src/renderer/pages/BranchCloseTab.tsx');
-ok('Close Branch\'s cash in / out: the reason, the confirmation and count_ack', /setError\(CASH_MOVEMENT_REASON_REQUIRED\)/.test(bc)
+ok('Close Branch\'s cash in / out: the reason, the confirmation and count_ack', /setError\(cash\.reasonRequired\)/.test(bc) && /const cash = cashTexts\(useWords\(SHIFT_WORDS\)\)/.test(bc)   // multilingual: said in the screen's language
+  && /\{cash\.adds\(money\(Number\(amount\)\)\)\}/.test(bc) && /\{cash\.drawerCountWarning\}/.test(bc)
   && /r\.code === DRAWER_COUNT_CODE\) \{ setStep\('count'\)/.test(bc) && /count_ack: true/.test(bc));
 
 console.log(`\n${pass} passed, ${fail} failed`);

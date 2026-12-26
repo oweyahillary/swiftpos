@@ -58,7 +58,9 @@ const usesWords = (src) => src.includes('{TRAINING_VIDEOS_TITLE}') && src.includ
   && src.includes("from '@zaptill/core/trainingVideos'");
 
 const desktopHelp = read('apps/desktop/src/renderer/components/HelpScreen.tsx');
-ok('desktop POS Help (PIN pad, POS, manager screens) links the DESKTOP series for its type', linkTo(desktopHelp, 'desktop') && usesWords(desktopHelp));
+// Multilingual: the desktop Help says the title and blurb from the web Help's word list too (office.setup.help, checked below).
+const saysVideoWords = (src) => src.includes("{w('videosTitle')}") && src.includes("{w('videosBlurb')}");
+ok('desktop POS Help (PIN pad, POS, manager screens) links the DESKTOP series for its type', linkTo(desktopHelp, 'desktop') && (usesWords(desktopHelp) || saysVideoWords(desktopHelp)));
 ok('desktop POS Help: the business type comes from the POS\'s own config', /posApi\.config\.get\(\)\.then\(\(c: any\) => setBusinessType\(c\?\.business_type/.test(desktopHelp));
 ok('desktop: there is ONE Help screen, opened from App', (read('apps/desktop/src/renderer/App.tsx').match(/<HelpScreen /g) || []).length === 1);
 const main = read('apps/desktop/src/main/index.ts');
@@ -75,8 +77,10 @@ const sameEnglish = (key, constName) => {
   const core = (tvCore.match(new RegExp(`export const ${constName} = '([^']*)'`)) || [])[1];
   return !!en && en === core;
 };
-const webUsesWords = webHelp.includes("{w('videosTitle')}") && webHelp.includes("{w('videosBlurb')}")
+const webUsesWords = saysVideoWords(webHelp)
   && sameEnglish('videosTitle', 'TRAINING_VIDEOS_TITLE') && sameEnglish('videosBlurb', 'TRAINING_VIDEOS_BLURB');
+ok('desktop Help\'s video words are trainingVideos.ts\'s English word for word', !saysVideoWords(desktopHelp)
+  || (sameEnglish('videosTitle', 'TRAINING_VIDEOS_TITLE') && sameEnglish('videosBlurb', 'TRAINING_VIDEOS_BLURB')));
 ok('web Help (/help) links the WEB series for its type, in a new tab', linkTo(webHelp, 'web') && (usesWords(webHelp) || webUsesWords));
 ok('the web dashboard\'s sidebar and phone menu open /help',
   read('apps/dashboard/src/components/DashboardLayout.tsx').includes('<NavLink to="/help"')

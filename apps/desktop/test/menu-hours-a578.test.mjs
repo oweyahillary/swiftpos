@@ -41,6 +41,7 @@ import http from 'node:http';
 import Module from 'node:module';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from '../../../tests/lib-core.mjs';   // core .ts with its word lists (multilingual)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const desktop = path.join(here, '..');
@@ -100,7 +101,7 @@ E.configureSyncEngine(CLOUD, 'tok', 'r1');
 const RB = require(path.join(dist, 'referenceBundle.js'));
 const hoursOf = (id) => db.prepare(`SELECT availability FROM menus WHERE id = ?`).get(id)?.availability ?? null;
 
-const H = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'menuHours.ts')).href);
+const H = await loadCore('menuHours.ts');   // it imports its word list (multilingual)
 const M = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'menuFilter.ts')).href);
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');

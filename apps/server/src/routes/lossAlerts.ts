@@ -23,6 +23,7 @@ import {
   LOSS_LIMITS, LOSS_TOP, LOSS_OFF_CODE, LOSS_OFF_MESSAGE, type LossKind,
 } from '../lib/lossAlertRules';
 import { LOSS_SETTINGS_KEY } from '../jobs/lossAlerts';
+import { isPhrase } from '@zaptill/core/words/server/screen/phrase';   // multilingual: an alert's sentence as words to say
 import { anyBranchHasFeature } from '../lib/branchBilling';   // A624: premium per branch
 import { cloudFactsFor } from '../lib/cloudPlan';
 
@@ -61,7 +62,7 @@ router.get('/', requirePermission('reports.voids'), async (req, res) => {
   const type = await businessType(req.businessId!);
   const today = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);   // EAT; the list is "the last N days"
   let q = supabase.from('loss_alerts')
-    .select('id, kind, period, business_date, branch_id, staff_id, count, amount, peer_low, peer_high, score, message, link, notified_at, created_at')
+    .select('*')   // message_phrase too once migration 218 is applied (multilingual); before it, the English alone
     .eq('business_id', req.businessId).is('dismissed_at', null)
     .gte('business_date', lossPrevDate(today, days)).limit(500);
   const scope = scopeOf(req);
@@ -96,6 +97,8 @@ router.get('/', requirePermission('reports.voids'), async (req, res) => {
       staff_id: r.staff_id, staff_name: r.staff_id ? (names.get(r.staff_id) ?? '') : '', count: r.count,
       amount: r.amount === null || r.amount === undefined ? null : Number(r.amount), peer_low: r.peer_low, peer_high: r.peer_high,
       message: r.message, link: r.link, notified_at: r.notified_at,
+      // multilingual: the same sentence as words to say — the Watch list says it in the reader's language
+      ...(isPhrase(r.message_phrase) ? { say: { message: r.message_phrase } } : {}),
     })),
     total: mine.length,
     top: LOSS_TOP,

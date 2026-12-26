@@ -264,6 +264,10 @@ ok('ManagerPage shows the tab (menu.edit or inventory.view)', read('src/renderer
 console.log('\nA574 — the Labels tab at every business type\n');
 const T = await loadCore('businessTerms.ts');
 const W = await import(pathToFileURL(path.join(here, '..', 'src', 'renderer', 'lib', 'labelsWords.ts')).href);
+// Multilingual: labelsIntro says its words through the tab's say — here the English of the tab's list, read from the list.
+const LABELS_SRC = fs.readFileSync(path.join(here, '..', '..', '..', 'packages', 'core', 'src', 'words', 'office', 'catalogue', 'labels.ts'), 'utf8');
+const LABELS_EN = (k) => { const m = LABELS_SRC.match(new RegExp(`\\n\\s*${k}: '((?:[^'\\\\]|\\\\.)*)'`)); return m ? m[1].replace(/\\'/g, "'") : k; };
+const intro = (type) => W.labelsIntro(type, LABELS_EN);
 db.prepare(`INSERT INTO device_config (id, deploy_mode, server_url, business_type, configured, created_at, updated_at)
   VALUES (1, 'cloud', 'http://x', 'retail', 1, '2026-10-23', '2026-10-23')
   ON CONFLICT(id) DO UPDATE SET business_type = excluded.business_type`).run();
@@ -287,14 +291,14 @@ for (const mode of T.BUSINESS_TYPE_KEYS) {
     shown === !words.food && nav.some((g) => g.key === 'menu' && g.label === words.catalogue));
   ok(`${mode}: setup knows the type, prints ${item} with its bars (ZPL ^B…)`, s.business.type === mode && pr.ok && pr.labels === 2
     && /\^B(E|U)N/.test(sent[0]?.text ?? ''), JSON.stringify(pr));
-  ok(`${mode}: the tab says what labels are for here`, typeof W.labelsIntro(mode) === 'string' && W.labelsIntro(mode).length > 20);
+  ok(`${mode}: the tab says what labels are for here`, typeof intro(mode) === 'string' && intro(mode).length > 20);
 }
 db.prepare(`UPDATE device_config SET business_type = 'petrol_station' WHERE id = 1`).run();
 const petrol = await call('labels:setup');
 ok('petrol_station: the shop items are listed, pump fuel is not listed (no label at the pump)', petrol.products.some((p) => p.id === 'p-oil') && !petrol.products.some((p) => p.id === 'p-fuel'));
-ok('petrol_station / restaurant / shop / parking: the intro is in their words', /Pump fuel/.test(W.labelsIntro('petrol_station')) && /grab-and-go/.test(W.labelsIntro('restaurant'))
-  && /grab-and-go/.test(W.labelsIntro('cafe')) && /shelf/.test(W.labelsIntro('retail')) && /parking/.test(W.labelsIntro('parking')));
-ok('the tab reads the type for its words (intro, search)', read('src/renderer/components/LabelsTab.tsx').includes('{labelsIntro(setup.business.type)}')
+ok('petrol_station / restaurant / shop / parking: the intro is in their words', /Pump fuel/.test(intro('petrol_station')) && /grab-and-go/.test(intro('restaurant'))
+  && /grab-and-go/.test(intro('cafe')) && /shelf/.test(intro('retail')) && /parking/.test(intro('parking')));
+ok('the tab reads the type for its words (intro, search)', read('src/renderer/components/LabelsTab.tsx').includes('{labelsIntro(setup.business.type, w)}')
   && read('src/renderer/components/LabelsTab.tsx').includes('businessTerms(setup.business.type, termWords).products'));
 
 console.log(`\n${pass} passed, ${fail} failed`);

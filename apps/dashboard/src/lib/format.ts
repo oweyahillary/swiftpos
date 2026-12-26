@@ -15,6 +15,12 @@
 // (lib/print*, lib/escposRenderer, lib/documentSpecs have their own fixed layouts).
 
 import { localDateStr } from './localDate';
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { DAILY_WHEN_WORDS } from '@zaptill/core/words/office/daily/when';
+
+/** How long ago / how long for, in a screen's words (useWords(DAILY_WHEN_WORDS)); left out, English. */
+export type WhenSay = Say<(typeof DAILY_WHEN_WORDS)['en']>;
+const ENGLISH_WHEN: WhenSay = inEnglish(DAILY_WHEN_WORDS);
 
 const LOCALE = 'en-KE';
 
@@ -133,28 +139,28 @@ export function dayTime(v: When, empty = '—'): string {
 }
 
 /** How long since: "45m", "2h 10m" (no "ago" — for "open for …"). */
-export function elapsed(v: When, now: number = Date.now()): string {
+export function elapsed(v: When, now: number = Date.now(), say: WhenSay = ENGLISH_WHEN): string {
   const d = toDate(v);
   if (!d) return '—';
   const diff = Math.max(0, now - d.getTime());
   const h = Math.floor(diff / 3_600_000);
   const m = Math.floor((diff % 3_600_000) / 60_000);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  return h > 0 ? say('hoursMins', { h, m }) : say('mins', { m });
 }
 
 /** "just now", "5m ago", "2h 10m ago", "yesterday", "3d ago", then "13 Oct 2026". */
-export function relative(v: When, now: number = Date.now()): string {
+export function relative(v: When, now: number = Date.now(), say: WhenSay = ENGLISH_WHEN): string {
   const d = toDate(v);
   if (!d) return '—';
   const mins = Math.floor((now - d.getTime()) / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return say('justNow');
+  if (mins < 60) return say('minsAgo', { m: mins });
   if (mins < 24 * 60) {
     const h = Math.floor(mins / 60), m = mins % 60;
-    return m ? `${h}h ${m}m ago` : `${h}h ago`;
+    return m ? say('hoursMinsAgo', { h, m }) : say('hoursAgo', { h });
   }
-  if (localDateStr(d) === localDateStr(new Date(now - 86_400_000))) return 'yesterday';
+  if (localDateStr(d) === localDateStr(new Date(now - 86_400_000))) return say('yesterday');
   const days = Math.floor(mins / 1440);
-  if (days < 7) return `${Math.max(days, 2)}d ago`;
+  if (days < 7) return say('daysAgo', { d: Math.max(days, 2) });
   return dateShort(d);
 }

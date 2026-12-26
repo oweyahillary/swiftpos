@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { methodColour } from '@zaptill/core/paymentColours';
 import { money, num, elapsed } from '../../lib/format';
 import { useWords } from '@zaptill/ui/i18n';
+import { DAILY_WHEN_WORDS } from '@zaptill/core/words/office/daily/when';   // how long ago, in the page's language
 import { useMethodWords } from '@zaptill/ui/methodWords';
 import { DAILY_OVERVIEW_WORDS } from '@zaptill/core/words/office/daily/overview';
 
@@ -114,6 +115,7 @@ const payColour = (method: string) => methodColour(method.toLowerCase().replace(
 
 export default function OverviewPhone(p: OverviewPhoneProps) {
   const w = useWords(DAILY_OVERVIEW_WORDS);
+  const ago = useWords(DAILY_WHEN_WORDS);
   const mw = useMethodWords();
   const revDelta = delta(p.rev, p.ydRev);
   const ordDelta = delta(p.orders, p.ydOrders);
@@ -244,7 +246,7 @@ export default function OverviewPhone(p: OverviewPhoneProps) {
             <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-white truncate">{s.cashier_name}</p>
-              <p className="text-[13px] text-gray-500 truncate">{s.branch_name} · {elapsed(s.opened_at)}</p>
+              <p className="text-[13px] text-gray-500 truncate">{s.branch_name} · {elapsed(s.opened_at, Date.now(), ago)}</p>
             </div>
             <span className="text-[13px] font-semibold text-gray-500 flex-shrink-0 tabular-nums">{w('float', { amount: money(s.opening_float, p.currency) })}</span>
           </div>

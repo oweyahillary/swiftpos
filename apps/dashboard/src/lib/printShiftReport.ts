@@ -9,17 +9,22 @@ import { renderShiftReportEscPos, monoRasterFromString } from './escposRenderer'
 import { getQZStatus, printBytesToServer } from './localPrintServer';
 import { api } from './api';
 import type { BranchPrinter } from './printKOT';
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { DAILY_PRINTING_WORDS } from '@zaptill/core/words/office/daily/printing';
+/** What the screen says after printing (its words, in its language; left out, English). The printout follows the printout language. */
+export type PrintingSay = Say<(typeof DAILY_PRINTING_WORDS)['en']>;
+const ENGLISH: PrintingSay = inEnglish(DAILY_PRINTING_WORDS);
 
 const cents = (n: unknown) => Math.round((Number(n) || 0) * 100);
 
-export async function printShiftReport(shiftId: string): Promise<{ ok: boolean; message: string }> {
+export async function printShiftReport(shiftId: string, say: PrintingSay = ENGLISH): Promise<{ ok: boolean; message: string }> {
   if (getQZStatus() !== 'connected') {
-    return { ok: false, message: 'Print server not connected on this device — open the POS to print.' };
+    return { ok: false, message: say('notConnectedPrint') };
   }
 
   let shift: any;
   try { shift = await api.get<any>(`/api/shifts/${shiftId}`); }
-  catch (e: any) { return { ok: false, message: e?.message ?? 'Could not load the shift.' }; }
+  catch (e: any) { return { ok: false, message: e?.message ?? say('couldNotLoadShift') }; }
 
   const [business, branding, printers] = await Promise.all([
     api.get<any>('/api/business').catch(() => ({ name: 'ZapTill', currency: 'KES' })),
@@ -29,7 +34,7 @@ export async function printShiftReport(shiftId: string): Promise<{ ok: boolean; 
   ]);
 
   const receipt = (printers ?? []).find(p => p.enabled && !!p.printer_name && (p.is_default_receipt || p.type === 'receipt'));
-  if (!receipt) return { ok: false, message: 'No receipt printer is configured for this branch.' };
+  if (!receipt) return { ok: false, message: say('noReceiptPrinter') };
 
   const data = {
     logoRaster:   branding?.receipt_logo_enabled && branding.logo_receipt ? monoRasterFromString(branding.logo_receipt) ?? undefined : undefined,
@@ -65,8 +70,8 @@ export async function printShiftReport(shiftId: string): Promise<{ ok: boolean; 
   try {
     const bytes = renderShiftReportEscPos(data as any, receipt.paper_width);
     await printBytesToServer(`printer:${receipt.printer_name}`, bytes);
-    return { ok: true, message: `Shift report sent to ${receipt.printer_name}.` };
+    return { ok: true, message: say('shiftSent', { printer: receipt.printer_name }) };
   } catch (e: any) {
-    return { ok: false, message: e?.message ?? 'Shift report print failed.' };
+    return { ok: false, message: e?.message ?? say('shiftFailed') };
   }
 }

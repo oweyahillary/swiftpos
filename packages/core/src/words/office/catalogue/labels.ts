@@ -139,4 +139,9 @@ export const CATALOGUE_LABELS_WORDS = defineWords('office.catalogue.labels', {
   sendImage: 'Send the barcode as an image',
   printing: 'Printing…',
   saveSettings: 'Save these settings',
+  // ── desktop lib/labelsWords labelsIntro: what labels are for, per business type ──
+  introFood: 'Barcode labels for grab-and-go and packaged items (bottled drinks, take-away packs, cakes), so they scan at the POS.',
+  introPetrol: 'Barcode labels for the shop: lubricants, gas, snacks and drinks. Pump fuel is sold at the pump and needs no label.',
+  introParking: 'Barcode labels for what you sell besides parking (car wash cards, permits, items at the booth).',
+  introShop: 'Barcode labels for the shelf or the item.',
 });

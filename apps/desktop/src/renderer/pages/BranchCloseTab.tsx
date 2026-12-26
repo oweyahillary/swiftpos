@@ -25,7 +25,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { posApi, type BranchPeerShift, type ShiftMoneyView } from '../lib/posApi';
 import { methodLabel } from '@zaptill/core/paymentCatalogue';   // A465
-import { CASH_MOVEMENT_REASON_REQUIRED, DRAWER_COUNT_CODE, DRAWER_COUNT_WARNING, cashInAddsText } from '@zaptill/core/posFeatures';   // A594
+import { DRAWER_COUNT_CODE, cashTexts } from '@zaptill/core/posFeatures';   // A594 — the cash texts said in the screen's language
+import { SHIFT_WORDS } from '@zaptill/core/words/shift';
 import { methodName, cashLines, type MethodOption } from '@zaptill/core/shiftConfirm';
 import MethodDot from '@zaptill/ui/MethodDot';
 import { CreditAwaitingNotice } from '../components/CreditSalesTab';   // A545
@@ -700,6 +701,7 @@ function ShiftMoneyModal({ till, s, mode, label, money, currency, options, time,
   const b = useWords(DAILY_BRANCH_CLOSE_WORDS);
   const w = useWords(DAILY_SHIFTS_WORDS);
   const cm = useWords(OFFICE_COMMON_WORDS);
+  const cash = cashTexts(useWords(SHIFT_WORDS));
   const [type, setType] = useState<'float_in' | 'float_out'>('float_in');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
@@ -721,7 +723,7 @@ function ShiftMoneyModal({ till, s, mode, label, money, currency, options, time,
   const save = async (countAck = false) => {
     if (!(Number(amount) > 0)) { setError(b('enterAmount')); return; }
     if (mode === 'expense' && !desc.trim()) { setError(b('descRequired')); return; }
-    if (mode === 'float' && !reason.trim()) { setError(CASH_MOVEMENT_REASON_REQUIRED); return; }
+    if (mode === 'float' && !reason.trim()) { setError(cash.reasonRequired); return; }
     if (mode === 'float' && type === 'float_in' && step === 'form') { setError(''); setStep('adds'); return; }
     setBusy(true); setError('');
     try {
@@ -771,12 +773,12 @@ function ShiftMoneyModal({ till, s, mode, label, money, currency, options, time,
             {/* A594: the cash in confirmations — Save below sends it once confirmed. */}
             {step === 'adds' && (
               <p className="text-sm text-amber-100 border border-amber-500/40 bg-amber-500/10 rounded-lg px-3 py-2" data-testid="shift-money-adds">
-                {cashInAddsText(money(Number(amount)))} {b('pressSave')}
+                {cash.adds(money(Number(amount)))} {b('pressSave')}
               </p>
             )}
             {step === 'count' && (
               <p className="text-sm text-red-100 border border-red-500/40 bg-red-500/10 rounded-lg px-3 py-2" data-testid="shift-money-count">
-                {DRAWER_COUNT_WARNING} {b('pressSaveCount')}
+                {cash.drawerCountWarning} {b('pressSaveCount')}
               </p>
             )}
           </>) : (<>

@@ -15,6 +15,7 @@ import { MAX_MENU_WINDOWS, WEEK_MON_FIRST, availabilityLabel, checkAvailability,
 import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_MENUS_WORDS } from '@zaptill/core/words/office/catalogue/menus';
+import { CATALOGUE_HOURS_WORDS } from '@zaptill/core/words/office/catalogue/hours';
 
 interface Props {
   /** The menu's name ("Breakfast", "Alcohol"). */
@@ -36,6 +37,7 @@ const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 export default function MenuHoursEditor({ name, one, food, initial, busy, onSave, onCancel }: Props) {
   const w = useWords(CATALOGUE_MENUS_WORDS);
+  const hw = useWords(CATALOGUE_HOURS_WORDS);   // the hours in words (core/menuHours availabilityLabel)
   const c = useWords(OFFICE_COMMON_WORDS);
   const DAY = [w('sun'), w('mon'), w('tue'), w('wed'), w('thu'), w('fri'), w('sat')];
   const [timed, setTimed] = useState<boolean>(!!initial);
@@ -115,7 +117,7 @@ export default function MenuHoursEditor({ name, one, food, initial, busy, onSave
       <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-800">
         <p className="flex-1 min-w-[12rem] text-sm pt-3" data-testid="menu-hours-preview">
           {check.ok
-            ? <span className="text-gray-300">{availabilityLabel(check.value)}</span>
+            ? <span className="text-gray-300">{availabilityLabel(check.value, hw)}</span>
             : <span className="text-red-400">{check.error}</span>}
         </p>
         <div className="flex gap-2 pt-3">

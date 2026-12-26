@@ -18,7 +18,18 @@
  *                       soda free" — the soda must be in the cart);
  *   3. per item       — % off, amount off, or a special price; each unit takes the best one that applies to it;
  *   4. spend over X   — % or amount off what is left after 1–3, the best single one.
+ *
+ * Words (multilingual): what an offer does and when (offerWhatLabel, offerWhenLabel) are said through the screen's
+ * `say` (useWords(PEOPLE_OFFERS_WORDS)); only the list's TYPE is imported here, so the POS and the cloud, which apply
+ * offers and never show these, carry none of its words. A refusal (cleanOffer) keeps its English `error` (the cloud sends
+ * it) and names its word (`reason`), so a screen says it in its language.
  */
+import type { Say, WordOf } from './words/define';
+import type { PEOPLE_OFFERS_WORDS } from './words/office/people/offers';
+
+/** The Offers screens' words (useWords(PEOPLE_OFFERS_WORDS)). */
+export type OffersSay = Say<(typeof PEOPLE_OFFERS_WORDS)['en']>;
+type OffersWord = WordOf<typeof PEOPLE_OFFERS_WORDS>;
 
 export type OfferKind = 'percent_off' | 'amount_off' | 'special_price' | 'buy_get' | 'spend_get' | 'meal';
 export const OFFER_KINDS: OfferKind[] = ['percent_off', 'amount_off', 'special_price', 'buy_get', 'spend_get', 'meal'];
@@ -70,12 +81,39 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 // ── Cleaning what a screen or the cloud hands in ────────────────────────────
 
 /** An offer from a form, the cloud or the till's copy → a clean Offer, or the reason it is not one. */
-export function cleanOffer(raw: any): { ok: true; offer: Offer } | { ok: false; error: string } {
+/** Why an offer cannot be saved: its word (PEOPLE_OFFERS_WORDS) → the English the cloud answers with. */
+export const OFFER_REFUSALS = {
+  errKind: 'Choose what kind of offer this is.',
+  errName: 'Give the offer a name the cashier and the receipt will show.',
+  errEndsBefore: 'The offer ends before it starts.',
+  errBothTimes: 'Give both a start and an end time, or neither.',
+  errSameTimes: 'The start and end times are the same.',
+  errProducts: 'Choose the products this offer is for.',
+  errCategories: 'Choose the categories this offer is for.',
+  errPercent: 'The % off must be between 1 and 100.',
+  errAmount: 'Enter the amount off each item.',
+  errSpecial: 'Enter the special price.',
+  errBuyGet: 'Enter how many to buy and how many are free.',
+  errMinSpend: 'Enter how much the customer must spend.',
+  errReward: 'Enter the reward (an amount, or 1–100 %).',
+  errMealItems: 'Add the items that make up the meal.',
+  errMealPrice: 'Enter the meal\'s price.',
+} as const satisfies Partial<Record<OffersWord, string>>;
+export type OfferRefusal = keyof typeof OFFER_REFUSALS;
+export type OfferRefused = { ok: false; error: string; reason: OfferRefusal };
+
+/** The word of a refusal that came as English (the cloud's answer), or null. */
+export function offerRefusalWord(english: string | null | undefined): OfferRefusal | null {
+  const hit = (Object.keys(OFFER_REFUSALS) as OfferRefusal[]).find((k) => OFFER_REFUSALS[k] === english);
+  return hit ?? null;
+}
+
+export function cleanOffer(raw: any): { ok: true; offer: Offer } | OfferRefused {
   const r = raw ?? {};
   const kind = String(r.kind ?? '') as OfferKind;
-  if (!OFFER_KINDS.includes(kind)) return refuse('Choose what kind of offer this is.');
+  if (!OFFER_KINDS.includes(kind)) return refuse('errKind');
   const name = String(r.name ?? '').trim().slice(0, 80);
-  if (!name) return refuse('Give the offer a name the cashier and the receipt will show.');
+  if (!name) return refuse('errName');
   const value = round2(num(r.value));
   const applies_to = (['all', 'products', 'categories'].includes(r.applies_to) ? r.applies_to : 'all') as Offer['applies_to'];
   const product_ids = ids(r.product_ids);
@@ -103,34 +141,34 @@ export function cleanOffer(raw: any): { ok: true; offer: Offer } | { ok: false; 
     branch_ids: Array.isArray(r.branch_ids) && ids(r.branch_ids).length ? ids(r.branch_ids) : null,
     active: r.active !== false && r.active !== 0,
   };
-  if (start_date && end_date && end_date < start_date) return refuse('The offer ends before it starts.');
-  if ((start_time && !end_time) || (!start_time && end_time)) return refuse('Give both a start and an end time, or neither.');
-  if (start_time && start_time === end_time) return refuse('The start and end times are the same.');
+  if (start_date && end_date && end_date < start_date) return refuse('errEndsBefore');
+  if ((start_time && !end_time) || (!start_time && end_time)) return refuse('errBothTimes');
+  if (start_time && start_time === end_time) return refuse('errSameTimes');
   const forChosenItems = kind !== 'meal' && kind !== 'spend_get';   // a meal and a spend offer name no items
-  if (applies_to === 'products' && !product_ids.length && forChosenItems) return refuse('Choose the products this offer is for.');
-  if (applies_to === 'categories' && !category_ids.length && forChosenItems) return refuse('Choose the categories this offer is for.');
+  if (applies_to === 'products' && !product_ids.length && forChosenItems) return refuse('errProducts');
+  if (applies_to === 'categories' && !category_ids.length && forChosenItems) return refuse('errCategories');
   const kindError = offerKindError(offer);
   return kindError ? refuse(kindError) : { ok: true, offer };
 }
 
-const refuse = (error: string): { ok: false; error: string } => ({ ok: false, error });
+const refuse = (reason: OfferRefusal): OfferRefused => ({ ok: false, error: OFFER_REFUSALS[reason], reason });
 
 /** What the offer's own kind still needs (its value, quantities, minimum spend or meal items), or null. */
-function offerKindError(offer: Offer): string | null {
+function offerKindError(offer: Offer): OfferRefusal | null {
   const value = offer.value;
   switch (offer.kind) {
-    case 'percent_off': return value > 0 && value <= 100 ? null : 'The % off must be between 1 and 100.';
-    case 'amount_off': return value > 0 ? null : 'Enter the amount off each item.';
-    case 'special_price': return value >= 0 ? null : 'Enter the special price.';
+    case 'percent_off': return value > 0 && value <= 100 ? null : 'errPercent';
+    case 'amount_off': return value > 0 ? null : 'errAmount';
+    case 'special_price': return value >= 0 ? null : 'errSpecial';
     case 'buy_get':
-      return offer.buy_qty < 1 || offer.get_qty < 1 ? 'Enter how many to buy and how many are free.' : null;
+      return offer.buy_qty < 1 || offer.get_qty < 1 ? 'errBuyGet' : null;
     case 'spend_get':
-      if (!(offer.min_spend > 0)) return 'Enter how much the customer must spend.';
-      if (!(value > 0) || (offer.spend_type === 'percent' && value > 100)) return 'Enter the reward (an amount, or 1–100 %).';
+      if (!(offer.min_spend > 0)) return 'errMinSpend';
+      if (!(value > 0) || (offer.spend_type === 'percent' && value > 100)) return 'errReward';
       return null;
     case 'meal':
-      if (!offer.meal_items.length) return 'Add the items that make up the meal.';
-      if (!(value > 0)) return 'Enter the meal\'s price.';
+      if (!offer.meal_items.length) return 'errMealItems';
+      if (!(value > 0)) return 'errMealPrice';
       return null;
   }
   return null;
@@ -324,37 +362,40 @@ function applySpend(live: Offer[], units: Unit[], tally: Tally): void {
 
 // ── Words for the screens ────────────────────────────────────────────────────
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEK_MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+/** A day of the week (0 = Sunday, as offers store it) → its word. */
+export const offerDayWord = (d: number): OffersWord => (`day${d}` as OffersWord);
 
 /** The days in words, Monday first, as menu hours word them: "Mon–Fri", "Sat, Sun", "Fri–Sun", "Mon–Wed, Fri". */
-function offerDaysLabel(days: readonly number[]): string {
+function offerDaysLabel(days: readonly number[], say: OffersSay): string {
   const idx = WEEK_MON_FIRST.map((d, i) => (days.includes(d) ? i : -1)).filter((i) => i >= 0);
   const runs: number[][] = [];
   for (const i of idx) { const r = runs[runs.length - 1]; if (r && r[r.length - 1] === i - 1) r.push(i); else runs.push([i]); }
-  return runs.map((r) => r.length >= 3
-    ? `${DAY_NAMES[WEEK_MON_FIRST[r[0]]]}–${DAY_NAMES[WEEK_MON_FIRST[r[r.length - 1]]]}`
-    : r.map((i) => DAY_NAMES[WEEK_MON_FIRST[i]]).join(', ')).join(', ');
+  const name = (i: number) => say(offerDayWord(WEEK_MON_FIRST[i]));
+  return runs.map((r) => (r.length >= 3 ? `${name(r[0])}–${name(r[r.length - 1])}` : r.map(name).join(', '))).join(', ');
 }
 
-/** "Mon–Fri · 16:00–19:00 · 1 Oct – 31 Oct" — or "Every day". */
-export function offerWhenLabel(o: Pick<Offer, 'days' | 'start_time' | 'end_time' | 'start_date' | 'end_date'>): string {
+/** "Mon–Fri · 16:00–19:00 · 2026-10-01 to 2026-10-31" — or "Every day", in the screen's words. */
+export function offerWhenLabel(o: Pick<Offer, 'days' | 'start_time' | 'end_time' | 'start_date' | 'end_date'>, say: OffersSay): string {
   const parts: string[] = [];
-  parts.push(o.days && o.days.length && o.days.length < 7 ? offerDaysLabel(o.days) : 'Every day');
+  parts.push(o.days && o.days.length && o.days.length < 7 ? offerDaysLabel(o.days, say) : say('everyDay'));
   if (o.start_time && o.end_time) parts.push(`${o.start_time}–${o.end_time}`);
-  if (o.start_date || o.end_date) parts.push(`${o.start_date ?? '…'} to ${o.end_date ?? '…'}`);
+  if (o.start_date || o.end_date) parts.push(say('dateRange', { from: o.start_date ?? '…', to: o.end_date ?? '…' }));
   return parts.join(' · ');
 }
 
-/** "20% off", "Buy 2 get 1 free", "Spend 2,000 get 10% off", "Meal for 850". */
-export function offerWhatLabel(o: Offer, productName: (id: string) => string = (id) => id): string {
+/** "20% off", "Buy 2 get 1 free", "Spend 2,000 get 10% off", "Meal for 850: …", in the screen's words. */
+export function offerWhatLabel(o: Offer, productName: (id: string) => string, say: OffersSay): string {
   const m = (v: number) => v.toLocaleString('en-KE', { maximumFractionDigits: 2 });
   switch (o.kind) {
-    case 'percent_off': return `${m(o.value)}% off`;
-    case 'amount_off': return `${m(o.value)} off each`;
-    case 'special_price': return `Special price ${m(o.value)}`;
-    case 'buy_get': return `Buy ${o.buy_qty} get ${o.get_qty} ${o.get_product_id ? `${productName(o.get_product_id)} ` : ''}free`;
-    case 'spend_get': return `Spend ${m(o.min_spend)} get ${o.spend_type === 'percent' ? `${m(o.value)}%` : m(o.value)} off`;
-    case 'meal': return `Meal for ${m(o.value)}: ${o.meal_items.map((p) => `${p.qty} × ${p.label || 'item'}`).join(' + ')}`;
+    case 'percent_off': return say('whatPercent', { value: m(o.value) });
+    case 'amount_off': return say('whatAmount', { value: m(o.value) });
+    case 'special_price': return say('whatSpecial', { value: m(o.value) });
+    case 'buy_get': return o.get_product_id
+      ? say('whatBuyGetItem', { buy: o.buy_qty, get: o.get_qty, item: productName(o.get_product_id) })
+      : say('whatBuyGet', { buy: o.buy_qty, get: o.get_qty });
+    case 'spend_get': return say(o.spend_type === 'percent' ? 'whatSpendPercent' : 'whatSpendAmount', { min: m(o.min_spend), value: m(o.value) });
+    case 'meal': return say('whatMeal', { value: m(o.value), parts: o.meal_items.map((p) => `${p.qty} × ${p.label || say('partItem')}`).join(' + ') });
   }
+  return '';
 }

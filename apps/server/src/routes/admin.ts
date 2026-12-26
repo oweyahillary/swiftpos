@@ -65,6 +65,8 @@ import { requireAdmin, requireSuperAdmin, signAdminToken, forgetAdmin, ADMIN_ROL
 import { notifySuperAdminsToVerify } from '../lib/adminVerifyNotice';   // A507
 import { setOwnerPassword } from '../lib/passwordReset';          // A495: the reset revokes the owner's sessions
 import { sendEmailChecked } from '../lib/mailer';                 // A495: the old address hears of an email change
+import { ownerEmailChangedEmail } from '../lib/accessEmails';      // …in the owner's language (multilingual)
+import { ownerLanguageOf } from '../lib/noticeLanguage';
 import { isOwnerRoleName } from '../lib/ownerRole';
 import { adminInputProblems, stripSecretColumns, renewYears, INVOICE_STATUSES, MODE_SWITCH_TARGETS } from '../lib/adminRules';   // A495
 import { signTechToken, generateRevealCode } from '../lib/techToken';
@@ -1168,16 +1170,11 @@ router.post('/clients/:id/change-owner-email', requireAdmin, requireSuperAdmin, 
 
   let oldNotified = false;
   if (oldEmail && oldEmail !== newEmail && /@/.test(oldEmail)) {
-    const esc = (v: unknown) => String(v ?? '').replace(/[<>&"]/g, '');
-    const sent = await sendEmailChecked({
-      to: oldEmail,
-      subject: 'ZapTill: the sign-in email for your business was changed',
-      html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#0f172a">
-  <p>Hi,</p>
-  <p>The sign-in email for <b>${esc(biz.name)}</b> on ZapTill was changed by ZapTill support from this address to
-  <b>${esc(newEmail)}</b>.</p>
-  <p>If you did not ask for this, call ZapTill support straight away.</p></div>`,
-    }).catch((e: any) => ({ ok: false as const, error: String(e?.message ?? e) }));
+    // Multilingual: in the owner's own language (their back-office choice, else the business's) — lib/accessEmails.ts.
+    const lang = await ownerLanguageOf(String(req.params.id)).catch(() => 'en');
+    const mail = ownerEmailChangedEmail({ businessName: biz.name, newEmail, lang });
+    const sent = await sendEmailChecked({ to: oldEmail, subject: mail.subject, html: mail.html })
+      .catch((e: any) => ({ ok: false as const, error: String(e?.message ?? e) }));
     oldNotified = sent.ok === true;
     if (!oldNotified) console.error(`[admin] change-owner-email: could not tell the old address of ${biz.name}:`, (sent as any).error);
   }

@@ -27,7 +27,11 @@
  * the park.
  */
 import { businessTypeOf, isFoodService, type BusinessTypeKey } from '@zaptill/core/businessTerms';
-import { lossEnglish, lossKindKeys, lossNeedsKeys } from '@zaptill/core/words/server/screen/loss';   // multilingual phase 5
+import { lossEnglish, lossKindKeys, lossNeedsKeys, SCREEN_LOSS_WORDS } from '@zaptill/core/words/server/screen/loss';   // multilingual phase 5
+import { SCREEN_LOSS_MSG_WORDS } from '@zaptill/core/words/server/screen/lossMsg';
+import { SCREEN_COMMON_WORDS } from '@zaptill/core/words/server/screen/common';
+import { phrasesOf, lowered, type Phrase, type PhraseValue } from '@zaptill/core/words/server/screen/phrase';
+import { inEnglish as phraseEnglish } from '@zaptill/core/words/server/screen/say';
 
 // ── kinds and settings ───────────────────────────────────────────────────────
 
@@ -168,6 +172,10 @@ export function kindsFor(rawType: string | null | undefined): LossKind[] {
 
 export interface LossWords {
   type: BusinessTypeKey | null;
+  /** Whose words an alert's sentence takes (server.screen.lossMsg): a restaurant's orders, a car park's tickets, sales. */
+  group: 'food' | 'parking' | 'sale';
+  /** Who rang it up when the name is not known ("A cashier"): server.screen.lossMsg.someone.* */
+  someone: 'someone.food' | 'someone.attendant' | 'someone.cashier';
   /** What a bill is called: "order" at a restaurant or café, "ticket" at a car park, "sale" elsewhere. */
   order: string; orders: string;
   /** Who rings it up: "cashier", "attendant" (petrol, parking), "staff member" (restaurant, café). */
@@ -178,10 +186,10 @@ export interface LossWords {
 
 export function lossWords(rawType: string | null | undefined): LossWords {
   const t = businessTypeOf(rawType);
-  if (isFoodService(rawType)) return { type: t, order: 'order', orders: 'orders', staff: 'staff member', staffs: 'staff', free: 'comps (orders at no charge)' };
-  if (t === 'parking') return { type: t, order: 'ticket', orders: 'tickets', staff: 'attendant', staffs: 'attendants', free: 'tickets at no charge' };
-  if (t === 'petrol_station') return { type: t, order: 'sale', orders: 'sales', staff: 'attendant', staffs: 'attendants', free: 'sales at no charge' };
-  return { type: t, order: 'sale', orders: 'sales', staff: 'cashier', staffs: 'cashiers', free: 'sales at no charge' };
+  if (isFoodService(rawType)) return { type: t, group: 'food', someone: 'someone.food', order: 'order', orders: 'orders', staff: 'staff member', staffs: 'staff', free: 'comps (orders at no charge)' };
+  if (t === 'parking') return { type: t, group: 'parking', someone: 'someone.attendant', order: 'ticket', orders: 'tickets', staff: 'attendant', staffs: 'attendants', free: 'tickets at no charge' };
+  if (t === 'petrol_station') return { type: t, group: 'sale', someone: 'someone.attendant', order: 'sale', orders: 'sales', staff: 'attendant', staffs: 'attendants', free: 'sales at no charge' };
+  return { type: t, group: 'sale', someone: 'someone.cashier', order: 'sale', orders: 'sales', staff: 'cashier', staffs: 'cashiers', free: 'sales at no charge' };
 }
 
 /**
@@ -250,36 +258,45 @@ export interface LossAlert {
   peer_low: number | null;
   peer_high: number | null;
   score: number;
+  /** The English sentence (loss_alerts.message) — made from `phrase`, so the two always say the same. */
   message: string;
+  /** The same sentence as words to say (loss_alerts.message_phrase, migration 218): each screen says it in its language. */
+  phrase: Phrase;
   link: string;
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const say = phrasesOf(SCREEN_LOSS_MSG_WORDS);
+const common = phrasesOf(SCREEN_COMMON_WORDS);
 const prevDate = (d: string, n = 1): string => {
   const [y, m, dd] = d.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, dd - n)).toISOString().slice(0, 10);
 };
 export { prevDate as lossPrevDate };
 
-/** "today", "yesterday", "on 21 Oct", "in the last 7 days". */
-export function whenWords(period: 'day' | 'week', date: string, today: string): string {
-  if (period === 'week') return `in the last ${LOSS_WEEK_DAYS} days`;
-  if (date === today) return 'today';
-  if (date === prevDate(today)) return 'yesterday';
+/** "today", "yesterday", "on 21 Oct", "in the last 7 days" — as words to say. */
+export function whenPhrase(period: 'day' | 'week', date: string, today: string): Phrase {
+  if (period === 'week') return say('whenWeek', { days: String(LOSS_WEEK_DAYS) });
+  if (date === today) return say('whenToday');
+  if (date === prevDate(today)) return say('whenYesterday');
   const [, m, d] = date.split('-').map(Number);
-  return `on ${d} ${MON[m - 1]}`;
+  return say('whenOn', { date: common('date', { day: String(d), month: common(`month_${m}` as 'month_1') }) });
+}
+
+/** The same in English. */
+export function whenWords(period: 'day' | 'week', date: string, today: string): string {
+  return phraseEnglish(whenPhrase(period, date, today));
 }
 
 const wholeMoney = (cur: string, n: number) => `${cur} ${Math.round(Math.abs(n)).toLocaleString('en-KE')}`;
-const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const times = (n: number): Phrase => (n === 1 ? say('once') : n === 2 ? say('twice') : say('timesN', { n: String(n) }));
+const range = (lo: number, hi: number) => (lo === hi ? String(lo) : `${lo}–${hi}`);
 
 /** The others' range: "(others: 0–1)" — or the words when no one else worked there. */
-function othersWords(lo: number | null, hi: number | null, branch: string, when: string): string {
-  if (lo === null || hi === null) return `(no one else worked at ${branch} ${when})`;
-  return `(others: ${lo === hi ? lo : `${lo}–${hi}`})`;
+function othersPhrase(lo: number | null, hi: number | null, branch: PhraseValue, when: Phrase): Phrase {
+  if (lo === null || hi === null) return say('othersNone', { branch, when });
+  return say('others', { range: range(lo, hi) });
 }
 
 /**
@@ -343,7 +360,7 @@ export function alertLink(kind: LossKind, period: 'day' | 'week', date: string, 
 // ── the detectors ────────────────────────────────────────────────────────────
 
 interface Built { kind: LossKind; period: 'day' | 'week'; date: string; branch: string | null; staff: string | null; ref?: string;
-  count: number; amount?: number | null; lo?: number | null; hi?: number | null; ratio: number; message: string }
+  count: number; amount?: number | null; lo?: number | null; hi?: number | null; ratio: number; phrase: Phrase }
 
 /** Every alert the rows show, for the kinds switched on that fit this business — ranked (most worth a look first). */
 export function detectLossAlerts(input: LossInput, settings: LossSettings): LossAlert[] {
@@ -351,8 +368,10 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
   const fits = new Set(kindsFor(input.businessType));
   const on = (k: LossKind) => settings.kinds[k] && fits.has(k);
   const w = lossWords(input.businessType);
-  const name = (id: string | null) => (id && input.people.get(id)) || `A ${w.staff}`;
-  const branchName = (id: string | null) => (id && input.branches.get(id)) || 'the branch';
+  const g = w.group;
+  /** A person's name as typed, or "A cashier" (the business's word) — a name stays as typed in every language. */
+  const name = (id: string | null): PhraseValue => (id && input.people.get(id)) || say(w.someone);
+  const branchName = (id: string | null): PhraseValue => (id && input.branches.get(id)) || say('theBranch');
   const out: Built[] = [];
   const windows: Array<{ period: 'day' | 'week'; date: string; dates: Set<string>; scale: number }> = [
     ...input.days.map((d) => ({ period: 'day' as const, date: d, dates: new Set([d]), scale: 1 })),
@@ -360,7 +379,7 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
   ];
 
   /** One person against the others at the branch. */
-  const peerKind = <T extends Ev>(kind: LossKind, rows: T[], min: number, say: (who: string, n: number, rs: T[], others: string, when: string) => string, needPeers = true) => {
+  const peerKind = <T extends Ev>(kind: LossKind, rows: T[], min: number, sentence: (who: PhraseValue, n: number, rs: T[], others: Phrase, when: Phrase) => Phrase, needPeers = true) => {
     if (!on(kind)) return;
     for (const win of windows) {
       for (const [branch, byPerson] of group(rows, win.dates)) {
@@ -372,36 +391,36 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
             : n >= min * win.scale && (!others.length || n > Math.max(...others));
           if (!hit) continue;
           const lo = others.length ? Math.min(...others) : null, hi = others.length ? Math.max(...others) : null;
-          const when = whenWords(win.period, win.date, input.today);
+          const when = whenPhrase(win.period, win.date, input.today);
           out.push({ kind, period: win.period, date: win.date, branch: branch || null, staff: who, count: n, lo, hi,
-            ratio: n / Math.max(1, hi ?? 0), message: say(name(who), n, rs, othersWords(lo, hi, branchName(branch || null), when), when) });
+            ratio: n / Math.max(1, hi ?? 0), phrase: sentence(name(who), n, rs, othersPhrase(lo, hi, branchName(branch || null), when), when) });
         }
       }
     }
   };
 
   /** A count by one person, no comparison (big discounts, comps, prices below the list). */
-  const countKind = <T extends Ev>(kind: LossKind, rows: T[], min: number, say: (who: string, n: number, rs: T[], when: string) => string, amountOf?: (rs: T[]) => number) => {
+  const countKind = <T extends Ev>(kind: LossKind, rows: T[], min: number, sentence: (who: PhraseValue, n: number, rs: T[], when: Phrase) => Phrase, amountOf?: (rs: T[]) => number) => {
     if (!on(kind)) return;
     for (const win of windows) {
       for (const [branch, byPerson] of group(rows, win.dates)) {
         for (const [who, rs] of byPerson) {
           const n = rs.length;
           if (n < min * win.scale) continue;
-          const when = whenWords(win.period, win.date, input.today);
+          const when = whenPhrase(win.period, win.date, input.today);
           out.push({ kind, period: win.period, date: win.date, branch: branch || null, staff: who, count: n,
-            amount: amountOf ? amountOf(rs) : null, ratio: n / (min * win.scale), message: say(name(who), n, rs, when) });
+            amount: amountOf ? amountOf(rs) : null, ratio: n / (min * win.scale), phrase: sentence(name(who), n, rs, when) });
         }
       }
     }
   };
 
   peerKind('paid_voids', input.voids.filter((v) => v.paid), settings.paid_void_count,
-    (who, n, _r, others, when) => `${who} voided ${plural(n, `paid ${w.order}`, `paid ${w.orders}`)} ${when} ${others}. Worth a look.`, false);
+    (who, n, _r, others, when) => say(`paidVoids.${g}`, { who, count: n, when, others }), false);
   peerKind('many_voids', input.voids, settings.void_count,
-    (who, n, _r, others, when) => `${who} voided ${plural(n, w.order, w.orders)} ${when} ${others}. Worth a look.`);
+    (who, n, _r, others, when) => say(`voids.${g}`, { who, count: n, when, others }));
   peerKind('many_refunds', input.refunds, settings.refund_count,
-    (who, n, _r, others, when) => `${who} refunded ${plural(n, w.order, w.orders)} ${when} ${others}. Worth a look.`);
+    (who, n, _r, others, when) => say(`refunds.${g}`, { who, count: n, when, others }));
 
   const manual = input.discounts.filter((d) => d.manual > 0);
   const isBig = (d: DiscountRow) => d.manual >= settings.discount_amount
@@ -409,31 +428,33 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
   // A bill brought to nothing is a comp (its own line while that is watched), not also a "big discount".
   const isFree = (d: DiscountRow) => d.subtotal > 0 && d.total <= 0;
   countKind('big_discounts', manual.filter((d) => isBig(d) && !(on('free_sales') && isFree(d))), settings.big_discount_count,
-    (who, n, rs, when) => `${who} gave ${plural(n, 'discount', 'discounts')} of ${settings.discount_percent}% or ${wholeMoney(input.currency, settings.discount_amount)} or more ${when} (largest ${wholeMoney(input.currency, Math.max(...rs.map((r) => r.manual)))}). Worth a look.`,
+    (who, n, rs, when) => say('bigDiscounts', { who, count: n, pct: String(settings.discount_percent), amount: wholeMoney(input.currency, settings.discount_amount),
+      when, largest: wholeMoney(input.currency, Math.max(...rs.map((r) => r.manual))) }),
     (rs) => Math.max(...rs.map((r) => r.manual)));
   peerKind('frequent_discounts', manual, settings.discount_count,
-    (who, n, _r, others, when) => `${who} typed in ${plural(n, 'discount', 'discounts')} ${when} ${others}. Worth a look.`);
+    (who, n, _r, others, when) => say('frequentDiscounts', { who, count: n, when, others }));
   countKind('free_sales', manual.filter(isFree), settings.free_count,
-    (who, n, _r, when) => `${who} rang up ${n} ${w.free} ${when}. Worth a look.`);
+    (who, n, _r, when) => say(`freeSales.${g}`, { who, n: String(n), when }));
   countKind('price_below_list', input.prices.filter((p) => p.difference > 0), settings.price_count,
-    (who, n, rs, when) => `${n} of ${who}'s ${w.orders} ${n === 1 ? 'was' : 'were'} priced below the price list ${when} (${wholeMoney(input.currency, rs.reduce((s, r) => s + r.difference, 0))} below in all). Often an old price on the POS — worth a look.`,
+    (who, n, rs, when) => say(`belowList.${g}`, { count: n, who, when, amount: wholeMoney(input.currency, rs.reduce((s, r) => s + r.difference, 0)) }),
     (rs) => Math.round(rs.reduce((s, r) => s + r.difference, 0) * 100) / 100);
   peerKind('kitchen_removed', input.kitchen, settings.kitchen_count,
     (who, n, rs, others, when) => {
       const cooked = rs.filter((r) => r.cooked).length;
-      return `${who} took ${plural(n, 'item', 'items')} off ${w.orders} after they went to the kitchen ${when} ${others}${cooked ? `, ${cooked} already made` : ''}. Worth a look.`;
+      return cooked ? say('kitchenMade', { who, count: n, when, others, made: String(cooked) }) : say('kitchen', { who, count: n, when, others });
     });
 
   if (on('cash_short')) {
     const tol = settings.cash_tolerance;
-    const drawer = w.type === 'petrol_station' ? 'cash' : 'drawer';
+    const drawer = w.type === 'petrol_station' ? 'cash' : 'drawer';   // the word in the sentence's key
     // One drawer counted short or over beyond the tolerance (a day alert, one per shift).
     for (const s of input.shifts) {
       if (!input.days.includes(s.date) || Math.abs(s.difference) < tol) continue;
-      const when = whenWords('day', s.date, input.today);
+      const when = whenPhrase('day', s.date, input.today);
       out.push({ kind: 'cash_short', period: 'day', date: s.date, branch: s.branch_id, staff: s.staff_id, ref: s.id, count: 1,
         amount: s.difference, ratio: Math.abs(s.difference) / tol,
-        message: `${name(s.staff_id)}'s ${drawer} at ${branchName(s.branch_id)} was counted ${wholeMoney(input.currency, s.difference)} ${s.difference < 0 ? 'short' : 'over'} ${when}. Worth a look.` });
+        phrase: say(`${s.difference < 0 ? 'countedShort' : 'countedOver'}.${drawer}`, { who: name(s.staff_id), branch: branchName(s.branch_id),
+          amount: wholeMoney(input.currency, s.difference), when }) });
     }
     // The same person short again and again over the 7 days (each shortage at least SMALL_SHORT).
     const weekSet = new Set(input.week);
@@ -449,14 +470,16 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
       const total = rs.reduce((x, r) => x + r.difference, 0);
       out.push({ kind: 'cash_short', period: 'week', date: input.today, branch: branch || null, staff, count: rs.length,
         amount: Math.round(total * 100) / 100, ratio: rs.length / settings.cash_repeat,
-        message: `${name(staff)}'s ${drawer} at ${branchName(branch || null)} was short ${times(rs.length)} in the last ${LOSS_WEEK_DAYS} days (${wholeMoney(input.currency, total)} in all). Worth a look.` });
+        phrase: say(`shortAgain.${drawer}`, { who: name(staff), branch: branchName(branch || null), times: times(rs.length),
+          days: String(LOSS_WEEK_DAYS), amount: wholeMoney(input.currency, total) }) });
     }
     // A branch's day closed short or over (the till's day close).
     for (const d of input.dayCloses) {
       if (!input.days.includes(d.date) || Math.abs(d.difference) < tol) continue;
       out.push({ kind: 'cash_short', period: 'day', date: d.date, branch: d.branch_id, staff: null, ref: d.id, count: 1,
         amount: d.difference, ratio: Math.abs(d.difference) / tol,
-        message: `The day at ${branchName(d.branch_id)} closed ${wholeMoney(input.currency, d.difference)} ${d.difference < 0 ? 'short' : 'over'} ${whenWords('day', d.date, input.today)}. Worth a look.` });
+        phrase: say(d.difference < 0 ? 'dayShort' : 'dayOver', { branch: branchName(d.branch_id), amount: wholeMoney(input.currency, d.difference),
+          when: whenPhrase('day', d.date, input.today) }) });
     }
   }
 
@@ -476,10 +499,11 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
         const usual = input.week.filter((d) => d !== day && d < day).map((d) => perDay.get(d) ?? 0);
         if (usual.length && n <= Math.max(...usual)) continue;
         const lo = usual.length ? Math.min(...usual) : null, hi = usual.length ? Math.max(...usual) : null;
-        const when = whenWords('day', day, input.today);
+        const when = whenPhrase('day', day, input.today);
         out.push({ kind: 'parking_no_charge', period: 'day', date: day, branch: branch || null, staff: null, count: n, lo, hi,
           ratio: n / Math.max(1, hi ?? 0),
-          message: `${plural(n, 'parked vehicle', 'parked vehicles')} at ${branchName(branch || null)} left with no charge ${when}${hi === null ? '' : ` (usual: ${lo === hi ? lo : `${lo}–${hi}`} a day)`}. Worth a look.` });
+          phrase: lo === null || hi === null ? say('parking', { count: n, branch: branchName(branch || null), when })
+            : say('parkingUsual', { count: n, branch: branchName(branch || null), when, usual: range(lo, hi) }) });
       }
     }
   }
@@ -496,7 +520,8 @@ export function detectLossAlerts(input: LossInput, settings: LossSettings): Loss
     kind: a.kind, period: a.period, business_date: a.date, branch_id: a.branch, staff_id: a.staff,
     count: a.count, amount: a.amount ?? null, peer_low: a.lo ?? null, peer_high: a.hi ?? null,
     score: Math.round((WEIGHT[a.kind] * 10 + Math.min(9, a.ratio) + (a.period === 'day' ? 1 : 0)) * 100) / 100,
-    message: a.message,
+    message: phraseEnglish(a.phrase),
+    phrase: a.phrase,
     link: alertLink(a.kind, a.period, a.date, a.branch, a.staff),
   })));
 }
@@ -566,9 +591,15 @@ export function toNotify(alerts: LossAlert[], stored: StoredAlert[], today: stri
   return topLoss(fresh);
 }
 
-/** The notification's title (short, plain). */
+/** The notification's title (short, plain), as words to say: "Worth a look: comps (orders at no charge)". */
+export function notificationTitlePhrase(kind: LossKind, rawType: string | null | undefined): Phrase {
+  const k = lossKindKeys(kind, rawType);
+  return say('title', { kind: k ? lowered(phrasesOf(SCREEN_LOSS_WORDS)(k.label)) : kind });
+}
+
+/** The same in English. */
 export function notificationTitle(kind: LossKind, rawType: string | null | undefined): string {
-  return `Worth a look: ${kindLabel(kind, rawType).label.toLowerCase()}`;
+  return phraseEnglish(notificationTitlePhrase(kind, rawType));
 }
 
 /**

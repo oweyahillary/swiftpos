@@ -186,9 +186,9 @@ console.log('\nThe screens\n');
   ok('"asked 30 · sent 20" when the sender changed it; nothing when they sent what was asked',
     R.askedSent({ status: 'accepted', quantity: 30, sent_quantity: 20 }) === 'asked 30 · sent 20' && R.askedSent({ status: 'accepted', quantity: 6, sent_quantity: 6 }) === '');
   ok('the screens use them: the request form opens blank; Accept and send opens the quantity (asked, editable) and sends it',
-    /const \[n, setN\] = useState\(''\);/.test(tab) && /const why = quantityProblem\(n, s\.quantity, s\.branch_name\);/.test(tab)
+    /const \[n, setN\] = useState\(''\);/.test(tab) && /const why = quantityProblem\(n, s\.quantity, s\.branch_name, w\);/.test(tab)
     && /onSend=\{\(n\) => decide\(r, 'accept', \{ quantity: n \}\)\}/.test(tab) && /useState\(String\(Number\(r\.quantity\)\)\)/.test(tab)
-    && /askedSent\(r\) \? ` · \$\{askedSent\(r\)\}` : ''/.test(tab));
+    && /askedSent\(r, w\) \? ` · \$\{askedSent\(r, w\)\}` : ''/.test(tab));
   const pre = read('src/main/preload.ts');
   ok('preload: branchStock.find / requests / request / decide', /branchStock: \{/.test(pre) && /'branchStock:find'/.test(pre) && /'branchStock:decide'/.test(pre));
 }

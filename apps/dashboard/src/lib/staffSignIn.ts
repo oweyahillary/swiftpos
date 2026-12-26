@@ -12,8 +12,15 @@
  *   'pin'      Everyone else (a Cashier, a Waiter…): email and PIN at the POS, as before. Email optional.
  *
  * The owner's own role signs in as the owner (password on the web, PIN on the desktop) — 'web_pin' here, so their card
- * keeps its PIN. Pure: the Add / Edit Staff card (pages/settings/StaffTab.tsx) and its test read it.
+ * keeps its PIN. Pure: the Add / Edit Staff card (pages/settings/StaffTab.tsx) and its test read it. The card passes its
+ * words (SETTINGS_STAFF_WORDS) so the hint and the label read in its language; left out, English.
  */
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { SETTINGS_STAFF_WORDS } from '@zaptill/core/words/office/settings/staff';
+
+export type StaffSay = Say<(typeof SETTINGS_STAFF_WORDS)['en']>;
+const ENGLISH: StaffSay = inEnglish(SETTINGS_STAFF_WORDS);
+
 export type StaffSignIn = 'web' | 'web_pin' | 'pin';
 
 const norm = (n: unknown): string => String(n ?? '').trim().replace(/[\s_]+/g, ' ').toLowerCase();
@@ -32,15 +39,12 @@ export function staffSignIn(o: { partner?: boolean; roleName?: string | null; ow
 
 /** The line under the e-mail field: what the e-mail is for. `invites`: this user sends the web invitation on adding (the
  *  owner's dashboard); otherwise the owner gives web access later ("Give web access" on their card). */
-export function emailHint(kind: StaffSignIn, invites: boolean): string {
-  if (kind === 'pin') return 'Staff use their email and PIN to sign in to the POS.';
-  if (!invites) return 'Their sign-in to the web dashboard — the owner gives them web dashboard access.';
-  return 'Their sign-in to this web dashboard — the invitation says how to set a password.';
+export function emailHint(kind: StaffSignIn, invites: boolean, say: StaffSay = ENGLISH): string {
+  return say(kind === 'pin' ? 'emailHintPin' : !invites ? 'emailHintWebOwner' : 'emailHintWebInvite');
 }
 
 /** The PIN field's label. */
-export function pinLabel(kind: StaffSignIn, editing: boolean): string {
-  if (kind === 'web_pin') return editing ? 'PIN for the desktop POS (leave blank to keep)' : 'PIN for the desktop POS (4–6 digits)';
-  return editing ? 'PIN (leave blank to keep)' : 'PIN (4–6 digits)';
+export function pinLabel(kind: StaffSignIn, editing: boolean, say: StaffSay = ENGLISH): string {
+  return say(kind === 'web_pin' ? (editing ? 'pinDesktopKeep' : 'pinDesktop') : (editing ? 'pinKeep' : 'pin'));
 }
 

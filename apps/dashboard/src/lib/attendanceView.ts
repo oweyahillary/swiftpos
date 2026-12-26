@@ -9,6 +9,13 @@
  */
 import { reportPresets, activePreset, type PeriodPreset } from './reportPeriods';
 import type { ReportSheet } from './reportDownload';
+import { inEnglish, type Say, type WordOf } from '@zaptill/core/words/define';
+import { PEOPLE_ATTENDANCE_WORDS } from '@zaptill/core/words/office/people/attendance';
+
+/** The Attendance words (core/words/office/people/attendance.ts) — the screen passes its own (useWords), in its language;
+ *  left out, the English (the Excel export and the tests read that). */
+export type AttendanceSay = Say<(typeof PEOPLE_ATTENDANCE_WORDS)['en']>;
+const ENGLISH: AttendanceSay = inEnglish(PEOPLE_ATTENDANCE_WORDS);
 
 /** The menu item: the 'attendance' flag on (ZapTill's, the admin portal), and the owner, a partner or attendance.view. */
 export function showAttendanceNav(o: { flagOn: boolean; isOwner: boolean; isPartner: boolean; can: (k: string) => boolean }): boolean {
@@ -69,16 +76,16 @@ export function heatInk(hours: number | null | undefined, mode: Mode): string {
 }
 
 /** 7.5 → "7 h 30 min"; 0 → "0 h"; 8 → "8 h". */
-export function hoursWords(h: number | null | undefined): string {
+export function hoursWords(h: number | null | undefined, say: AttendanceSay = ENGLISH): string {
   const mins = Math.round((Number(h) || 0) * 60);
   const hh = Math.floor(mins / 60), mm = mins % 60;
-  return mm ? `${hh} h ${mm} min` : `${hh} h`;
+  return mm ? say('hoursMins', { h: hh, m: mm }) : say('hoursOnly', { h: hh });
 }
 /** A616: 25 → "25 min late"; 70 → "1 h 10 min late"; 0 → "" (on time). */
-export function lateWords(min: number | null | undefined): string {
+export function lateWords(min: number | null | undefined, say: AttendanceSay = ENGLISH): string {
   const m = Math.round(Number(min) || 0);
   if (m <= 0) return '';
-  return `${m >= 60 ? hoursWords(m / 60) : `${m} min`} late`;
+  return m >= 60 ? say('hoursLate', { time: hoursWords(m / 60, say) }) : say('minsLate', { m });
 }
 /** A616: minutes after midnight → "HH:MM" (a shift's start or end). */
 export function clockOf(min: number): string {
@@ -86,8 +93,10 @@ export function clockOf(min: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 /** A616: a shift's times in words: "09:00 – 17:00", "18:00 – 06:00 (next day)". */
-export const shiftTimes = (s: { start_min: number; end_min: number }): string =>
-  `${clockOf(s.start_min)} – ${clockOf(s.end_min)}${s.end_min <= s.start_min && s.end_min !== 0 ? ' (next day)' : ''}`;
+export function shiftTimes(s: { start_min: number; end_min: number }, say: AttendanceSay = ENGLISH): string {
+  const times = `${clockOf(s.start_min)} – ${clockOf(s.end_min)}`;
+  return s.end_min <= s.start_min && s.end_min !== 0 ? say('nextDay', { times }) : times;
+}
 
 /** An ISO instant's clock time in East Africa Time ("07:58"), — when none. */
 export function clockEAT(iso: string | null | undefined): string {
@@ -95,12 +104,13 @@ export function clockEAT(iso: string | null | undefined): string {
   const t = Date.parse(iso);
   return Number.isFinite(t) ? new Date(t + 3 * 3_600_000).toISOString().slice(11, 16) : '—';
 }
-const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** A weekday, Monday first (0 = Monday) → its word (Mon … Sun). */
+export const weekdayWord = (i: number): WordOf<typeof PEOPLE_ATTENDANCE_WORDS> => `wd${((i % 7) + 7) % 7}` as WordOf<typeof PEOPLE_ATTENDANCE_WORDS>;
 /** "2026-10-26" → "Mon 26". */
-export function dayLabel(date: string): string {
+export function dayLabel(date: string, say: AttendanceSay = ENGLISH): string {
   const [y, m, d] = date.split('-').map(Number);
   const wd = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-  return `${WD[wd]} ${d}`;
+  return say('dayLabel', { wd: say(weekdayWord(wd)), d });
 }
 
 /**

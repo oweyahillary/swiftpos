@@ -41,6 +41,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTs } from './lib-core.mjs';   // multilingual: the helper imports its words — bundled, as the dashboard builds it
 import { installMemDb } from './lib-memdb.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,7 +75,7 @@ const W = require(path.join(DIST, 'lib/webPosSignIn.js'));
 const G = require(path.join(DIST, 'lib/webAccessGivers.js'));   // A608 part 3
 const permState = require(path.join(DIST, 'lib/permissionsState.js'));
 const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
-const S = await import(pathToFileURL(path.join(ROOT, 'apps/dashboard/src/lib/staffSignIn.ts')).href);
+const S = await loadTs('apps/dashboard/src/lib/staffSignIn.ts');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const express = require('express');

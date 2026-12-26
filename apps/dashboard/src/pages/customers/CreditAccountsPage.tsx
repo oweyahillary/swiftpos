@@ -21,7 +21,6 @@ import { CreditSettingsPanel, CreditBranchPanel, useCreditSettings, type BranchC
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_CREDIT_WORDS } from '@zaptill/core/words/office/people/credit';
-import { sayLimitLine } from '@zaptill/core/words/office/people/creditSay';
 import type { WordOf } from '@zaptill/core/words/define';
 
 /** A ledger line's stored type → its word (the type stays as stored). */
@@ -50,7 +49,7 @@ export default function CreditAccountsPage() {
   // A595: recording a repayment and adjusting / writing off a balance are their own parts of customers.credit.
   const mayRepay = perms.can('customers.credit_payment'), mayAdjust = perms.can('customers.credit_adjust');
   const { setsLimits, line: limitLine } = useSetsLimits();
-  const limitWords = sayLimitLine(limitLine, w);   // the line in the page's language   // A585: the owner; A587: a partner at one of their branches
+  const limitWords = limitLine;   // useSetsLimits says it in the page's language   // A585: the owner; A587: a partner at one of their branches
   const [rows, setRows] = useState<CreditCustomer[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
