@@ -2,7 +2,7 @@
 --
 -- Owner, 2026-11-01: current clients keep Themes, free · a client may have its own price for an add-on or the package ·
 -- ZapTill's default look and the Ocean, Teal and Sky themes are free to everyone, the rest stays premium.
--- (docs/A617-themes-basic-and-own-prices.md)
+-- (docs/tasks/A617-themes-basic-and-own-prices.md)
 --
 -- What this adds (additive, idempotent; nothing existing changes meaning):
 --

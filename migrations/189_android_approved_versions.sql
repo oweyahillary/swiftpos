@@ -1,6 +1,6 @@
 -- Migration 189 — per-business approval of the ZapTill Android app, per surface (Android Stage 0, 2026-11-04)
 --
--- docs/ANDROID-APP-DESIGN.md §1.4 (Q3, decided 2026-10-11): the Android app is a direct APK, "updated through the A348
+-- docs/designs/ANDROID-APP-DESIGN.md §1.4 (Q3, decided 2026-10-11): the Android app is a direct APK, "updated through the A348
 -- per-client approval". The desktop's rule (migration 108), for the app's two surfaces:
 --   android_till_approved_version   the "Shop POS" mode (a shop tablet that sells — the cloud's surface 'android-till')
 --   mobile_approved_version         the "Owner / manager phone" mode (the surface 'mobile')
