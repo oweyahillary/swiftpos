@@ -10,7 +10,7 @@
  * Hardware back: apps/android App.tsx dispatches a cancelable `zaptill:back` on the Android back button. The More sheet (and
  * the notifications sheet) consume it to close WITHOUT a page jump — the "it behaves like a webpage" fix.
  */
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useTheme } from '../context/ThemeContext';
@@ -39,6 +39,27 @@ interface MobileShellProps {
 
 // The three primary tabs. Everything else lives in the More sheet (the full nav).
 const MENU_PREFIXES = ['/dashboard/products', '/dashboard/menus', '/dashboard/categories', '/dashboard/combos', '/dashboard/offers', '/dashboard/discounts'];
+
+// The primary tabs left→right, for swipe-to-change-tab (owner, 2026-12-18). "More" is a sheet, not a page, so it is not in
+// the pager. Swiping left advances Home→Reports→Menu; swiping right goes back. Clamped — no wrap at the ends.
+const TAB_PATHS = ['/dashboard', '/dashboard/reports', '/dashboard/products'] as const;
+
+/**
+ * True when the touch began inside something that scrolls sideways (a report table, the analytics chart, the category
+ * chips). Those own their horizontal scroll — the page-swipe stands down so it never fights them. Walks from the touch
+ * target up to, but not past, the page container.
+ */
+function startsInHorizontalScroller(target: EventTarget | null, boundary: Element): boolean {
+  let el = target as HTMLElement | null;
+  while (el && el !== boundary) {
+    if (el.scrollWidth - el.clientWidth > 4) {
+      const ox = getComputedStyle(el).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
 
 /**
  * The active tab's pill — a sunken well (darker than the bar, inset shadow + hairline ring). It is mounted only while its
@@ -69,6 +90,29 @@ export default function MobileShell(props: MobileShellProps) {
   const onHome    = pathname === '/dashboard';
   const onReports = pathname.startsWith('/dashboard/reports');
   const onMenu    = MENU_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'));
+
+  // ── Swipe left/right to move between the primary tabs (owner, 2026-12-18) ──────────────────────────────────────────
+  // An enhancement — the tabs still tap. Active only on the three tab pages; on a More-sheet page (tabIndex -1) a swipe
+  // does nothing (nothing sensible to page to). No preventDefault anywhere, so native vertical/horizontal scroll is intact.
+  const tabIndex = onHome ? 0 : onReports ? 1 : onMenu ? 2 : -1;
+  const swipe = useRef<{ x: number; y: number; t: number; skip: boolean } | null>(null);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (moreOpen || bellOpen || e.touches.length !== 1) { swipe.current = null; return; }   // ignore while a sheet is open, or a pinch
+    const t = e.touches[0];
+    swipe.current = { x: t.clientX, y: t.clientY, t: Date.now(), skip: startsInHorizontalScroller(e.target, e.currentTarget as Element) };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = swipe.current; swipe.current = null;
+    if (!s || s.skip || tabIndex < 0) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x, dy = t.clientY - s.y;
+    // A real horizontal flick: far enough, clearly sideways (not a vertical scroll), and quick (not a slow drag).
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s.t > 700) return;
+    const next = tabIndex + (dx < 0 ? 1 : -1);   // swipe left → next tab; swipe right → previous
+    if (next < 0 || next >= TAB_PATHS.length) return;   // clamp — no wrap
+    navigate(TAB_PATHS[next]);
+  };
 
   // The selected tab is a rounded pill (the sunken well, via GrowPill) that GROWS OPEN from the tapped icon — see GrowPill.
   // The tab is `relative isolate` so the pill (-z-10) sits behind the icon/label; inactive tabs are a plain muted icon.
@@ -113,7 +157,8 @@ export default function MobileShell(props: MobileShellProps) {
       </header>
 
       {/* ── Page ─────────────────────────────────────────────────────────────── */}
-      <main className="relative flex-1 min-w-0 overflow-y-auto flex flex-col" data-testid="dashboard-main">
+      <main className="relative flex-1 min-w-0 overflow-y-auto flex flex-col" data-testid="dashboard-main"
+        onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <CloudTrialNotice />
         <Outlet />
       </main>

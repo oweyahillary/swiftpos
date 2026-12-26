@@ -63,7 +63,7 @@ interface PermissionsContextType {
 const PermissionsContext = createContext<PermissionsContextType | null>(null);
 
 export function PermissionsProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, authed } = useAuth();
   const [permissionKeys,  setPermissionKeys]  = useState<Set<string>>(new Set());
   const [isPartner,       setIsPartner]       = useState(false);
   const [mustChange,      setMustChange]      = useState(false);
@@ -72,8 +72,11 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const [tick,            setTick]            = useState(0);
 
   useEffect(() => {
-    if (!session) {
-      // Sign-out: clear immediately
+    if (!authed) {
+      // Genuinely signed out (no Supabase session AND no ZapTill token): clear immediately.
+      // A dropped Supabase session alone is NOT a sign-out — authed stays true on the live
+      // ZapTill token, so we re-fetch below (on the ZapTill token) instead of blanking the
+      // dashboard after 24 hrs on mobile.
       setPermissionKeys(new Set());
       setIsPartner(false);
       setMustChange(false);
@@ -105,9 +108,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
 
-  // ── Stable dependency: user ID, not access_token (it rotates every 15 min).
+  // ── Deps: `authed` (sign-in/out) + user ID (so a different user on the same device
+  //    re-fetches), never access_token (it rotates every 15 min). When the Supabase
+  //    session drops but the ZapTill token lives on, user.id goes undefined → this
+  //    re-runs and, because authed is still true, re-fetches on the ZapTill token.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user.id, tick]);
+  }, [authed, session?.user.id, tick]);
 
   const refresh = useCallback(() => setTick(t => t + 1), []);
   const passwordChanged = useCallback(() => setMustChange(false), []);

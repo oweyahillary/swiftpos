@@ -164,24 +164,36 @@ async function convertTrial(businessId: string, now: number): Promise<boolean> {
 
 type WorkedOut = { ok: true; period: PlanPeriod; standing: CloudStanding; from: string; until: string; cover: PaymentCover } | { ok: false; status: number; body: { error: string; code: string } };
 
+/** The admin's chosen "paid on" date — the day counting starts — or null when none was picked (or it is in the future).
+ *  Owner 2026-12-17: when set it is FINAL; when not, the due date is used (nextPaidUntil). */
+function paidOnStart(raw: unknown, now: number): string | null {
+  const s = isoOrNull(raw);
+  return s && Date.parse(s) <= now + 60_000 ? s : null;
+}
+
 /**
- * A587: what a payment would buy — the period, where the paid time starts (early: the current paid-until; unpaid or
- * LOCKED: the original due date — offset, no free gap; "Not interested": today, afresh) and the outstanding invoices it
- * settles. A client switched off is read as if on (it pays like any other). Shared by Record payment and its preview.
+ * What a payment would buy — the period, where the paid time starts and the outstanding invoices it settles. The start
+ * (owner 2026-12-17, revising A587 "pay as you go"):
+ *   - the admin's "paid on" date when picked — FINAL (e.g. a granted credit);
+ *   - else early: the current paid-until (adds on);
+ *   - else the DUE DATE when the client is in its 7 unpaid days OR recently locked (within a month) — so the grace is
+ *     never free and the billing date never drifts. A trial, the already-locked bridge, "not interested", or a lapse
+ *     older than a month start afresh from today (the locked-time invoice written off) — nextPaidUntil decides `fresh`.
+ * A client switched off is read as if on (it pays like any other). Shared by Record payment and its preview.
  */
 async function workOut(clientId: string, facts: CloudFactsRow, b: any, now: number): Promise<WorkedOut> {
   const plan = facts.plan;
   const period: PlanPeriod | null = isPeriod(b.period) ? b.period : plan?.period ?? null;
   if (!period) return { ok: false, status: 400, body: { error: 'Choose the period this payment covers (or set the plan first).', code: 'BAD_PERIOD' } };
   const standing = cloudStanding({ ...facts, webHosting: facts.webHosting === false ? true : facts.webHosting }, now);
-  // A587 (pay as you go): locked or "Not interested" — a fresh period from today, the locked time not charged.
-  const fresh = standing.state === 'locked' || standing.state === 'not_interested';
-  // A584: within the 7 unpaid days (it still had access) the payment covers the invoiced period, from its due date.
-  const continueFrom = standing.state === 'unpaid' ? standing.dueAt : null;
-  const ext = nextPaidUntil({ period, now, paidUntil: fresh ? null : facts.expiresAt, continueFrom, customUntil: isoOrNull(b.paid_until) ?? plan?.custom_until ?? null });
+  const startAt = paidOnStart(b.paid_at, now);
+  // The due date is the anchor while the client is in its grace OR recently locked — but not a trial (a converting trial
+  // starts afresh, A587). nextPaidUntil pins to it within a month of now, else starts fresh; the admin's startAt overrides.
+  const continueFrom = standing.state === 'unpaid' || (standing.state === 'locked' && !standing.trial) ? standing.dueAt : null;
+  const ext = nextPaidUntil({ period, now, paidUntil: facts.expiresAt, continueFrom, startAt, customUntil: isoOrNull(b.paid_until) ?? plan?.custom_until ?? null });
   if (ext.ok === false) return { ok: false, status: 400, body: { error: ext.error, code: ext.code } };
   const outstanding = await openCloudInvoices(clientId);
-  return { ok: true, period, standing, from: ext.from, until: ext.until, cover: paymentCovers({ from: ext.from, until: ext.until, outstanding, fresh }) };
+  return { ok: true, period, standing, from: ext.from, until: ext.until, cover: paymentCovers({ from: ext.from, until: ext.until, outstanding, fresh: ext.fresh }) };
 }
 
 const coverView = (w: Extract<WorkedOut, { ok: true }>) => ({
@@ -480,8 +492,8 @@ router.post('/:businessId/cloud-plan/branches/start', requireAdmin, requireSuper
 
 type BranchWorked = { branch_id: string; name: string; row: BranchPlanRow; before: string | null; from: string; until: string; fresh: boolean; state: string; bill: BranchBill };
 
-/** What a payment buys each branch named (the business's rules, per branch). */
-async function workOutBranches(clientId: string, facts: CloudFactsRow, ids: string[], now: number):
+/** What a payment buys each branch named (the business's rules, per branch). `startAt` is the admin's "paid on" date. */
+async function workOutBranches(clientId: string, facts: CloudFactsRow, ids: string[], now: number, startAt: string | null):
   Promise<{ ok: true; branches: BranchWorked[]; expected: number } | { ok: false; status: number; body: { error: string; code: string } }> {
   const rowBy = new Map((facts.branchPlans ?? []).map((r) => [String(r.branch_id), r]));
   if (!ids.length) return { ok: false, status: 400, body: { error: 'Tick the branches this payment is for.', code: 'NO_BRANCHES' } };
@@ -494,13 +506,14 @@ async function workOutBranches(clientId: string, facts: CloudFactsRow, ids: stri
   for (const id of ids) {
     const row = rowBy.get(id)!;
     const s = cloudStanding({ ...branchFactsFor(facts, row), webHosting: true }, now);   // a branch switched off pays like any other
-    const fresh = s.state === 'locked' || s.state === 'not_interested';
-    const continueFrom = s.state === 'unpaid' ? s.dueAt : null;
-    const ext = nextPaidUntil({ period: row.period, now, paidUntil: fresh ? null : row.paid_until, continueFrom, customUntil: row.custom_until ?? null });
+    // Owner 2026-12-17: the due date is the anchor while in grace or recently locked (not a trial); the admin's startAt
+    // overrides; a lapse older than a month starts afresh — nextPaidUntil decides `fresh` (the locked-time invoice closes).
+    const continueFrom = s.state === 'unpaid' || (s.state === 'locked' && !s.trial) ? s.dueAt : null;
+    const ext = nextPaidUntil({ period: row.period, now, paidUntil: row.paid_until, continueFrom, startAt, customUntil: row.custom_until ?? null });
     if (ext.ok === false) return { ok: false, status: 400, body: { error: `${names.get(id) ?? 'A branch'}: ${ext.error}`, code: ext.code } };
     const ip = invoicePeriod(row, ext.from);
     const bill = branchBill(row, names.get(id) ?? 'Branch', details.prices, periodMonths(row.period, ext.from, ip.end ?? ext.until));
-    out.push({ branch_id: id, name: names.get(id) ?? 'Branch', row, before: row.paid_until, from: ext.from, until: ext.until, fresh, state: s.state, bill });
+    out.push({ branch_id: id, name: names.get(id) ?? 'Branch', row, before: row.paid_until, from: ext.from, until: ext.until, fresh: ext.fresh, state: s.state, bill });
   }
   return { ok: true, branches: out, expected: invoiceItems(out.map((w) => w.bill)).reduce((t, i) => t + i.amount, 0) };
 }
@@ -511,7 +524,8 @@ router.post('/:businessId/cloud-plan/branch-payments/preview', requireAdmin, asy
   const client = await clientOf(req, res); if (!client) return;
   const facts = (await readCloudFacts([client.id])).get(client.id);
   if (!facts) { res.status(404).json({ error: 'No such client' }); return; }
-  const w = await workOutBranches(client.id, facts, idsOf(req.body?.branch_ids), Date.now());
+  const now = Date.now();
+  const w = await workOutBranches(client.id, facts, idsOf(req.body?.branch_ids), now, paidOnStart(req.body?.paid_at, now));
   if (w.ok === false) { res.status(w.status).json(w.body); return; }
   res.json({ expected: w.expected, branches: w.branches.map((b) => ({ branch_id: b.branch_id, name: b.name, from: b.from, until: b.until, fresh: b.fresh, state: b.state })) });
 });
@@ -534,7 +548,7 @@ router.post('/:businessId/cloud-plan/branch-payments', requireAdmin, requireSupe
   }
   const paidAt = isoOrNull(b.paid_at) ?? new Date(now).toISOString();
   if (Date.parse(paidAt) > now + 60_000) { res.status(400).json({ error: 'The payment date cannot be in the future.', code: 'BAD_DATE' }); return; }
-  const w = await workOutBranches(client.id, facts, idsOf(b.branch_ids), now);
+  const w = await workOutBranches(client.id, facts, idsOf(b.branch_ids), now, paidOnStart(b.paid_at, now));
   if (w.ok === false) { res.status(w.status).json(w.body); return; }
   const ids = w.branches.map((x) => x.branch_id);
   const latest = w.branches.map((x) => x.until).sort().slice(-1)[0];

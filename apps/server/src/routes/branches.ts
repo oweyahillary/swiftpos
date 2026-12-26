@@ -3,6 +3,7 @@ import { sendError } from '../lib/sendError';
 import { safeRouter } from '../middleware/asyncHandler';
 import { supabase } from '../lib/supabase';
 import { requireAuth } from '../middleware/auth';
+import { resolveOwnerUserId } from '../lib/ownerBusiness';   // A631: owner's users row, not the auth id
 import { requireAnyPermission, requirePermission, assertBranchAccess, can, outsideReach } from '../middleware/rbac';
 import { validate } from '../middleware/validate';
 import { CreateBranchSchema, UpdateBranchSchema } from '../lib/schemas';
@@ -478,21 +479,28 @@ router.put('/:id/mpesa', requireAuth, async (req, res) => {
   const changed = mpesaDescribe(before) !== mpesaDescribe(next);
   if (changed) {
     try {
-      const [{ data: biz }, { data: br }, { data: who }] = await Promise.all([
-        supabase.from('businesses').select('owner_id').eq('id', req.businessId).maybeSingle(),
+      // A631: address the owner by their public.users.id (FK → public.users). The old businesses.owner_id is an
+      // auth.users id, so this insert failed the FK and the "M-Pesa number changed" security notice never reached the
+      // owner's bell. Skip the in-app notice only if the owner's users row can't be identified (the change is logged below).
+      const [ownerUid, { data: br }, { data: who }] = await Promise.all([
+        resolveOwnerUserId(req.businessId),
         supabase.from('branches').select('name').eq('id', req.params.id).maybeSingle(),
         req.userId ? supabase.from('users').select('name').eq('id', req.userId).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       const by = (who as any)?.name ?? (req.isOwner ? 'the owner' : 'a manager');
       const branchName = (br as any)?.name ?? 'a branch';
-      const { error: nErr } = await supabase.from('notifications').insert({
-        business_id: req.businessId, branch_id: req.params.id, user_id: (biz as any)?.owner_id ?? null,
-        type: 'mpesa_changed',
-        title: `${branchName}: M-Pesa number changed`,
-        message: `${by} changed it from ${mpesaDescribe(before)} to ${mpesaDescribe(next)}. If you did not expect this, check it now — customers pay to this number.`,
-        link: `/dashboard/branches/${req.params.id}`,
-      });
-      if (nErr) console.warn('[mpesa] A492: the owner could not be notified:', nErr.message);
+      if (ownerUid) {
+        const { error: nErr } = await supabase.from('notifications').insert({
+          business_id: req.businessId, branch_id: req.params.id, user_id: ownerUid,
+          type: 'mpesa_changed',
+          title: `${branchName}: M-Pesa number changed`,
+          message: `${by} changed it from ${mpesaDescribe(before)} to ${mpesaDescribe(next)}. If you did not expect this, check it now — customers pay to this number.`,
+          link: `/dashboard/branches/${req.params.id}`,
+        });
+        if (nErr) console.warn('[mpesa] A492: the owner could not be notified:', nErr.message);
+      } else {
+        console.warn('[mpesa] A631: owner users row not resolved — in-app notice skipped (change logged below)');
+      }
       console.log(`[mpesa] A492: ${req.businessId} branch ${req.params.id}: ${mpesaDescribe(before)} -> ${mpesaDescribe(next)} by ${req.userId ?? '?'}`);
     } catch (e: any) { console.warn('[mpesa] A492: notification failed:', e?.message ?? e); }
   }

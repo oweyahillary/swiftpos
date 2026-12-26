@@ -2,6 +2,7 @@ import { meterJob } from '../lib/supabaseMeter';   // A591: this job's Supabase 
 import cron from 'node-cron';
 import { receivesBranchReports } from './ownerAlertsData';   // A490
 import { supabase } from '../lib/supabase';
+import { resolveOwnerUserId } from '../lib/ownerBusiness';   // A631: owner's users row, not the auth id
 import { chunkIn, pageAll } from '../lib/pgQuery';
 import { sendEmail } from '../lib/mailer';
 // P1-7: formatInTimeZone CONVERTS to Nairobi's clock. date-fns-tz's `format(…, { timeZone })` does not (it formats the
@@ -483,14 +484,24 @@ async function sendSummaryForBusiness(
   const EAT = 'Africa/Nairobi';
   const todayLabel = formatInTimeZone(now, EAT, 'EEEE, d MMMM');
   const todayShort = formatInTimeZone(now, EAT, 'd MMM');
-  await supabase.from('notifications').insert({
-    business_id: biz.id,
-    user_id: biz.owner_id,
-    type: 'daily_summary',
-    title: `Daily summary — ${todayLabel}`,
-    message: `${totalOrders} orders · ${currency} ${totalRevenue.toLocaleString()} revenue · ${lowStockItems.length} low stock item${lowStockItems.length !== 1 ? 's' : ''}`,
-    link: '/dashboard/reports',
-  });
+  // A631: user_id must be the owner's public.users.id (FK → public.users). biz.owner_id is an auth.users id, which no
+  // users row carries, so this insert failed the FK and was dropped silently (the error was never checked) — the owner
+  // got the email below but nothing in their bell. Resolve the owner's users row; skip the in-app row only if it can't
+  // be identified (the email still goes out). resolveOwnerUserId matches how sign-in resolves the owner (A451/A490).
+  const ownerUid = await resolveOwnerUserId(biz.id);
+  if (ownerUid) {
+    const { error: nErr } = await supabase.from('notifications').insert({
+      business_id: biz.id,
+      user_id: ownerUid,
+      type: 'daily_summary',
+      title: `Daily summary — ${todayLabel}`,
+      message: `${totalOrders} orders · ${currency} ${totalRevenue.toLocaleString()} revenue · ${lowStockItems.length} low stock item${lowStockItems.length !== 1 ? 's' : ''}`,
+      link: '/dashboard/reports',
+    });
+    if (nErr) console.error(`[dailySummary] ${biz.name}: in-app notification not written:`, nErr.message);
+  } else {
+    console.warn(`[dailySummary] ${biz.name}: owner users row not resolved — in-app summary skipped (email still sent)`);
+  }
 
   // ── 6. Send email ─────────────────────────────────────────
   await sendEmail({

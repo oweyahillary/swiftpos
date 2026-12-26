@@ -61,8 +61,12 @@ check('the pinned boot path is a ProtectedRoute-guarded route in the dashboard',
 
 check('ProtectedRoute still redirects an unauthenticated boot to /login (guard is live)', () => {
   const pr = read('apps/dashboard/src/components/ProtectedRoute.tsx');
-  assert(/!session/.test(pr) && /Navigate to="\/login"/.test(pr),
-    'ProtectedRoute no longer gates on the session — the boot-path pin alone would then strand users');
+  // A631b: the guard now gates on `authed` (a Supabase session OR a live 30-day ZapTill
+  // token), not `session` alone — so a kept ZapTill session no longer hits /login when the
+  // 1-hour Supabase session lapses on mobile ("logged out after 24 hrs"). It must still
+  // redirect a genuinely unauthenticated boot (authed false) so the pin can't strand users.
+  assert(/!authed/.test(pr) && /Navigate to="\/login"/.test(pr),
+    'ProtectedRoute no longer gates on authed → /login — the boot-path pin alone would then strand users');
 });
 
 // ── Part 3: LoginPage bounces an already-authenticated visitor, gated on the settled boot check. ──────────────────────

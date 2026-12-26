@@ -333,7 +333,8 @@ export default function DevicesTab() {
                 {/* A71: device detail — branch, role, absolute last-active, version, enrolled */}
                 <div className="text-gray-500 text-xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                   {d.branch_name    && <span>📍 {d.branch_name}</span>}
-                  {d.device_role    && <span className="capitalize">{d.device_role}</span>}
+                  {/* Friendly role name — never the raw "node" (owner, 2026-12-14) or "till" (A586): node/office = the branch server, till = a point of sale. */}
+                  {d.device_role    && <span>{d.device_role === 'node' || d.device_role === 'office' ? 'Branch server' : d.device_role === 'till' ? 'Point of sale' : d.device_role}</span>}
                   {d.terminal_code  && <span>Terminal {d.terminal_code}</span>}
                   {d.status === 'approved' && <span>Last active {dateTime(d.last_seen_at, 'never')}</span>}
                   {d.app_version    && <span>v{d.app_version}</span>}

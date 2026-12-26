@@ -30,6 +30,11 @@ function fmtRemaining(ms: number): string {
 const size = (b: number | null | undefined) => (b == null ? '' : b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const whenLocal = (iso: string | null | undefined) => { if (!iso) return 'never'; try { return new Date(iso).toLocaleString(); } catch { return iso; } };
 
+// Friendly name for a device role, for anything the user reads. `node`/`office` ARE the branch server — never show the raw
+// word "node" (owner, 2026-12-14); and never the raw "till" (A586) — a till is a point of sale.
+const roleLabel = (role: string | null | undefined): string =>
+  role === 'node' || role === 'office' ? 'Branch server' : role === 'till' ? 'Point of sale' : '—';
+
 export default function TechPage({ onExit }: Props) {
   const [session, setSession] = useState<TechSession | null>(null);
   const [status, setStatus] = useState<TechStatus | null>(null);
@@ -291,7 +296,7 @@ export default function TechPage({ onExit }: Props) {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
             <dt className="text-gray-300">Device ID</dt><dd className="font-mono text-gray-300 truncate">{dev?.device_id ?? '—'}</dd>
             <dt className="text-gray-300">Name</dt><dd className="text-gray-300">{dev?.device_name ?? '—'}</dd>
-            <dt className="text-gray-300">Role</dt><dd className="text-gray-300">{dev?.device_role ?? '—'}</dd>
+            <dt className="text-gray-300">Role</dt><dd className="text-gray-300">{roleLabel(dev?.device_role)}</dd>
             <dt className="text-gray-300">Branch</dt><dd className="font-mono text-gray-300 truncate">{dev?.branch_id ?? '—'}</dd>
             <dt className="text-gray-300">Mode</dt><dd className="text-gray-300">{dev?.deploy_mode ?? '—'}</dd>
             <dt className="text-gray-300">Server</dt><dd className="font-mono text-gray-300 truncate">{dev?.server_url ?? '—'}</dd>
@@ -456,7 +461,7 @@ export default function TechPage({ onExit }: Props) {
         <section className="bg-[#0d1424] border border-gray-800 rounded-xl p-4">
           <h2 className="text-sm font-semibold text-gray-300 mb-1">Branch role</h2>
           <p className="text-xs text-gray-400 mb-3">
-            This machine: <span className="text-gray-200 font-medium">{dev?.device_role ?? '—'}</span>
+            This machine: <span className="text-gray-200 font-medium">{roleLabel(dev?.device_role)}</span>
           </p>
           <p className="text-[11px] text-gray-500 mb-3" data-testid="branch-network-note">
             Network: put the branch server and its points of sale on a wired or separate network — not the customer Wi-Fi.

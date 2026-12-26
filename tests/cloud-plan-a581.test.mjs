@@ -242,7 +242,7 @@ try {
     assert.equal((await call('POST', '/api/sync/push', TILL_B, {})).status, 200);
     setPaidUntil(Date.now() - 9 * DAY);
     assert.equal((await call('POST', '/api/sync/push', TILL_B, {})).status, 503);
-    setPaidUntil(Date.now() - 30 * DAY);
+    setPaidUntil(Date.now() - 40 * DAY);   // a genuine lapse, clear of the one-month pin-cycle window (owner 2026-12-17): Record payment starts afresh from today
   });
   await ok('a lapsed trial (10 days after its end — past its 7 days, A587) → refused too, with the trial\'s words', async () => {
     const r = await call('POST', '/api/orders', TILL_T, {});

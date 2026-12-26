@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZapTill — API Security Posture</title>
+<style>
+  :root{
+    --ink:#0f1720; --muted:#5b6b7a; --line:#e3e8ee; --bg:#ffffff; --soft:#f6f8fa;
+    --brand:#7c5cff; --ok:#0a7d3c; --okbg:#e7f6ec; --warn:#8a5a00; --warnbg:#fbf1dd;
+    --code:#0b3d66;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--soft); color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:32px 22px 80px}
+  header.doc{
+    background:linear-gradient(135deg,#1b1340,#2a1d6b); color:#fff;
+    border-radius:16px; padding:28px 30px; margin-bottom:28px;
+  }
+  header.doc h1{margin:0 0 6px; font-size:26px; letter-spacing:-.2px}
+  header.doc p{margin:0; color:#d7d0ff; font-size:14px}
+  .scope{
+    background:var(--bg); border:1px solid var(--line); border-radius:12px;
+    padding:16px 18px; margin:0 0 26px; color:var(--muted); font-size:14.5px;
+  }
+  .scope b{color:var(--ink)}
+  h2{font-size:19px; margin:34px 0 10px; padding-top:6px; letter-spacing:-.2px}
+  h2 .n{color:var(--brand); font-weight:700; margin-right:8px}
+  h3{font-size:16px; margin:22px 0 8px}
+  p{margin:10px 0}
+  .risk{color:var(--muted)}
+  .where{font-size:13.5px; color:var(--muted); border-left:3px solid var(--line); padding:2px 0 2px 12px; margin:10px 0}
+  code{background:#eef2f6; color:var(--code); padding:1px 6px; border-radius:5px; font-size:13.5px;
+       font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  table{width:100%; border-collapse:collapse; margin:16px 0; background:var(--bg);
+        border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:14.5px}
+  th,td{text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:var(--soft); font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .pill{display:inline-block; font-size:12.5px; font-weight:600; padding:2px 9px; border-radius:999px; white-space:nowrap}
+  .pill.ok{background:var(--okbg); color:var(--ok)}
+  .pill.warn{background:var(--warnbg); color:var(--warn)}
+  section.card{background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:4px 22px 16px; margin:14px 0}
+  .notes{background:#fff; border:1px solid var(--line); border-left:4px solid var(--brand);
+         border-radius:10px; padding:4px 20px 14px; margin:18px 0}
+  .notes li{margin:8px 0}
+  footer{margin-top:40px; color:var(--muted); font-size:13px; text-align:center}
+  @media print{body{background:#fff} .wrap{padding:0} header.doc{background:#2a1d6b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc">
+  <h1>ZapTill — API Security Posture</h1>
+  <p>How the ZapTill cloud server addresses the common API security mistakes · Last reviewed 2026-12-07</p>
+</header>
+
+<div class="scope">
+  <b>Scope:</b> the cloud API (<code>apps/server</code>, Express + Supabase/Postgres) that every POS, the web dashboard
+  and the mobile app talk to. The ten headings below are the common "API security mistakes" categories (they map to the
+  OWASP API Security Top&nbsp;10 themes). Each states the risk, how ZapTill handles it, and where in the code it lives —
+  so a claim can be checked rather than taken on trust.
+</div>
+
+<h2>Summary</h2>
+<table>
+  <thead><tr><th>#</th><th>Area</th><th>Status</th><th>Core mechanism</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Frontend (don't trust the client)</td><td><span class="pill ok">Handled</span></td><td>Server recomputes all money; no secrets in the client bundle</td></tr>
+    <tr><td>2</td><td>Access control</td><td><span class="pill ok">Strong</span></td><td>Signed JWT + live revocation + fine-grained rights + per-branch scoping</td></tr>
+    <tr><td>3</td><td>Business logic abuse</td><td><span class="pill ok">Handled</span></td><td>Server-side price authority; idempotent replay; authenticated M-Pesa callbacks</td></tr>
+    <tr><td>4</td><td>External APIs</td><td><span class="pill ok">Handled</span></td><td>Server-to-server, fixed hosts, secrets in env, AES-256-GCM at rest</td></tr>
+    <tr><td>5</td><td>SSRF</td><td><span class="pill ok">Handled</span></td><td>Webhook URL allow-guard + no-redirect + timeout + HMAC</td></tr>
+    <tr><td>6</td><td>Sensitive data</td><td><span class="pill ok">Handled</span></td><td>bcrypt hashes, short-lived tokens, HTTPS, no stack-trace leaks, at-rest encryption</td></tr>
+    <tr><td>7</td><td>Input validation</td><td><span class="pill ok">Handled</span></td><td>Zod schemas; parameterised DB access (no SQL injection); body-size cap</td></tr>
+    <tr><td>8</td><td>Rate limiting</td><td><span class="pill ok">Handled</span></td><td>Three tuned limiters; IP-keyed brute-force protection; real client IP</td></tr>
+    <tr><td>9</td><td>API inventory</td><td><span class="pill ok">Handled</span></td><td>Permission catalogue + CI guards; boot-blocking env guard; audit register</td></tr>
+    <tr><td>10</td><td>Configuration</td><td><span class="pill ok">Handled</span></td><td>helmet, CORS allow-list, fail-to-boot on missing secrets, consistent errors</td></tr>
+  </tbody>
+</table>
+
+<section class="card">
+<h2><span class="n">1</span>Frontend — don't trust the client</h2>
+<p class="risk"><b>Risk:</b> putting business logic or secrets in the client, and trusting values the client sends.</p>
+<p><b>ZapTill:</b> the client holds only a short-lived signed token and the <b>public</b> Supabase anon key — the
+<code>JWT_SECRET</code> and the Supabase service key live only on the server and never ship in a bundle. Every price,
+discount and total a till submits is <b>recomputed on the server</b> before anything is saved, so a tampered client cannot
+set its own prices. On Android the webview runs under a locked-down Content-Security-Policy.</p>
+<p class="where">Where: <code>recomputeOrderTotals</code> in <code>apps/server/src/routes/orders.ts</code>; token verification in <code>apps/server/src/middleware/auth.ts</code>.</p>
+</section>
+
+<section class="card">
+<h2><span class="n">2</span>Access control <span style="font-size:14px;color:var(--brand)">(strongest area)</span></h2>
+<p class="risk"><b>Risk:</b> the #1 real-world API flaw — broken object/function-level authorization (reading or changing data you shouldn't).</p>
+<p><b>ZapTill:</b></p>
+<ul>
+  <li>Every request carries a JWT, verified locally with no network round-trip (<code>middleware/auth.ts</code>).</li>
+  <li><b>Live revocation, not wait-for-expiry:</b> each request re-checks the account's <code>status</code> and a
+  <code>permissions_version</code>. Deactivate a staff member or change their rights and their existing token stops working
+  within ~1&nbsp;ms — it does not keep working until the 15-minute token expires.</li>
+  <li><b>Fine-grained permissions</b> (<code>middleware/rbac.ts</code>): routes gate on specific keys
+  (<code>menu.edit</code>, <code>shifts.cash_out</code>, …), never one all-or-nothing switch.</li>
+  <li><b>Every query is scoped to the caller's <code>business_id</code> and <code>branch_id</code>.</b> Staff are locked to
+  their own branch; passing a different branch id in a parameter is ignored (<code>branchScope</code> /
+  <code>assertBranchAccess</code>). This closes the object-level access flaw and is <b>fail-closed</b> — a user with no
+  branch sees nothing, never everything.</li>
+  <li>Additional guards: a POS/till token cannot write dashboard data (terminal-write guard, <b>enforced</b> — see below);
+  a leaked kitchen-display token can read only its own branch's tickets; multi-shop partners see only their own branches.</li>
+</ul>
+<p class="where">Where: <code>apps/server/src/middleware/auth.ts</code>, <code>apps/server/src/middleware/rbac.ts</code>.</p>
+</section>
+
+<section class="card">
+<h2><span class="n">3</span>Business logic abuse</h2>
+<p class="risk"><b>Risk:</b> abusing valid endpoints — forged prices, replayed actions, fake payment confirmations.</p>
+<p><b>ZapTill:</b> the server is the money authority (§1). Offline sales <b>replay with an idempotency id</b>, so a retried
+sale books once, not twice. The highest-value target — the M-Pesa "payment confirmed" callback — is authenticated by a
+<b>secret token embedded in the callback URL, matched by SHA-256, plus a Safaricom IP allow-list</b>, so a stranger who
+guesses the callback URL cannot POST a forged "paid" and settle orders.</p>
+<p class="where">Where: <code>apps/server/src/routes/mpesa.ts</code>, <code>apps/server/src/lib/c2b.ts</code>, <code>apps/server/src/routes/orders.ts</code>.</p>
+</section>
+
+<section class="card">
+<h2><span class="n">4</span>External APIs</h2>
+<p class="risk"><b>Risk:</b> leaking credentials to, or being redirected by, third-party services.</p>
+<p><b>ZapTill:</b> all third-party calls are <b>server-to-server to fixed, env-configured hosts</b> — Daraja/M-Pesa
+(<code>api.safaricom.co.ke</code>), Cloudinary, GitHub Releases, email. Credentials live in server environment variables,
+never in the client, and the sensitive ones (M-Pesa consumer secret/passkey, eTIMS key) are <b>encrypted at rest with
+AES-256-GCM</b> (<code>APP_ENCRYPTION_KEY</code>; the encrypt helper fails closed if the key is absent). A user cannot point
+these calls at a host of their choosing.</p>
+<p class="where">Where: <code>apps/server/src/routes/mpesa.ts</code>, <code>apps/server/src/lib/etims/</code>, <code>render.yaml</code> (<code>APP_ENCRYPTION_KEY</code>).</p>
+</section>
+
+<section class="card">
+<h2><span class="n">5</span>SSRF (Server-Side Request Forgery)</h2>
+<p class="risk"><b>Risk:</b> a user-supplied URL that makes the server fetch internal/private resources.</p>
+<p><b>ZapTill:</b> the only place a customer-supplied URL is fetched is outbound <b>webhooks</b>, and it is explicitly
+guarded: <code>assertSafeWebhookUrl()</code> blocks internal/private addresses, <code>redirect: 'error'</code> stops a
+public URL bouncing to an internal one, requests carry a 10-second timeout, and payloads are HMAC-signed so the receiver can
+verify authenticity.</p>
+<p class="where">Where: <code>apps/server/src/lib/webhooks.ts</code>.</p>
+</section>
+
+<section class="card">
+<h2><span class="n">6</span>Sensitive data</h2>
+<p class="risk"><b>Risk:</b> exposing credentials, tokens or PII in storage, logs, URLs or error output.</p>
+<p><b>ZapTill:</b> PINs and passwords are <b>bcrypt-hashed</b> (<code>$2b</code>), never stored or logged in clear. Tokens
+are short-lived (15-minute access, 30-day refresh). All traffic is HTTPS. The global error handler <b>never leaks stack
+traces in production</b>, and <code>/health</code> hides version/environment outside development to avoid fingerprinting.
+Third-party secrets are encrypted at rest (§4). Personal data is never placed in URLs or query strings.</p>
+<p class="where">Where: <code>apps/server/src/index.ts</code> (error handler, <code>/health</code>), bcrypt throughout auth, <code>APP_ENCRYPTION_KEY</code> (at rest).</p>
+</section>
+
+<section class="card">
+<h2><span class="n">7</span>Input validation</h2>
+<p class="risk"><b>Risk:</b> malformed or malicious input — injection, oversized payloads, type confusion.</p>
+<p><b>ZapTill:</b> request bodies are parsed through <b>Zod schemas</b> (<code>middleware/validate.ts</code>); invalid input
+gets a structured 400, not a crash. All database access goes through the Supabase client with <b>parameterised queries</b>,
+so there is no string-built SQL and <b>SQL injection is not reachable</b>. Request bodies are <b>size-capped</b> (1&nbsp;MB
+default, a larger explicit cap only on the bulk sales-history endpoint) to prevent oversized-payload denial of service.</p>
+<p class="where">Where: <code>apps/server/src/middleware/validate.ts</code>, <code>apps/server/src/index.ts</code> (body limits).</p>
+</section>
+
+<section class="card">
+<h2><span class="n">8</span>Rate limiting</h2>
+<p class="risk"><b>Risk:</b> brute-force on login, scraping, runaway clients.</p>
+<p><b>ZapTill:</b> three tuned limiters (<code>index.ts</code>):</p>
+<ul>
+  <li>a <b>tight brute-force limiter on login / PIN</b>, keyed by source IP (so one NAT'd branch is not treated as a single
+  attacker, a client-supplied header cannot be rotated to dodge it, and only <i>failed</i> attempts count);</li>
+  <li>a separate per-till <b>renewal limiter</b> (so a till retrying a refused renewal cannot exhaust the shop's login budget);</li>
+  <li>a generous <b>general API limiter</b> per device/session as a runaway-client safety net.</li>
+</ul>
+<p><code>trust proxy</code> is set in production so the limiter keys on the real client IP behind Render, not the load-balancer.</p>
+<p class="where">Where: <code>apps/server/src/index.ts</code>, <code>apps/server/src/lib/limiterKeys.ts</code>, <code>apps/server/src/lib/authLimits.ts</code>.</p>
+</section>
+
+<section class="card">
+<h2><span class="n">9</span>API inventory</h2>
+<p class="risk"><b>Risk:</b> forgotten, undocumented or ungoverned endpoints.</p>
+<p><b>ZapTill:</b> routes are centrally registered, and a <b>permission catalogue with CI guards</b> means the build fails
+if a route references a permission key that does not exist, or if the audit register drifts out of step. Every till-facing
+permission is checked against a policy in CI. The boot-time <b>env guard</b> reports every missing required secret at once
+and refuses to start without them. So the API surface is known and cannot silently grow an ungoverned door.</p>
+<p class="where">Where: <code>apps/server/src/lib/permissionCatalogue.ts</code>, <code>apps/server/src/lib/envGuard.ts</code>, <code>docs/AUDIT-REGISTER.md</code>.</p>
+</section>
+
+<section class="card">
+<h2><span class="n">10</span>Configuration</h2>
+<p class="risk"><b>Risk:</b> insecure defaults — permissive CORS, missing headers, leaked internals, dev secrets in prod.</p>
+<p><b>ZapTill:</b> <code>helmet</code> security headers tuned for a JSON API; a <b>CORS allow-list</b> (never <code>*</code>);
+an env guard that <b>refuses to boot without the required secrets</b> and will not fall back to dev defaults (including an
+explicitly-provisioned Ed25519 tech-signing keypair and admin JWT secret); explicit body-size limits; a single consistent
+<code>{ error }</code> handler; and a schema-drift check so a half-applied migration is visible rather than silently serving
+broken writes. <code>MPESA_ENVIRONMENT=production</code> is pinned explicitly (unset would quietly run against the sandbox
+with the callback IP allow-list disabled).</p>
+<p class="where">Where: <code>apps/server/src/index.ts</code>, <code>render.yaml</code>, <code>apps/server/src/lib/envGuard.ts</code>, <code>apps/server/src/lib/apiHeaders.ts</code>.</p>
+</section>
+
+<h2>Enforcement status of the two defence-in-depth flags</h2>
+<p>Two access-control guards ship with an on/off flag so they can be proven safe before enforcing. Their
+<b>real production status as of this review</b>:</p>
+<table>
+  <thead><tr><th>Flag</th><th>Status in prod</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>TERMINAL_WRITE_ENFORCE</code></td>
+      <td><span class="pill ok">Enforced (true)</span></td>
+      <td>Pinned <code>"true"</code> in <code>render.yaml</code>; turned on 2026-10-19 after a clean trading period of
+      dry-run logs. A POS/till token attempting a dashboard write is refused <code>403 TERMINAL_WRITE_FORBIDDEN</code>.</td>
+    </tr>
+    <tr>
+      <td><code>TILL_SCOPE_ENFORCE</code></td>
+      <td><span class="pill warn">Dry-run (unset)</span></td>
+      <td><b>Deliberately unset.</b> Not in <code>render.yaml</code> or <code>.env.example</code>. A till legitimately reads
+      some data (e.g. staff names) under its own sign-in that the enforced scope would refuse. It logs "would refuse" lines;
+      the fine-grained permission gates and the (enforced) terminal-write guard do the real blocking underneath.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="notes">
+<h3>Honest notes (so nothing is over-claimed)</h3>
+<ul>
+  <li><b>Authorization is enforced in the application layer, not by database RLS.</b> The server connects with the Supabase
+  service-role key, which bypasses row-level security by design — the server itself is the authorization boundary, applying
+  the per-request business/branch scoping in §2 on every call. The accurate statement is <i>"access control is enforced on
+  every request in the application layer,"</i> not <i>"by database RLS."</i></li>
+  <li><code>TILL_SCOPE_ENFORCE</code> is a <b>belt-and-braces</b> guard intentionally still in dry-run. The layers beneath it
+  (per-business/branch scoping, permission gates, the enforced terminal-write guard) are the primary control and are live.</li>
+  <li>To independently confirm the two flags in the running service, read them in the Render dashboard (Environment) for
+  <code>swiftpos-server</code> — <code>render.yaml</code> and the audit register are the repo's record of intent and match
+  the last deploy.</li>
+</ul>
+</div>
+
+<footer>ZapTill — API Security Posture · generated 2026-12-07 · source of truth: <code>apps/server</code> + <code>render.yaml</code></footer>
+
+</div>
+</body>
+</html>

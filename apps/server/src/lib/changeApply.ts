@@ -17,6 +17,7 @@ import { supabase } from './supabase';
 import { ENTITY_SPECS, changeKeys, judgeCreate, judgeUpdate, describeChange, type TillChange } from '@zaptill/core/tillChanges';
 import { verifyPin } from '../routes/auth';
 import { canAssignRole } from './roleCeiling';
+import { resolveOwnerUserId } from './ownerBusiness';   // A631: owner's users row, not the auth id
 import { hasPermission, keysBeyond } from '@zaptill/core/permissions';   // A490
 import { effectiveKeysForRow } from './effectivePermissions';
 import { isOwnerRoleName } from './ownerRole';
@@ -140,9 +141,12 @@ async function record(ctx: ChangeContext, c: TillChange, r: ChangeResult, extra:
 }
 
 async function notifyOwner(ctx: ChangeContext, c: TillChange, title: string, message: string) {
-  const { data: biz } = await supabase.from('businesses').select('owner_id').eq('id', ctx.businessId).maybeSingle();
+  // A631: user_id is a public.users.id (FK → public.users); businesses.owner_id is an auth.users id, so writing it here
+  // violated the FK and the approval notice was silently dropped — the owner's bell showed nothing to approve.
+  const ownerUid = await resolveOwnerUserId(ctx.businessId);
+  if (!ownerUid) return;   // cannot privately address the owner; the change still waits in /dashboard/approvals
   await supabase.from('notifications').insert({
-    business_id: ctx.businessId, branch_id: ctx.branchId, user_id: (biz as Row | null)?.owner_id ?? null,
+    business_id: ctx.businessId, branch_id: ctx.branchId, user_id: ownerUid,
     type: 'change_approval', title, message: `${message} [change:${c.id}]`, link: '/dashboard/approvals',
   });
 }

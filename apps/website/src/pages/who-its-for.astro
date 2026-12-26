@@ -3,9 +3,8 @@ import Base from '../layouts/Base.astro';
 import DemoButton from '../components/DemoButton.astro';
 import { WA_MESSAGES } from '../lib/site';
 
-// Public scope (owner, 2026-11-23): market only the tested hospitality POS — restaurants, cafés, bars and quick service.
-// The other verticals (shops, minimarts, petrol, parking) are parked: their /for pages stay in the repo but are
-// unlinked and noindexed. Each lane keeps to what ships (WORKPLAN §3); words per type follow shared/businessTerms.ts.
+// Public scope (owner, 2026-12-17): the hub lists every business type ZapTill is set up for. Each lane keeps to what
+// ships (WORKPLAN §3); words per type follow shared/businessTerms.ts (menus, departments or pumps).
 const lanes = [
   {
     href: '/for/restaurants/',
@@ -25,21 +24,45 @@ const lanes = [
     line: 'Faster at the counter. Right in the bag.',
     points: ['A fast counter point of sale', 'Dispatch tickets that count the bags', 'Offers, delivery fees and M-Pesa'],
   },
+  {
+    href: '/for/retail/',
+    name: 'Shops and supermarkets',
+    line: 'Stock that adds up. A point of sale that never stops.',
+    points: ['A barcode and label on every product', 'Stock received, counted and moved between branches', 'Items sold by weight, to the gram'],
+  },
+  {
+    href: '/for/minimarts/',
+    name: 'Minimarts',
+    line: 'A quick queue, a weighed kilo, a drawer that adds up.',
+    points: ['Departments as big tabs, everything scans', 'Meat and produce weighed at the counter', 'Regulars on account, alcohol in licensed hours'],
+  },
+  {
+    href: '/for/petrol-stations/',
+    name: 'Petrol stations',
+    line: 'Every litre, every pump, every shilling.',
+    points: ['The point of sale opens on your pumps', 'Tanks in litres, with the fuel reports', 'The forecourt shop on the same sale'],
+  },
+  {
+    href: '/for/parking/',
+    name: 'Car parks',
+    line: 'Every bay, every plate, every hour charged.',
+    points: ['Open a bay with the plate and the rate', 'Charge each hour started, cash or M-Pesa', 'See how full it is from your phone'],
+  },
 ];
 ---
 <Base
-  title="Who ZapTill is for: restaurants, cafés, bars, takeaways"
-  description="ZapTill is set up for restaurants, cafés, bars, lounges and quick-service takeaways in Kenya: menus, tables, the kitchen, M-Pesa and the day close."
+  title="Who ZapTill is for: restaurants, shops, petrol stations"
+  description="ZapTill is set up for restaurants, cafés, bars, shops, petrol stations and car parks in Kenya: the point of sale in your trade's own words, with M-Pesa."
   waMessage={WA_MESSAGES.demo}
   ogImage="/og/who-its-for.png"
 >
   <section class="page-head hub-head">
     <div class="wrap">
-      <h1>Made for the way your place works</h1>
+      <h1>Made for the way your business works</h1>
       <p class="lede">
-        A restaurant needs its kitchen to keep up. A bar needs every drawer to add up after midnight. A takeaway needs a
-        fast counter and the right bag. It is the same ZapTill, set up for each in its own words, and we set it up with
-        you.
+        A restaurant needs its kitchen to keep up. A shop needs its stock to add up. A petrol station needs every litre
+        counted on its pump. It is the same ZapTill, set up for each in its own words — menus, departments or pumps — and
+        we set it up with you.
       </p>
     </div>
   </section>
