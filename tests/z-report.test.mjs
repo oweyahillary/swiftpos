@@ -22,7 +22,7 @@ const ok = (name, fn) => { try { fn(); pass++; console.log(`PASS  ${name}`); } c
 // dashboard's Open drawers page (printShiftReport, the desktop's renderer) — pinned below on the real server fields.
 ok('A608: each shift row on Open drawers prints its shift report', () => {
   assert.match(os, /import \{ printShiftReport \} from '\.\.\/lib\/printShiftReport';/);
-  assert.match(os, /printShiftReport\(s\.id\)/);
+  assert.match(os, /printShiftReport\(s\.id, pw\)/);   // multilingual: its message in the page's words
 });
 ok('A608: the report reads the REAL server fields (cash_variance, total_revenue)', () => {
   assert.match(lib, /api\.get<any>\(`\/api\/shifts\/\$\{shiftId\}`\)/);

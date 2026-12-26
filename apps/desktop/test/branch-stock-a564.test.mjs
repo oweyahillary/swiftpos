@@ -20,6 +20,7 @@ import path from 'node:path';
 import Module, { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTs } from '../../../tests/lib-core.mjs';   // the rules import their words (multilingual) — bundled, as the app builds them
 
 const [maj, min] = process.versions.node.split('.').map(Number);
 if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.A564_TS) {
@@ -179,16 +180,16 @@ console.log('\nThe screens\n');
     && /acceptSend: 'Accept and send',/.test(read('../../packages/core/src/words/office/catalogue/branches.ts'))
     && /cancelRequest: 'Cancel request',/.test(read('../../packages/core/src/words/office/catalogue/branches.ts')));
   ok('offline is said, not hidden (the amber "Needs a connection" line)', /data-testid=\{offline \? 'branch-stock-offline' : 'branch-stock-error'\}/.test(tab));
-  const R = await import(pathToFileURL(path.join(here, '..', 'src', 'renderer', 'lib', 'branchStock.ts')).href);
+  const R = await loadTs('apps/desktop/src/renderer/lib/branchStock.ts');
   ok('the request form: a blank quantity is never sent ("Enter how many."), 0 / words refused, not more than they hold',
     R.quantityProblem('') === 'Enter how many.' && R.quantityProblem('0') === 'Enter a quantity above 0.' && R.quantityProblem('x') === 'Enter a quantity above 0.'
     && R.quantityProblem('30', 24, 'Kilimani') === 'Kilimani holds 24.' && R.quantityProblem('5', 24) === null);
   ok('"asked 30 · sent 20" when the sender changed it; nothing when they sent what was asked',
     R.askedSent({ status: 'accepted', quantity: 30, sent_quantity: 20 }) === 'asked 30 · sent 20' && R.askedSent({ status: 'accepted', quantity: 6, sent_quantity: 6 }) === '');
   ok('the screens use them: the request form opens blank; Accept and send opens the quantity (asked, editable) and sends it',
-    /const \[n, setN\] = useState\(''\);/.test(tab) && /const why = quantityProblem\(n, s\.quantity, s\.branch_name\);/.test(tab)
+    /const \[n, setN\] = useState\(''\);/.test(tab) && /const why = quantityProblem\(n, s\.quantity, s\.branch_name, w\);/.test(tab)
     && /onSend=\{\(n\) => decide\(r, 'accept', \{ quantity: n \}\)\}/.test(tab) && /useState\(String\(Number\(r\.quantity\)\)\)/.test(tab)
-    && /askedSent\(r\) \? ` · \$\{askedSent\(r\)\}` : ''/.test(tab));
+    && /askedSent\(r, w\) \? ` · \$\{askedSent\(r, w\)\}` : ''/.test(tab));
   const pre = read('src/main/preload.ts');
   ok('preload: branchStock.find / requests / request / decide', /branchStock: \{/.test(pre) && /'branchStock:find'/.test(pre) && /'branchStock:decide'/.test(pre));
 }

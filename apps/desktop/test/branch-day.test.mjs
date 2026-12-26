@@ -26,14 +26,16 @@ const cloud = day.slice(day.indexOf('export async function cloudBranchDay'), day
 const local = day.slice(day.indexOf('export function localBranchDay'), day.indexOf('export async function branchDay'));
 
 ok("a manager's own sign-in (A415: the till's session is not a person)",
-  /const token = readStaffTokens\(\)\.token;\s*if \(!token\) throw new Error\(/.test(cloud) && !/readSessionTokens/.test(day));
+  /const token = readStaffTokens\(\)\.token;\s*if \(!token\) throw new CloudNotUsed\(dw\('signedInHere'\)\)/.test(cloud) && !/readSessionTokens/.test(day));
 ok('the cloud is asked for the branch, through the branch server on a peer (cloudFetch, A410)',
   /cloudFetch\(`\$\{getCloudUrl\(\)\}\/api\/shifts\/branch-report\?\$\{q\}`/.test(cloud));
 ok('no cloud → what this till holds, with the reason',
   /try \{\s*return await cloudBranchDay\(range\);\s*\} catch \(e\) \{\s*return localBranchDay\(range, /.test(day));
 ok('the local shift report has no till filter (on a branch server that is every till)',
   /FROM shifts s LEFT JOIN users u/.test(local) && !/device_id,''\) = /.test(local) && !/WHERE s\.device_id/.test(local));
-ok('it says what it shows', /source: 'cloud',\s*scopeLabel: 'All points of sale at this branch'/.test(cloud) && /source: 'local',\s*scopeLabel:/.test(local));
+// multilingual: the scope and the reason are phrases too (said on screen in its language); the English is the phrase's English
+ok('it says what it shows', /source: 'cloud',\s*scopeLabel: phraseEnglish\(dw\('scopeAllBranch'\)\),\s*scopeSay: dw\('scopeAllBranch'\)/.test(cloud) && /source: 'local',\s*scopeLabel: phraseEnglish\(scopeSay\),\s*scopeSay,/.test(local)
+  && /fallbackSay: why instanceof CloudNotUsed \? why\.phrase : null/.test(local));
 
 ok('the IPC channel is handled, bridged and validated',
   // A490: the handler first asks the person's key (reports.overview / orders.view_all), then reads the branch.

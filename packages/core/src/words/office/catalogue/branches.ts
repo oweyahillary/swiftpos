@@ -63,4 +63,10 @@ export const CATALOGUE_BRANCHES_WORDS = defineWords('office.catalogue.branches',
   noteOptional: 'Note (optional)',
   asking: 'Asking…',
   sendRequest: 'Send request',
+  // ── lib/branchStock quantityProblem, askedSent (web and desktop) ──
+  qtyEnter: 'Enter how many.',
+  qtyAboveZero: 'Enter a quantity above 0.',
+  qtyHolds: '{branch} holds {qty}.',
+  qtyThatBranch: 'That branch',
+  askedSentQty: 'asked {asked} · sent {sent}',
 });

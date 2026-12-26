@@ -516,7 +516,7 @@ try {
     assert.ok(noRight < gen);
     assert.ok(page.includes("const canGenerate = usePermissions().can('menu.edit');"));
     assert.ok(page.includes('missing: picked.filter((p) => lacksBarcode(p.barcode))'));
-    assert.ok(page.includes("api.put<BarcodeNumbering>('/api/products/barcodes/settings', numbering)") && page.includes('numberingPreview(numbering, allCodes)'),
+    assert.ok(page.includes("api.put<BarcodeNumbering>('/api/products/barcodes/settings', numbering)") && page.includes('numberingPreview(numbering, allCodes, nw)'),
       'the Barcode numbering section saves and previews');
     assert.ok(!/prints without bars/.test(page), 'the old "the label prints without bars" note is gone');
   });

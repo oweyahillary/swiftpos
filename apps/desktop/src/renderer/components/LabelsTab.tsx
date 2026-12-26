@@ -26,10 +26,11 @@ import {
 } from '@zaptill/core/barcode';
 import { cleanLabelSettings, labelSvg, layoutLabel, LABEL_SIZE_PRESETS, type LabelSettings } from '@zaptill/core/labels';
 import { businessTerms } from '@zaptill/core/businessTerms';   // A574: every business type in its own words
-import { labelsIntro } from '../lib/labelsWords';   // its intro line stays English (lib/labelsWords is not this area's file)
+import { labelsIntro } from '../lib/labelsWords';   // what labels are for here, in this tab's words
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4: a manager tab in the person's office language
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_LABELS_WORDS } from '@zaptill/core/words/office/catalogue/labels';
+import { CATALOGUE_NUMBERING_WORDS } from '@zaptill/core/words/office/catalogue/numbering';   // the numbering in words (core/barcode)
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
 import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
@@ -52,6 +53,7 @@ const btn = 'px-3 py-1.5 rounded-md bg-gray-700 hover:bg-gray-600 text-white tex
 export default function LabelsTab() {
   usePageLanguage();
   const w = useWords(CATALOGUE_LABELS_WORDS);
+  const nw = useWords(CATALOGUE_NUMBERING_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
   const termWords = useWords(TERMS_WORDS);
   const [setup, setSetup] = useState<LabelSetup | null>(null);
@@ -81,7 +83,7 @@ export default function LabelsTab() {
   const picked = products.filter((p) => (qty[p.id] ?? 0) > 0);
   const total = picked.reduce((s, p) => s + (qty[p.id] ?? 0), 0);
   const first = picked[0] ?? shown[0];
-  const numPreview = useMemo(() => (numbering ? numberingPreview(numbering, setup?.barcodes ?? products.map((p) => p.barcode)) : null), [numbering, setup, products]);
+  const numPreview = useMemo(() => (numbering ? numberingPreview(numbering, setup?.barcodes ?? products.map((p) => p.barcode), nw) : null), [numbering, setup, products, nw]);
   // A574: an item without a barcode is shown with the next code it would get (an example) — never a label without bars.
   const firstBars = first ? encodeBarcode(first.barcode) : null;
   const exampleBars = firstBars ?? encodeBarcode(numPreview?.next[0] ?? '2000000000015');
@@ -144,7 +146,7 @@ export default function LabelsTab() {
     <div className="p-4 space-y-4 text-gray-200" data-testid="labels-tab">
       <div>
         <h2 className="text-lg font-semibold text-white">{w('labelsTitle')}</h2>
-        <p className="text-sm text-gray-400" data-testid="labels-intro">{labelsIntro(setup.business.type)} {w('everyLabelBarcode')}</p>
+        <p className="text-sm text-gray-400" data-testid="labels-intro">{labelsIntro(setup.business.type, w)} {w('everyLabelBarcode')}</p>
       </div>
 
       <section className="bg-gray-800 border border-gray-700 rounded-xl p-3 space-y-2">

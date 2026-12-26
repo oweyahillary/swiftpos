@@ -8,7 +8,7 @@
 //     a page (a tab, a modal) leaves that to its page.
 //
 // Example:
-//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS'], page: true },
+//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS', 'DAILY_WHEN_WORDS'], page: true },
 export const SCREENS = {
   'apps/dashboard/src/components/Expiry.tsx': { sets: ['CATALOGUE_EXPIRY_WORDS', 'OFFICE_COMMON_WORDS'] },
   'apps/dashboard/src/components/OtherBranchesPanel.tsx': { sets: ['CATALOGUE_BRANCHES_WORDS', 'OFFICE_COMMON_WORDS'] },
@@ -23,11 +23,11 @@ export const SCREENS = {
   'apps/dashboard/src/pages/products/BulkProductImport.tsx': { sets: ['CATALOGUE_BULK_WORDS', 'OFFICE_COMMON_WORDS'] },
   'apps/dashboard/src/pages/products/CategoriesPage.tsx': { sets: ['CATALOGUE_MENUS_WORDS', 'OFFICE_COMMON_WORDS', 'TERMS_WORDS'], page: true },
   'apps/dashboard/src/pages/products/CombosPage.tsx': { sets: ['CATALOGUE_COMBOS_WORDS', 'OFFICE_COMMON_WORDS', 'TERMS_WORDS'], page: true },
-  'apps/dashboard/src/pages/products/GenerateBarcodes.tsx': { sets: ['TERMS_WORDS', 'CATALOGUE_PRODUCTS_WORDS', 'OFFICE_COMMON_WORDS'] },
-  'apps/dashboard/src/pages/products/LabelsPage.tsx': { sets: ['CATALOGUE_LABELS_WORDS', 'OFFICE_COMMON_WORDS'], page: true },
-  'apps/dashboard/src/pages/products/MenuHoursEditor.tsx': { sets: ['CATALOGUE_MENUS_WORDS', 'OFFICE_COMMON_WORDS'] },
+  'apps/dashboard/src/pages/products/GenerateBarcodes.tsx': { sets: ['TERMS_WORDS', 'CATALOGUE_PRODUCTS_WORDS', 'OFFICE_COMMON_WORDS', 'CATALOGUE_NUMBERING_WORDS'] },
+  'apps/dashboard/src/pages/products/LabelsPage.tsx': { sets: ['CATALOGUE_LABELS_WORDS', 'OFFICE_COMMON_WORDS', 'CATALOGUE_NUMBERING_WORDS'], page: true },
+  'apps/dashboard/src/pages/products/MenuHoursEditor.tsx': { sets: ['CATALOGUE_MENUS_WORDS', 'OFFICE_COMMON_WORDS', 'CATALOGUE_HOURS_WORDS'] },
   'apps/dashboard/src/pages/products/MenuUpload.tsx': { sets: ['CATALOGUE_BULK_WORDS', 'OFFICE_COMMON_WORDS', 'CATALOGUE_PRODUCTS_WORDS'] },
-  'apps/dashboard/src/pages/products/MenusPage.tsx': { sets: ['CATALOGUE_MENUS_WORDS', 'OFFICE_COMMON_WORDS', 'TERMS_WORDS'], page: true },
+  'apps/dashboard/src/pages/products/MenusPage.tsx': { sets: ['CATALOGUE_MENUS_WORDS', 'OFFICE_COMMON_WORDS', 'TERMS_WORDS', 'CATALOGUE_HOURS_WORDS'], page: true },
   'apps/dashboard/src/pages/products/PlatformPriceFields.tsx': { sets: ['CATALOGUE_PRODUCTS_WORDS', 'OFFICE_COMMON_WORDS'] },
   'apps/dashboard/src/pages/products/ProductsPage.tsx': { sets: ['CATALOGUE_PRODUCTS_WORDS', 'OFFICE_COMMON_WORDS', 'TERMS_WORDS'], page: true },
   'apps/dashboard/src/pages/products/ProductsPhone.tsx': { sets: ['CATALOGUE_PRODUCTS_WORDS', 'OFFICE_COMMON_WORDS'] },

@@ -89,7 +89,7 @@ import { DAILY_MGR_OVERVIEW_WORDS } from '@zaptill/core/words/office/daily/mgrOv
 import { DAILY_MGR_SALES_WORDS } from '@zaptill/core/words/office/daily/mgrSales';
 import { DAILY_EXPENSES_WORDS } from '@zaptill/core/words/office/daily/expenses';
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
-import { sayText } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
+import { sayText, useServerSay } from '@zaptill/ui/serverWords';   // phase 5 part C: a refusal from main, said
 
 // ── SVG icons (zero dependency) ───────────────────────────────────────────────
 function Icon({ d, size = 18, cls = '' }: { d: string; size?: number; cls?: string }) {
@@ -290,6 +290,7 @@ function Spinner() {
 // till holds — and this line says which, so a till's partial view is never read as the branch's takings.
 function ScopeLine({ day }: { day: BranchDay | null }) {
   const w = useWords(DAILY_MGR_OVERVIEW_WORDS);
+  const say = useServerSay();   // the scope and the reason, in the screen's language (their phrases from main)
   if (!day) return null;
   const cloud = day.source === 'cloud';
   // A480 (owner, 2026-10-14: the yellow line on every branch server): a branch server's own records ARE the branch (every
@@ -299,8 +300,8 @@ function ScopeLine({ day }: { day: BranchDay | null }) {
     <div data-testid="overview-scope" className={`text-xs rounded-lg px-3 py-2 border ${calm
       ? 'text-gray-400 bg-gray-900 border-gray-800'
       : 'text-amber-300 bg-amber-400/10 border-amber-400/20'}`}>
-      <span className="font-semibold">{day.scopeLabel}</span>
-      {cloud ? w('fromCloud') : !day.localCoversBranch && day.fallbackReason ? ` · ${day.fallbackReason}` : ''}
+      <span className="font-semibold">{say(day.scopeLabel, day.scopeSay)}</span>
+      {cloud ? w('fromCloud') : !day.localCoversBranch && day.fallbackReason ? ` · ${say(day.fallbackReason, day.fallbackSay)}` : ''}
     </div>
   );
 }
@@ -1785,6 +1786,7 @@ function StockTab({ currency }: { currency: string }) {
 function TopItemsTab({ currency }: { currency: string }) {
   usePageLanguage();
   const w = useWords(DAILY_MGR_SALES_WORDS);
+  const say = useServerSay();
   const c = useWords(OFFICE_COMMON_WORDS);
   const [items,   setItems]   = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1807,7 +1809,7 @@ function TopItemsTab({ currency }: { currency: string }) {
         if (!live) return;
         setItems(d.topProducts ?? []);
         setScopeLine(d.source === 'cloud' ? w('allPos')
-          : d.localCoversBranch ? w('branchServerHolds') : d.fallbackReason ? w('thisPosOnlyWhy', { reason: d.fallbackReason }) : w('thisPosOnly'));
+          : d.localCoversBranch ? w('branchServerHolds') : d.fallbackReason ? w('thisPosOnlyWhy', { reason: say(d.fallbackReason, d.fallbackSay) }) : w('thisPosOnly'));
       })
       .catch(() => {}).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };

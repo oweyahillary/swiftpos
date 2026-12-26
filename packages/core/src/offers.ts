@@ -18,6 +18,11 @@
  *                       soda free" — the soda must be in the cart);
  *   3. per item       — % off, amount off, or a special price; each unit takes the best one that applies to it;
  *   4. spend over X   — % or amount off what is left after 1–3, the best single one.
+ *
+ * Words (multilingual): what an offer does and when are in ./offerLabels.ts (the Offers screens only), said through the
+ * screen's `say` (useWords(PEOPLE_OFFERS_WORDS)); no word list is imported here, so the POS and the cloud, which
+ * apply offers and never show these, carry none of its words. A refusal (cleanOffer) is English (the cloud sends it as it
+ * is); a screen finds its word with offerLabels.ts offerRefusalWord and says it in its language.
  */
 
 export type OfferKind = 'percent_off' | 'amount_off' | 'special_price' | 'buy_get' | 'spend_get' | 'meal';
@@ -320,41 +325,4 @@ function applySpend(live: Offer[], units: Unit[], tally: Tally): void {
     if (off > 0 && (!bestSpend || off > bestSpend.off)) bestSpend = { o, off };
   }
   if (bestSpend) give(tally, bestSpend.o, bestSpend.off, []);
-}
-
-// ── Words for the screens ────────────────────────────────────────────────────
-
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const WEEK_MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
-
-/** The days in words, Monday first, as menu hours word them: "Mon–Fri", "Sat, Sun", "Fri–Sun", "Mon–Wed, Fri". */
-function offerDaysLabel(days: readonly number[]): string {
-  const idx = WEEK_MON_FIRST.map((d, i) => (days.includes(d) ? i : -1)).filter((i) => i >= 0);
-  const runs: number[][] = [];
-  for (const i of idx) { const r = runs[runs.length - 1]; if (r && r[r.length - 1] === i - 1) r.push(i); else runs.push([i]); }
-  return runs.map((r) => r.length >= 3
-    ? `${DAY_NAMES[WEEK_MON_FIRST[r[0]]]}–${DAY_NAMES[WEEK_MON_FIRST[r[r.length - 1]]]}`
-    : r.map((i) => DAY_NAMES[WEEK_MON_FIRST[i]]).join(', ')).join(', ');
-}
-
-/** "Mon–Fri · 16:00–19:00 · 1 Oct – 31 Oct" — or "Every day". */
-export function offerWhenLabel(o: Pick<Offer, 'days' | 'start_time' | 'end_time' | 'start_date' | 'end_date'>): string {
-  const parts: string[] = [];
-  parts.push(o.days && o.days.length && o.days.length < 7 ? offerDaysLabel(o.days) : 'Every day');
-  if (o.start_time && o.end_time) parts.push(`${o.start_time}–${o.end_time}`);
-  if (o.start_date || o.end_date) parts.push(`${o.start_date ?? '…'} to ${o.end_date ?? '…'}`);
-  return parts.join(' · ');
-}
-
-/** "20% off", "Buy 2 get 1 free", "Spend 2,000 get 10% off", "Meal for 850". */
-export function offerWhatLabel(o: Offer, productName: (id: string) => string = (id) => id): string {
-  const m = (v: number) => v.toLocaleString('en-KE', { maximumFractionDigits: 2 });
-  switch (o.kind) {
-    case 'percent_off': return `${m(o.value)}% off`;
-    case 'amount_off': return `${m(o.value)} off each`;
-    case 'special_price': return `Special price ${m(o.value)}`;
-    case 'buy_get': return `Buy ${o.buy_qty} get ${o.get_qty} ${o.get_product_id ? `${productName(o.get_product_id)} ` : ''}free`;
-    case 'spend_get': return `Spend ${m(o.min_spend)} get ${o.spend_type === 'percent' ? `${m(o.value)}%` : m(o.value)} off`;
-    case 'meal': return `Meal for ${m(o.value)}: ${o.meal_items.map((p) => `${p.qty} × ${p.label || 'item'}`).join(' + ')}`;
-  }
 }

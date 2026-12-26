@@ -16,10 +16,11 @@ import { NOTICE_PACK_WORDS } from './pack';
 import { NOTICE_CLOUD_PLAN_WORDS } from './cloudPlan';
 import { NOTICE_ACCOUNT_WORDS } from './account';
 import { NOTICE_IN_APP_WORDS } from './inApp';
+import { NOTICE_ACCESS_WORDS } from './access';
 
 export const NOTICE_SETS = [
   NOTICE_EMAIL_WORDS, NOTICE_ALERT_WORDS, NOTICE_DAILY_WORDS, NOTICE_STOCK_WORDS, NOTICE_PACK_WORDS, NOTICE_CLOUD_PLAN_WORDS,
-  NOTICE_ACCOUNT_WORDS, NOTICE_IN_APP_WORDS,
+  NOTICE_ACCOUNT_WORDS, NOTICE_IN_APP_WORDS, NOTICE_ACCESS_WORDS,
 ] as const satisfies readonly WordSet[];
 
 /** Every notice word, as the other languages' catalogues write it. */

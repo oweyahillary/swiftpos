@@ -46,6 +46,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTs } from './lib-core.mjs';   // multilingual: the helper imports its words — bundled, as the dashboard builds it
 import { installMemDb } from './lib-memdb.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,7 +83,7 @@ const JOB = require(path.join(DIST, 'jobs/cloudPlanReminders.js'));
 const CA = require(path.join(DIST, 'lib/creditApprovers.js'));
 const N = await import(pathToFileURL(path.join(ROOT, 'apps/dashboard/src/lib/cloudTrialNotice.ts')).href);
 const P = await import(pathToFileURL(path.join(ROOT, 'apps/admin/src/cloudPlan.ts')).href);
-const LA = await import(pathToFileURL(path.join(ROOT, 'apps/dashboard/src/lib/creditApprovers.ts')).href);
+const LA = await loadTs('apps/dashboard/src/lib/creditApprovers.ts');
 
 const DAY = 86400000;
 const iso = (ms) => new Date(ms).toISOString();

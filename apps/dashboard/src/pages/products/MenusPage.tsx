@@ -19,6 +19,7 @@ import { useBusiness } from '../../context/BusinessContext';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_MENUS_WORDS } from '@zaptill/core/words/office/catalogue/menus';
+import { CATALOGUE_HOURS_WORDS } from '@zaptill/core/words/office/catalogue/hours';
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
 import type { Menu } from '../../types';
 import ConfirmModal, { useConfirm } from '../../components/ConfirmModal';
@@ -31,6 +32,7 @@ export default function MenusPage() {
   const { business } = useBusiness();
   usePageLanguage();
   const w = useWords(CATALOGUE_MENUS_WORDS);
+  const hw = useWords(CATALOGUE_HOURS_WORDS);   // the hours in words (core/menuHours availabilityLabel)
   const c = useWords(OFFICE_COMMON_WORDS);
   const terms = businessTerms(business?.type, useWords(TERMS_WORDS));   // A573, shown only
   const lower = (k: 'categories' | 'category') => terms[k].toLowerCase();
@@ -172,7 +174,7 @@ export default function MenusPage() {
                     <p className="text-xs mt-0.5" data-testid="menu-hours-summary">
                       <span aria-hidden>🕐 </span>
                       <span className={readAvailability(m.availability) ? 'text-swift-text' : 'text-gray-500'}>
-                        {readAvailability(m.availability) ? availabilityLabel(readAvailability(m.availability)) : w('alwaysAvailable')}
+                        {readAvailability(m.availability) ? availabilityLabel(readAvailability(m.availability), hw) : w('alwaysAvailable')}
                       </span>
                     </p>
                   </>

@@ -8,6 +8,11 @@
  *
  * One module in packages/core (@zaptill/core/posFeatures), used by the desktop POS, the web, the cloud and the admin portal.
  */
+import type { Say } from './words/define';
+import type { SHIFT_WORDS } from './words/shift';
+
+/** The shift screens' words (useWords(SHIFT_WORDS)). */
+export type ShiftSay = Say<(typeof SHIFT_WORDS)['en']>;
 
 export const POS_FEATURES = [
   {
@@ -248,10 +253,9 @@ export const DRAWER_COUNT_WARNING = 'This looks like a drawer count — did you 
 /** The refusal's code (cloud: 409) until the person confirms it is a real cash in (`count_ack` / `countAck`). */
 export const DRAWER_COUNT_CODE = 'CASH_IN_LOOKS_LIKE_COUNT';
 
-/** The first confirmation of a cash in, with the amount as the screen shows money ("KES 4,450.00"). */
-export function cashInAddsText(amountLabel: string): string {
-  return `This ADDS ${amountLabel} to the cash expected in the drawer. To count the drawer, use Close shift.`;
-}
+// The screens say these in their language through the shift words (@zaptill/core/words/shift: reasonNeeded,
+// cashAskManager, expenseAskManager, looksLikeCount, cashInAdds); the constants above are their English — what the cloud and
+// the desktop's main process answer with (the cash-movements tests pin that they read the same).
 
 /**
  * Does this cash movement need an approver (a manager signed in, or their PIN on the spot)? A cash out always (A388); a cash

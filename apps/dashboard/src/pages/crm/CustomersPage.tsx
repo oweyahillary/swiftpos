@@ -11,7 +11,6 @@ import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_CUSTOMERS_WORDS } from '@zaptill/core/words/office/people/customers';
 import { PEOPLE_CREDIT_WORDS } from '@zaptill/core/words/office/people/credit';
-import { sayLimitError } from '@zaptill/core/words/office/people/creditSay';
 import type { WordOf } from '@zaptill/core/words/define';
 
 type CustomersWord = WordOf<typeof PEOPLE_CUSTOMERS_WORDS>;
@@ -583,8 +582,8 @@ export default function CustomersPage({ currency }: Props) {
 
   const handleCreate = async () => {
     if (mayCredit && createLimit.trim()) {
-      const r = limitFromInput(createLimit);
-      if (r.ok === false) { setCreateError(sayLimitError(r.error, cw)); return; }
+      const r = limitFromInput(createLimit, cw);
+      if (r.ok === false) { setCreateError(r.error); return; }
     }
     setCreating(true);
     setCreateError('');

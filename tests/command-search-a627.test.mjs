@@ -89,7 +89,8 @@ ok('the palette opens on Cmd/Ctrl-K and on the Search button event, and closes o
   assert.match(palette, /\(e\.metaKey \|\| e\.ctrlKey\) && \(e\.key === 'k' \|\| e\.key === 'K'\)/);
   assert.match(palette, /addEventListener\('zaptill:open-search'/);
   assert.match(palette, /e\.key === 'Escape'/);
-  assert.match(palette, /rankDestinations\(visibleDestinations\(can, vertical\), query\)/);
+  assert.match(palette, /rankDestinations\(visibleDestinations\(can, vertical, places\), query\)/);   // multilingual: said in the page's language
+  assert.match(palette, /const places = useWords\(DAILY_COMMAND_WORDS\)/);
 });
 
 ok('keyboard navigation: arrows move, Enter opens the selected destination', () => {

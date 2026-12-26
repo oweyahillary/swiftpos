@@ -15,10 +15,10 @@
  *     picked) sees every request and may act for any branch.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4 (lib/branchStock's quantity messages stay English: shared with the till, not this area's file)
+import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_BRANCHES_WORDS } from '@zaptill/core/words/office/catalogue/branches';
-import { quantityProblem, askedSent } from '../lib/branchStock';   // the till's rules, the same text (apps/desktop/src/renderer/lib/branchStock.ts)
+import { quantityProblem, askedSent } from '../lib/branchStock';   // the POS's rules, the same text (apps/desktop/src/renderer/lib/branchStock.ts), said in this screen's words
 
 export interface PanelHttp {
   get: <T>(path: string) => Promise<T>;
@@ -173,7 +173,7 @@ export default function OtherBranchesPanel({ http, canRequest, branchId = null, 
                       className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white text-end" dir="ltr" />
                     <span className="text-xs text-gray-500">{w('askedChange', { count: qty(r.quantity) })}</span>
                     <button disabled={busy === r.id} data-testid="request-accept-send"
-                      onClick={() => { const why = quantityProblem(accepting.qty); if (why) { setAccepting({ ...accepting, err: why }); return; } void decide(r, 'accept', undefined, Number(accepting.qty)); }}
+                      onClick={() => { const why = quantityProblem(accepting.qty, undefined, undefined, w); if (why) { setAccepting({ ...accepting, err: why }); return; } void decide(r, 'accept', undefined, Number(accepting.qty)); }}
                       className="text-xs font-medium px-3 py-1.5 rounded-lg bg-swift-strong hover:bg-swift-deep disabled:opacity-40 text-white">
                       {busy === r.id ? w('sending') : w('acceptSend')}</button>
                     <button onClick={() => setAccepting(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-700 text-gray-400">{w('back')}</button>
@@ -239,7 +239,7 @@ function Row({ r, side, children }: { r: StockRequestRow; side: string; children
       <p className="text-gray-500 text-xs mt-1">
         {w('askedBy', { name: r.requested_by_name ?? w('someone') })}
         {r.decided_by_name && r.status !== 'requested' ? w('decidedBy', { status: label.toLowerCase(), name: r.decided_by_name, when: when(r.decided_at) }) : ''}
-        {askedSent(r) ? ` · ${askedSent(r)}` : ''}
+        {askedSent(r, w) ? ` · ${askedSent(r, w)}` : ''}
       </p>
       {r.note && <p className="text-gray-400 text-xs mt-1 italic">{w('noteX', { note: r.note })}</p>}
       {r.decline_reason && <p className="text-amber-400/90 text-xs mt-1">{w('declinedX', { reason: r.decline_reason })}</p>}
@@ -258,7 +258,7 @@ function RequestForm({ http, p, s, toBranchId, onCancel, onSent }: {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
-    const why = quantityProblem(n, s.quantity, s.branch_name);
+    const why = quantityProblem(n, s.quantity, s.branch_name, w);
     if (why) { setErr(why); return; }
     const v = Number(n);
     setBusy(true); setErr('');

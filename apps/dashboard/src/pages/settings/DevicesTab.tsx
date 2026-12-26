@@ -17,6 +17,7 @@ import Toast from '../../components/Toast';
 import { useToast } from '../../hooks/useToast';
 import { dateShort, dateTime, relative } from '../../lib/format';
 import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
+import { DAILY_WHEN_WORDS } from '@zaptill/core/words/office/daily/when';   // how long ago, in the page's language
 import type { WordOf } from '@zaptill/core/words/define';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { SETTINGS_DEVICES_WORDS } from '@zaptill/core/words/office/settings/devices';
@@ -66,6 +67,7 @@ const STATUS_BADGE: Record<Device['status'], string> = {
 
 export default function DevicesTab() {
   const w = useWords(SETTINGS_DEVICES_WORDS);
+  const ago = useWords(DAILY_WHEN_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
   const [devices, setDevices]       = useState<Device[]>([]);
   const [loading, setLoading]       = useState(true);
@@ -220,7 +222,7 @@ export default function DevicesTab() {
                   {d.users?.name ?? w('unknownStaff')} · {deviceLabelShown(d.device_label) ?? w('unknownDevice')}
                 </p>
                 <p className="text-amber-400/70 text-xs mt-0.5 truncate">
-                  {d.users?.roles?.name} · <span dir="ltr">{d.ip_address ?? ''}</span>{d.ip_address ? '' : w('unknownIp')} · {relative(d.requested_at)}
+                  {d.users?.roles?.name} · <span dir="ltr">{d.ip_address ?? ''}</span>{d.ip_address ? '' : w('unknownIp')} · {relative(d.requested_at, Date.now(), ago)}
                 </p>
               </div>
               <div className="flex gap-2 flex-shrink-0">
@@ -331,16 +333,16 @@ export default function DevicesTab() {
                   {d.status === 'approved' && d.last_sync_at &&
                     (Date.now() - new Date(d.last_sync_at).getTime()) > 24 * 60 * 60 * 1000 && (
                     <span className="text-xs px-2 py-0.5 rounded-full border font-medium bg-amber-500/15 text-amber-400 border-amber-500/30">
-                      {w('notSynced', { when: relative(d.last_sync_at) })}
+                      {w('notSynced', { when: relative(d.last_sync_at, Date.now(), ago) })}
                     </span>
                   )}
                 </div>
                 <p className="text-gray-600 text-xs mt-0.5">
                   {d.users?.roles?.name ?? (d.device_id ? w('signsInAsItself') : c('staff'))}
                   {d.ip_address && <> · <span dir="ltr">{d.ip_address}</span></>}
-                  {d.status === 'pending'  && ` · ${w('requested', { when: relative(d.requested_at) })}`}
-                  {d.status === 'approved' && ` · ${w('lastSeen', { when: relative(d.last_seen_at) })}`}
-                  {d.status === 'rejected' && ` · ${w('rejectedWhen', { when: relative(d.reviewed_at) })}`}
+                  {d.status === 'pending'  && ` · ${w('requested', { when: relative(d.requested_at, Date.now(), ago) })}`}
+                  {d.status === 'approved' && ` · ${w('lastSeen', { when: relative(d.last_seen_at, Date.now(), ago) })}`}
+                  {d.status === 'rejected' && ` · ${w('rejectedWhen', { when: relative(d.reviewed_at, Date.now(), ago) })}`}
                 </p>
                 {/* A71: device detail — branch, role, absolute last-active, version, enrolled */}
                 <div className="text-gray-500 text-xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5">

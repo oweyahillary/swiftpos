@@ -30,13 +30,13 @@ import { downloadReport } from '../../lib/reportDownload';
 import * as fmt from '../../lib/format';
 import {
   attendancePresets, activePreset, attendancePalette, heatColour, heatInk, clockEAT, monthGrid,
-  preferredView, attendanceSheets, clockOf, hasShifts, hasRoaming, attBranchName,
+  preferredView, attendanceSheets, clockOf, hasShifts, hasRoaming, attBranchName, hoursWords, lateWords, shiftTimes, dayLabel, weekdayWord,
   type AttReport, type AttPerson, type AttDay, type AttendancePalette, type AttWorkShift,
 } from '../../lib/attendanceView';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
+import { DAILY_WHEN_WORDS } from '@zaptill/core/words/office/daily/when';   // how long ago, in the page's language
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_ATTENDANCE_WORDS } from '@zaptill/core/words/office/people/attendance';
-import { sayDay, sayHours, sayLate, sayShiftTimes, weekdayWord } from '@zaptill/core/words/office/people/attendanceSay';
 import type { WordOf } from '@zaptill/core/words/define';
 
 /** A period preset's label (lib/reportPeriods.ts — kept as the picked identity) → its common word. */
@@ -186,11 +186,11 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
   return (
     <div className="space-y-4">
       <div className={`grid grid-cols-2 gap-3 ${late ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-        <SummaryCard label={w('teamHours')} value={sayHours(report.team.hours, w)} colour={pal.cards.hours} testId="att-team-hours" />
+        <SummaryCard label={w('teamHours')} value={hoursWords(report.team.hours, w)} colour={pal.cards.hours} testId="att-team-hours" />
         <SummaryCard label={w('peopleWorked')} value={String(report.team.people)} colour={pal.cards.days} />
         <SummaryCard label={w('missedOuts')} value={String(report.team.missedOuts)} sub={w('notCounted')} colour={pal.cards.missed} />
         {late && <SummaryCard label={w('lateArrivals')} value={String(report.team.lateDays ?? 0)} colour={pal.late} testId="att-team-late"
-          sub={report.team.lateMinutes ? w('inAll', { time: sayHours(report.team.lateMinutes / 60, w) }) : w('everyoneOnTime')} />}
+          sub={report.team.lateMinutes ? w('inAll', { time: hoursWords(report.team.lateMinutes / 60, w) }) : w('everyoneOnTime')} />}
         {report.payVisible && report.team.pay !== undefined
           ? <SummaryCard label={w('estimatedPay')} value={fmt.money(report.team.pay, currency)} sub={w('payHint')} colour={pal.cards.avg} testId="att-team-pay" />
           : <SummaryCard label={w('corrections')} value={String(report.team.corrections)} colour={pal.cards.corrections} />}
@@ -209,7 +209,7 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
                   // the card's own colours (owner, 2026-11-01: recharts' default is a white box on the dark page)
                   const p = active && payload?.[0]?.payload; if (!p) return null;
                   return <div data-testid="att-person-tip" className="text-xs bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded px-2 py-1 shadow">
-                    <div className="font-semibold">{p.name}</div><div>{sayHours(p.hours, w)}</div></div>;
+                    <div className="font-semibold">{p.name}</div><div>{hoursWords(p.hours, w)}</div></div>;
                 }} />
                 <Bar dataKey="hours" radius={[0, 4, 4, 0]} maxBarSize={22} onClick={(d: any) => onPick(d?.key ?? d?.payload?.key)} style={{ cursor: 'pointer' }} {...noAnim}>
                   {ranked.map((p, i) => <Cell key={p.key} fill={i === 0 ? pal.accent : pal.ramp[Math.max(1, 4 - Math.min(3, Math.floor(i / 3)))]} />)}
@@ -227,7 +227,7 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
           <table className="text-xs border-separate" style={{ borderSpacing: 3 }} data-testid="att-week-grid">
             <thead><tr>
               <th className="text-start font-medium text-gray-500 pe-2">{w('person')}</th>
-              {report.dates.map((d) => <th key={d} className="font-medium text-gray-500 whitespace-nowrap px-1">{sayDay(d, w)}</th>)}
+              {report.dates.map((d) => <th key={d} className="font-medium text-gray-500 whitespace-nowrap px-1">{dayLabel(d, w)}</th>)}
               <th className="font-medium text-gray-500 ps-2 text-end">{c('total')}</th>
             </tr></thead>
             <tbody>
@@ -238,7 +238,7 @@ function TeamView({ report, pal, mode, currency, onPick }: { report: AttReport; 
                   {report.dates.map((d) => {
                     const h = p.daily[d] ?? 0; const miss = p.missing.includes(d); const wasLate = !!p.late?.includes(d);
                     const away = !!p.away?.includes(d); const awayName = away ? attBranchName(report, p.daily_branch?.[d]) : null;
-                    return <td key={d} title={`${p.name} · ${d}: ${sayHours(h, w)}${miss ? w('cellMissing') : ''}${wasLate ? w('cellLate') : ''}${awayName ? w('cellAt', { branch: awayName }) : ''}`}
+                    return <td key={d} title={`${p.name} · ${d}: ${hoursWords(h, w)}${miss ? w('cellMissing') : ''}${wasLate ? w('cellLate') : ''}${awayName ? w('cellAt', { branch: awayName }) : ''}`}
                       data-late={wasLate || undefined} data-away={away || undefined}
                       className="relative text-center rounded tabular-nums" style={{ minWidth: 34, height: 26, background: heatColour(h, pal), color: heatInk(h, mode),
                         outline: miss ? `2px solid ${pal.missing}` : undefined, outlineOffset: -2,
@@ -296,16 +296,16 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
         {person.attendance_no !== null && <span className="text-xs text-gray-500">{w('deviceNumber', { no: person.attendance_no })}</span>}
         {homeName && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">{w('home', { branch: homeName })}</span>}
         {person.attendance_only && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">{w('attendanceOnly')}</span>}
-        {pinned && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">{w('shiftChip', { name: pinned.name, times: sayShiftTimes(pinned, w) })}</span>}
+        {pinned && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">{w('shiftChip', { name: pinned.name, times: shiftTimes(pinned, w) })}</span>}
       </div>
       <div className={`grid grid-cols-2 gap-3 ${late ? 'md:grid-cols-6' : 'md:grid-cols-5'}`}>
-        <SummaryCard label={w('totalHours')} value={sayHours(t.hours, w)} colour={pal.cards.hours} testId="att-hours"
+        <SummaryCard label={w('totalHours')} value={hoursWords(t.hours, w)} colour={pal.cards.hours} testId="att-hours"
           sub={report.payVisible && person.pay != null ? w('estimatedPayAmount', { amount: fmt.money(person.pay, currency) }) : undefined} />
         <SummaryCard label={w('daysWorked')} value={String(t.daysWorked)} colour={pal.cards.days} />
-        <SummaryCard label={w('avgADay')} value={sayHours(t.avgHours, w)} colour={pal.cards.avg} />
+        <SummaryCard label={w('avgADay')} value={hoursWords(t.avgHours, w)} colour={pal.cards.avg} />
         <SummaryCard label={w('missedOuts')} value={String(t.missedOuts)} sub={w('notCounted')} colour={pal.cards.missed} />
         {late && <SummaryCard label={w('daysLate')} value={String(t.lateDays ?? 0)} colour={pal.late} testId="att-late"
-          sub={t.lateMinutes ? w('inAll', { time: sayHours(t.lateMinutes / 60, w) }) : w('alwaysOnTime')} />}
+          sub={t.lateMinutes ? w('inAll', { time: hoursWords(t.lateMinutes / 60, w) }) : w('alwaysOnTime')} />}
         <SummaryCard label={w('corrections')} value={String(t.corrections)} colour={pal.cards.corrections} />
       </div>
       <section className={card}>
@@ -331,15 +331,15 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
                 const dayBranch = d.branches?.[0] ?? null; const awayHere = !!dayBranch && dayBranch.id !== person.branch_id;
                 return (
                 <tr key={d.date} className="border-b border-gray-100 dark:border-gray-800 align-top">
-                  <td className="py-1.5 pe-3 whitespace-nowrap text-gray-800 dark:text-gray-100">{sayDay(d.date, w)} <span className="text-gray-400 text-xs" dir="ltr">{d.date}</span></td>
+                  <td className="py-1.5 pe-3 whitespace-nowrap text-gray-800 dark:text-gray-100">{dayLabel(d.date, w)} <span className="text-gray-400 text-xs" dir="ltr">{d.date}</span></td>
                   {late && <td className="pe-3 text-xs whitespace-nowrap text-gray-600 dark:text-gray-300">{d.shift ? <>{d.shift.name} <span className="text-gray-400">{clockOf(d.shift.start_min)}</span></> : '—'}</td>}
                   {roamed && <td className={`pe-3 text-xs whitespace-nowrap ${awayHere ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-gray-600 dark:text-gray-300'}`} title={awayHere ? w('awayFrom', { home: homeName ?? w('homeWord') }) : undefined}>{dayBranch ? (dayBranch.name ?? '—') : '—'}</td>}
                   <td className="pe-3 tabular-nums" dir="ltr">{clockEAT(d.firstIn)}</td>
                   <td className="pe-3 tabular-nums" dir="ltr">{clockEAT(d.lastOut)}</td>
-                  <td className="pe-3 text-end tabular-nums font-medium">{sayHours(d.hours, w)}</td>
+                  <td className="pe-3 text-end tabular-nums font-medium">{hoursWords(d.hours, w)}</td>
                   <td className="pe-3 text-xs">
                     {d.missingOut && <span className="inline-block px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 me-1">{w('missingOut')}</span>}
-                    {(d.lateMin ?? 0) > 0 && <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 me-1" data-testid="att-late-badge">{sayLate(d.lateMin, w)}</span>}
+                    {(d.lateMin ?? 0) > 0 && <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 me-1" data-testid="att-late-badge">{lateWords(d.lateMin, w)}</span>}
                     {d.long && <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300">{w('longShift')}</span>}
                   </td>
                   <td className="pe-3 text-xs text-gray-600 dark:text-gray-300">
@@ -363,7 +363,7 @@ function PersonView({ report, person, pal, mode, currency, canEdit, onBack, onFi
 
 function WeekBars({ dates, byDate, pal, mode }: { dates: string[]; byDate: Map<string, AttDay>; pal: AttendancePalette; mode: 'light' | 'dark' }) {
   const w = useWords(PEOPLE_ATTENDANCE_WORDS);
-  const data = dates.map((d) => { const x = byDate.get(d); return { date: d, label: sayDay(d, w), hours: x?.hours ?? 0, inT: clockEAT(x?.firstIn), outT: clockEAT(x?.lastOut), missing: !!x?.missingOut }; });
+  const data = dates.map((d) => { const x = byDate.get(d); return { date: d, label: dayLabel(d, w), hours: x?.hours ?? 0, inT: clockEAT(x?.firstIn), outT: clockEAT(x?.lastOut), missing: !!x?.missingOut }; });
   return (
     <div style={{ height: 240 }} data-testid="att-week-bars">
       <ResponsiveContainer width="100%" height="100%">
@@ -374,7 +374,7 @@ function WeekBars({ dates, byDate, pal, mode }: { dates: string[]; byDate: Map<s
           <Tooltip content={({ active, payload }: any) => {
             const p = active && payload?.[0]?.payload; if (!p) return null;
             return <div className="text-xs bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded px-2 py-1 shadow">
-              <div className="font-semibold">{p.label}</div><div>{sayHours(p.hours, w)}</div><div>{w('tipInOut', { inT: p.inT, outT: p.outT })}</div>
+              <div className="font-semibold">{p.label}</div><div>{hoursWords(p.hours, w)}</div><div>{w('tipInOut', { inT: p.inT, outT: p.outT })}</div>
               {p.missing && <div style={{ color: pal.missing }}>{w('missingOut')}</div>}</div>;
           }} />
           <Bar dataKey="hours" radius={[4, 4, 0, 0]} maxBarSize={36} {...noAnim}>
@@ -399,7 +399,7 @@ function MonthCalendar({ dates, byDate, pal, mode }: { dates: string[]; byDate: 
           {wk.map((d, j) => {
             if (!d) return <div key={j} />;
             const x = byDate.get(d); const h = x?.hours ?? 0;
-            return <div key={d} title={`${d}: ${sayHours(h, w)}${x ? w('monthTip', { inT: clockEAT(x.firstIn), outT: clockEAT(x.lastOut) }) : ''}`}
+            return <div key={d} title={`${d}: ${hoursWords(h, w)}${x ? w('monthTip', { inT: clockEAT(x.firstIn), outT: clockEAT(x.lastOut) }) : ''}`}
               className="rounded-md p-1 h-14 flex flex-col justify-between" style={{ background: heatColour(h, pal), color: heatInk(h, mode),
                 outline: x?.missingOut ? `2px solid ${pal.missing}` : undefined, outlineOffset: -2 }}>
               <span className="text-[10px] opacity-80">{Number(d.slice(8))}</span>
@@ -657,7 +657,7 @@ function ShiftsPanel({ branchId, branches, onChanged }: { branchId: string; bran
               {mine.map((s) => (
                 <tr key={s.id} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="py-1 text-gray-800 dark:text-gray-100">{s.name}</td>
-                  <td className="tabular-nums">{sayShiftTimes(s, w)}</td>
+                  <td className="tabular-nums">{shiftTimes(s, w)}</td>
                   <td className="tabular-nums">{w('graceMin', { m: s.grace_min })}</td>
                   <td className="text-end whitespace-nowrap">
                     <button className={btn} onClick={() => { setEditing(s.id); setF({ name: s.name, start: clockOf(s.start_min), end: clockOf(s.end_min), grace: String(s.grace_min) }); }}>{w('change')}</button>{' '}
@@ -767,7 +767,7 @@ function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey 
                   <select value={p.shift_id ?? ''} aria-label={w('shiftAria', { name: p.name })} className={`${inputCls} py-1 text-xs`}
                     onChange={(e) => act(() => api.put(`/api/attendance/people/${p.id}/shift`, { shift_id: e.target.value || null }))}>
                     <option value="">{w('nearestEachDay')}</option>
-                    {(shifts ?? []).filter((s) => s.branch_id === p.branch_id).map((s) => <option key={s.id} value={s.id}>{s.name} {sayShiftTimes(s, w)}</option>)}
+                    {(shifts ?? []).filter((s) => s.branch_id === p.branch_id).map((s) => <option key={s.id} value={s.id}>{s.name} {shiftTimes(s, w)}</option>)}
                   </select>
                 </td>}
                 <td className="text-end"><div className="flex items-center justify-end gap-2 flex-wrap">
@@ -794,6 +794,7 @@ function PeoplePanel({ branchId, branches, onChanged, canPin = false, reloadKey 
 // ── Devices (attendance.devices) ───────────────────────────────────────────────────────────────────────────────────
 interface DeviceRow { id: string; branch_id: string; name: string; ip: string; port: number; serial: string | null; model: string | null; firmware: string | null; last_pull_at: string | null; last_error: string | null; clock_drift_s: number | null; users_on_device: number | null; pending_actions: number; failed_actions: number; comm_key_set: boolean; poll_mode: 'branch_server' | 'cloud_direct' }
 function DevicesPanel({ branchId, branches }: { branchId: string; branches: Array<{ id: string; name: string }> }) {
+  const ago = useWords(DAILY_WHEN_WORDS);
   const [rows, setRows] = useState<DeviceRow[]>([]);
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState(false);
@@ -822,7 +823,7 @@ function DevicesPanel({ branchId, branches }: { branchId: string; branches: Arra
                   {d.poll_mode === 'cloud_direct' && <span className="ms-2 rounded px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" title={w('readByCloudTitle')}>{w('readOverInternet')}</span>}
                 </div>
                 <div className="text-xs text-gray-500">
-                  {d.last_pull_at ? w('lastRead', { when: fmt.relative(d.last_pull_at) })
+                  {d.last_pull_at ? w('lastRead', { when: fmt.relative(d.last_pull_at, Date.now(), ago) })
                     : d.poll_mode === 'cloud_direct' ? w('notReadCloud')
                     : w('notReadBranch')}
                   {d.users_on_device != null ? w('usersOnIt', { count: d.users_on_device }) : ''}

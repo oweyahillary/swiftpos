@@ -31,6 +31,13 @@
  * highest sequence already used with this prefix and length (or start - 1, if higher) + 1. Existing codes are never
  * changed. A prefix outside GS1's in-store ranges is warned about, never refused (numberingWarnings).
  */
+import { inEnglish, type Say } from './words/define';
+import { CATALOGUE_NUMBERING_WORDS } from './words/office/catalogue/numbering';
+
+/** A screen's words for the numbering (useWords(CATALOGUE_NUMBERING_WORDS)); English by default (the cloud, a test). */
+export type NumberingSay = Say<(typeof CATALOGUE_NUMBERING_WORDS)['en']>;
+const ENGLISH_NUMBERING = inEnglish(CATALOGUE_NUMBERING_WORDS);
+
 
 export type Symbology = 'EAN13' | 'EAN8' | 'UPCA' | 'CODE128';
 
@@ -409,7 +416,7 @@ export function rangeFullMessage(remaining: number, wanted: number): string {
 
 /** The warning when generated codes would fall among weighing-scale codes (A577's scaleBarcode.ts reads EAN-13s
  *  starting 21–29, and UPC-A number system 2, as a weighed item with its price or weight inside). */
-export const SCALE_CLASH_WARNING = 'This prefix collides with weighing-scale barcodes (EAN-13 21–29, UPC-A starting with 2): a scale label could be read as one of these items, or one of these codes as a weighed item. Keep 20 (EAN-13) or 4 (UPC-A).';
+export const SCALE_CLASH_WARNING = ENGLISH_NUMBERING('warnScale');
 
 /** True when codes made by this numbering print as EAN-13 starting 21–29 or UPC-A starting 2 — the scales' ranges. A
  *  one-digit prefix "2" counts: its codes run through 20–29. */
@@ -422,33 +429,29 @@ export function clashesWithScaleCodes(s: BarcodeNumbering): boolean {
 }
 
 /** Plain warnings about a numbering — never a refusal. */
-export function numberingWarnings(s: BarcodeNumbering): string[] {
+export function numberingWarnings(s: BarcodeNumbering, say: NumberingSay = ENGLISH_NUMBERING): string[] {
   const w: string[] = [];
-  if ((s.format === 'EAN13' || s.format === 'EAN8') && s.prefix[0] !== '2') {
-    w.push(`Prefix "${s.prefix}" is outside GS1's in-store range (20–29): a code could be the same as a manufacturer's barcode. Use a prefix starting with 20.`);
-  }
-  if (s.format === 'UPCA' && s.prefix[0] !== '2' && s.prefix[0] !== '4') {
-    w.push(`Prefix "${s.prefix}" is outside UPC's in-store number systems (2 or 4): a code could be the same as a manufacturer's barcode. Start the prefix with 4.`);
-  }
-  if (clashesWithScaleCodes(s)) w.push(SCALE_CLASH_WARNING);
+  if ((s.format === 'EAN13' || s.format === 'EAN8') && s.prefix[0] !== '2') w.push(say('warnGs1', { prefix: s.prefix }));
+  if (s.format === 'UPCA' && s.prefix[0] !== '2' && s.prefix[0] !== '4') w.push(say('warnUpc', { prefix: s.prefix }));
+  if (clashesWithScaleCodes(s)) w.push(say('warnScale'));
   if (s.format === 'CODE128N' && s.checkDigit && (s.length === 13 || s.length === 12 || s.length === 8)) {
-    w.push(`${s.length} digits with a check digit print as ${s.length === 13 ? 'EAN-13' : s.length === 12 ? 'UPC-A' : 'EAN-8'}, not Code 128.`);
+    w.push(say('warnPrintsAs', { n: s.length, symbology: s.length === 13 ? 'EAN-13' : s.length === 12 ? 'UPC-A' : 'EAN-8' }));
   }
-  if (maxSequence(s) < 1000) w.push(`This range holds only ${maxSequence(s)} codes.`);
+  if (maxSequence(s) < 1000) w.push(say('warnSmall', { n: maxSequence(s) }));
   return w;
 }
 
-/** "13 digits: prefix 20 (2) + item number (10) + check digit (1)". */
-export function describeNumbering(s: BarcodeNumbering): string {
-  const parts = [`prefix ${s.prefix || '(none)'} (${s.prefix.length})`, `item number (${sequenceDigits(s)})`];
-  if (s.checkDigit) parts.push('check digit (1)');
-  return `${s.length} digits: ${parts.join(' + ')}`;
+/** "13 digits: prefix 20 (2) + item number (10) + check digit (1)" — in the screen's words. */
+export function describeNumbering(s: BarcodeNumbering, say: NumberingSay = ENGLISH_NUMBERING): string {
+  const parts = [say('prefix', { prefix: s.prefix || say('noPrefix'), n: s.prefix.length }), say('itemNumber', { n: sequenceDigits(s) })];
+  if (s.checkDigit) parts.push(say('checkDigit'));
+  return say('digits', { n: s.length, parts: parts.join(' + ') });
 }
 
 export interface NumberingPreview { next: string[]; remaining: number; exhausted: boolean; warnings: string[]; describe: string }
 
 /** What the settings screens show: the next three codes, how many are left, the warnings. */
-export function numberingPreview(s: BarcodeNumbering, taken: Iterable<string | null | undefined>): NumberingPreview {
+export function numberingPreview(s: BarcodeNumbering, taken: Iterable<string | null | undefined>, say: NumberingSay = ENGLISH_NUMBERING): NumberingPreview {
   const r = nextNumberedCodes(s, taken, 3);
-  return { next: r.codes, remaining: r.remaining, exhausted: r.remaining === 0, warnings: numberingWarnings(s), describe: describeNumbering(s) };
+  return { next: r.codes, remaining: r.remaining, exhausted: r.remaining === 0, warnings: numberingWarnings(s, say), describe: describeNumbering(s, say) };
 }

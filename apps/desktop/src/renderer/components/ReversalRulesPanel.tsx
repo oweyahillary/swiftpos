@@ -1,21 +1,40 @@
 import { useEffect, useState } from 'react';
 import { posApi } from '../lib/posApi';
 import {
-  defaultReversalRules, windowLabel, MIN_VOID_WINDOW_MINUTES, MAX_VOID_WINDOW_MINUTES, MAX_FREE_DELIVERY_OVER, type ReversalRules,
+  defaultReversalRules, MIN_VOID_WINDOW_MINUTES, MAX_VOID_WINDOW_MINUTES, MAX_FREE_DELIVERY_OVER, type ReversalRules,
 } from '@zaptill/core/reversalRules';
+import { useWords } from '@zaptill/ui/i18n';   // multilingual: the desktop Settings sub-panels
+import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
+import { SETUP_VOID_REFUND_WORDS } from '@zaptill/core/words/office/setup/voidRefundRules';
+import { SETUP_DESKTOP_REVERSAL_WORDS } from '@zaptill/core/words/office/setup/desktopReversal';
 
 // 0.6.30 (A336 stage 3) — Manager → Settings → Voids & refunds: the owner's rules (shared/reversalRules.ts).
 // Owner, 2026-10-01: "we will let the owner decide the refund method in the managers setting which methods are allow".
 // Everyone on the manager screen sees them; only the owner changes them (the cloud refuses anyone else). The same three
 // are on the web (Settings › Business › Voids & refunds). 0.6.33: and the owner's free-delivery switch.
+// The built-in methods' names are said from office.setup.voidRefund (method_<code>; M-Pesa is a brand); the business's own
+// methods keep the names they were given.
 const BUILT_IN = [
   { code: 'cash', name: 'Cash' },
   { code: 'mpesa', name: 'M-Pesa' },
   { code: 'card', name: 'Card' },
   { code: 'credit', name: 'Credit (customer account)' },
 ];
+const METHOD_KEY = { cash: 'method_cash', card: 'method_card', credit: 'method_credit' } as const;
 
 export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
+  const w = useWords(SETUP_DESKTOP_REVERSAL_WORDS);
+  const v = useWords(SETUP_VOID_REFUND_WORDS);
+  const c = useWords(OFFICE_COMMON_WORDS);
+  const methodName = (m: { code: string; name: string }) =>
+    (m.code in METHOD_KEY ? v(METHOD_KEY[m.code as keyof typeof METHOD_KEY]) : m.name);
+  // The void window in words (core's windowLabel, said): "1 hour 30 minutes".
+  const windowWords = (mins: number) => {
+    const h = Math.floor(mins / 60), m = mins % 60;
+    if (!h) return v('minutes', { count: m });
+    if (!m) return v('hours', { count: h });
+    return v('hoursMinutes', { hours: v('hours', { count: h }), minutes: v('minutes', { count: m }) });
+  };
   const [rules, setRules] = useState<ReversalRules>(defaultReversalRules());
   const [methods, setMethods] = useState(BUILT_IN);
   const [windowText, setWindowText] = useState(String(defaultReversalRules().voidWindowMinutes));
@@ -45,14 +64,14 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
     } catch (e: any) {
       setRules(before);
       if (key === 'void_window_minutes') setWindowText(String(before.voidWindowMinutes));
-      setError(e?.message ?? 'Could not save — this change needs a connection.');
+      setError(e?.message ?? w('couldNotSave'));
     } finally { setBusy(false); }
   };
 
   const saveWindow = () => {
     const n = Number(windowText);
     if (!Number.isInteger(n) || n < MIN_VOID_WINDOW_MINUTES || n > MAX_VOID_WINDOW_MINUTES) {
-      setError(`Enter whole minutes from ${MIN_VOID_WINDOW_MINUTES} to ${MAX_VOID_WINDOW_MINUTES}.`);
+      setError(w('wholeMinutes', { min: MIN_VOID_WINDOW_MINUTES, max: MAX_VOID_WINDOW_MINUTES }));
       setWindowText(String(rules.voidWindowMinutes));
       return;
     }
@@ -71,7 +90,7 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
     const t = overText.trim();
     const n = t === '' ? 0 : Number(t);
     if (!Number.isFinite(n) || n < 0 || n > MAX_FREE_DELIVERY_OVER) {
-      setError(`Enter an amount up to ${MAX_FREE_DELIVERY_OVER.toLocaleString()}, or leave it empty.`);
+      setError(w('amountUpTo', { max: MAX_FREE_DELIVERY_OVER.toLocaleString('en-US') }));
       setOverText(rules.freeDeliveryOver ? String(rules.freeDeliveryOver) : '');
       return;
     }
@@ -82,17 +101,15 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
   return (
     <div className="space-y-5" data-testid="reversal-rules">
       <div>
-        <h3 className="text-white text-sm font-semibold">Voids &amp; refunds</h3>
+        <h3 className="text-white text-sm font-semibold">{w('title')}</h3>
         <p className="text-xs text-gray-400 mt-1">
-          Managers and the owner void and refund — never cashiers. {isOwner
-            ? 'These rules are yours; they apply on every POS and on the web.'
-            : 'Only the owner can change these rules.'}
+          {w('intro')} {isOwner ? w('yours') : w('ownerOnly')}
         </p>
       </div>
 
       <div className="border border-gray-800 rounded-xl p-4">
-        <p className="text-white text-sm font-medium">Void window</p>
-        <p className="text-xs text-gray-400 mt-1">How long after a sale a manager may still void it; after that, refund. The owner may void at any time.</p>
+        <p className="text-white text-sm font-medium">{w('voidWindow')}</p>
+        <p className="text-xs text-gray-400 mt-1">{w('voidWindowHelp')}</p>
         <div className="flex items-center gap-3 mt-3">
           <input
             type="number" inputMode="numeric" min={MIN_VOID_WINDOW_MINUTES} max={MAX_VOID_WINDOW_MINUTES}
@@ -100,25 +117,22 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
             onChange={(e) => setWindowText(e.target.value.replace(/\D/g, '').slice(0, 4))}
             onBlur={saveWindow}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-            className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
+            dir="ltr" className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
             data-testid="till-void-window"
           />
-          <span className="text-xs text-gray-400">minutes ({windowLabel(rules.voidWindowMinutes)}; default 30)</span>
+          <span className="text-xs text-gray-400">{w('minutesNow', { window: windowWords(rules.voidWindowMinutes) })}</span>
         </div>
       </div>
 
       <div className="border border-gray-800 rounded-xl p-4">
-        <p className="text-white text-sm font-medium">Refunds while the POS is offline</p>
-        <p className="text-xs text-gray-400 mt-1">
-          A refund hands back each payment in the method it came in. Offline, a POS refunds only a sale paid entirely in
-          the methods ticked here; it sends the refund to the cloud when it reconnects.
-        </p>
+        <p className="text-white text-sm font-medium">{w('offlineRefunds')}</p>
+        <p className="text-xs text-gray-400 mt-1">{w('offlineRefundsHelp')}</p>
         <div className="grid gap-2 mt-3">
           {methods.map((m) => (
             <label key={m.code} className="flex items-center gap-3 text-sm text-gray-200">
               <input type="checkbox" className="w-4 h-4" disabled={locked}
                 checked={rules.offlineRefundMethods.includes(m.code)} onChange={() => toggleMethod(m.code)} />
-              {m.name}
+              {methodName(m)}
             </label>
           ))}
         </div>
@@ -126,15 +140,15 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
 
       <div className="flex items-start justify-between gap-4 border border-gray-800 rounded-xl p-4">
         <div className="flex-1">
-          <p className="text-white text-sm font-medium">Offline: also web sales on this POS's drawer</p>
-          <p className="text-xs text-gray-400 mt-1">Offline, a desktop POS voids and refunds only the sales it rang itself. On: also the web POS sales on its drawer.</p>
+          <p className="text-white text-sm font-medium">{w('offlineWeb')}</p>
+          <p className="text-xs text-gray-400 mt-1">{w('offlineWebHelp')}</p>
         </div>
         <button
           onClick={() => void save('offline_reverse_web_sales', !web, { ...rules, offlineReverseWebSales: !web })}
           disabled={locked} role="switch" aria-checked={web}
           className={`shrink-0 w-12 h-7 rounded-full transition-colors relative disabled:opacity-40 ${web ? 'bg-action-500' : 'bg-gray-700'}`}
         >
-          <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${web ? 'left-6' : 'left-1'}`} />
+          <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${web ? 'start-6' : 'start-1'}`} />
         </button>
       </div>
 
@@ -142,24 +156,24 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
           delivery: the fee is still entered and paid to the rider from the drawer; the customer pays none of it. */}
       <div className="flex items-start justify-between gap-4 border border-gray-800 rounded-xl p-4" data-testid="free-delivery-rule">
         <div className="flex-1">
-          <p className="text-white text-sm font-medium">Allow free delivery</p>
-          <p className="text-xs text-gray-400 mt-1">On: the cashier may tick Free delivery. The fee is still entered and the rider is still paid it from the drawer; the customer pays none of it. Off: the customer always pays the fee.</p>
+          <p className="text-white text-sm font-medium">{w('freeDelivery')}</p>
+          <p className="text-xs text-gray-400 mt-1">{w('freeDeliveryHelp')}</p>
         </div>
         <button
           onClick={() => void save('delivery_free_allowed', !free, { ...rules, freeDeliveryAllowed: !free })}
           disabled={locked} role="switch" aria-checked={free} data-testid="till-free-delivery"
           className={`shrink-0 w-12 h-7 rounded-full transition-colors relative disabled:opacity-40 ${free ? 'bg-action-500' : 'bg-gray-700'}`}
         >
-          <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${free ? 'left-6' : 'left-1'}`} />
+          <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${free ? 'start-6' : 'start-1'}`} />
         </button>
       </div>
 
       {/* 0.6.33: free delivery above an amount — automatic, the shop pays the rider. */}
       <div className="border border-gray-800 rounded-xl p-4">
-        <p className="text-white text-sm font-medium">Free delivery from a bill of</p>
-        <p className="text-xs text-gray-400 mt-1">A delivery whose bill reaches this amount is free automatically: the customer pays no fee, the rider is still paid it from the drawer. Leave empty for none.</p>
+        <p className="text-white text-sm font-medium">{w('freeOver')}</p>
+        <p className="text-xs text-gray-400 mt-1">{w('freeOverHelp')}</p>
         <input
-          type="number" inputMode="decimal" min={0} value={overText} disabled={locked} placeholder="None"
+          type="number" inputMode="decimal" min={0} value={overText} disabled={locked} placeholder={w('none')} dir="ltr"
           onChange={(e) => setOverText(e.target.value)}
           onBlur={saveOver}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
@@ -170,7 +184,7 @@ export default function ReversalRulesPanel({ isOwner }: { isOwner: boolean }) {
 
       <div className="h-4">
         {error && <span className="text-xs text-red-400">{error}</span>}
-        {saved && !error && <span className="text-xs text-gray-300">Saved</span>}
+        {saved && !error && <span className="text-xs text-gray-300">{c('saved')}</span>}
       </div>
     </div>
   );

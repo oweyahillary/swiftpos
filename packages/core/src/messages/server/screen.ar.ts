@@ -10,6 +10,17 @@ import type { ScreenKey } from '../../words/server/screen/index';
 /** Six Arabic forms for a counted word: zero, one, two, few (3–10), many (11–99), other (100+). */
 const six = (one: string, two: string, few: string, many: string, other = many) => ({ zero: other, one, two, few, many, other });
 
+/** An alert's sentence with its counted words in the six forms (lossMsg): `make` puts the counted words in the sentence. */
+type Forms = readonly [string, string, string, string, string];
+const counted = (make: (n: string) => string, f: Forms) => six(make(f[0]), make(f[1]), make(f[2]), make(f[3]), make(f[4]));
+const same = (s: string) => six(s, s, s, s, s);
+const ORDERS: Forms = ['طلبًا واحدًا', 'طلبين', '{count} طلبات', '{count} طلبًا', '{count} طلب'];
+const TICKETS: Forms = ['تذكرة واحدة', 'تذكرتين', '{count} تذاكر', '{count} تذكرة', '{count} تذكرة'];
+const SALES: Forms = ['عملية بيع واحدة', 'عمليتي بيع', '{count} عمليات بيع', '{count} عملية بيع', '{count} عملية بيع'];
+const DISCOUNTS: Forms = ['خصمًا واحدًا', 'خصمين', '{count} خصومات', '{count} خصمًا', '{count} خصم'];
+const ITEMS: Forms = ['صنفًا واحدًا', 'صنفين', '{count} أصناف', '{count} صنفًا', '{count} صنف'];
+const VEHICLES: Forms = ['مركبة متوقفة واحدة', 'مركبتان متوقفتان', '{count} مركبات متوقفة', '{count} مركبة متوقفة', '{count} مركبة متوقفة'];
+
 export const AR_SERVER_SCREEN: Readonly<Record<ScreenKey, MessageEntry>> = {
   // ── common ──
   'server.screen.common.listSep': '، ',
@@ -367,4 +378,63 @@ export const AR_SERVER_SCREEN: Readonly<Record<ScreenKey, MessageEntry>> = {
   'server.screen.desktop.retryRefused': 'لا يعيد المحاولة إلا من يحق له إغلاق اليوم.',
   'server.screen.desktop.notConnectedNote': 'نقطة البيع غير متصلة — يُطبَّق هذا عند إعادة اتصالها.',
   'server.screen.desktop.noDrawerOpen': 'لا يوجد درج مفتوح. افتح وردية بمبلغها الافتتاحي المعدود لتبدأ البيع.',
+  // ── each Watch-list alert's own sentence (lossMsg) ──
+  'server.screen.lossMsg.someone.food': 'أحد الموظفين',
+  'server.screen.lossMsg.someone.attendant': 'أحد العاملين',
+  'server.screen.lossMsg.someone.cashier': 'أحد الكاشيرين',
+  'server.screen.lossMsg.theBranch': 'الفرع',
+  'server.screen.lossMsg.whenToday': 'اليوم',
+  'server.screen.lossMsg.whenYesterday': 'أمس',
+  'server.screen.lossMsg.whenOn': 'في {date}',
+  'server.screen.lossMsg.whenWeek': 'في آخر {days} أيام',
+  'server.screen.lossMsg.others': '(الآخرون: {range})',
+  'server.screen.lossMsg.othersNone': '(لم يعمل أحد غيره في {branch} {when})',
+  'server.screen.lossMsg.once': 'مرة واحدة',
+  'server.screen.lossMsg.twice': 'مرتين',
+  'server.screen.lossMsg.timesN': '{n} مرات',
+  'server.screen.lossMsg.paidVoids.food': counted((n) => `ألغى {who} ${n} {when} {others}. يستحق النظر.`, ['طلبًا مدفوعًا واحدًا', 'طلبين مدفوعين', '{count} طلبات مدفوعة', '{count} طلبًا مدفوعًا', '{count} طلب مدفوع']),
+  'server.screen.lossMsg.paidVoids.parking': counted((n) => `ألغى {who} ${n} {when} {others}. يستحق النظر.`, ['تذكرة مدفوعة واحدة', 'تذكرتين مدفوعتين', '{count} تذاكر مدفوعة', '{count} تذكرة مدفوعة', '{count} تذكرة مدفوعة']),
+  'server.screen.lossMsg.paidVoids.sale': counted((n) => `ألغى {who} ${n} {when} {others}. يستحق النظر.`, ['عملية بيع مدفوعة واحدة', 'عمليتي بيع مدفوعتين', '{count} عمليات بيع مدفوعة', '{count} عملية بيع مدفوعة', '{count} عملية بيع مدفوعة']),
+  'server.screen.lossMsg.voids.food': counted((n) => `ألغى {who} ${n} {when} {others}. يستحق النظر.`, ORDERS),
+  'server.screen.lossMsg.voids.parking': counted((n) => `ألغى {who} ${n} {when} {others}. يستحق النظر.`, TICKETS),
+  'server.screen.lossMsg.voids.sale': counted((n) => `ألغى {who} ${n} {when} {others}. يستحق النظر.`, SALES),
+  'server.screen.lossMsg.refunds.food': counted((n) => `أرجع {who} ${n} {when} {others}. يستحق النظر.`, ORDERS),
+  'server.screen.lossMsg.refunds.parking': counted((n) => `أرجع {who} ${n} {when} {others}. يستحق النظر.`, TICKETS),
+  'server.screen.lossMsg.refunds.sale': counted((n) => `أرجع {who} ${n} {when} {others}. يستحق النظر.`, SALES),
+  'server.screen.lossMsg.bigDiscounts': counted((n) => `منح {who} ${n} بنسبة {pct}% أو {amount} أو أكثر {when} (الأكبر {largest}). يستحق النظر.`, DISCOUNTS),
+  'server.screen.lossMsg.frequentDiscounts': counted((n) => `أدخل {who} ${n} {when} {others}. يستحق النظر.`, DISCOUNTS),
+  'server.screen.lossMsg.freeSales.food': 'سجّل {who} {n} من الطلبات المجانية (بلا مقابل) {when}. يستحق النظر.',
+  'server.screen.lossMsg.freeSales.parking': 'سجّل {who} {n} من التذاكر بلا مقابل {when}. يستحق النظر.',
+  'server.screen.lossMsg.freeSales.sale': 'سجّل {who} {n} من المبيعات بلا مقابل {when}. يستحق النظر.',
+  'server.screen.lossMsg.belowList.food': same('{count} من طلبات {who} سُجّلت بأقل من قائمة الأسعار {when} ({amount} أقل في المجموع). غالبًا سعر قديم على نقطة البيع — يستحق النظر.'),
+  'server.screen.lossMsg.belowList.parking': same('{count} من تذاكر {who} سُجّلت بأقل من قائمة الأسعار {when} ({amount} أقل في المجموع). غالبًا سعر قديم على نقطة البيع — يستحق النظر.'),
+  'server.screen.lossMsg.belowList.sale': same('{count} من مبيعات {who} سُجّلت بأقل من قائمة الأسعار {when} ({amount} أقل في المجموع). غالبًا سعر قديم على نقطة البيع — يستحق النظر.'),
+  'server.screen.lossMsg.kitchen': counted((n) => `سحب {who} ${n} من الطلبات بعد إرسالها إلى المطبخ {when} {others}. يستحق النظر.`, ITEMS),
+  'server.screen.lossMsg.kitchenMade': counted((n) => `سحب {who} ${n} من الطلبات بعد إرسالها إلى المطبخ {when} {others}، منها {made} محضّرة بالفعل. يستحق النظر.`, ITEMS),
+  'server.screen.lossMsg.countedShort.drawer': 'عُدّ درج {who} في {branch} ناقصًا {amount} {when}. يستحق النظر.',
+  'server.screen.lossMsg.countedShort.cash': 'عُدّ نقد {who} في {branch} ناقصًا {amount} {when}. يستحق النظر.',
+  'server.screen.lossMsg.countedOver.drawer': 'عُدّ درج {who} في {branch} زائدًا {amount} {when}. يستحق النظر.',
+  'server.screen.lossMsg.countedOver.cash': 'عُدّ نقد {who} في {branch} زائدًا {amount} {when}. يستحق النظر.',
+  'server.screen.lossMsg.shortAgain.drawer': 'كان درج {who} في {branch} ناقصًا {times} في آخر {days} أيام ({amount} في المجموع). يستحق النظر.',
+  'server.screen.lossMsg.shortAgain.cash': 'كان نقد {who} في {branch} ناقصًا {times} في آخر {days} أيام ({amount} في المجموع). يستحق النظر.',
+  'server.screen.lossMsg.dayShort': 'أُقفل اليوم في {branch} ناقصًا {amount} {when}. يستحق النظر.',
+  'server.screen.lossMsg.dayOver': 'أُقفل اليوم في {branch} زائدًا {amount} {when}. يستحق النظر.',
+  'server.screen.lossMsg.parking': counted((n) => `${n} في {branch} خرجت بلا رسوم {when}. يستحق النظر.`, VEHICLES),
+  'server.screen.lossMsg.parkingUsual': counted((n) => `${n} في {branch} خرجت بلا رسوم {when} (المعتاد: {usual} في اليوم). يستحق النظر.`, VEHICLES),
+  'server.screen.lossMsg.title': 'يستحق النظر: {kind}',
+  // ── what the Overview and the reports cover, and why the cloud's figures are not shown (main/managerReports.ts getReportScope, main/branchDay.ts) ──
+  'server.screen.desktop.scopeAllBranch': 'كل نقاط البيع في هذا الفرع',
+  'server.screen.desktop.scopeAllSeen': 'كل نقاط البيع في هذا الفرع (ظهر منها {n})',
+  'server.screen.desktop.scopeServerHolds': 'ما يحفظه خادم الفرع هذا — كل نقطة بيع زامنت معه',
+  'server.screen.desktop.scopeWithOthers': { zero: 'نقطة البيع هذه و{count} نقطة بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', one: 'نقطة البيع هذه ونقطة بيع واحدة أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', two: 'نقطة البيع هذه ونقطتا بيع أخريان في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', few: 'نقطة البيع هذه و{count} نقاط بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', many: 'نقطة البيع هذه و{count} نقطة بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', other: 'نقطة البيع هذه و{count} نقطة بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد' },
+  'server.screen.desktop.scopeWithOthersCode': { zero: 'نقطة البيع هذه ({code}) و{count} نقطة بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', one: 'نقطة البيع هذه ({code}) ونقطة بيع واحدة أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', two: 'نقطة البيع هذه ({code}) ونقطتا بيع أخريان في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', few: 'نقطة البيع هذه ({code}) و{count} نقاط بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', many: 'نقطة البيع هذه ({code}) و{count} نقطة بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد', other: 'نقطة البيع هذه ({code}) و{count} نقطة بيع أخرى في الفرع، كما نُسخت من خادم الفرع — قد لا تكون أحدث مبيعات نقاط البيع الأخرى هنا بعد' },
+  'server.screen.desktop.scopeOnly': 'نقطة البيع هذه فقط — لا تشمل نقاط البيع الأخرى',
+  'server.screen.desktop.scopeOnlyCode': 'نقطة البيع هذه فقط ({code}) — لا تشمل نقاط البيع الأخرى',
+  'server.screen.desktop.cloudNotUpdated': 'السحابة لم تُحدَّث لهذا بعد',
+  'server.screen.desktop.onlyManagerEvery': 'المدير وحده يرى كل نقاط البيع',
+  'server.screen.desktop.cloudNoAnswer': 'لم تُجب السحابة (HTTP {status})',
+  'server.screen.desktop.cloudUnreachable': 'تعذّر الوصول إلى السحابة',
+  // ── why the cloud's figures are not shown (main/branchDay.ts cloudBranchDay) ──
+  'server.screen.desktop.signedInHere': 'تم تسجيل الدخول على نقطة البيع هذه — يعود عرض السحابة بمجرد وصول تسجيل الدخول إلى السحابة',
+  'server.screen.desktop.cloudTooSlow': 'استغرقت السحابة وقتًا طويلاً للرد',
 };

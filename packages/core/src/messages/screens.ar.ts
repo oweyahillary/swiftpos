@@ -1267,4 +1267,18 @@ export const AR_SCREENS: Readonly<Record<ScreenKey, MessageEntry>> = {
   'pos.shop.sellingPrice': 'سعر البيع ({currency}) *',
   'pos.shop.back': 'رجوع',
   'pos.shop.saving': 'جارٍ الحفظ…',
+  // ── what a page holds, for "50 products a page" (the Pager noun: a screen passes a key, or its own words) ──
+  'ui.pager.noun.items': 'عناصر',
+  'ui.pager.noun.products': 'منتجات',
+  'ui.pager.noun.categories': 'فئات',
+  'ui.pager.noun.combos': 'وجبات مجمّعة',
+  'ui.pager.noun.counts': 'عمليات جرد',
+  'ui.pager.noun.entries': 'قيود',
+  'ui.pager.noun.expenses': 'مصروفات',
+  'ui.pager.noun.ingredients': 'مكونات',
+  'ui.pager.noun.movements': 'حركات',
+  'ui.pager.noun.orders': 'طلبات',
+  'ui.pager.noun.staff': 'موظفين',
+  'ui.pager.noun.suppliers': 'موردين',
+  'ui.pager.noun.batches': 'دفعات',
 };

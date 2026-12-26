@@ -18,6 +18,15 @@ import { cloudFetch } from './cloudGateway';
 import { getSalesSummary, getTopProducts, getReportScope, type ReportRange } from './managerReports';
 import { computeZReport } from './shiftService';
 import { money2, refundedSql } from './orderMoney';
+import { phrasesOf, type Phrase } from '@zaptill/core/words/server/screen/phrase';
+import { inEnglish as phraseEnglish } from '@zaptill/core/words/server/screen/say';
+import { SCREEN_DESKTOP_WORDS } from '@zaptill/core/words/server/screen/desktop';
+
+const dw = phrasesOf(SCREEN_DESKTOP_WORDS);
+/** A reason the cloud's view is not used, as words (its English is the message; the screen says the phrase). */
+class CloudNotUsed extends Error {
+  constructor(readonly phrase: Phrase) { super(phraseEnglish(phrase)); }
+}
 
 export type ShiftState = 'open' | 'awaiting' | 'confirmed' | 'closed';
 
@@ -34,8 +43,12 @@ export interface BranchDay {
   /** 'cloud' — every till at the branch; 'local' — what this till holds (see scopeLabel). */
   source: 'cloud' | 'local';
   scopeLabel: string;
+  /** The scope as a phrase (SCREEN_DESKTOP_WORDS), said on screen in the screen's language. */
+  scopeSay: Phrase;
   /** Why the cloud was not used (no manager sign-in, offline, an older cloud) — shown beside a local view. */
   fallbackReason: string | null;
+  /** The reason as a phrase, when it is one of ours (an unforeseen error stays its English). */
+  fallbackSay: Phrase | null;
   /** Whether this till's own database holds every till (a branch server) — Top sellers and Item mix still read it. */
   localCoversBranch: boolean;
   summary: ReturnType<typeof getSalesSummary>['summary'];
@@ -83,7 +96,7 @@ export function staffRows(sales: Array<{ id: string; who: string | null; name: s
 }
 
 const withinMs = <T,>(p: Promise<T>, ms: number) =>
-  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('The cloud took too long to answer')), ms))]);
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new CloudNotUsed(dw('cloudTooSlow'))), ms))]);
 
 /** The shift state from the columns the till keeps — the same words as the cloud (A365). */
 export function localShiftState(s: { status: string; confirmed_at: string | null; declared_methods: string | null }): ShiftState {
@@ -104,7 +117,7 @@ export async function cloudBranchDay(range: ReportRange): Promise<BranchDay> {
   // A480: the reason is said to a manager signed in on this till's own check (no cloud token yet) — "sign in as a manager"
   // read as an error to someone who is one. Unlocking (or the 30-s upgrade) brings the cloud's view back by itself.
   const token = readStaffTokens().token;
-  if (!token) throw new Error('signed in on this POS — the cloud view returns once the sign-in reaches the cloud');
+  if (!token) throw new CloudNotUsed(dw('signedInHere'));
   const q = new URLSearchParams({
     from: range.from, to: range.to,
     // Minutes east of UTC, so the cloud draws the hours as this till does (Kenya: 180).
@@ -114,16 +127,18 @@ export async function cloudBranchDay(range: ReportRange): Promise<BranchDay> {
   const res = await withinMs(cloudFetch(`${getCloudUrl()}/api/shifts/branch-report?${q}`, {
     headers: { Authorization: `Bearer ${token}`, 'x-device-id': cfg?.device_id ?? '', ...(cfg?.branch_id ? { 'x-branch-id': cfg.branch_id } : {}) },
   }), 10_000);
-  if (res.status === 404) throw new Error('The cloud is not updated for this yet');
-  if (res.status === 403) throw new Error('Only a manager sees every POS');
-  if (!res.ok) throw new Error(`The cloud did not answer (HTTP ${res.status})`);
+  if (res.status === 404) throw new CloudNotUsed(dw('cloudNotUpdated'));
+  if (res.status === 403) throw new CloudNotUsed(dw('onlyManagerEvery'));
+  if (!res.ok) throw new CloudNotUsed(dw('cloudNoAnswer', { status: res.status }));
   const body = await res.json() as any;
   const own = cfg?.device_id ?? null;
   const ctlLevied = Number(cfg?.ctl_rate ?? 0) > 0 || Number(body.summary?.totalCtl ?? 0) > 0;
   return {
     source: 'cloud',
-    scopeLabel: 'All points of sale at this branch',
+    scopeLabel: phraseEnglish(dw('scopeAllBranch')),
+    scopeSay: dw('scopeAllBranch'),
     fallbackReason: null,
+    fallbackSay: null,
     localCoversBranch: getReportScope().coversBranch,
     summary: { ...body.summary, ctlLevied },
     paymentMethods: body.paymentMethods ?? {},
@@ -136,10 +151,11 @@ export async function cloudBranchDay(range: ReportRange): Promise<BranchDay> {
 }
 
 /** What this till holds — every till's rows on a branch server (or a till that receives them), else its own. */
-export function localBranchDay(range: ReportRange, fallbackReason: string | null): BranchDay {
+export function localBranchDay(range: ReportRange, why: Error | null): BranchDay {
   const db = getLocalDb();
   const own = getDeviceConfig()?.device_id ?? null;
   const scope = getReportScope();
+  const scopeSay = scope.coversBranch ? dw('scopeServerHolds') : scope.scopeSay;
   const sales = getSalesSummary(range);
 
   // branch-wide: A431 — the manager's Overview covers every till this till holds (all of them on a branch server).
@@ -210,10 +226,11 @@ export function localBranchDay(range: ReportRange, fallbackReason: string | null
 
   return {
     source: 'local',
-    scopeLabel: scope.coversBranch
-      ? 'What this branch server holds — every POS that has synced to it'
-      : scope.scopeLabel,
-    fallbackReason,
+    scopeLabel: phraseEnglish(scopeSay),
+    scopeSay,
+    // our own reasons carry their words; an unforeseen error (a network failure) is said as it came
+    fallbackReason: why ? why.message : null,
+    fallbackSay: why instanceof CloudNotUsed ? why.phrase : null,
     localCoversBranch: scope.coversBranch,
     summary: sales.summary,
     paymentMethods: sales.paymentMethods,
@@ -230,6 +247,6 @@ export async function branchDay(range: ReportRange): Promise<BranchDay> {
   try {
     return await cloudBranchDay(range);
   } catch (e) {
-    return localBranchDay(range, (e as Error)?.message ?? 'The cloud could not be reached');
+    return localBranchDay(range, e instanceof Error ? e : new CloudNotUsed(dw('cloudUnreachable')));
   }
 }

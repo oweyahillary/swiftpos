@@ -173,8 +173,8 @@ export { renderToStaticMarkup } from 'react-dom/server';`);
     && /'settings\.pos_layout'\],\s+\/\/ 8n/.test(read('apps/dashboard/src/components/DashboardLayout.tsx'))
     && deskSet.includes('posApi.manage.setCategoryLayout(next)')
     && webSet.includes('<BranchCategoryLayout value={overrides[CATEGORY_LAYOUT_KEY]} onSave={(v) => save(CATEGORY_LAYOUT_KEY, v)} />')
-    && deskSet.includes('CATEGORY_LAYOUT_WORDS.options.map(') && deskSet.includes('{CATEGORY_LAYOUT_WORDS.title}') && deskSet.includes('{CATEGORY_LAYOUT_WORDS.explain}')
-    // multilingual phase 4: the web shows the same words from its word list (office.settings.branch), English word for word
+    // multilingual: both show the same words from the web's word list (office.settings.branch), English word for word
+    && deskSet.includes('CATEGORY_LAYOUT_WORDS.options.map(') && deskSet.includes("{b('layoutTitle')}") && deskSet.includes("{b('layoutExplain')}")
     && webSet.includes('CATEGORY_LAYOUT_WORDS.options.map(') && webSet.includes("{w('layoutTitle')}") && webSet.includes("{w('layoutExplain')}")
     && (() => { const bw = read('packages/core/src/words/office/settings/branch.ts'), cl = read('packages/core/src/categoryLayout.ts');
       const en = (src, k) => (src.match(new RegExp(`${k}: '((?:[^'\\\\]|\\\\.)*)'`)) || [])[1];

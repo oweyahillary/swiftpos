@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import { money } from '../lib/format';
 import { useWords } from '@zaptill/ui/i18n';
 import { PEOPLE_CREDIT_WORDS } from '@zaptill/core/words/office/people/credit';
-import { sayApproval, sayLimitChange } from '@zaptill/core/words/office/people/creditSay';
+import { approvalWords, limitChangeWords } from '../lib/creditApprovers';
 
 /**
  * CreditHistoryPanel — A585: on the customer's profile (Customers › a customer), who set or changed their credit limit
@@ -34,7 +34,7 @@ export function CreditHistoryList({ h, currency }: { h: History; currency: strin
           <ul className="space-y-1">
             {h.limits.map((c, i) => (
               <li key={i} className="text-sm flex flex-wrap justify-between gap-x-3">
-                <span className="text-white">{sayLimitChange(c, fmt, w)}</span>
+                <span className="text-white">{limitChangeWords(c, fmt, w)}</span>
                 <span className="text-gray-400 text-xs">{c.by_name ?? w('someone')}{c.branch_name ? w('atBranch', { branch: c.branch_name }) : ''} · <span dir="ltr">{when(c.at)}</span></span>
               </li>
             ))}
@@ -49,7 +49,7 @@ export function CreditHistoryList({ h, currency }: { h: History; currency: strin
               <li key={s.order_id} className="text-sm flex flex-wrap justify-between gap-x-3">
                 <span className="text-white"><span dir="ltr">{fmt(s.amount)}</span>{s.order_number ? <span className="text-gray-500"> · <span dir="ltr">#{s.order_number}</span></span> : null}
                   {s.over_limit && <span className="text-red-400 text-xs">{w('overTheLimit')}</span>}</span>
-                <span className="text-gray-400 text-xs">{sayApproval(s, w)}{s.cashier_name ? w('soldBy', { name: s.cashier_name }) : ''}{s.branch_name ? ` · ${s.branch_name}` : ''} · <span dir="ltr">{when(s.sold_at)}</span></span>
+                <span className="text-gray-400 text-xs">{approvalWords(s, w)}{s.cashier_name ? w('soldBy', { name: s.cashier_name }) : ''}{s.branch_name ? ` · ${s.branch_name}` : ''} · <span dir="ltr">{when(s.sold_at)}</span></span>
               </li>
             ))}
           </ul>

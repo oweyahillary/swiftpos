@@ -58,7 +58,7 @@ const AR_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 
 await ok('every notice list is registered (notices/index → words/server/index), each under server.notices.*', () => {
   const nss = NOTICE_SETS.map((s) => s.ns).sort();
-  assert.deepEqual(nss, ['server.notices.account', 'server.notices.alerts', 'server.notices.cloudPlan', 'server.notices.daily',
+  assert.deepEqual(nss, ['server.notices.access', 'server.notices.account', 'server.notices.alerts', 'server.notices.cloudPlan', 'server.notices.daily',
     'server.notices.email', 'server.notices.inApp', 'server.notices.pack', 'server.notices.stock']);
   assert.strictEqual(SERVER_AREAS.notices, NOTICE_SETS);
   assert.ok(Object.keys(EN).length > 250, String(Object.keys(EN).length));

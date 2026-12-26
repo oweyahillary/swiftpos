@@ -8,7 +8,7 @@
 //     a page (a tab, a modal) leaves that to its page.
 //
 // Example:
-//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS'], page: true },
+//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS', 'DAILY_WHEN_WORDS'], page: true },
 export const SCREENS = {
   'apps/dashboard/src/pages/ReportsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'REPORTS_PAGE_WORDS', 'TERMS_WORDS'], page: true },
   'apps/dashboard/src/pages/reports/ReportsPhone.tsx': { sets: ['REPORTS_PHONE_WORDS'] },

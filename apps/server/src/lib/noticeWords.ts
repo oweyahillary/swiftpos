@@ -6,6 +6,8 @@
 import { createTranslator, type Translator } from '@zaptill/core/i18n';
 import { CATALOGUES } from '@zaptill/core/messages/all';
 import { sayWith, type Say, type WordEntries, type WordSet } from '@zaptill/core/words/define';
+import { sayPhrase } from '@zaptill/core/words/server/screen/say';
+import type { Phrase } from '@zaptill/core/words/server/screen/phrase';
 import { dirOf, languageInfo, BASE_LANGUAGE, type TextDirection } from '@zaptill/core/languages';
 import { formatInTimeZone } from 'date-fns-tz';
 
@@ -21,6 +23,15 @@ function translator(lang: string): Translator {
 /** A list's words in a language (English for any word not translated yet; an unknown language reads as English). */
 export function wordsIn<E extends WordEntries>(set: WordSet<string, E>, lang: string | null | undefined): Say<E> {
   return sayWith(set, translator(languageInfo(lang)?.code ?? BASE_LANGUAGE).t);
+}
+
+/**
+ * A sentence the cloud keeps as a phrase (a Watch-list alert's, @zaptill/core/words/server/screen/lossMsg), said in a
+ * language — for what is written for one reader (the bell, an email). Null: no phrase, or a key this build does not know;
+ * the caller then uses the English it stored.
+ */
+export function phraseIn(p: Phrase | null | undefined, lang: string | null | undefined): string | null {
+  return sayPhrase(p, translator(languageInfo(lang)?.code ?? BASE_LANGUAGE).t);
 }
 
 /** The direction an email in this language is laid out in (Arabic: right to left). */

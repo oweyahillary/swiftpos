@@ -40,6 +40,7 @@ import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { installMemDb } from './lib-memdb.mjs';
+import { loadTs } from './lib-core.mjs';   // the rules import their words (multilingual) — bundled, as the dashboard builds them
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'apps/server/dist');
@@ -449,7 +450,7 @@ try {
     assert.match(pos, /<OtherBranchesPanel http=\{posApi\} canRequest=\{hasPermission\('inventory\.transfer'\)\} \/>/);
   });
   await ok('the forms (owner, 2026-10-22): a blank quantity is never sent ("Enter how many"); the sender sets what goes, "asked 30 · sent 20"', async () => {
-    const R = await import(new URL('../apps/dashboard/src/lib/branchStock.ts', import.meta.url).href);
+    const R = await loadTs('apps/dashboard/src/lib/branchStock.ts');
     assert.equal(R.quantityProblem(''), 'Enter how many.'); assert.equal(R.quantityProblem('  '), 'Enter how many.');
     assert.equal(R.quantityProblem('0'), 'Enter a quantity above 0.'); assert.equal(R.quantityProblem('abc'), 'Enter a quantity above 0.');
     assert.equal(R.quantityProblem('25', 24, 'Kilimani'), 'Kilimani holds 24.'); assert.equal(R.quantityProblem('6', 24), null);
@@ -458,7 +459,7 @@ try {
     assert.equal(R.askedSent({ status: 'requested', quantity: 30, sent_quantity: null }), '');
     const p = read('apps/dashboard/src/components/OtherBranchesPanel.tsx');
     assert.match(p, /const \[n, setN\] = useState\(''\);/, 'the request form opens blank');
-    assert.match(p, /const why = quantityProblem\(n, s\.quantity, s\.branch_name\);\n\s+if \(why\) \{ setErr\(why\); return; \}/);
+    assert.match(p, /const why = quantityProblem\(n, s\.quantity, s\.branch_name, w\);\n\s+if \(why\) \{ setErr\(why\); return; \}/);
     assert.match(p, /void decide\(r, 'accept', undefined, Number\(accepting\.qty\)\)/, 'accept sends the quantity the sender set');
     assert.match(p, /reason \? \{ reason \} : quantity !== undefined \? \{ quantity \} : \{\}/);
     assert.equal(read('apps/dashboard/src/lib/branchStock.ts'), read('apps/desktop/src/renderer/lib/branchStock.ts'), 'the till and the web: one text');

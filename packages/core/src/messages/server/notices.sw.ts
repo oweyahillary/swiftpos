@@ -337,4 +337,18 @@ export const SW_SERVER_NOTICES: Readonly<Record<NoticeKey, MessageEntry>> = {
   'server.notices.inApp.devicePendingMessage': 'Keshia anajaribu kuingia kutoka kifaa kipya ({device}). Nenda Mipangilio → Vifaa ili kuidhinisha au kukataa.',
   'server.notices.inApp.deviceApprovedTitle': 'Kifaa kimeidhinishwa',
   'server.notices.inApp.deviceApprovedMessage': 'Kifaa chako kimeidhinishwa. Sasa unaweza kuingia.',
+  // ── who may sign in: the partner's invitation, the owner's sign-in email changed ──
+  'server.notices.access.hiName': 'Habari {name},',
+  'server.notices.access.hi': 'Habari,',
+  'server.notices.access.inviteSubject': 'Sasa unaweza kuingia kwenye {business} kupitia ZapTill',
+  'server.notices.access.yourBusiness': 'biashara yako',
+  'server.notices.access.inviteGiven': 'Mmiliki wa {business} amekupa ruhusa ya kuingia kwenye dashibodi yake ya ZapTill.',
+  'server.notices.access.inviteStep1': '1. Fungua {address} kisha uchague {button}',
+  'server.notices.access.inviteStep2': '2. Weka anwani hii ya barua pepe — utatumiwa msimbo wa tarakimu 6 kwa barua pepe.',
+  'server.notices.access.inviteStep3': '3. Weka msimbo na uchague nenosiri lako, kisha ingia kwa barua pepe hii na nenosiri hilo.',
+  'server.notices.access.inviteOtp': 'Kila unapoingia, pia unaweka msimbo wa mara moja (unaotumwa kwa barua pepe, au kutoka programu ya uthibitishaji).',
+  'server.notices.access.inviteIgnore': 'Ikiwa hukutarajia ujumbe huu, upuuze.',
+  'server.notices.access.emailChangedSubject': 'ZapTill: barua pepe ya kuingia ya biashara yako imebadilishwa',
+  'server.notices.access.emailChangedBody': 'Barua pepe ya kuingia ya {business} kwenye ZapTill imebadilishwa na huduma kwa wateja ya ZapTill kutoka anwani hii kwenda {email}.',
+  'server.notices.access.emailChangedCall': 'Ikiwa hukuomba hili, piga simu kwa huduma kwa wateja ya ZapTill mara moja.',
 };

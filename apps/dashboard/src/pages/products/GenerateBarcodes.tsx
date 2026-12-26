@@ -19,6 +19,7 @@ import { businessTerms } from '@zaptill/core/businessTerms';
 import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { CATALOGUE_PRODUCTS_WORDS } from '@zaptill/core/words/office/catalogue/products';
+import { CATALOGUE_NUMBERING_WORDS } from '@zaptill/core/words/office/catalogue/numbering';   // the numbering in words (core/barcode)
 import { TERMS_WORDS } from '@zaptill/core/words/terms';
 
 type Preview = { count: number; already: number; sample: string[]; remaining?: number; numbering?: BarcodeNumbering; error?: string };
@@ -35,6 +36,7 @@ export default function GenerateBarcodes({ ids, onClose, onDone }: {
   const { business } = useBusiness();
   const terms = businessTerms(business?.type, useWords(TERMS_WORDS));   // A573: a shop "refreshes their products", never "the menu"
   const w = useWords(CATALOGUE_PRODUCTS_WORDS);
+  const nw = useWords(CATALOGUE_NUMBERING_WORDS);
   const c = useWords(OFFICE_COMMON_WORDS);
   const body = ids ? { product_ids: ids } : {};
 
@@ -72,7 +74,7 @@ export default function GenerateBarcodes({ ids, onClose, onDone }: {
               {preview.sample.length > 0 && (
                 <p className="text-gray-500">{w('theFirst')} <span dir="ltr" className="font-mono text-gray-300">{preview.sample.join(', ')}</span></p>
               )}
-              <p className="text-xs text-gray-500">{preview.numbering ? <span dir="ltr">{describeNumbering(preview.numbering)}. </span> : ''}{w('numberingHelp', { what: terms.catalogue.toLowerCase() })}</p>
+              <p className="text-xs text-gray-500">{preview.numbering ? <span dir="ltr">{describeNumbering(preview.numbering, nw)}. </span> : ''}{w('numberingHelp', { what: terms.catalogue.toLowerCase() })}</p>
               {preview.error && <p className="text-red-400" data-testid="range-full">{preview.error}</p>}
             </>
           )}

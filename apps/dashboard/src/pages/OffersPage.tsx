@@ -10,10 +10,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { cleanOffer, offerRunsAt, type MealPart, type Offer } from '@zaptill/core/offers';
+import { offerWhatLabel, offerWhenLabel, offerRefusalWord } from '@zaptill/core/offerLabels';   // the Offers screens' words (not the POS's start-up)
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_OFFERS_WORDS } from '@zaptill/core/words/office/people/offers';
-import { dayWord, offerKinds, sayOfferError, sayOfferWhat, sayOfferWhen } from '@zaptill/core/words/office/people/offersSay';
+import { dayWord, offerKinds } from '@zaptill/core/words/office/people/offersSay';
 import { useTerm } from '../lib/terminology';   // A573: neutral offer examples for shops, not burgers / pizza
 
 export interface OffersClient {
@@ -60,6 +61,8 @@ export function OffersManager({ client, isOwner, branchId, currency }: { client:
   const [categories, setCategories] = useState<Named[]>([]);
   const [branches, setBranches] = useState<Named[]>([]);
   const w = useWords(PEOPLE_OFFERS_WORDS);
+  /** A refusal (cleanOffer's, the cloud's — English) in the screen's words; anything else as it came. */
+  const said = (english: string) => { const k = offerRefusalWord(english); return k ? w(k) : english; };
   const c0 = useWords(OFFICE_COMMON_WORDS);
 
   const load = () => {
@@ -78,13 +81,13 @@ export function OffersManager({ client, isOwner, branchId, currency }: { client:
 
   const save = async (o: Partial<Offer>) => {
     const c = cleanOffer(o);
-    if (!c.ok) { setError(sayOfferError((c as { error: string }).error, w)); return; }
+    if (c.ok === false) { setError(said(c.error)); return; }
     setSaving(true); setError('');
     try {
       const body = (c as { offer: Offer }).offer;
       if (o.id) await client.patch(`/api/offers/${o.id}`, body); else await client.post('/api/offers', body);
       setEditing(null); load();
-    } catch (e: any) { setError(e?.message ?? w('couldNotSave')); }
+    } catch (e: any) { setError(e?.message ? said(e.message) : w('couldNotSave')); }
     finally { setSaving(false); }
   };
   const remove = async (id: string) => {
@@ -122,8 +125,8 @@ export function OffersManager({ client, isOwner, branchId, currency }: { client:
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-white font-medium">{o.name}</p>
-                  <p className="text-sm text-gray-300 mt-0.5">{sayOfferWhat(o, productName, w)}</p>
-                  <p className="text-xs text-gray-400 mt-1">{sayOfferWhen(o, w)} · {where(o)}</p>
+                  <p className="text-sm text-gray-300 mt-0.5">{offerWhatLabel(o, productName, w)}</p>
+                  <p className="text-xs text-gray-400 mt-1">{offerWhenLabel(o, w)} · {where(o)}</p>
                 </div>
                 <span className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium ${
                   !o.active ? 'bg-gray-800 text-gray-400' : running ? 'bg-amber-500/15 text-amber-300' : 'bg-gray-800 text-gray-200'}`}>

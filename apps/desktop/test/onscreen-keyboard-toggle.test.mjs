@@ -150,6 +150,20 @@ try {
   signIn([], 'Owner');
   await H['manage:setOnscreenKeyboard']({}, 'off');
   ok('the owner (every key) may too', DC.getOnscreenKeyboard() === 'off');
+  // Multilingual: Manager › Settings says the switch's words from office.setup.desktopPosLayout (keyboard*), whose English is
+  // core/onscreenKeyboard.ts's word for word.
+  {
+    const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const src = (p) => fs.readFileSync(path.join(repo, p), 'utf8');
+    const words = src('packages/core/src/words/office/setup/desktopPosLayout.ts'), core = src('packages/core/src/onscreenKeyboard.ts');
+    const en = (s, k) => (s.match(new RegExp(`\\b${k}: '((?:[^'\\\\]|\\\\.)*)'`)) || [])[1];
+    const onHint = (core.match(/on: \{ label: 'On', hint: '([^']*)' \}/) || [])[1], offHint = (core.match(/off: \{ label: 'Off', hint: '([^']*)' \}/) || [])[1];
+    const panel = src('apps/desktop/src/renderer/components/OnscreenKeyboardPanel.tsx');
+    ok('the panel\'s words are core/onscreenKeyboard.ts\'s English, said from the word list',
+      !!en(core, 'title') && en(words, 'keyboardTitle') === en(core, 'title') && en(words, 'keyboardExplain') === en(core, 'explain')
+      && en(words, 'keyboardOnHint') === onHint && en(words, 'keyboardOffHint') === offHint && en(words, 'savedBranch') === en(core, 'saved')
+      && panel.includes('useWords(SETUP_DESKTOP_POS_LAYOUT_WORDS)') && panel.includes("{w('keyboardTitle')}"));
+  }
 } catch (e) {
   ok('the test ran to its end', false, e?.stack ?? String(e));
 }

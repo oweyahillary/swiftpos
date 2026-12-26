@@ -14,6 +14,11 @@ import { resolveBranchBranding, branchBrandingFromWire } from '@zaptill/core/bra
 import { getQZStatus, printBytesToServer } from './localPrintServer';
 import { api } from './api';
 import type { BranchPrinter } from './printKOT';
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { DAILY_PRINTING_WORDS } from '@zaptill/core/words/office/daily/printing';
+/** What the screen says after printing (its words, in its language; left out, English). The printout follows the printout language. */
+export type PrintingSay = Say<(typeof DAILY_PRINTING_WORDS)['en']>;
+const ENGLISH: PrintingSay = inEnglish(DAILY_PRINTING_WORDS);
 
 const cents = (n: unknown) => Math.round((Number(n) || 0) * 100);
 /** Multilingual phase 3: a second-language name the cloud added to the order (GET /api/orders/:id), or nothing. */
@@ -67,14 +72,14 @@ export function effectiveFooter(businessFooter: string, served: { themeId?: stri
     branchBrandingFromWire(served?.branchBranding)).receiptFooter;
 }
 
-export async function reprintOrderReceipt(orderId: string): Promise<{ ok: boolean; message: string }> {
+export async function reprintOrderReceipt(orderId: string, say: PrintingSay = ENGLISH): Promise<{ ok: boolean; message: string }> {
   if (getQZStatus() !== 'connected') {
-    return { ok: false, message: 'Print server not connected on this device — open the POS to reprint.' };
+    return { ok: false, message: say('notConnectedReprint') };
   }
 
   let order: any;
   try { order = await api.get<any>(`/api/orders/${orderId}`); }
-  catch (e: any) { return { ok: false, message: e?.message ?? 'Could not load the order.' }; }
+  catch (e: any) { return { ok: false, message: e?.message ?? say('couldNotLoadOrder') }; }
 
   const [business, branding, settings, printers, flags, served] = await Promise.all([
     api.get<any>('/api/business').catch(() => ({ name: 'Receipt' })),
@@ -92,7 +97,7 @@ export async function reprintOrderReceipt(orderId: string): Promise<{ ok: boolea
   ]);
 
   const receipt = (printers ?? []).find(p => p.enabled && !!p.printer_name && (p.is_default_receipt || p.type === 'receipt'));
-  if (!receipt) return { ok: false, message: 'No receipt printer is configured for this branch.' };
+  if (!receipt) return { ok: false, message: say('noReceiptPrinter') };
 
   const map: Record<string, string> = {};
   for (const s of settings ?? []) map[s.key] = s.value;
@@ -111,8 +116,8 @@ export async function reprintOrderReceipt(orderId: string): Promise<{ ok: boolea
   try {
     const bytes = renderReceiptEscPos(toReceiptOrder(order), biz as any, receipt.paper_width, { at: new Date(), count: 1 });
     await printBytesToServer(`printer:${receipt.printer_name}`, bytes);
-    return { ok: true, message: `Duplicate receipt sent to ${receipt.printer_name}.` };
+    return { ok: true, message: say('duplicateSent', { printer: receipt.printer_name }) };
   } catch (e: any) {
-    return { ok: false, message: e?.message ?? 'Reprint failed.' };
+    return { ok: false, message: e?.message ?? say('reprintFailed') };
   }
 }

@@ -8,13 +8,13 @@
 //     a page (a tab, a modal) leaves that to its page.
 //
 // Example:
-//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS'], page: true },
+//   'apps/dashboard/src/pages/OverviewPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'DAILY_OVERVIEW_WORDS', 'DAILY_WHEN_WORDS'], page: true },
 export const SCREENS = {
   'apps/dashboard/src/pages/SettingsPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_PAGE_WORDS'], page: true },
   'apps/dashboard/src/pages/settings/BrandingTab.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_BRANDING_WORDS'], page: true },
   'apps/dashboard/src/pages/settings/PrintersPage.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_PRINTERS_WORDS'], page: true },
   'apps/dashboard/src/pages/settings/StaffTab.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_STAFF_WORDS'] },
-  'apps/dashboard/src/pages/settings/DevicesTab.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_DEVICES_WORDS'] },
+  'apps/dashboard/src/pages/settings/DevicesTab.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_DEVICES_WORDS', 'DAILY_WHEN_WORDS'] },
   'apps/dashboard/src/pages/settings/RolesTab.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_ROLES_WORDS'] },
   'apps/dashboard/src/pages/settings/BusinessProfileTab.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_PERMISSIONS_WORDS', 'SETTINGS_PROFILE_WORDS', 'SETTINGS_SECTIONS_WORDS'], page: true },
   'apps/dashboard/src/pages/settings/OwnerControls.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_POS_OPTIONS_WORDS'], page: true },

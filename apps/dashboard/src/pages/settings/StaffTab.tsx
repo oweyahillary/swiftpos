@@ -10,19 +10,14 @@ import { expandKeys, isBackOffice, OPEN_BEFORE_A490 } from '@zaptill/core/permis
 import PermissionPicker, { usePermissionCatalogue, keyDifferences, type CatalogueKey, type CatalogueGroup } from '../../components/PermissionPicker';
 import EmailAlertsSection from '../../components/EmailAlertsSection';   // A627 W3
 import { approvalPinOn } from '@zaptill/core/posFeatures';   // A562
-import { staffSignIn, isGeneralManagerRole, type StaffSignIn } from '../../lib/staffSignIn';   // A608
+import { staffSignIn, isGeneralManagerRole, emailHint, pinLabel, type StaffSignIn } from '../../lib/staffSignIn';   // A608
 import { useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
 import type { WordOf } from '@zaptill/core/words/define';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { SETTINGS_STAFF_WORDS } from '@zaptill/core/words/office/settings/staff';
 
 type StaffWord = WordOf<typeof SETTINGS_STAFF_WORDS>;
-/** A608: the line under the e-mail field and the PIN field's label, by how this person signs in (lib/staffSignIn.ts's
- *  emailHint / pinLabel, as words). */
-const emailHintWord = (kind: StaffSignIn, invites: boolean): StaffWord =>
-  kind === 'pin' ? 'emailHintPin' : !invites ? 'emailHintWebOwner' : 'emailHintWebInvite';
-const pinLabelWord = (kind: StaffSignIn, editing: boolean): StaffWord =>
-  kind === 'web_pin' ? (editing ? 'pinDesktopKeep' : 'pinDesktop') : (editing ? 'pinKeep' : 'pin');
+
 
 interface Branch { id: string; name: string; }
 /** A490: a role as GET /api/staff/roles answers it — its FINE keys, whether it is the owner's, whether this user may give it. */
@@ -706,7 +701,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
               name="staff-email" autoComplete="off" required={signIn !== 'pin'} data-testid="staff-new-email"
               placeholder="staff@example.com" dir="ltr"
               className={field} />
-            <p className="text-xs text-gray-600 mt-1" data-testid="staff-email-hint">{w(emailHintWord(signIn, invites))}</p>
+            <p className="text-xs text-gray-600 mt-1" data-testid="staff-email-hint">{emailHint(signIn, invites, w)}</p>
           </div>
         )}
 
@@ -715,7 +710,7 @@ function StaffModal({ editing, roles, allRoles, catalogue, branches, approvalPin
         {!webOnly && (!editing || rights.pins) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="staff-pin">
             <div>
-              <label className="block text-sm text-gray-400 mb-1">{w(pinLabelWord(signIn, !!editing))}</label>
+              <label className="block text-sm text-gray-400 mb-1">{pinLabel(signIn, !!editing, w)}</label>
               <input type="password" value={pin} onChange={e => setPin(e.target.value)}
                 name="staff-pin" autoComplete="new-password"
                 maxLength={6} placeholder="••••"

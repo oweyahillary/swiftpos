@@ -46,6 +46,11 @@ import { getLocalDb } from './localDb';
 import { getDeviceConfig, getBusinessDayCutoff } from './deviceConfig';   // 0.6.34 + the day's end
 import { refundedSql, vatKeptSql, ctlKeptSql, money2 } from './orderMoney';
 import { businessDateLocal, businessDayEndLocal } from '@zaptill/core/businessDay';   // 0.6.34
+import { phrasesOf, type Phrase } from '@zaptill/core/words/server/screen/phrase';
+import { inEnglish as phraseEnglish } from '@zaptill/core/words/server/screen/say';
+import { SCREEN_DESKTOP_WORDS } from '@zaptill/core/words/server/screen/desktop';
+
+const dw = phrasesOf(SCREEN_DESKTOP_WORDS);
 
 export type RangePreset = 'today' | 'yesterday' | 'last7' | 'last30' | 'month' | 'custom';
 
@@ -128,6 +133,8 @@ export interface ReportScope {
   coversBranch: boolean;
   /** Plain-English scope, printed on the report and the CSV. */
   scopeLabel: string;
+  /** The same scope as a phrase (SCREEN_DESKTOP_WORDS), said on screen in the screen's language. */
+  scopeSay: Phrase;
   /** ISO timestamp of the oldest order held locally, or null if there are none. */
   earliestOrder: string | null;
 }
@@ -157,15 +164,17 @@ export function getReportScope(): ReportScope {
   // F8 (2026-10-14): a till behind a branch server holds the other tills' sales too (distribution). It was labelled
   // "This till only" while its totals included them — now it says what it holds, and that copies can lag.
   const others = Math.max(0, tills - 1);
+  const scopeSay = coversBranch
+    ? dw('scopeAllSeen', { n: tills })
+    : others > 0
+      ? (code ? dw('scopeWithOthersCode', { code, count: others }) : dw('scopeWithOthers', { count: others }))
+      : (code ? dw('scopeOnlyCode', { code }) : dw('scopeOnly'));
   return {
     terminalCode: code,
     deviceRole: role,
     coversBranch,
-    scopeLabel: coversBranch
-      ? `All points of sale at this branch (${tills} seen)`
-      : others > 0
-        ? `This POS${code ? ` (${code})` : ''} and ${others} other ${others === 1 ? 'POS' : 'points of sale'} of the branch, as copied from the branch server — the newest sales of other points of sale may not be here yet`
-        : `This POS only${code ? ` (${code})` : ''} — other points of sale are not included`,
+    scopeLabel: phraseEnglish(scopeSay),
+    scopeSay,
     earliestOrder: earliest,
   };
 }

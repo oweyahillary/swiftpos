@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { usePermissions } from '../../context/PermissionsContext';
-import { staffForBranch, toggleApprover, type ApprovalRule, type ApproversView } from '../../lib/creditApprovers';
+import { approvalSummary, staffForBranch, toggleApprover, type ApprovalRule, type ApproversView } from '../../lib/creditApprovers';
 import { useWords, usePageLanguage } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { SETTINGS_CREDIT_WORDS } from '@zaptill/core/words/office/settings/credit';
-
-/** lib/creditApprovers.ts approvalSummary, as a word: off; on with people chosen; on with nobody yet. */
-const summaryWord = (rule: ApprovalRule): 'summaryOff' | 'summaryOn' | 'summaryNobody' =>
-  !rule.on ? 'summaryOff' : Object.values(rule.branches).some((ids) => ids.length > 0) ? 'summaryOn' : 'summaryNobody';
 
 // Settings › Business › Credit approvals — A585 (owner, 2026-10-23: "credit limit — the owner for now; they can assign to
 // branch manager for approval but they set the limit"). The owner turns approval on and picks, per branch, who may
@@ -27,7 +23,7 @@ export function CreditApproversView({ view, rule, onChange, onSave, saving, save
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-white font-semibold">{w('title')}</h2>
-            <p className="text-sm text-gray-400 mt-1">{w(summaryWord(rule))}</p>
+            <p className="text-sm text-gray-400 mt-1">{approvalSummary(rule, w)}</p>
             <p className="text-xs text-gray-500 mt-2">{w('limitNote')}</p>
           </div>
           <button type="button" role="switch" aria-checked={rule.on} aria-label={w('switchLabel')} data-testid="credit-approval-switch"

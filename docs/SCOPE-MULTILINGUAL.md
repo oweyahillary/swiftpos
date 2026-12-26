@@ -162,9 +162,11 @@ The web dashboard (and the owner phone app, which mounts it) and the desktop man
 | 5 | People: Attendance, Customers / Credit / CRM, Offers, Discounts, Promotions, Approvals, Reservations (+ desktop) | **BUILT** |
 | 6 | Settings (every section), Branches, Payment methods, Devices, Users and access, Help (+ desktop Settings, Printing, Staff) | **BUILT** |
 
-Not yet (follow-up): the desktop Settings sub-panels (M-Pesa, payment methods, reversal rules, category layout,
-on-screen keyboard), the desktop Help screen, and messages made by shared helpers (stock warnings, numbering preview,
-availability, attendance view).
+Follow-up BUILT 2026-12-26: the desktop Settings sub-panels (M-Pesa, payment methods, reversal rules, category layout,
+on-screen keyboard), the desktop Help screen, the shared helpers (stock warnings, numbering preview, availability,
+attendance view, credit approvals, offers, relative dates, staff sign-in hints), the partner invite and old-address
+e-mails, and the Watch-list loss alerts (apply migration 218). Still English: the POS menu-hours hints, the Android
+native PIN/setup screens, the desktop "Close" back label, SMS.
 
 Stays English: printouts and Excel / CSV exports (they follow the printout language), sign-in, onboarding, forced password change (no language is chosen yet), the admin portal (ZapTill's,
 not the client's), the technician screens, and what the server writes (notification titles, emails — phase 5).

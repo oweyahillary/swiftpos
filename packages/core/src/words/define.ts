@@ -25,6 +25,8 @@ export interface WordSet<NS extends string = string, E extends WordEntries = Wor
   readonly en: E;
 }
 
+/** Pure (no side effects): a bundler drops a list nothing reads — the POS's start-up chunk carries only the words it uses. */
+/*@__NO_SIDE_EFFECTS__*/
 export function defineWords<const NS extends string, const E extends WordEntries>(ns: NS, en: E): WordSet<NS, E> {
   return { ns, en };
 }
@@ -52,6 +54,7 @@ export function sayEither<E extends WordEntries>(set: WordSet<string, E>, say: S
 const englishOnly = createTranslator('en', { en: {} });
 
 /** A list's words in English — the default for a core helper that formats words (a test, the main process's logs). */
+/*@__NO_SIDE_EFFECTS__*/
 export function inEnglish<E extends WordEntries>(set: WordSet<string, E>): Say<E> {
   return (key, vars) => englishOnly.t(`${set.ns}.${key}`, vars, set.en[key]);
 }

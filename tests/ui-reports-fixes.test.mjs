@@ -66,12 +66,12 @@ ok('A261: reprint reuses the built receipt renderer with the duplicate marker', 
   assert.match(rp, /renderReceiptEscPos\(toReceiptOrder\(order\), biz as any, receipt\.paper_width, \{ at: new Date\(\), count: 1 \}\)/);
   assert.match(rp, /printBytesToServer\(`printer:\$\{receipt\.printer_name\}`, bytes\)/);
   const op = r('apps/dashboard/src/pages/OrdersPage.tsx');
-  assert.match(op, /reprintOrderReceipt\(o\.id\)/);
+  assert.match(op, /reprintOrderReceipt\(o\.id, pw\)/);   // multilingual: its message in the page's words
   assert.match(op, /w\('reprintReceipt'\)/);   // multilingual phase 4: a word (office.daily.orders)
   assert.match(r('packages/core/src/words/office/daily/orders.ts'), /reprintReceipt: 'Reprint receipt',/);
   // A261b: the manager's Orders tab is the CARD view (POSOrderHistoryTab), not the table.
   const pos = r('apps/dashboard/src/pages/pos/POSOrderHistoryTab.tsx');
-  assert.match(pos, /reprintOrderReceipt\(order\.id\)/);
+  assert.match(pos, /reprintOrderReceipt\(order\.id, pw\)/);
   assert.match(pos, /w\('reprintReceipt'\)/);   // multilingual 2b
   assert.match(r('packages/core/src/words/orders.ts'), /reprintReceipt: 'Reprint receipt',/);
 });
@@ -100,7 +100,7 @@ ok('A262: shift report reuses the shared renderer + prints via the bridge, wired
   assert.match(srv, /expected_cash_computed/);
   // A608 (2026-10-29): the button moved from the retired manager Shifts tab to the dashboard's Open drawers page.
   const tab = r('apps/dashboard/src/pages/OpenShiftsPage.tsx');
-  assert.match(tab, /printShiftReport\(s\.id\)/);
+  assert.match(tab, /printShiftReport\(s\.id, pw\)/);
   assert.match(tab, /w\('shiftReport'\)/);   // multilingual phase 4: a word (office.daily.shifts)
 });
 

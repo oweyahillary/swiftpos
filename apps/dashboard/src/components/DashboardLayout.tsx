@@ -23,6 +23,7 @@ import { NavIcon, isGroup, type NavItem, type NavGroup, type NavEntry } from './
 import { LanguageToggle, useWords } from '@zaptill/ui/i18n';   // multilingual
 import { OFFICE_NAV_WORDS, navLabel } from '@zaptill/core/words/office/nav';
 import { TERMS_WORDS } from '@zaptill/core/words/terms';   // multilingual phase 4: the chrome's words
+import { DAILY_WHEN_WORDS } from '@zaptill/core/words/office/daily/when';   // how long ago, in the page's language
 
 // The final rendered group label the current route belongs to (labels are
 // vertical-relabelled, so this must run against the computed `nav`, not NAV).
@@ -254,6 +255,7 @@ export default function DashboardLayout() {
   const { signOut } = useAuth();
   const { business } = useBusiness();
   const w = useWords(OFFICE_NAV_WORDS);   // multilingual phase 4
+  const ago = useWords(DAILY_WHEN_WORDS);
   // A597: the shop's own look in the chrome — its logo above its name and a band in its colours. null (themes off, or
   // nothing chosen) → exactly the header as before.
   const look = useBrandLook();
@@ -552,7 +554,7 @@ export default function DashboardLayout() {
                 {!n.read_at && <span className="flex-shrink-0 w-2 h-2 rounded-full bg-action-500 mt-1.5 md:mt-1" />}
               </div>
               {n.message && <p className="text-gray-400 text-[13px] md:text-xs leading-snug mt-0.5 line-clamp-3 md:line-clamp-2 break-words">{n.message}</p>}
-              <p className="text-gray-500 text-xs mt-1">{relative(n.created_at)}</p>
+              <p className="text-gray-500 text-xs mt-1">{relative(n.created_at, Date.now(), ago)}</p>
             </div>
           </div>
         ))}

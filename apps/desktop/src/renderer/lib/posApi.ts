@@ -471,7 +471,10 @@ export interface BranchShiftListRow {
 export interface BranchDay {
   source: 'cloud' | 'local';
   scopeLabel: string;
+  /** The scope and the reason as phrases (main/branchDay.ts), said on screen in its language. */
+  scopeSay?: Phrase;
   fallbackReason: string | null;
+  fallbackSay?: Phrase | null;
   localCoversBranch: boolean;
   summary: any;
   paymentMethods: Record<string, number>;
@@ -1149,6 +1152,7 @@ declare global {
           deviceRole: 'till' | 'node';
           coversBranch: boolean;
           scopeLabel: string;
+          scopeSay?: Phrase;
           earliestOrder: string | null;
         }>;
         resolveRange: (range: ReportRangeArg) => Promise<{ from: string; to: string; label: string }>;

@@ -6,7 +6,6 @@ import { useSetsLimits } from '../hooks/useSetsLimits';   // A585, A587
 import { useWords } from '@zaptill/ui/i18n';
 import { OFFICE_COMMON_WORDS } from '@zaptill/core/words/office/common';
 import { PEOPLE_CREDIT_WORDS } from '@zaptill/core/words/office/people/credit';
-import { sayLimitError, sayLimitLine } from '@zaptill/core/words/office/people/creditSay';
 
 /**
  * CreditLimitEditor — A567: a customer's credit limit on their own profile (Customers › a customer). Someone with
@@ -42,8 +41,8 @@ export default function CreditLimitEditor({ customerId, currency }: { customerId
   }, [customerId]);
 
   const save = async () => {
-    const r = limitFromInput(text);
-    if (r.ok === false) { setMsg({ kind: 'err', text: sayLimitError(r.error, w) }); return; }
+    const r = limitFromInput(text, w);
+    if (r.ok === false) { setMsg({ kind: 'err', text: r.error }); return; }
     setBusy(true); setMsg(null);
     try {
       const req = limitRequest(customerId, r.value);
@@ -73,7 +72,7 @@ export default function CreditLimitEditor({ customerId, currency }: { customerId
       ) : (
         <>
           <p className="text-white text-sm">{limit ? <span dir="ltr">{money(limit, currency)}</span> : w('noCredit')}</p>
-          <p className="text-xs text-gray-500 mt-1" data-testid="owner-sets-limits">{sayLimitLine(line, w)}</p>
+          <p className="text-xs text-gray-500 mt-1" data-testid="owner-sets-limits">{line}</p>
         </>
       )}
       {msg && <p className={`text-xs mt-2 ${msg.kind === 'ok' ? 'text-gray-300' : 'text-red-400'}`}>{msg.text}</p>}

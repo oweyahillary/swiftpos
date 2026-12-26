@@ -1267,4 +1267,18 @@ export const SW_SCREENS: Readonly<Record<ScreenKey, MessageEntry>> = {
   'pos.shop.sellingPrice': 'Bei ya kuuza ({currency}) *',
   'pos.shop.back': 'Rudi',
   'pos.shop.saving': 'Inahifadhi…',
+  // ── what a page holds, for "50 products a page" (the Pager noun: a screen passes a key, or its own words) ──
+  'ui.pager.noun.items': 'vipengele',
+  'ui.pager.noun.products': 'bidhaa',
+  'ui.pager.noun.categories': 'makundi',
+  'ui.pager.noun.combos': 'seti',
+  'ui.pager.noun.counts': 'hesabu',
+  'ui.pager.noun.entries': 'maingizo',
+  'ui.pager.noun.expenses': 'matumizi',
+  'ui.pager.noun.ingredients': 'viungo',
+  'ui.pager.noun.movements': 'mienendo',
+  'ui.pager.noun.orders': 'oda',
+  'ui.pager.noun.staff': 'wafanyakazi',
+  'ui.pager.noun.suppliers': 'wasambazaji',
+  'ui.pager.noun.batches': 'bechi',
 };

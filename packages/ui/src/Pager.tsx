@@ -19,6 +19,7 @@
 import { useCallback, useState } from 'react';
 import { PAGE_SIZES, DEFAULT_PAGE_SIZE, cleanPageSize, groupDigits, pageWindow, type Paged } from '@zaptill/core/paginate';
 import { PAGER_WORDS } from '@zaptill/core/words/pager';
+import type { WordOf } from '@zaptill/core/words/define';
 import { useWords } from './i18n';
 
 /** The page size for one screen, remembered on this device. Storage may be blocked (a private window): then 50. */
@@ -58,16 +59,22 @@ export interface PagerLook {
   pageOn: string;
 }
 
+/** The nouns the pager says itself (PAGER_WORDS noun.*): a screen passes one of these, or its own words, already said. */
+export type PagerNoun = WordOf<typeof PAGER_WORDS> extends infer K ? K extends `noun.${infer N}` ? N : never : never;
+const NOUNS = new Set<string>(Object.keys(PAGER_WORDS.en).filter((k) => k.startsWith('noun.')).map((k) => k.slice(5)));
+
 export interface PagerProps {
   paged: Paged<unknown>;
   onPage: (page: number) => void;
   onSize: (size: number) => void;
-  /** What a page holds, for the size picker's label ("50 products a page"). */
-  noun?: string;
+  /** What a page holds, for the size picker's label ("50 products a page"): one of the pager's own nouns (said in the
+   *  screen's language here), or the screen's own words (passed as they are). */
+  noun?: PagerNoun | (string & {});
 }
 
 export default function Pager({ paged, onPage, onSize, noun = 'items', look }: PagerProps & { look: PagerLook }) {
   const w = useWords(PAGER_WORDS);
+  const nounWords = NOUNS.has(noun) ? w(`noun.${noun}` as WordOf<typeof PAGER_WORDS>) : noun;
   const { page, pages, size } = paged;
   // Owner, 2026-10-17: the pager shows only when there is more than one page — not "Showing 1–4 of 4" under a short list.
   if (pages <= 1) return null;
@@ -89,7 +96,7 @@ export default function Pager({ paged, onPage, onSize, noun = 'items', look }: P
         {look.rangeShort !== undefined && <span data-testid="pager-range-short" className={look.rangeShort.className}>{w('short', range)}</span>}
         <label className={look.label}>
           {look.perPage !== undefined ? <span className={look.perPage}>{w('perPage')}</span> : w('perPage')}
-          <select data-testid="pager-size" aria-label={w('nounPerPage', { noun })} value={size} onChange={e => onSize(Number(e.target.value))}
+          <select data-testid="pager-size" aria-label={w('nounPerPage', { noun: nounWords })} value={size} onChange={e => onSize(Number(e.target.value))}
             className={look.select}>
             {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
           </select>

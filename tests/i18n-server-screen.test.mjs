@@ -154,6 +154,7 @@ await ok('every fixed sentence of the lists is found as itself and said', () => 
   const lost = [];
   let n = 0;
   for (const set of SETS) for (const [k, e] of Object.entries(set.en)) {
+    if (S.PHRASE_ONLY.has(set.ns)) continue;   // a Watch-list message's pieces are said by their phrases only (lossMsg)
     if (typeof e !== 'string' || /\{\w+\}/.test(e) || e.trim().length < 4) continue;
     n++;
     const full = `${set.ns}.${k}`;
