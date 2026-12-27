@@ -1,6 +1,7 @@
 /**
  * ShopDevice — this tablet's own page (/pos/device): which business, branch and branch server it belongs to, its receipt
  * printer (saved and tested here), updates (only between shifts), and Reset app. Open without a connection too.
+ * In the POS's language (ShopLanguages, words/device.ts); the test ticket it prints stays English (the printer's code page).
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,6 +11,10 @@ import { RawPrinter } from '../../native/plugins';
 import { printerAddress } from '../../shop/rules';
 import { readReceiptPrinter, saveReceiptPrinter } from '../../shop/printing';
 import { deviceId, type PosSession } from '../../shop/tillSession';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { useWords } from '@zaptill/ui/i18n';
+import { ShopPage } from './ShopLanguages';
+import { SLOT, sentenceWith } from '../sentence';
 
 /** ESC @ (reset), a few lines, feed and cut — enough to prove the address and the paper. */
 function testTicket(posName: string): string {
@@ -18,11 +23,14 @@ function testTicket(posName: string): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-const NOT_AN_ADDRESS = "Enter the printer's address on the shop network, for example 192.168.1.50.";
+interface DeviceProps { till: PosSession; version: string; onReset: () => Promise<void>; onJoinAgain: () => void }
 
-export default function ShopDevice({ till, version, onReset, onJoinAgain }: {
-  till: PosSession; version: string; onReset: () => Promise<void>; onJoinAgain: () => void;
-}) {
+export default function ShopDevice(props: DeviceProps) {
+  return <ShopPage><Device {...props} /></ShopPage>;
+}
+
+function Device({ till, version, onReset, onJoinAgain }: DeviceProps) {
+  const w = useWords(DEVICE_WORDS);
   const [server, setServer] = useState<ServerLink | null>(null);
   const [address, setAddress] = useState(readReceiptPrinter);
   const [printNote, setPrintNote] = useState('');
@@ -37,11 +45,11 @@ export default function ShopDevice({ till, version, onReset, onJoinAgain }: {
 
   const saveAndTest = async () => {
     const a = printerAddress(address);
-    if (!a) { setPrintNote(NOT_AN_ADDRESS); return; }
+    if (!a) { setPrintNote(w('notAnAddress')); return; }
     saveReceiptPrinter(address);
-    setPrintNote('Saved. Printing a test ticket…');
-    try { await RawPrinter.send({ host: a.host, port: a.port, data: testTicket(till.posName) }); setPrintNote('Saved and sent. Check the printer.'); }
-    catch (e) { setPrintNote(`Saved, but the test did not print: ${e instanceof Error ? e.message : String(e)}`); }
+    setPrintNote(w('savedPrinting'));
+    try { await RawPrinter.send({ host: a.host, port: a.port, data: testTicket(till.posName) }); setPrintNote(w('savedSent')); }
+    catch (e) { setPrintNote(w('savedFailed', { problem: e instanceof Error ? e.message : String(e) })); }
   };
 
   const reset = async () => {
@@ -51,53 +59,47 @@ export default function ShopDevice({ till, version, onReset, onJoinAgain }: {
 
   return (
     <main className="screen">
-      <header className="brand"><span className="mark" aria-hidden="true">Z</span><span>ZapTill · Shop POS</span></header>
-      <Link className="text-button" to="/pos">← Back to the PIN pad</Link>
+      <header className="brand"><span className="mark" aria-hidden="true">Z</span><span>{w('brandShopPos')}</span></header>
+      <Link className="text-button" to="/pos">{w('backToPin')}</Link>
       <section className="card">
-        <h2>This POS</h2>
+        <h2>{w('thisPos')}</h2>
         <p><strong>{till.posName}</strong></p>
         <p className="note">{till.businessName}{till.branchName ? ` · ${till.branchName}` : ''}</p>
         {server
-          ? <p className="note">Prints through the branch server <strong>{server.name}</strong> ({server.url.replace(/^http:\/\//, '')}, security code {server.securityCode}).</p>
-          : <p className="note">No branch server: tickets go straight to the network printers.</p>}
+          ? <p className="note">{sentenceWith(w('printsThrough', { name: SLOT, address: server.url.replace(/^http:\/\//, ''), code: server.securityCode }), <strong>{server.name}</strong>)}</p>
+          : <p className="note">{w('noServerPrints')}</p>}
       </section>
 
       <section className="card">
-        <h2>Receipt printer</h2>
-        <p className="note">
-          The address on the shop network of the printer this POS prints its receipts on (port 9100 unless given, for example
-          192.168.1.50:9100).{' '}
-          {server
-            ? "With a branch server, receipts print on the server's receipt printer; this one is used only when the server does not answer."
-            : 'Kitchen and bar printers are set for the branch in the web dashboard (Settings › Printers), each named by its address.'}
-        </p>
-        <label className="field"><span>Receipt printer address</span>
+        <h2>{w('receiptPrinter')}</h2>
+        <p className="note">{w('printerNote')} {server ? w('printerNoteServer') : w('printerNoteNoServer')}</p>
+        <label className="field"><span>{w('printerAddress')}</span>
           <input value={address} inputMode="decimal" autoCapitalize="none" onChange={(e) => setAddress(e.target.value)} />
         </label>
-        <div className="actions"><button className="primary" onClick={() => void saveAndTest()}>Save and print a test ticket</button></div>
+        <div className="actions"><button className="primary" onClick={() => void saveAndTest()}>{w('saveTest')}</button></div>
         {printNote && <p className="note">{printNote}</p>}
       </section>
 
       <UpdatePanel mode="shop-pos" version={version} />
 
       <section className="card">
-        <h2>This device</h2>
-        <p className="note">ZapTill {version} for Android</p>
-        {liveId && <p className="note">Device id <code className="code">{liveId}</code> — this stays the same after a reinstall, so this POS keeps its seat.</p>}
+        <h2>{w('thisDevice')}</h2>
+        <p className="note">{w('appVersion', { version })}</p>
+        {liveId && <p className="note">{sentenceWith(w('deviceId', { id: SLOT }), <code className="code">{liveId}</code>)}</p>}
         {liveId && till.deviceId && liveId !== till.deviceId && (
-          <p className="problem">This device id has changed since this POS joined (it joined as <code className="code">{till.deviceId}</code>). That is why a reinstall takes a new seat — tell ZapTill.</p>
+          <p className="problem">{sentenceWith(w('idChanged', { id: SLOT }), <code className="code">{till.deviceId}</code>)}</p>
         )}
         <div className="actions">
-          <button className="ghost" onClick={onJoinAgain}>Join again (technician)</button>
-          {!confirming && <button className="ghost danger" onClick={() => setConfirming(true)}>Reset app</button>}
+          <button className="ghost" onClick={onJoinAgain}>{w('joinAgain')}</button>
+          {!confirming && <button className="ghost danger" onClick={() => setConfirming(true)}>{w('resetApp')}</button>}
         </div>
         {confirming && (
           <>
-            <p>Reset app? This clears the device type, this POS's sign-in and everything ZapTill keeps on this device. A technician then joins it again.</p>
+            <p>{w('resetAskShop')}</p>
             {problem && <p className="problem">{problem}</p>}
             <div className="actions">
-              <button className="primary danger" onClick={() => void reset()}>Reset app</button>
-              <button className="ghost" onClick={() => setConfirming(false)}>Cancel</button>
+              <button className="primary danger" onClick={() => void reset()}>{w('resetApp')}</button>
+              <button className="ghost" onClick={() => setConfirming(false)}>{w('cancel')}</button>
             </div>
           </>
         )}

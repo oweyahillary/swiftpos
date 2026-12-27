@@ -1,7 +1,7 @@
 /**
  * tablet — the Android Shop POS's own screens around the web POS: the PIN pad, the sync and away strips, the print notice
- * and starting up (apps/android/src/screens/shop). The join and first-setup screens stay English (no language is known
- * before the POS's first sign-in), and so does the technician's This device page, as the desktop's Tech page.
+ * and starting up (apps/android/src/screens/shop). The setup screens (the intro, joining, This device) are in
+ * words/device.ts.
  *
  * English here; Arabic and Kiswahili in messages/screens.{ar,sw}.ts under 'pos.tablet.<key>' (words/define.ts).
  */

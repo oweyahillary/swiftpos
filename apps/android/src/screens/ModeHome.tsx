@@ -6,21 +6,21 @@
 import { useState } from 'react';
 import type { DeviceMode } from '../device/mode';
 import UpdatePanel from './UpdatePanel';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';
+import { ShopPage } from './shop/ShopLanguages';
 
-const WORDS: Record<DeviceMode, { title: string; now: string; next: string }> = {
-  'shop-pos': {
-    title: 'Shop POS',
-    now: 'This tablet is set up as a Shop POS.',
-    next: 'Coming in the next update: join this tablet to your branch, then sell with your staff PINs.',
-  },
-  'owner-phone': {
-    title: 'Owner / manager phone',
-    now: 'This device is set up for an owner or manager.',
-    next: "Coming in the next update: sign in and see today's sales, by branch, from anywhere.",
-  },
-};
+const WORDS = {
+  'shop-pos': { title: 'shopPos', now: 'shopPosNow', next: 'shopPosNext' },
+  'owner-phone': { title: 'ownerPhone', now: 'ownerPhoneNow', next: 'ownerPhoneNext' },
+} as const satisfies Record<DeviceMode, { title: string; now: string; next: string }>;
 
-export default function ModeHome({ mode, version, onReset }: { mode: DeviceMode; version: string; onReset: () => Promise<void> }) {
+export default function ModeHome(props: { mode: DeviceMode; version: string; onReset: () => Promise<void> }) {
+  return <ShopPage><Home {...props} /></ShopPage>;
+}
+
+function Home({ mode, version, onReset }: { mode: DeviceMode; version: string; onReset: () => Promise<void> }) {
+  const say = useWords(DEVICE_WORDS);
   const [confirming, setConfirming] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [problem, setProblem] = useState('');
@@ -36,24 +36,25 @@ export default function ModeHome({ mode, version, onReset }: { mode: DeviceMode;
     <main className="screen">
       <header className="brand">
         <span className="mark" aria-hidden="true">Z</span>
-        <span>ZapTill · {w.title}</span>
+        <span>ZapTill · {say(w.title)}</span>
       </header>
+      <LanguageToggle className="ghost" />
       <section className="card">
-        <p className="lead">{w.now}</p>
-        <p>{w.next}</p>
+        <p className="lead">{say(w.now)}</p>
+        <p>{say(w.next)}</p>
       </section>
       <UpdatePanel mode={mode} version={version} />
       <section className="card">
-        <h2>This device</h2>
-        <p className="note">ZapTill {version} for Android</p>
-        {!confirming && <button className="ghost danger" onClick={() => setConfirming(true)}>Reset app</button>}
+        <h2>{say('thisDevice')}</h2>
+        <p className="note">{say('appVersion', { version })}</p>
+        {!confirming && <button className="ghost danger" onClick={() => setConfirming(true)}>{say('resetApp')}</button>}
         {confirming && (
           <>
-            <p>Reset app? This clears the device type and everything ZapTill keeps on this device. You will be asked “What is this device?” again.</p>
+            <p>{say('resetAsk')}</p>
             {problem && <p className="problem">{problem}</p>}
             <div className="actions">
-              <button className="primary danger" disabled={resetting} onClick={reset}>{resetting ? 'Resetting…' : 'Reset app'}</button>
-              <button className="ghost" disabled={resetting} onClick={() => setConfirming(false)}>Cancel</button>
+              <button className="primary danger" disabled={resetting} onClick={reset}>{resetting ? say('resetting') : say('resetApp')}</button>
+              <button className="ghost" disabled={resetting} onClick={() => setConfirming(false)}>{say('cancel')}</button>
             </div>
           </>
         )}

@@ -17,6 +17,9 @@
  *   finds a live session on a cold boot. The first-launch intro lives on App.tsx, not here.
  */
 import { lazy, Suspense, useState } from 'react';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { useWords } from '@zaptill/ui/i18n';
+import ShopLanguages from './shop/ShopLanguages';
 
 const OwnerDashboard = lazy(() => import('@zaptill/dashboard-owner').then((m) => ({ default: m.OwnerDashboard })));
 
@@ -29,8 +32,14 @@ export default function OwnerPhone(_props: { version: string; onReset: () => Pro
   });
 
   return (
-    <Suspense fallback={<main className="screen centre"><p className="note">Opening ZapTill…</p></main>}>
+    <Suspense fallback={<ShopLanguages><Opening /></ShopLanguages>}>
       <OwnerDashboard />
     </Suspense>
   );
+}
+
+/** While the dashboard loads: in the phone's language (the dashboard then shows its own). */
+function Opening() {
+  const w = useWords(DEVICE_WORDS);
+  return <main className="screen centre"><p className="note">{w('opening')}</p></main>;
 }

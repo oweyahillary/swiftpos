@@ -114,7 +114,15 @@ export const FAQ_CONTRACT: FaqItem = {
 pay anything. There is no percentage of your sales, ever.</p>`,
 };
 
-export const HOME_FAQ: FaqItem[] = [FAQ_INTERNET, FAQ_ONCE, FAQ_MPESA, FAQ_HARDWARE, FAQ_DATA];
+export const FAQ_LANGUAGE: FaqItem = {
+  q: 'Can my staff use it in their own language?',
+  a: `<p>Yes. ZapTill is multilingual: every point of sale can work in English and a second language, Arabic or Kiswahili today.
+A cashier switches with one tap, and you choose which language each printout uses: receipts, kitchen tickets and
+reports. Product names can carry both, so the menu reads right in either language. Arabic reads right to left.</p>
+<p>Need another language? Tell us. Each new language is added for every business on ZapTill.</p>`,
+};
+
+export const HOME_FAQ: FaqItem[] = [FAQ_INTERNET, FAQ_ONCE, FAQ_MPESA, FAQ_LANGUAGE, FAQ_HARDWARE, FAQ_DATA];
 
 export const PRICING_FAQ: FaqItem[] = [
   FAQ_ONCE,

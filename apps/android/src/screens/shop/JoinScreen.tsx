@@ -8,12 +8,20 @@
  *   2. none (or the technician prefers) → "Enter the enrolment code from ZapTill": the business ID and the one-time code
  *      issued in the admin portal for this branch (A69).
  * Either way the tablet gets its OWN session (A415) and takes a POS seat (role 'till', Q2).
+ *
+ * In the phone's language when ZapTill has it (ShopLanguages — no business language is known before joining), with
+ * the toggle back to English (words/device.ts).
  */
 import { useEffect, useRef, useState } from 'react';
 import { CloudError } from '../../cloud/client';
 import { deviceId, joinWithCode, type PosSession } from '../../shop/tillSession';
 import { findServers, joinThroughServer, serverIdentity } from '../../shop/branchServer';
-import { joinFormProblem, joinQuestion, joinRefusal, type FoundServer } from '../../shop/rules';
+import { joinFormReason, joinRefusalReason, type FoundServer } from '../../shop/rules';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';
+import type { Say } from '@zaptill/core/words/define';
+import { ShopPage } from './ShopLanguages';
+import { SLOT, sentenceWith } from '../sentence';
 
 type ServerStep =
   | { kind: 'searching' }
@@ -22,11 +30,22 @@ type ServerStep =
   | { kind: 'compare'; server: FoundServer; cert: string; code: string }
   | { kind: 'waiting'; server: FoundServer; code: string };
 
-const why = (e: unknown) => (e instanceof CloudError ? joinRefusal(e.code, e.message) : e instanceof Error ? e.message : String(e));
+type DeviceSay = Say<(typeof DEVICE_WORDS)['en']>;
 
-export default function JoinScreen({ version, online, onJoined, onReset }: {
-  version: string; online: boolean; onJoined: (till: PosSession) => void; onReset: () => Promise<void>;
-}) {
+/** Why a join failed: the cloud's known refusals in the tablet's language, anything else as it came. */
+function why(e: unknown, w: DeviceSay): string {
+  if (e instanceof CloudError) { const r = joinRefusalReason(e.code); return r ? w(r) : e.message; }
+  return e instanceof Error ? e.message : String(e);
+}
+
+interface JoinProps { version: string; online: boolean; onJoined: (till: PosSession) => void; onReset: () => Promise<void> }
+
+export default function JoinScreen(props: JoinProps) {
+  return <ShopPage><Join {...props} /></ShopPage>;
+}
+
+function Join({ version, online, onJoined, onReset }: JoinProps) {
+  const w = useWords(DEVICE_WORDS);
   const [posName, setPosName] = useState('');
   const [step, setStep] = useState<ServerStep>({ kind: 'searching' });
   const [businessId, setBusinessId] = useState('');
@@ -45,13 +64,13 @@ export default function JoinScreen({ version, online, onJoined, onReset }: {
   };
   useEffect(() => { void search(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const needName = () => { if (posName.trim()) return false; setProblem('Give this POS a name first, for example "Front counter".'); return true; };
+  const needName = () => { if (posName.trim()) return false; setProblem(w('needName')); return true; };
 
   const pickServer = async (server: FoundServer) => {
     if (needName()) return;
     setProblem(''); setStep({ kind: 'checking', server });
     try { setStep({ kind: 'compare', server, ...(await serverIdentity(server)) }); }
-    catch (e) { setProblem(why(e)); void search(); }
+    catch (e) { setProblem(why(e, w)); void search(); }
   };
 
   const askServer = async (s: Extract<ServerStep, { kind: 'compare' }>) => {
@@ -62,86 +81,87 @@ export default function JoinScreen({ version, online, onJoined, onReset }: {
         () => setStep({ kind: 'waiting', server: s.server, code: s.code }), () => wanted.current);
       onJoined(till);
     } catch (e) {
-      setProblem(why(e));
+      setProblem(why(e, w));
       void search();
     } finally { setBusy(false); }
   };
 
   const joinByCode = async () => {
-    const p = joinFormProblem(businessId, code, posName);
-    if (p) { setProblem(p); return; }
+    const p = joinFormReason(businessId, code, posName);
+    if (p) { setProblem(w(p)); return; }
     setBusy(true); setProblem('');
     try { onJoined(await joinWithCode({ businessId, code, posName, appVersion: version })); }
-    catch (e) { setProblem(why(e)); }
+    catch (e) { setProblem(why(e, w)); }
     finally { setBusy(false); }
   };
 
   return (
     <main className="screen">
-      <header className="brand"><span className="mark" aria-hidden="true">Z</span><span>ZapTill · Shop POS</span></header>
-      <h1>Join this POS to the business</h1>
-      <p className="note">For the ZapTill technician. This is done once; staff then sign in with their PINs.</p>
-      {!online && <p className="problem">No internet. Connect this tablet to the shop Wi-Fi first.</p>}
+      <header className="brand"><span className="mark" aria-hidden="true">Z</span><span>{w('brandShopPos')}</span></header>
+      <LanguageToggle className="ghost" />
+      <h1>{w('joinTitle')}</h1>
+      <p className="note">{w('joinNote')}</p>
+      {!online && <p className="problem">{w('noInternet')}</p>}
 
       <section className="card">
         <label className="field">
-          <span>Name this POS</span>
-          <input value={posName} maxLength={60} placeholder="Front counter" onChange={(e) => setPosName(e.target.value)} />
+          <span>{w('namePos')}</span>
+          <input value={posName} maxLength={60} placeholder={w('namePlaceholder')} onChange={(e) => setPosName(e.target.value)} />
         </label>
       </section>
 
       <section className="card" data-testid="join-server">
-        <h2>Branch server on this network</h2>
-        {step.kind === 'searching' && <p className="note">Searching the shop network…</p>}
+        <h2>{w('serverTitle')}</h2>
+        {step.kind === 'searching' && <p className="note">{w('searching')}</p>}
         {step.kind === 'found' && step.servers.length === 0 && (
-          <p className="note">No branch server answered. Enter the enrolment code from ZapTill below — or switch the server on and search again.</p>
+          <p className="note">{w('noServer')}</p>
         )}
         {step.kind === 'found' && step.servers.map((s) => (
           <button key={s.url} className="choice" disabled={busy} onClick={() => void pickServer(s)}>
-            <span className="choice-title">{joinQuestion(s)}</span>
+            <span className="choice-title">{w('joinServer', { name: s.server || s.business || w('branch'), ip: s.ip })}</span>
             {s.business && <span className="choice-detail">{s.business}</span>}
           </button>
         ))}
-        {step.kind === 'checking' && <p className="note">Asking the server at {step.server.ip} who it is…</p>}
+        {step.kind === 'checking' && <p className="note">{w('checking', { ip: step.server.ip })}</p>}
         {step.kind === 'compare' && (
           <>
-            <p className="lead">Security code <strong className="code">{step.code}</strong></p>
-            <p>Check the branch server's screen shows the same code, then ask to join. Someone at the server presses <strong>Allow</strong>.</p>
+            <p className="lead">{sentenceWith(w('securityCode', { code: SLOT }), <strong className="code">{step.code}</strong>)}</p>
+            <p>{sentenceWith(w('compareHint', { allow: SLOT }), <strong>{w('allow')}</strong>)}</p>
             <div className="actions">
-              <button className="primary" disabled={busy} onClick={() => void askServer(step)}>Ask to join</button>
-              <button className="ghost" disabled={busy} onClick={() => void search()}>Back</button>
+              <button className="primary" disabled={busy} onClick={() => void askServer(step)}>{w('askJoin')}</button>
+              <button className="ghost" disabled={busy} onClick={() => void search()}>{w('back')}</button>
             </div>
           </>
         )}
         {step.kind === 'waiting' && (
           <>
-            <p className="lead">Waiting for <strong>Allow</strong> at the branch server…</p>
-            <p className="note">Security code {step.code}. The request stays open for 10 minutes.</p>
-            <button className="ghost" onClick={() => { wanted.current = false; }}>Cancel</button>
+            <p className="lead">{sentenceWith(w('waitingAllow', { allow: SLOT }), <strong>{w('allow')}</strong>)}</p>
+            <p className="note">{w('waitingNote', { code: step.code })}</p>
+            <button className="ghost" onClick={() => { wanted.current = false; }}>{w('cancel')}</button>
           </>
         )}
-        {step.kind === 'found' && <button className="ghost" disabled={busy} onClick={() => void search()}>Search again</button>}
+        {step.kind === 'found' && <button className="ghost" disabled={busy} onClick={() => void search()}>{w('searchAgain')}</button>}
       </section>
 
       <section className="card" data-testid="join-code">
-        <h2>Enter the enrolment code from ZapTill</h2>
-        <p className="note">From the admin portal: the client's branch › Enrolment code. Read out both the business ID and the code.</p>
-        <label className="field"><span>Business ID</span>
+        <h2>{w('codeTitle')}</h2>
+        <p className="note">{w('codeNote')}</p>
+        <label className="field"><span>{w('businessId')}</span>
           <input value={businessId} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => setBusinessId(e.target.value)} />
         </label>
-        <label className="field"><span>Enrolment code</span>
+        <label className="field"><span>{w('enrolCode')}</span>
           <input value={code} autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} />
         </label>
         <div className="actions">
-          <button className="primary" disabled={busy || !online} onClick={() => void joinByCode()}>{busy ? 'Joining…' : 'Join'}</button>
+          <button className="primary" disabled={busy || !online} onClick={() => void joinByCode()}>{busy ? w('joining') : w('join')}</button>
         </div>
       </section>
 
       {problem && <p className="problem" role="alert">{problem}</p>}
 
       <section className="card">
-        <p className="note">ZapTill {version} for Android · Wrong device type? <button className="text-button" onClick={() => void onReset()}>Reset app</button></p>
-        {devId && <p className="note">Device id <code className="code">{devId}</code> — this stays the same after a reinstall, so this POS keeps its seat.</p>}
+        <p className="note">{w('appVersion', { version })} · {w('wrongDevice')} <button className="text-button" onClick={() => void onReset()}>{w('resetApp')}</button></p>
+        {devId && <p className="note">{sentenceWith(w('deviceId', { id: SLOT }), <code className="code">{devId}</code>)}</p>}
       </section>
     </main>
   );

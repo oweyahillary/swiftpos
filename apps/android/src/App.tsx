@@ -14,6 +14,16 @@ import ModeHome from './screens/ModeHome';
 import ShopPos from './screens/shop/ShopPos';
 import OwnerPhone from './screens/OwnerPhone';
 import Welcome, { hasSeenWelcome } from './screens/Welcome';
+import ShopLanguages from './screens/shop/ShopLanguages';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { useWords } from '@zaptill/ui/i18n';
+
+/** Starting up, or why it could not: in the phone's language (ShopLanguages around it). */
+function Starting({ problem }: { problem?: string }) {
+  const w = useWords(DEVICE_WORDS);
+  if (problem == null) return <main className="screen centre"><p className="note">{w('starting')}</p></main>;
+  return <main className="screen"><h1>{w('couldNotStart')}</h1><p className="problem">{problem}</p></main>;
+}
 
 /** The installed APK's version (its versionName); the build's own in a browser preview. */
 async function installedVersion(): Promise<string> {
@@ -89,17 +99,18 @@ export default function App() {
     return () => { handle?.remove(); };
   }, [ownerPhoneReady]);
 
-  if (state.kind === 'loading' || showWelcome === null) return <main className="screen centre"><p className="note">Starting ZapTill…</p></main>;
-  if (state.kind === 'failed') return <main className="screen"><h1>ZapTill could not start</h1><p className="problem">{state.message}</p></main>;
+  // Every screen before the device has a mode, in the phone's language (ShopLanguages: no business language yet).
+  if (state.kind === 'loading' || showWelcome === null) return <ShopLanguages><Starting /></ShopLanguages>;
+  if (state.kind === 'failed') return <ShopLanguages><Starting problem={state.message} /></ShopLanguages>;
   // The intro comes first — before "What is this device?" — and only once.
-  if (showWelcome) return <Welcome onDone={() => setShowWelcome(false)} />;
+  if (showWelcome) return <ShopLanguages><Welcome onDone={() => setShowWelcome(false)} /></ShopLanguages>;
   if (state.kind === 'choose') {
     const version = state.version;
-    return <ChooseMode onChosen={async (mode) => {
+    return <ShopLanguages><ChooseMode onChosen={async (mode) => {
       await saveMode(mode);
       setState({ kind: 'ready', mode, version });
       void startReporting(surfaceOf(mode), version);
-    }} />;
+    }} /></ShopLanguages>;
   }
   const onReset = async () => {
     await resetApp();
@@ -110,5 +121,5 @@ export default function App() {
   // and see reports, overview and analytics, by branch (Owner stage A, screens/OwnerPhone). ModeHome stays as a safety net.
   if (state.mode === 'shop-pos') return <ShopPos version={state.version} onReset={onReset} />;
   if (state.mode === 'owner-phone') return <OwnerPhone version={state.version} onReset={onReset} />;
-  return <ModeHome mode={state.mode} version={state.version} onReset={onReset} />;
+  return <ShopLanguages><ModeHome mode={state.mode} version={state.version} onReset={onReset} /></ShopLanguages>;
 }

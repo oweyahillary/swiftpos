@@ -52,22 +52,48 @@ export function sameCloud(a: string, b: string): boolean {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Why the typed business ID / code cannot be sent yet, or null. */
-export function joinFormProblem(businessId: string, code: string, name: string): string | null {
-  if (!UUID_RE.test(businessId.trim())) return 'Enter the business ID exactly as the admin portal shows it.';
-  if (code.trim().length < 6) return 'Enter the enrolment code from the admin portal.';
-  if (!name.trim()) return 'Give this POS a name, for example "Front counter".';
+/** What is missing from the enrolment form — the screen says it in the tablet's language (words/device.ts form…). */
+export type JoinFormReason = 'formBusinessId' | 'formCode' | 'formName';
+export function joinFormReason(businessId: string, code: string, name: string): JoinFormReason | null {
+  if (!UUID_RE.test(businessId.trim())) return 'formBusinessId';
+  if (code.trim().length < 6) return 'formCode';
+  if (!name.trim()) return 'formName';
   return null;
 }
 
-/** The cloud's refusal of an enrolment, in words for the technician. */
-export function joinRefusal(code: string | null, fallback: string): string {
+/** Why the cloud refused an enrolment — the screen says it in the tablet's language (words/device.ts refuse…). */
+export type JoinRefusalReason = 'refuseInvalid' | 'refuseLapsed' | 'refuseSuspended' | 'refuseOffline';
+export function joinRefusalReason(code: string | null): JoinRefusalReason | null {
   switch (code) {
-    case 'ENROL_INVALID': return 'That code is wrong, expired or already used. Issue a new one in the admin portal.';
-    case 'CLOUD_SUBSCRIPTION_ENDED': return "This client's cloud plan has lapsed — a POS cannot join until the payment is recorded.";
-    case 'ACCOUNT_SUSPENDED': return 'This business is suspended. Contact ZapTill.';
-    case 'OFFLINE': return 'No internet. Connect this tablet to the shop Wi-Fi and try again.';
-    default: return fallback;
+    case 'ENROL_INVALID': return 'refuseInvalid';
+    case 'CLOUD_SUBSCRIPTION_ENDED': return 'refuseLapsed';
+    case 'ACCOUNT_SUSPENDED': return 'refuseSuspended';
+    case 'OFFLINE': return 'refuseOffline';
+    default: return null;
   }
+}
+
+// The English of the reasons above (words/device.ts has the same, with Arabic and Kiswahili): for logs and the tests,
+// which load this file as it is.
+const JOIN_ENGLISH: Record<JoinFormReason | JoinRefusalReason, string> = {
+  formBusinessId: 'Enter the business ID exactly as the admin portal shows it.',
+  formCode: 'Enter the enrolment code from the admin portal.',
+  formName: 'Give this POS a name, for example "Front counter".',
+  refuseInvalid: 'That code is wrong, expired or already used. Issue a new one in the admin portal.',
+  refuseLapsed: "This client's cloud plan has lapsed — a POS cannot join until the payment is recorded.",
+  refuseSuspended: 'This business is suspended. Contact ZapTill.',
+  refuseOffline: 'No internet. Connect this tablet to the shop Wi-Fi and try again.',
+};
+
+export function joinFormProblem(businessId: string, code: string, name: string): string | null {
+  const r = joinFormReason(businessId, code, name);
+  return r ? JOIN_ENGLISH[r] : null;
+}
+
+/** The cloud's refusal of an enrolment, in words for the technician (English). */
+export function joinRefusal(code: string | null, fallback: string): string {
+  const r = joinRefusalReason(code);
+  return r ? JOIN_ENGLISH[r] : fallback;
 }
 
 // ── The POS's own session ────────────────────────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,8 @@
  * colourfully: each slide has its own accent and a small illustration (the first is a live sales graph), not one flat
  * green. Swipe or tap to move; the dots jump.
  *
+ * In the phone's language when ZapTill has it (ShopLanguages, words/device.ts), with the toggle back to English.
+ *
  * Back: it listens for the app's `zaptill:back` (App.tsx dispatches it while the intro is up) and consumes it — a press
  * steps to the previous slide, or minimises the app on the first — so a hardware back never skips the intro or falls
  * through to exit.
@@ -12,6 +14,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { App as NativeApp } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';
+import { ShopPage } from './shop/ShopLanguages';
 
 // App-level now (the intro is no longer owner-only). A device that saw the old owner-only intro shows this richer one
 // once more — intended, since the visuals changed.
@@ -24,13 +29,14 @@ async function markWelcomeSeen(): Promise<void> {
   try { await Preferences.set({ key: SEEN_KEY, value: '1' }); } catch { /* best-effort — worst case the intro shows once more */ }
 }
 
-interface Slide { accent: string; art: ReactNode; title: string; body: string }
+type SlideWord = 'slide1Title' | 'slide1Body' | 'slide2Title' | 'slide2Body' | 'slide3Title' | 'slide3Body' | 'slide4Title' | 'slide4Body' | 'slide5Title' | 'slide5Body';
+interface Slide { accent: string; art: ReactNode; title: SlideWord; body: SlideWord }
 
 const SLIDES: Slide[] = [
   {
     accent: '#10b981',
-    title: 'See today’s money, live',
-    body: 'Sales update the moment a cashier rings one up — revenue, orders and M-Pesa, as they happen.',
+    title: 'slide1Title',
+    body: 'slide1Body',
     art: (
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <line x1="18" y1="92" x2="104" y2="92" stroke="#1f3640" strokeWidth="3" strokeLinecap="round" />
@@ -47,8 +53,8 @@ const SLIDES: Slide[] = [
   },
   {
     accent: '#a78bfa',
-    title: 'Every branch in your pocket',
-    body: 'Switch between branches, or see them all together — wherever you happen to be.',
+    title: 'slide2Title',
+    body: 'slide2Body',
     art: (
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <ellipse cx="60" cy="100" rx="42" ry="7" fill="#0d1b22" />
@@ -69,8 +75,8 @@ const SLIDES: Slide[] = [
   },
   {
     accent: '#38bdf8',
-    title: 'Reports that make sense',
-    body: 'Daily sales, item mix, staff, the monthly pack — open one, read it, email it.',
+    title: 'slide3Title',
+    body: 'slide3Body',
     art: (
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <g transform="rotate(-90 46 60)" fill="none" strokeWidth="14">
@@ -86,8 +92,8 @@ const SLIDES: Slide[] = [
   },
   {
     accent: '#f59e0b',
-    title: 'Your menu, your prices',
-    body: 'Change a price, add an item, run an offer — it reaches every POS in seconds.',
+    title: 'slide4Title',
+    body: 'slide4Body',
     art: (
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="26" cy="36" r="6" fill="#2dd4bf" />
@@ -104,8 +110,8 @@ const SLIDES: Slide[] = [
   },
   {
     accent: '#fb7185',
-    title: 'Stay in control',
-    body: 'Open and close shifts, watch stock and approve voids — right from your phone.',
+    title: 'slide5Title',
+    body: 'slide5Body',
     art: (
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <path d="M60 18 L92 30 V58 C92 81 78 98 60 104 C42 98 28 81 28 58 V30 Z" fill="#6366f1" />
@@ -118,7 +124,12 @@ const SLIDES: Slide[] = [
   },
 ];
 
-export default function Welcome({ onDone }: { onDone: () => void }) {
+export default function Welcome(props: { onDone: () => void }) {
+  return <ShopPage><Intro {...props} /></ShopPage>;
+}
+
+function Intro({ onDone }: { onDone: () => void }) {
+  const w = useWords(DEVICE_WORDS);
   const [i, setI] = useState(0);
   const last = i === SLIDES.length - 1;
 
@@ -153,23 +164,26 @@ export default function Welcome({ onDone }: { onDone: () => void }) {
     <main className="welcome" style={{ ['--accent' as string]: s.accent }}>
       <div className="welcome-top">
         <span className="brand"><span className="mark">Z</span>ZapTill</span>
-        <button className="welcome-skip" onClick={finish}>Skip</button>
+        <span>
+          <LanguageToggle className="welcome-skip" />
+          <button className="welcome-skip" onClick={finish}>{w('skip')}</button>
+        </span>
       </div>
 
       <div className="welcome-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <div className="welcome-art" key={i}>{s.art}</div>
-        <h1 className="welcome-title">{s.title}</h1>
-        <p className="welcome-body">{s.body}</p>
+        <h1 className="welcome-title">{w(s.title)}</h1>
+        <p className="welcome-body">{w(s.body)}</p>
       </div>
 
       <div className="welcome-foot">
-        <div className="welcome-dots" role="tablist" aria-label="Intro slides">
+        <div className="welcome-dots" role="tablist" aria-label={w('introSlides')}>
           {SLIDES.map((_, k) => (
-            <button key={k} className={`dot${k === i ? ' on' : ''}`} aria-label={`Slide ${k + 1}`}
+            <button key={k} className={`dot${k === i ? ' on' : ''}`} aria-label={w('slideN', { n: k + 1 })}
               aria-selected={k === i} onClick={() => setI(k)} />
           ))}
         </div>
-        <button className="primary welcome-next" onClick={next}>{last ? 'Get started' : 'Next'}</button>
+        <button className="primary welcome-next" onClick={next}>{last ? w('getStarted') : w('next')}</button>
       </div>
     </main>
   );

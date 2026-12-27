@@ -1,19 +1,18 @@
 /**
  * UpdatePanel — "Check for updates" and, when the cloud offers the approved version, "Update" (updates/updater.ts).
- * Checked once when the screen opens; again on the button.
+ * Checked once when the screen opens; again on the button. In the tablet's language (words/device.ts).
  */
 import { useEffect, useState } from 'react';
 import type { DeviceMode } from '../device/mode';
 import { checkForUpdate, installUpdate, type InstallStep, type UpdateCheck } from '../updates/updater';
-import { sizeLabel, updateSummary } from '../updates/words';
+import { sizeLabel, updateSummaryKey } from '../updates/words';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { useWords } from '@zaptill/ui/i18n';
 
-const STEP_WORDS: Record<InstallStep, string> = {
-  permission: 'Allow "Install unknown apps" for ZapTill, then come back and tap Update again.',
-  downloading: 'Downloading and checking the update…',
-  installing: 'Android asks you to confirm the update.',
-};
+const STEP_WORDS = { permission: 'stepPermission', downloading: 'stepDownloading', installing: 'stepInstalling' } as const satisfies Record<InstallStep, string>;
 
 export default function UpdatePanel({ mode, version }: { mode: DeviceMode; version: string }) {
+  const w = useWords(DEVICE_WORDS);
   const [check, setCheck] = useState<UpdateCheck | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,17 +35,18 @@ export default function UpdatePanel({ mode, version }: { mode: DeviceMode; versi
   };
 
   const ready = check?.verdict.kind === 'ready' ? check.verdict.offer : null;
+  const summary = check ? updateSummaryKey(check.verdict, check.status) : null;
   return (
     <section className="card">
-      <h2>Updates</h2>
-      {busy && !step && <p className="note">Asking ZapTill…</p>}
-      {check && <p>{updateSummary(check.verdict, check.status)}</p>}
+      <h2>{w('updates')}</h2>
+      {busy && !step && <p className="note">{w('askingZaptill')}</p>}
+      {summary && <p>{w(summary.key, { version: summary.version ?? '' })}</p>}
       {check?.status.warning && <p className="note">{check.status.warning}</p>}
       {problem && <p className="problem">{problem}</p>}
-      {step && <p className="note">{STEP_WORDS[step]}</p>}
+      {step && <p className="note">{w(STEP_WORDS[step])}</p>}
       <div className="actions">
-        {ready && <button className="primary" disabled={busy} onClick={update}>Update to {ready.version} {sizeLabel(ready.size) && `(${sizeLabel(ready.size)})`}</button>}
-        <button className="ghost" disabled={busy} onClick={run}>Check for updates</button>
+        {ready && <button className="primary" disabled={busy} onClick={update}>{w('updateTo', { version: ready.version })} {sizeLabel(ready.size) && `(${sizeLabel(ready.size)})`}</button>}
+        <button className="ghost" disabled={busy} onClick={run}>{w('checkUpdates')}</button>
       </div>
     </section>
   );

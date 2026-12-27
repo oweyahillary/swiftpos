@@ -58,6 +58,19 @@ export const LANGUAGES: readonly LanguageInfo[] = [
   { code: 'sw', english: 'Kiswahili', native: 'Kiswahili', dir: 'ltr', latinScript: true,  status: 'draft', aliases: ['swahili'] },
 ];
 
+/**
+ * The phone's own language, when ZapTill has it and it is not English (an Android tablet before it joins a business:
+ * no business language is known yet). `locales` is navigator.languages, most wanted first ('sw-KE', 'ar-EG', 'en-GB').
+ */
+export function deviceSecondLanguage(locales: readonly string[] | null | undefined): string | null {
+  for (const raw of locales ?? []) {
+    const code = String(raw ?? '').trim().toLowerCase().split(/[-_]/)[0];
+    if (code === BASE_LANGUAGE) return null;
+    if (LANGUAGES.some((l) => l.code === code)) return code;
+  }
+  return null;
+}
+
 /** The entry for a code, or null when ZapTill does not have that language. */
 export function languageInfo(code: unknown): LanguageInfo | null {
   const c = typeof code === 'string' ? code.trim().toLowerCase() : '';

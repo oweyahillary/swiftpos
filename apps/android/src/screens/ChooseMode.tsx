@@ -1,16 +1,26 @@
 /**
  * ChooseMode — the first-launch question: "What is this device?" (docs/designs/ANDROID-APP-DESIGN.md §2). Two steps: pick, then
- * confirm, because changing it later means Reset app (everything on the device is cleared).
+ * confirm, because changing it later means Reset app (everything on the device is cleared). In the phone's language
+ * (ShopLanguages, words/device.ts).
  */
 import { useState } from 'react';
 import type { DeviceMode } from '../device/mode';
+import { DEVICE_WORDS } from '@zaptill/core/words/device';
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';
+import { ShopPage } from './shop/ShopLanguages';
+import { SLOT, sentenceWith } from './sentence';
 
-const CHOICES: Array<{ mode: DeviceMode; title: string; detail: string }> = [
-  { mode: 'shop-pos', title: 'Shop POS', detail: 'A tablet at the counter that sells. Staff use their PINs.' },
-  { mode: 'owner-phone', title: 'Owner / manager phone', detail: 'Your own phone or tablet, for reports and quick tasks. You sign in as yourself.' },
-];
+const CHOICES = [
+  { mode: 'shop-pos', title: 'shopPos', detail: 'shopPosDetail' },
+  { mode: 'owner-phone', title: 'ownerPhone', detail: 'ownerPhoneDetail' },
+] as const satisfies ReadonlyArray<{ mode: DeviceMode; title: string; detail: string }>;
 
-export default function ChooseMode({ onChosen }: { onChosen: (mode: DeviceMode) => Promise<void> }) {
+export default function ChooseMode(props: { onChosen: (mode: DeviceMode) => Promise<void> }) {
+  return <ShopPage><Choose {...props} /></ShopPage>;
+}
+
+function Choose({ onChosen }: { onChosen: (mode: DeviceMode) => Promise<void> }) {
+  const w = useWords(DEVICE_WORDS);
   const [picked, setPicked] = useState<DeviceMode | null>(null);
   const [saving, setSaving] = useState(false);
   const choice = CHOICES.find((c) => c.mode === picked);
@@ -18,14 +28,14 @@ export default function ChooseMode({ onChosen }: { onChosen: (mode: DeviceMode) 
   if (choice) {
     return (
       <main className="screen middle">
-        <h1>{choice.title}</h1>
-        <p className="lead">{choice.detail}</p>
-        <p className="note">To change this later, use <strong>Reset app</strong>. It clears everything ZapTill keeps on this device.</p>
+        <h1>{w(choice.title)}</h1>
+        <p className="lead">{w(choice.detail)}</p>
+        <p className="note">{sentenceWith(w('changeLater', { reset: SLOT }), <strong>{w('resetApp')}</strong>)}</p>
         <div className="actions">
           <button className="primary" disabled={saving} onClick={async () => { setSaving(true); try { await onChosen(choice.mode); } finally { setSaving(false); } }}>
-            {saving ? 'Saving…' : `Use as ${choice.title}`}
+            {saving ? w('saving') : w('useAs', { mode: w(choice.title) })}
           </button>
-          <button className="ghost" disabled={saving} onClick={() => setPicked(null)}>Back</button>
+          <button className="ghost" disabled={saving} onClick={() => setPicked(null)}>{w('back')}</button>
         </div>
       </main>
     );
@@ -33,13 +43,14 @@ export default function ChooseMode({ onChosen }: { onChosen: (mode: DeviceMode) 
 
   return (
     <main className="screen middle">
-      <h1>What is this device?</h1>
-      <p className="lead">ZapTill sets itself up for how this device will be used.</p>
+      <LanguageToggle className="ghost" />
+      <h1>{w('whatDevice')}</h1>
+      <p className="lead">{w('whatDeviceLead')}</p>
       <div className="choices">
         {CHOICES.map((c) => (
           <button key={c.mode} className="choice" onClick={() => setPicked(c.mode)}>
-            <span className="choice-title">{c.title}</span>
-            <span className="choice-detail">{c.detail}</span>
+            <span className="choice-title">{w(c.title)}</span>
+            <span className="choice-detail">{w(c.detail)}</span>
           </button>
         ))}
       </div>
