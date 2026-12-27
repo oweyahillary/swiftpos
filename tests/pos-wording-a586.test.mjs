@@ -68,7 +68,7 @@ await ok('kept: M-Pesa\'s Till number, identifiers, comments, developer logs, SQ
 
 console.log('\nP. the frozen catalogue, read through posWording\n');
 const T = await loadCore('businessTerms.ts');
-const PM = await loadCore('permissions.ts');
+const PM = await loadCore('permissionText.ts');
 const stripMpesa = (s) => s.replace(/buy[\s-]*goods(?:\s*till)?(?:\s*(?:no\.?|numbers?))?/gi, '');
 await ok('posWording: labels, sentences, plurals, the desktop POS beside the web POS, M-Pesa kept', () => {
   const cases = [

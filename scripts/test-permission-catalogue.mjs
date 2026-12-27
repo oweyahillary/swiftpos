@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from '../tests/lib-core.mjs';
 
 const require = createRequire(import.meta.url);
 let PGlite;
@@ -24,9 +25,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // broad keys it replaced, which stay registered. Loaded as it is — Node 24 runs the TypeScript.
 const CAT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
 const CAT_KEYS = [...CAT.PERMISSION_KEYS, ...Object.keys(CAT.LEGACY)];
+// 2026-12-27: the owner's words for each key are in permissionText.ts (kept out of the POS's start-up) — every fine key has
+// them, and no words name a key the catalogue does not have.
+const TEXT = await loadCore('permissionText.ts');
 
 let pass = 0, fail = 0;
 const ok = (n, fn) => { try { fn(); pass++; console.log(`  ok   ${n}`); } catch (e) { fail++; console.log(`  FAIL ${n}\n         ${e.message}`); } };
+
+ok('every fine key has the owner\'s words (permissionText.ts), and no words name a key that is not in the catalogue', () => {
+  const words = Object.keys(TEXT.PERMISSION_TEXT);
+  assert.deepEqual(words, [...CAT.PERMISSION_KEYS]);
+  for (const p of TEXT.PERMISSIONS) assert.ok(p.label?.trim() && p.description?.trim(), p.key);
+  assert.deepEqual(TEXT.permissionsForType('retail').map((p) => p.key), CAT.permissionsForType('retail').map((p) => p.key));
+});
 
 const count = async (db) => Number((await db.query('SELECT count(*)::int n FROM public.permissions')).rows[0].n);
 const keys  = async (db) => (await db.query('SELECT key FROM public.permissions')).rows.map(r => r.key);

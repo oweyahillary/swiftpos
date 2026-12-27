@@ -89,7 +89,7 @@ The cloud refuses the three settings while the switch is off.
 - Still English (known gaps): a few core messages (frozenMessage, hoursRefusal, outHereNote, filterSummary,
   emptyGridMessage, posTerminal open-shift line), the desktop main-process messages, the customer display's parking
   lines, the printed Z-report (ZReportView / web ZReportModal — a printable), the back-office tabs inside the web POS
-  menu (reports, stock, customers). ParkingPOS.tsx is not used anywhere and was left alone.
+  menu (reports, stock, customers). (2026-12-27: the core messages above are done; ParkingPOS.tsx is deleted.)
 
 ### 5.2 Right-to-left (Arabic)
 - DONE: `dir="rtl"` on the page while a POS screen shows in Arabic (`usePageLanguage`); never on the back office (fixed
@@ -165,8 +165,16 @@ The web dashboard (and the owner phone app, which mounts it) and the desktop man
 Follow-up BUILT 2026-12-26: the desktop Settings sub-panels (M-Pesa, payment methods, reversal rules, category layout,
 on-screen keyboard), the desktop Help screen, the shared helpers (stock warnings, numbering preview, availability,
 attendance view, credit approvals, offers, relative dates, staff sign-in hints), the partner invite and old-address
-e-mails, and the Watch-list loss alerts (apply migration 218). Still English: the POS menu-hours hints, the Android
-native PIN/setup screens, the desktop "Close" back label, SMS.
+e-mails, and the Watch-list loss alerts (apply migration 218).
+
+Last screens BUILT 2026-12-27 (no migration): on both POS the menu-hours tab hints ("until 11:00", "from 17:00", "not
+today") and the out-of-hours refusal (core menuHours.ts takes the screen's words; the menu and the item by their shown
+name), the stock-count refusal, "… is out here", the grid's filter line and empty grid; the desktop's "This screen could
+not load" fallback with its back labels (Close, Back to the POS / PIN screen, Sign out); the Android Shop POS's own screens
+around the web POS — the PIN pad (with the language switch; its refusals by reason, the cloud's by code), the sync, away
+and print strips and starting up — inside their own provider (ShopLanguages, reading the same on-device cache as the web
+POS). SMS: ZapTill sends none, so nothing to translate. Still English by the rule below: the Shop POS's join / first
+setup (no language is known before the first sign-in) and its technician This device page; a printer's own error.
 
 Stays English: printouts and Excel / CSV exports (they follow the printout language), sign-in, onboarding, forced password change (no language is chosen yet), the admin portal (ZapTill's,
 not the client's), the technician screens, and what the server writes (notification titles, emails — phase 5).
@@ -246,8 +254,10 @@ Owner decisions behind it:
 Migration 216 must be applied before the menu names or the language-change check are used (the check answers a clear error until then). Test: `tests/i18n-round2.test.mjs`.
 
 Waiting for the owner's go (not part of round 2):
-- Delete the unused files found 2026-12-20 (desktop NewCustomerModal, PrintersTab + its two print helpers, web ParkingPOS,
-  server refreshGrace + roleTier with their tests).
+- DONE 2026-12-27: the unused files found 2026-12-20 are deleted (desktop NewCustomerModal, PrintersTab with printKOT and
+  printDispatcher and the dead description lines in ticketLines and the 55 printing words only it used, web ParkingPOS,
+  server refreshGrace and roleTier with their tests); the live printing keeps its guards (scripts/test-print-resilience.mjs
+  4b, shared/printing's tests).
 - Owner phone: the Email schedule can't be reached (the phone Settings list in SettingsPhone.tsx is not routed).
 
 Later, only when a client asks: a POS choosing among several languages (English + Arabic + French at once: a name

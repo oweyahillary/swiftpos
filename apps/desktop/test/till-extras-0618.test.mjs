@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ipcHandlersSource } from '../../../scripts/lib/ipc-handler-files.mjs';   // D10: ipcHandlers.ts + ipc/*.ts
+import { ipcHandlersSource } from '../../../scripts/lib/ipc-handler-files.mjs';
+import { loadTs } from '../../../tests/lib-core.mjs';   // D10: ipcHandlers.ts + ipc/*.ts
 
 const [maj, min] = process.versions.node.split('.').map(Number);
 if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.TILL_0618_TS) {
@@ -25,7 +26,7 @@ if ((maj < 23 || (maj === 23 && min < 6)) && !process.env.TILL_0618_TS) {
   process.exit(r.status ?? 1);
 }
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const F = await import(pathToFileURL(path.join(DESKTOP, 'src/renderer/lib/posFilter.ts')).href);
+const F = await loadTs('apps/desktop/src/renderer/lib/posFilter.ts');   // its words (multilingual) — bundled, as the app builds it
 const X = await import(pathToFileURL(path.join(DESKTOP, 'src/renderer/lib/expenseTypes.ts')).href);
 // A490: who may is lib/access.ts `can(session, 'expenses.manage')` — bundled with esbuild (it imports shared/permissions).
 const { createRequire } = await import('node:module');
@@ -54,11 +55,11 @@ ok('A279: an empty grid says a filter is hiding things, so Clear is the fix', ()
 });
 const pos = read('src/renderer/pages/POSPage.tsx');
 ok('A279: POSPage shows the line and one Clear that restores All and empties the search', () => {
-  assert.match(pos, /const gridFilterSummary = filterSummary\(gridFilter\);/);
+  assert.match(pos, /const gridFilterSummary = filterSummary\(gridFilter, w\);/);
   // A537: Clear also goes back to All menus (the category panel's menu).
   assert.match(pos, /const clearGridFilter = \(\) => \{ setActiveCategory\('all'\); setSearch\(''\); catPanel\.setMenu\(ALL_MENUS\); \};/);
   assert.match(pos, /\{gridFilterSummary && \(\s*<div data-testid="grid-filter"/);
-  assert.match(pos, /\{emptyGridMessage\(gridFilter\)\}/);
+  assert.match(pos, /\{emptyGridMessage\(gridFilter, w\)\}/);
 });
 
 // ── A341 ──────────────────────────────────────────────────────────────────────────────────────────────────────────

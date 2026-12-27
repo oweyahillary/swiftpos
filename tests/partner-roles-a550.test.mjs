@@ -19,6 +19,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from './lib-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'apps/server/dist');
@@ -32,7 +33,7 @@ process.env.SUPABASE_URL ??= 'http://127.0.0.1:9';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test-only';
 process.env.JWT_SECRET ??= randomBytes(24).toString('hex');
 const require = createRequire(path.join(ROOT, 'apps/server/package.json'));
-const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const P = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 const ceiling = require(path.join(DIST, 'lib/roleCeiling.js'));
 const seed = require(path.join(DIST, 'lib/defaultRolePermissions.js'));
 const ownerRole = require(path.join(DIST, 'lib/ownerRole.js'));

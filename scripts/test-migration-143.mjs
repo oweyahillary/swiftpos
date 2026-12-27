@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 import assert from 'node:assert'; import { fileURLToPath } from 'node:url';
+import { loadCore } from '../tests/lib-core.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let PGlite;
@@ -56,7 +57,7 @@ const put = async (table, row) => {
 
 
 const { pathToFileURL } = await import('node:url');
-const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const P = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 
 console.log('\nMigration 143 (payables.view) — PGlite, every migration\n');
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;

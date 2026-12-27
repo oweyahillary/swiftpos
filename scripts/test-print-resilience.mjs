@@ -59,33 +59,16 @@ console.log('\n3. The escape hatch stays open');
      && WC.includes('escape hatch'));
 }
 
-console.log('\n4. Interactive pickers survive re-renders');
+console.log('\n4. The old Printers tab and its two HTML printers are gone');
 {
-  const PT = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/pages/PrintersTab.tsx'), 'utf8');
-  // The field bug: PrinterPicker defined INSIDE the component = new type per
-  // render = React remounts the <select> = an open dropdown snaps shut under
-  // the status-dot probes. Read as "stuck on Microsoft Print to PDF".
-  ok('PrinterPicker is module-scope (stable identity)',
-     /\nfunction PrinterPicker\(/.test(PT) && !/const PrinterPicker = \(/.test(PT));
-  ok('it is declared before the component, not inside it',
-     PT.indexOf('function PrinterPicker(') < PT.indexOf('export default function PrintersTab'));
-  ok('printers are passed explicitly (no closure over component state)',
-     /<PrinterPicker printers=\{printers\}/.test(PT));
-  const PW = fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/printing.ts'), 'utf8');
-  ok('a saved-but-unplugged printer stays selectable',
-     PT.includes("w('saved', { name: value })") && PW.includes("saved: '{name} (saved)'"));
+  // Deleted 2026-12-27: ManagerPage renders PrinterSetupScreen (4b guards it); the kitchen and packing tickets print
+  // through shared/printing (escposBridge), whose own tests pin the owner's kitchen rule.
+  for (const f of ['pages/PrintersTab.tsx', 'lib/printKOT.ts', 'lib/printDispatcher.ts'])
+    ok(`${f} is deleted`, !fs.existsSync(path.join(ROOT, 'apps/desktop/src/renderer', f)));
 }
 
-// ── 4b. The SAME protection, on the screen that is actually rendered ─────────
-// Section 4 above guards PrintersTab.tsx — which ManagerPage does NOT render
-// (register A43). ManagerPage:1116 renders PrinterSetupScreen for case
-// 'printers', and that screen has a <select> of its own with NO equivalent
-// guard. So the coverage above sits entirely on a screen nobody can open, and
-// deleting PrintersTab would take the only guard on this bug with it.
-//
-// These assertions are the general form of the same field bug, aimed at the
-// live screen. Written 08-10 as step 1 of A43's sequence: the coverage has to
-// exist HERE before PrintersTab can be deleted.
+// ── 4b. Interactive pickers survive re-renders, on the screen that is rendered ─
+// ManagerPage renders PrinterSetupScreen for case 'printers' (register A43).
 console.log('\n4b. The live printer screen has the same protection');
 {
   const PS = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/screens/PrinterSetupScreen.tsx'), 'utf8');
@@ -123,12 +106,10 @@ console.log('\n4b. The live printer screen has the same protection');
      PS.indexOf("localPrinters.length > 0") < PS.indexOf("value={assignment?.target ?? ''}"));
 }
 
-console.log('\n5. Routing edits are instant; tickets say what to make; one owner per setting');
+console.log('\n5. Routing edits are instant; the owner kitchen rule holds');
 {
   const IH = ipcHandlersSource();
   const TL = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/lib/ticketLines.ts'), 'utf8');
-  const KT = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/lib/printKOT.ts'), 'utf8');
-  const PB = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/pages/PrintersTab.tsx'), 'utf8');
 
   // Ticking ten categories used to mean ten full-catalogue re-pulls in a row.
   {
@@ -159,23 +140,8 @@ console.log('\n5. Routing edits are instant; tickets say what to make; one owner
   ok('the light refresh rewrites both tables transactionally',
      /refreshStationsLocal[\s\S]{0,900}DELETE FROM category_stations[\s\S]{0,80}DELETE FROM print_stations[\s\S]{0,700}\)\(\)/.test(IH));
 
-  // A flat product's description reaches the KITCHEN ticket; a combo's does not
-  // (its components already say what to make); the packer's ticket stays names.
-  ok('flat products carry their description as ITEMIZED prep lines',
-     TL.includes('components.length === 0 ? parseDescriptionLines') && TL.includes('noteLines?: string[]'));
-  ok('the kitchen ticket renders one indented line per FILTERED item (component style)',
-     /for \(const nl of kitchenPrepLines\(line\.noteLines, kitchenExcludeTerms\)[\s\S]{0,200}padding-left:10px/.test(KT));
   {
-    const DP = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/lib/printDispatcher.ts'), 'utf8');
-    ok('the dispatcher ticket itemizes the SAME lines — UNFILTERED (owner rule: drinks/sauces print here)',
-       /noteLines[\s\S]{0,220}for \(const nl of line\.noteLines\)/.test(DP)
-       && !DP.includes('kitchenPrepLines'));
-  }
-  ok('the KITCHEN ticket renders through the owner filter, terms threaded from settings',
-     KT.includes('kitchenPrepLines(line.noteLines, kitchenExcludeTerms)')
-     && KT.includes('settings.paperWidth, settings.kitchenExcludeTerms'));
-  {
-    // OWNER RULE, behaviorally: extract KITCHEN_NOTE_EXCLUDE + kitchenPrepLines
+    // OWNER RULE, behaviorally: extract KITCHEN_NOTE_EXCLUDE
     // verbatim and run them against the real 12PCS Family Meal description.
     const rx = TL.match(/KITCHEN_NOTE_EXCLUDE =\s*(\/[^;]+\/i);/)[1];
     const EX = eval(rx);
@@ -197,14 +163,8 @@ console.log('\n5. Routing edits are instant; tickets say what to make; one owner
     const PP = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/pages/POSPage.tsx'), 'utf8');
     ok('A542: the dead HTML receipt is gone and nothing imports it',
        !fs.existsSync(path.join(ROOT, 'apps/desktop/src/renderer/components/ReceiptView.tsx')) && !/components\/ReceiptView/.test(PP));
-    ok('the field-approved formats still in use carry the DO-NOT-MODIFY lock',
-       [KT, fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/lib/printDispatcher.ts'), 'utf8')]
-         .every(src => src.includes('FIELD-APPROVED FORMAT (owner, 04 Aug 2026)')));
-    // FINAL OWNER RULING (04 Aug): the font/scale experiment is REVERTED —
-    // the owner never asked for it. What is locked is the ARRANGEMENT.
-    ok('no zoom anywhere in the print pipeline',
-       ['lib/printReceipt.ts', 'lib/printKOT.ts', 'lib/printDispatcher.ts']
-         .every(f => !fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer', f), 'utf8').includes('zoom:')));
+    ok('no zoom in the receipt printer',
+       !fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/lib/printReceipt.ts'), 'utf8').includes('zoom:'));
     ok('the success modal is untouched', !PP.includes('TRUE PAPER WIDTH'));
     {
       // A542: the HTML receipt's footer-stack / header pins went with ReceiptView.tsx (the printed receipt's footer and
@@ -213,60 +173,7 @@ console.log('\n5. Routing edits are instant; tickets say what to make; one owner
          ipcHandlersSource()
            .includes('SELECT name FROM branches WHERE id = ?'));
     }
-    {
-      // Owner-extensible kitchen exclusions: mechanism, behaviorally.
-      const fn = TL.slice(TL.indexOf('export function kitchenPrepLines'), TL.indexOf('\n}', TL.indexOf('export function kitchenPrepLines')) + 2)
-        .replace('export function', 'function')
-        .replace('(noteLines?: string[], extraTerms?: string): string[]', '(noteLines, extraTerms)');
-      const rx = TL.match(/KITCHEN_NOTE_EXCLUDE =\s*(\/[^;]+\/i);/)[1];
-      // kitchenPrepLines word-boundaries each owner term via escapeRegex (A84);
-      // extract that helper too so the eval'd copy has the same dependency the
-      // module does, instead of a ReferenceError.
-      const esc = TL.slice(TL.indexOf('function escapeRegex'), TL.indexOf('\n}', TL.indexOf('function escapeRegex')) + 2)
-        .replace('function escapeRegex(s: string): string', 'function escapeRegex(s)');
-      const kitchen = new Function(`const KITCHEN_NOTE_EXCLUDE = ${rx}; ${esc} ${fn}; return kitchenPrepLines;`)();
-      const meal = ['5pc chicken', 'cole slaw', 'popcorn', 'medium fries', 'soft drink'];
-      ok('built-in rule alone: drink out, food in', kitchen(meal).length === 4);
-      ok("owner adds 'coleslaw\\npopcorn': both drop, no code change",
-         kitchen(meal, 'cole slaw\npopcorn').join(',') === '5pc chicken,medium fries');
-      ok('owner terms are case-insensitive substrings', kitchen(['Popcorn Chicken'], 'popcorn').length === 0);
-      ok('blank lines in the owner box are ignored', kitchen(meal, '\n  \n').length === 4);
-      const PB2 = fs.readFileSync(path.join(ROOT, 'apps/desktop/src/renderer/pages/PrintersTab.tsx'), 'utf8');
-      ok('the owner edits the list on the Printers tab',
-         PB2.includes("w('exclusions')") && PB2.includes('kitchenExcludeTerms')
-         && fs.readFileSync(path.join(ROOT, 'packages/core/src/words/office/settings/printing.ts'), 'utf8').includes("exclusions: 'Kitchen exclusions'"));
-      ok('KOT threads the owner terms through', KT.includes('settings.kitchenExcludeTerms'));
-    }
   }
-  {
-    // BEHAVIORAL: run the actual parser (extracted verbatim from the module).
-    const fn = TL.slice(TL.indexOf('export function parseDescriptionLines'), TL.indexOf('\n}', TL.indexOf('export function parseDescriptionLines')) + 2)
-      .replace('export function', 'function')
-      // Strip the TS annotations so the verbatim body runs under plain Node.
-      .replace('(description?: string | null): string[] | undefined', '(description)');
-    const parse = new Function(`${fn}; return parseDescriptionLines;`)();
-    const a = parse('3pc chicken, 2 fries, 1 soda 500ml');
-    ok('comma prose itemizes into three lines', Array.isArray(a) && a.length === 3 && a[1] === '2 fries', JSON.stringify(a));
-    // A real-world menu shape — '+'-separated components.
-    const k = parse('5pc chicken + cole slaw + popcorn + medium fries + soft drink');
-    ok("a '+'-separated menu description itemizes", k.length === 5 && k[1] === 'cole slaw' && k[4] === 'soft drink', JSON.stringify(k));
-    const b = parse('Chicken\nFries\n- Coleslaw');
-    const bp = parse('Chicken\n+ Fries\n+ Coleslaw');
-    ok("newline lists with leading '+' strip the marker", bp.length === 3 && bp[1] === 'Fries', JSON.stringify(bp));
-    ok('newlines win over commas; bullets stripped', b.length === 3 && b[2] === 'Coleslaw', JSON.stringify(b));
-    ok('empty/whitespace description renders nothing', parse('   ') === undefined && parse(null) === undefined);
-    const c = parse(Array.from({ length: 20 }, (_, i) => `item ${i}`).join(', '));
-    ok('paragraph descriptions are capped, not ticket-eating', c.length === 8);
-  }
-
-  // One owner per setting: with a station of the kind configured, the legacy
-  // card becomes a pointer, and the legacy value survives as a silent fallback.
-  ok('legacy kitchen card yields to a configured Kitchen station',
-     /stationKinds\.has\('kitchen'\) \? \(/.test(PB));
-  ok('legacy dispatcher card yields to a configured Packing station',
-     /stationKinds\.has\('dispatch'\) \? \(/.test(PB));
-  ok('stations unreachable = legacy cards shown (the safe default)',
-     PB.includes('the safe default'));
 }
 
 console.log('\n6. The cloud is an improvement, never a requirement');

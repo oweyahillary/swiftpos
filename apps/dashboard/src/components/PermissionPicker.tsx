@@ -16,7 +16,7 @@
  * stays); each part can then be ticked or unticked alone. Keys that show personal data carry a "Personal data" badge.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PERMISSIONS, PERMISSION_GROUPS, PERSONAL_KEYS, parentOf, partsOf, permissionKind, permissionsForType, type PermissionKind } from '@zaptill/core/permissions';
+import { PERMISSIONS, PERMISSION_GROUPS, PERSONAL_KEYS, parentOf, partsOf, permissionKind, permissionsForType, type PermissionKind } from '@zaptill/core/permissionText';
 import { permissionWords, permissionGroupWords, isFoodService } from '@zaptill/core/businessTerms';   // A573
 import { useI18n, useWords } from '@zaptill/ui/i18n';   // multilingual phase 4
 import { BASE_LANGUAGE } from '@zaptill/core/languages';

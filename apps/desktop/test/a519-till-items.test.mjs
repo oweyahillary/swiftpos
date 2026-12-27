@@ -313,7 +313,7 @@ const SL = require(path.join(dist, 'supportLogs.js'));
 // ── 4. The lazy-screen boundary ─────────────────────────────────────────────────────────────────────────────────────
 console.log('\n4. A lazy screen that cannot load says so (A517 follow-up)\n');
 {
-  const SB = await bundle('src/renderer/components/ScreenBoundary.tsx', 'boundary.mjs', { external: ['react', 'react/jsx-runtime'] });
+  const SB = await bundle('src/renderer/components/ScreenBoundary.tsx', 'boundary.mjs', { external: ['react', 'react/jsx-runtime'], preserveSymlinks: true });   // its words: @zaptill/ui/i18n
   const RL = await bundle('src/renderer/lib/retryLazy.ts', 'retryLazy.mjs', { external: ['react'] });
   const React = require('react');
   const { renderToStaticMarkup, renderToPipeableStream } = require('react-dom/server');
@@ -354,12 +354,12 @@ console.log('\n4. A lazy screen that cannot load says so (A517 follow-up)\n');
   ok('…a screen that loaded is never reset', RL.resetFailedScreens() === 0);
   const app = read('src/renderer/App.tsx');
   ok('App: every lazy screen inside the boundary (<Lazy> wraps Suspense in ScreenBoundary), lazy is retryLazy',
-    /<ScreenBoundary name=\{name\} onBack=\{onBack\} backLabel=\{backLabel\} overlay=\{overlay\}>\s*<Suspense fallback=\{<ScreenLoading overlay=\{overlay\} \/>\}>\{children\}<\/Suspense>\s*<\/ScreenBoundary>/.test(app)
+    /<ScreenBoundary name=\{name\} onBack=\{onBack\} back=\{back\} overlay=\{overlay\}>\s*<Suspense fallback=\{<ScreenLoading overlay=\{overlay\} \/>\}>\{children\}<\/Suspense>\s*<\/ScreenBoundary>/.test(app)
     && app.includes("import { retryLazy as lazy } from './lib/retryLazy';") && !/import \{[^}]*\blazy\b[^}]*\} from 'react'/.test(app));
   ok('…Back from the manager screens: the POS if they may sell, else sign out; from the Tech page: the PIN screen; help: Close',
     app.includes("<Lazy name=\"manager\" onBack={() => { if (maySell(staff)) setState('pos'); else void handleEndShift(); }}")
-    && app.includes("<Lazy name=\"Tech\" onBack={() => setState('pin')} backLabel=\"Back to the PIN screen\">")
-    && app.includes('<Lazy overlay name="help" onBack={() => setHelpOpen(false)} backLabel="Close">'));
+    && app.includes("<Lazy name=\"Tech\" onBack={() => setState('pin')} back=\"pin\">")
+    && app.includes('<Lazy overlay name="help" onBack={() => setHelpOpen(false)} back="close">'));
   delete globalThis.window;
 }
 

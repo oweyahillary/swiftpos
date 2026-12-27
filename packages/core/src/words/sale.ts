@@ -216,4 +216,16 @@ export const SALE_WORDS = defineWords('pos.sale', {
   maxN: ', max {count}',
   pickOne: 'Please select a {group}',
   pickAtLeast: { one: 'Please select at least {count} option for {group}', other: 'Please select at least {count} options for {group}' },
+  // A394: an item a stock count froze (desktop: a manager's PIN can release it; web: wait for the count)
+  frozenCounting: '{name} is being counted — it can be sold again once it has been counted, or ask a manager.',
+  frozenCountingRef: '{name} is being counted ({ref}) — it can be sold again once it has been counted, or ask a manager.',
+  frozenCountingWeb: '{name} is being counted — it can be sold again once it has been counted.',
+  frozenCountingWebRef: '{name} is being counted ({ref}) — it can be sold again once it has been counted.',
+  // A566: the search's offer to check other branches
+  outHereOne: '{names} is out here.',
+  outHereMany: '{names} are out here.',
+  // A279: the line under the tabs while a category or a search narrows the grid, and an empty grid
+  filterShowing: { one: 'Showing {what} — {count} item', other: 'Showing {what} — {count} items' },
+  filterNoMatch: 'Nothing matches this filter.',
+  gridEmpty: 'No products found',
 });

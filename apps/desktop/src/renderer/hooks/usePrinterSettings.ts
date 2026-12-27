@@ -48,15 +48,6 @@ export interface PrinterSettings {
    * settings, so nothing stops printing the moment stations are introduced.
    */
   stationPrinters:    Record<string, string>;
-  /** Owner's kitchen exclusions, one term per line — items that must never
-   *  print on the kitchen ticket, on top of the built-in sauces/drinks rule. */
-  /**
-   * @deprecated 0.5.27 — the live printer uses the branch's server-synced list
-   * (`device_config.kitchen_exclusions`, read via escpos.kitchenExclusions()),
-   * never this. Kept only so printKOT's signature is unchanged for the Printers
-   * tab's preview, which now passes the live value in. Nothing writes it.
-   */
-  kitchenExcludeTerms: string;
   /**
    * Last width the DRIVER reported, in mm. Cached here — rather than kept in
    * React state — because printing happens from POSPage, ManagerPage and the
@@ -86,7 +77,6 @@ export const PRINTER_DEFAULTS: PrinterSettings = {
   printWidthMm:       0,
   paperMode:          'auto',
   stationPrinters:    {},
-  kitchenExcludeTerms: '',
   detectedWidthMm:    0,
 };
 

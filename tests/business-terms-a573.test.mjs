@@ -79,7 +79,7 @@ const TYPES = ['restaurant', 'cafe', 'retail', 'minimart', 'parking', 'petrol_st
 
 try {
   const T = await loadCore('businessTerms.ts');
-  const P = await loadCore('permissions.ts');
+  const P = await loadCore('permissionText.ts');
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const { MemoryRouter, Routes, Route } = require('react-router-dom');

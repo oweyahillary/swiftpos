@@ -14,6 +14,11 @@
  *
  * Pure — the main process, the node relay and the renderer use the same parse.
  */
+
+import { inEnglish, type Say } from './words/define';
+import { SALE_WORDS } from './words/sale';
+
+const ENGLISH_SALE = inEnglish(SALE_WORDS);
 export interface StockCountFreeze { ref: string | null; productIds: string[]; heard_at?: string | null }
 
 export const NO_FREEZE: StockCountFreeze = { ref: null, productIds: [] };
@@ -45,6 +50,7 @@ export function isFrozen(f: StockCountFreeze, productId: string | null | undefin
   return !!productId && f.productIds.includes(productId);
 }
 
-export function frozenMessage(ref: string | null, name: string): string {
-  return `${name} is being counted${ref ? ` (${ref})` : ''} — it can be sold again once it has been counted, or ask a manager.`;
+/** Why the till refuses a frozen item, in the sale screen's words (useWords(SALE_WORDS)); English by default (a test). */
+export function frozenMessage(ref: string | null, name: string, say: Say<(typeof SALE_WORDS)['en']> = ENGLISH_SALE): string {
+  return ref ? say('frozenCountingRef', { name, ref }) : say('frozenCounting', { name });
 }

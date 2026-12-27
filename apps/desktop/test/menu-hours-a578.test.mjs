@@ -259,7 +259,7 @@ try {
     ok('retail: the scanner\'s path refuses — the scanner calls addSimple, which refuses on the hours before anything else; a tap (handleTap) too',
       /if \(found && found\.status === 'active'\) \{\s*addSimple\(found\);/.test(pos)
       && refusesFirst(addSimple?.[1]) && refusesFirst(handleTap?.[1])
-      && /const why = hoursRefusal\(product, hoursRef\.current\);/.test(pos) && /hoursRef\.current = hours;/.test(pos), JSON.stringify([addSimple?.[1], handleTap?.[1]]));
+      && /const why = hoursRefusal\(product, hoursRef\.current, hoursRef\.current\.words, /.test(pos) && /hoursRef\.current = hours;/.test(pos), JSON.stringify([addSimple?.[1], handleTap?.[1]]));
 
     // Petrol: shop groups with hours; fuel NEVER refused or hidden, even when its category sits under a scheduled group.
     const petrolMenus = [{ id: 'g-fore', name: 'Forecourt', active: true, availability: { days: null, windows: [{ start: '06:00', end: '22:00' }] } },

@@ -164,7 +164,7 @@ try {
     /const matchHours = !hiddenByHours\(p as any, hours\)[^\n]*\n\s*\|\| laterPeek\(p as any, hours, \{ menu: activeMenu, category: activeCategory, search \}\);/.test(cs) && /&& matchStock && matchHours;/.test(cs)   // A580: Later peeks
     && /menuBarTabs\(menusNow, categoriesNow\)/.test(cs) && /<CategoryPanel panel=\{catPanel\} categories=\{categoriesNow\} menus=\{menusNow\}/.test(cs));
   ok('CashierScreen: the scanner and a tap refused in words — isFrozen\'s FIRST check is the hours (through a ref: the scanner\'s listener reads the latest)',
-    /const isFrozen = useCallback\(\(product: Product\): boolean => \{\s*const outOfHours = hoursRefusal\(product as any, hoursRef\.current\);/.test(cs)
+    /const isFrozen = useCallback\(\(product: Product\): boolean => \{\s*const outOfHours = hoursRefusal\(product as any, hoursRef\.current, hoursRef\.current\.words, nameOf\(product\)\);/.test(cs)
     && /if \(outOfHours\) \{ showFreezeToast\(outOfHours, 'warning'\); return true; \}/.test(cs) && /hoursRef\.current = hours;/.test(cs)
     && /const found = products\.find\(p => \(p as any\)\.barcode === buffer\);\s*if \(found\) addToCart\(found\);/.test(cs)
     && /const addToCart = useCallback\(\s*\(product: Product\) => \{\s*if \(isFrozen\(product\)\) return;/.test(cs));
@@ -172,7 +172,7 @@ try {
     /const notNow = product && outOfHours \? outOfHours\(product\) : null;\s*if \(product && notNow\) \{\s*setScanStatus\('error'\);\s*setScanMessage\(notNow\);\s*\} else if/.test(mm)
     && /\} else if \(notNow\) \{\s*setScanStatus\('error'\);\s*setScanMessage\(notNow\);/.test(mm)   // A577's scale label too
     && /if \(outOfHours\?\.\(p\) && !peekLater\?\.\(p, \{ menu: activeMenu, category: activeCategory, search: catalogueSearch \}\)\) return false;/.test(mm)   // A580
-    && /outOfHours=\{\(p: Product\) => hoursRefusal\(p as any, hours\)\}/.test(cs) && /categories=\{categoriesNow\}/.test(cs)
+    && /outOfHours=\{\(p: Product\) => hoursRefusal\(p as any, hours, hours\.words, nameOf\(p\)\)\}/.test(cs) && /categories=\{categoriesNow\}/.test(cs)
     && /hints=\{menuHints\} trailing=\{menuBarTrailing\} greyed=\{menuLater\}/.test(mm));   // A580: the greyed Later tabs
   ok('one file: packages/core/src/menuHours.ts, no copies left in the web or the cloud',
     read('packages/core/src/menuHours.ts').length > 0

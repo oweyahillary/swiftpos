@@ -29,6 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTs } from '../../../tests/lib-core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const desktop = path.join(here, '..');
@@ -47,7 +48,7 @@ const bundle = (entry, out) => {
 };
 
 const M = await import(pathToFileURL(path.join(desktop, '..', '..', 'packages', 'core', 'src', 'menuFilter.ts')).href);
-const BS = await import(pathToFileURL(path.join(desktop, 'src', 'renderer', 'lib', 'branchCheck.ts')).href);
+const BS = await loadTs('apps/desktop/src/renderer/lib/branchCheck.ts');   // its words (multilingual) — bundled, as the app builds it
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 

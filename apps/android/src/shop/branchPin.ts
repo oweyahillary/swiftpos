@@ -35,7 +35,7 @@ interface NodeStaff { staffId: string; name: string; roleName?: string | null; p
 
 export type PinVerdict =
   | { outcome: 'session'; session: CashierSession }   // the server verified the PIN — use this person (till token carries writes)
-  | { outcome: 'refused'; words: string }             // 401: a bad/ambiguous PIN — FINAL, do not fall back
+  | { outcome: 'refused'; words: string; own: boolean }   // 401: a bad/ambiguous PIN — FINAL; own = no words from the server
   | { outcome: 'fallback' };                          // 503/429/404/no-answer/no-link: try the cloud, then the offline check
 
 /**
@@ -58,9 +58,9 @@ export function readPinVerdict(r: NodeResponse | null, till: Till): PinVerdict {
     return { outcome: 'fallback' };                                // a 200 we cannot use — be safe, fall back
   }
   if (r.status === 401) {                                          // bad or ambiguous PIN — the LAN authority said no
-    let words = 'That PIN is not right.';
+    let words = '';
     try { const b = r.body ? JSON.parse(r.body) as { error?: string } : null; if (b?.error) words = String(b.error); } catch { /* keep the default */ }
-    return { outcome: 'refused', words };
+    return { outcome: 'refused', words: words || 'That PIN is not right.', own: !words };
   }
   return { outcome: 'fallback' };                                  // 503 (can't prove us / no roster), 429, 404, 403, …
 }

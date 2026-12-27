@@ -180,7 +180,7 @@ await ok('Float / Expense: shifts.cash_movements (the old switch still applies o
 await ok('POS Menu: built from the catalogue — four real screens, no private key lists, no "not built yet" pages', () => {
   const d = read('pages/pos/POSDrawer.tsx');
   assert.doesNotMatch(d, /KEY_LABELS|ALL_KNOWN_KEYS|GenericPermissionView|hasn't been built yet/);
-  assert.match(d, /import \{ PERMISSIONS, PERMISSION_GROUPS, hasAnyPermission \} from '@zaptill\/core\/permissions';/);
+  assert.match(d, /import \{ PERMISSIONS, PERMISSION_GROUPS, hasAnyPermission \} from '@zaptill\/core\/permissionText';/);
   for (const k of ["'reports'", "'orders.view_all'", "'inventory.view'", "'customers.view'"]) assert.ok(d.includes(`${k}:`), k);
   assert.match(d, /\{ id: 'reports',\s+icon: '[^']+', rail: 'Reports',\s+keys: POS_REPORT_KEYS \}/);
   assert.match(read('pages/pos/POSReportsTab.tsx'), /export const POS_REPORT_KEYS: readonly string\[\] = \['reports\.sales'\];/);

@@ -6,15 +6,14 @@
  * Fed by /api/pos/init (usePOSData → rememberPosLanguages); cached so the PIN pad and the printouts keep the last-known
  * languages offline.
  */
-import { defaultLanguageOf, printLanguagesStored, secondLanguageIn, ENGLISH_PRINTOUTS, businessNameSecondIn,
+import { defaultLanguageOf, printLanguagesStored, POS_LANGUAGES_CACHE_KEY as CACHE_KEY, POS_LANGUAGES_EVENT, secondLanguageIn, ENGLISH_PRINTOUTS, businessNameSecondIn,
   businessNameOrderOf, businessNameLines, DEFAULT_BUSINESS_NAME_ORDER,
   type BusinessNameLine, type BusinessNameOrder, type DefaultLanguageMode, type PrintLanguages } from '@zaptill/core/languages';
 import { BASE_CATALOGUES, loadCatalogue } from '@zaptill/core/messages/index';
 import type { MessageCatalogue } from '@zaptill/core/i18n';
 import { printoutLanguages, printsBeyondEnglish, type PrintoutLanguages } from '@zaptill/core/printoutLanguages';
 
-const CACHE_KEY = 'zaptill.pos.languages';
-export const POS_LANGUAGES_EVENT = 'zaptill:pos-languages';
+export { POS_LANGUAGES_EVENT };
 
 export interface PosLanguageCache {
   /** The second language IN FORCE (the admin portal's switch applied); null = English only. */

@@ -11,7 +11,7 @@ import { validate } from '../middleware/validate';
 import { CreateStaffSchema, UpdateStaffSchema } from '../lib/schemas';
 import { callerHeld, canAssignRole, roleEditRefusal, overridesBeyondCaller } from '../lib/roleCeiling';
 import { isOwnerRoleName } from '../lib/ownerRole';
-import { PERMISSIONS, expandKeys, isPermissionKey, parentOf, permissionKind, partsOf, permissionsForType, permissionGroupsForType, keysForType } from '@zaptill/core/permissions';
+import { PERMISSIONS, expandKeys, isPermissionKey, parentOf, permissionKind, partsOf, permissionsForType, permissionGroupsForType, keysForType } from '@zaptill/core/permissionText';
 import { permissionIds, roleKeyMap, loadRole, personKeys, fineKeysOf, withNewParentParts, overridePartsOf } from '../lib/roleKeys';
 import { alertsForKeys, alertAppliesTo, isNotificationAlert } from '@zaptill/core/notificationPrefs';   // A627 W3
 import { prefsFor, setPref } from '../lib/notificationPrefsStore';   // A627 W3

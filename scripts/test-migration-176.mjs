@@ -19,6 +19,7 @@
  */
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 import assert from 'node:assert'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from '../tests/lib-core.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let PGlite;
@@ -63,7 +64,7 @@ const put = async (table, row) => {
 };
 
 console.log('\nMigration 176 (the permission splits: parts of the broad rights, carried over) — PGlite, every migration\n');
-const CAT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const CAT = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 const PARTS = [...new Set(Object.values(CAT.SPLITS).flat())];
 const NEW = [...PARTS, 'customers.credit_limit'];
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;

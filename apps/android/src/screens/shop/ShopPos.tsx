@@ -32,6 +32,9 @@ import ShopDevice from './ShopDevice';
 import PrintNotice from './PrintNotice';
 import SyncStatusBar from './SyncStatusBar';
 import AwayNotice from './AwayNotice';
+import ShopLanguages from './ShopLanguages';
+import { TABLET_WORDS } from '@zaptill/core/words/tablet';
+import { useWords } from '@zaptill/ui/i18n';
 
 const Selling = lazy(() => import('@zaptill/dashboard-pos').then((m) => ({ default: m.ShopPosSelling })));
 
@@ -85,7 +88,12 @@ async function pushOrderToBranch(outbox: NodeOutbox, body: string | undefined): 
 
 type State = { kind: 'loading' } | { kind: 'join' } | { kind: 'ready'; till: PosSession } | { kind: 'failed'; message: string };
 
-export default function ShopPos({ version, onReset }: { version: string; onReset: () => Promise<void> }) {
+export default function ShopPos(props: { version: string; onReset: () => Promise<void> }) {
+  return <ShopLanguages><ShopPosScreens {...props} /></ShopLanguages>;
+}
+
+function ShopPosScreens({ version, onReset }: { version: string; onReset: () => Promise<void> }) {
+  const w = useWords(TABLET_WORDS);   // multilingual: starting up in the POS's language
   const [state, setState] = useState<State>({ kind: 'loading' });
   const online = useOnline();
 
@@ -178,8 +186,8 @@ export default function ShopPos({ version, onReset }: { version: string; onReset
     readTill().then(open).catch((e) => setState({ kind: 'failed', message: e instanceof Error ? e.message : String(e) }));
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (state.kind === 'loading') return <main className="screen centre"><p className="note">Starting the POS…</p></main>;
-  if (state.kind === 'failed') return <main className="screen"><h1>The POS could not start</h1><p className="problem">{state.message}</p></main>;
+  if (state.kind === 'loading') return <main className="screen centre"><p className="note">{w('starting')}</p></main>;
+  if (state.kind === 'failed') return <main className="screen"><h1>{w('couldNotStart')}</h1><p className="problem">{state.message}</p></main>;
   if (state.kind === 'join') {
     return <JoinScreen version={version} online={online} onJoined={(till) => { window.history.replaceState(null, '', '/pos'); void open(till); }} onReset={onReset} />;
   }
@@ -189,7 +197,7 @@ export default function ShopPos({ version, onReset }: { version: string; onReset
       <Routes>
         <Route path="/pos" element={<PinScreen till={till} version={version} online={online} />} />
         <Route path="/pos/cashier" element={
-          <Suspense fallback={<main className="screen centre"><p className="note">Opening the POS…</p></main>}><Selling /></Suspense>} />
+          <Suspense fallback={<main className="screen centre"><p className="note">{w('opening')}</p></main>}><Selling /></Suspense>} />
         <Route path="/pos/device" element={<ShopDevice till={till} version={version} onReset={onReset}
           onJoinAgain={() => setState({ kind: 'join' })} />} />
         <Route path="*" element={<Navigate to="/pos" replace />} />

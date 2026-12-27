@@ -90,4 +90,13 @@ export const DIALOG_WORDS = defineWords('pos.dialogs', {
   deleteDigit: 'Delete the last digit',
   signOutOther: 'Sign out — another person signs in',
   shiftStaysOpen: 'The shift stays open; an order not yet paid is cleared.',
+  // A519: a screen whose part of the app could not load (desktop ScreenBoundary)
+  screenFailed: 'This screen could not load',
+  screenFailedHint: 'Your sales and the POS are fine. Try again, or go back.',
+  screenFailedAgain: 'It failed again — Retry reloads ZapTill’s screens (you will sign in again; nothing is lost).',
+  retry: 'Retry',
+  backToPos: 'Back to the POS',
+  backToPin: 'Back to the PIN screen',
+  close: 'Close',
+  signOut: 'Sign out',
 });

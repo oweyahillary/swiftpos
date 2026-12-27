@@ -15,11 +15,12 @@
  */
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 import assert from 'node:assert'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from '../tests/lib-core.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let PGlite;
 try { ({ PGlite } = require('@electric-sql/pglite')); } catch { console.error('\n@electric-sql/pglite not installed — cannot run.\n'); process.exit(1); }
-const CAT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const CAT = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 const MIG = path.join(ROOT, 'migrations');
 const num = (f) => +f.split('_')[0];
 const files = fs.readdirSync(MIG).filter(f => f.endsWith('.sql') && Number.isFinite(num(f))).sort((a, b) => num(a) - num(b) || a.localeCompare(b));

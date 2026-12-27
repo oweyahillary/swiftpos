@@ -36,7 +36,10 @@ export interface HeldPin { staffId: string; branchId: string; pin: string }
 export type VerifyLocally = (pinHash: string | null | undefined, pin: string) => 'ok' | 'no' | 'deferred';
 export const deferVerify: VerifyLocally = () => 'deferred';
 
-export class OfflinePinRefused extends Error {}
+/** An offline PIN refused here and now: a wrong PIN, or one shared by two people (as the cloud's PIN_NOT_UNIQUE). */
+export class OfflinePinRefused extends Error {
+  constructor(message: string, readonly reason: 'wrong' | 'shared' | null = null) { super(message); }
+}
 
 /** The provisional (offline) session's refresh-token chain id. It is NOT a real token — it tags the one session that a
  *  reconnect upgrade may take, so the upgrade (dispatched as the web POS's 'swiftpos:pos-token' event, matched on this
@@ -55,7 +58,7 @@ export function beginOfflineSignIn(
 ): { session: CashierSession; held: HeldPin } {
   const who = roster.find((s) => s.id === staffId);
   if (!who) throw new OfflinePinRefused('This person is not on this POS yet. Sign in once while online, then they can sign in offline.');
-  if (verify(who.pinHash, pin) === 'no') throw new OfflinePinRefused('That PIN is not right.');
+  if (verify(who.pinHash, pin) === 'no') throw new OfflinePinRefused('That PIN is not right.', 'wrong');
   const session = cashierSessionFrom({ staff: { id: who.id, name: who.name, role: who.role }, permissions: who.permissions }, till);
   // Tag the provisional session's chain (refreshToken) so ONLY it takes the reconnect upgrade — never another person who
   // has signed in since. It is not a usable token (there are no 401s offline; the upgrade replaces it with a real pair).

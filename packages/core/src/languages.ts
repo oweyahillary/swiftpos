@@ -239,6 +239,14 @@ export function defaultLanguageOf(raw: unknown): DefaultLanguageMode {
   return defaultLanguageSettingValue(raw) ?? 'en';
 }
 
+/**
+ * Where a web POS / Shop POS keeps the business's languages as /api/pos/init last said them (the dashboard's
+ * lib/posLanguageCache.ts writes it), and the event it raises on a change — the Shop POS's own screens (the PIN pad, its
+ * strips) read the same, so they speak the POS's language before anyone signs in, offline too.
+ */
+export const POS_LANGUAGES_CACHE_KEY = 'zaptill.pos.languages';
+export const POS_LANGUAGES_EVENT = 'zaptill:pos-languages';
+
 // ── One screen (a till, a dashboard user) ────────────────────────────────────────────────────────────────────────
 
 /**

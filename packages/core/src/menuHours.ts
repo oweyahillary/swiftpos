@@ -43,11 +43,19 @@
  */
 import { inEnglish, type Say, type WordOf } from './words/define';
 import { CATALOGUE_HOURS_WORDS } from './words/office/catalogue/hours';
+import { CATEGORY_WORDS } from './words/categories';
 
-/** A screen's words for the hours (useWords(CATALOGUE_HOURS_WORDS)); the POS's hints read the English. */
+/** A screen's words for the hours (useWords(CATALOGUE_HOURS_WORDS)). */
 export type HoursSay = Say<(typeof CATALOGUE_HOURS_WORDS)['en']>;
 type HoursWord = WordOf<typeof CATALOGUE_HOURS_WORDS>;
 const ENGLISH_HOURS = inEnglish(CATALOGUE_HOURS_WORDS);
+
+/**
+ * The POS's words for its hours: the schedule (useWords(CATALOGUE_HOURS_WORDS)) and the tab hints and the refusal
+ * (useWords(CATEGORY_WORDS)), in the language the POS screen shows. English when none is given (the tests, the server).
+ */
+export interface PosHoursWords { hours: HoursSay; pos: Say<(typeof CATEGORY_WORDS)['en']> }
+const ENGLISH_POS_HOURS: PosHoursWords = { hours: ENGLISH_HOURS, pos: inEnglish(CATEGORY_WORDS) };
 
 export const MAX_MENU_WINDOWS = 6;
 /** The week as an owner reads it: Monday first. */
@@ -253,8 +261,9 @@ const isOn = (v: unknown): boolean => v === undefined || v === null ? true : v =
  */
 export function menuHoursView<M extends HoursMenuLike, C extends HoursCategoryLike>(
   menus: readonly M[] | null | undefined, categories: readonly C[] | null | undefined, now: Date,
-  opts: { cutoff?: number; showAll?: boolean; later?: boolean } = {},
+  opts: { cutoff?: number; showAll?: boolean; later?: boolean; words?: PosHoursWords; menuName?: (m: M) => string } = {},
 ): MenuHoursView<M, C> {
+  const { hours: sayHours, pos: say } = opts.words ?? ENGLISH_POS_HOURS;
   const ms = Array.isArray(menus) ? menus : [];
   const cs = Array.isArray(categories) ? categories : [];
   const cutoff = opts.cutoff ?? 0;
@@ -269,11 +278,11 @@ export function menuHoursView<M extends HoursMenuLike, C extends HoursCategoryLi
     const open = isMenuOpenAt(av, now, cutoff);
     const next = nextMenuChange([av], now, cutoff);
     const soon = next && next.getTime() - now.getTime() <= 24 * 3600_000 ? hhmm(next) : null;
-    if (open) { if (av.windows.length > 0 && soon) hints[m.id] = `until ${soon}`; }
+    if (open) { if (av.windows.length > 0 && soon) hints[m.id] = say('hoursUntil', { time: soon }); }
     else {
-      asleepMenus.set(m.id, { menuId: m.id, menuName: String(m.name ?? ''), label: availabilityLabel(av) });
-      if (opts.showAll) hints[m.id] = soon ? `from ${soon}` : 'not today';
-      else if (opts.later) hints[m.id] = laterHint(av, soon);
+      asleepMenus.set(m.id, { menuId: m.id, menuName: opts.menuName ? opts.menuName(m) : String(m.name ?? ''), label: availabilityLabel(av, sayHours) });
+      if (opts.showAll) hints[m.id] = soon ? say('hoursFrom', { time: soon }) : say('hoursNotToday');
+      else if (opts.later) hints[m.id] = laterHint(av, soon, opts.words ?? ENGLISH_POS_HOURS);
     }
   }
   const nextChange = nextMenuChange(avs, now, cutoff);
@@ -295,10 +304,10 @@ export function menuHoursView<M extends HoursMenuLike, C extends HoursCategoryLi
 }
 
 /** A580: a greyed (Later) tab's hint — "from 17:00 (Mon–Sat)", "from 06:00", "Sat, Sun" (opens more than a day away). */
-function laterHint(av: MenuAvailability, soon: string | null): string {
-  const days = av.days && av.days.length > 0 && av.days.length < 7 ? daysLabel(av.days) : null;
-  if (soon) return days ? `from ${soon} (${days})` : `from ${soon}`;
-  return days ?? 'not today';
+function laterHint(av: MenuAvailability, soon: string | null, { hours, pos }: PosHoursWords): string {
+  const days = av.days && av.days.length > 0 && av.days.length < 7 ? daysLabel(av.days, hours) : null;
+  if (soon) return days ? pos('hoursFromOn', { time: soon, days }) : pos('hoursFrom', { time: soon });
+  return days ?? pos('hoursNotToday');
 }
 
 /**
@@ -327,9 +336,18 @@ export function itemAsleep(p: HoursProductLike | null | undefined, view: Pick<Me
 export function hiddenByHours(p: HoursProductLike | null | undefined, view: Pick<MenuHoursView<unknown, unknown>, 'asleep'>): boolean {
   return itemAsleep(p, view) !== null;
 }
-/** Why an item scanned or tapped is not sold now, in plain words — or null (it sells). */
-export function hoursRefusal(p: HoursProductLike | null | undefined, view: Pick<MenuHoursView<unknown, unknown>, 'asleep'>): string | null {
+/**
+ * Why an item scanned or tapped is not sold now, in plain words — or null (it sells). `name` is the item as the screen
+ * shows it (its second-language name); the schedule is the one the view worked out, in the view's words. "Every day"
+ * starts lower case mid-sentence.
+ */
+export function hoursRefusal(
+  p: HoursProductLike | null | undefined, view: Pick<MenuHoursView<unknown, unknown>, 'asleep'>,
+  words: PosHoursWords = ENGLISH_POS_HOURS, name?: string,
+): string | null {
   const a = itemAsleep(p, view);
   if (!a) return null;
-  return `${String(p?.name ?? 'This item')} is not sold at this time — ${a.menuName} is ${a.label.replace(/^Every day/, 'every day')}.`;
+  const every = words.hours('everyDay');
+  const hours = a.label.startsWith(every) ? every.charAt(0).toLocaleLowerCase() + every.slice(1) + a.label.slice(every.length) : a.label;
+  return words.pos('hoursNotSold', { item: name ?? String(p?.name ?? words.pos('hoursThisItem')), menu: a.menuName, hours });
 }

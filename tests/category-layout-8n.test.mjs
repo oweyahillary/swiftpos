@@ -55,7 +55,7 @@ export { useCategoryPanel } from ${at('packages/ui/src/CategoryPanel.tsx')};
 export * as LAYOUT from ${at('packages/core/src/categoryLayout.ts')};
 export * as TOPICS from ${at('packages/core/src/syncTopics.ts')};
 export * as GUARD from ${at('apps/server/src/lib/terminalWrites.ts')};
-export * as PERMS from ${at('packages/core/src/permissions.ts')};
+export * as PERMS from ${at('packages/core/src/permissionText.ts')};
 export { createElement } from 'react';
 export { renderToStaticMarkup } from 'react-dom/server';`);
   const out = path.join(tmp, 'ui.cjs');

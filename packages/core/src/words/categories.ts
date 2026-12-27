@@ -23,4 +23,11 @@ export const CATEGORY_WORDS = defineWords('pos.categories', {
   categories: 'Categories',
   pinned: 'Pinned — stays open',
   pin: 'Pin — keep it open',
+  // A578/A580: a menu's hours on its tab, and an item refused outside them (core/menuHours.ts)
+  hoursUntil: 'until {time}',
+  hoursFrom: 'from {time}',
+  hoursFromOn: 'from {time} ({days})',
+  hoursNotToday: 'not today',
+  hoursNotSold: '{item} is not sold at this time — {menu} is {hours}.',
+  hoursThisItem: 'This item',
 });

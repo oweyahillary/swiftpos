@@ -15,6 +15,7 @@
  */
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 import assert from 'node:assert'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from '../tests/lib-core.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let PGlite;
@@ -59,7 +60,7 @@ const put = async (table, row) => {
 };
 
 console.log('\nMigration 201 (A627: the all-payments-in-History right + retire the picker) — PGlite, every migration\n');
-const CAT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const CAT = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const A = id(0xa), B = id(0xb), C = id(0xc), D = id(0xd);
 await put('businesses', { id: A, name: 'Sample Grill', type: 'restaurant' });   // ["cash","mpesa"] → more than cash

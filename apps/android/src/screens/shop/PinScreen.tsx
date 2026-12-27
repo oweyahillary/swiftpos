@@ -19,6 +19,10 @@ import { holdPin, clearHeldPin } from '../../shop/offlineUpgrade';
 import { refreshRoster } from '../../shop/roster';
 import { verifyPinAtServer } from '../../shop/branchPin';
 import { readServerLink } from '../../shop/branchServer';
+import { TABLET_WORDS } from '@zaptill/core/words/tablet';
+import { LanguageToggle, useWords } from '@zaptill/ui/i18n';
+import { sayError } from '@zaptill/ui/serverErrors';
+import { ShopPage } from './ShopLanguages';
 
 /** The web POS screens keep the person's tokens here (apps/dashboard lib/api.ts TOKEN_KEYS). */
 const PERSON_TOKENS = ['swiftpos_pos_token', 'swiftpos_pos_refresh_token', 'swiftpos_access_token', 'swiftpos_refresh_token'];
@@ -37,10 +41,24 @@ function readShopLogo(): string {
   try { return localStorage.getItem('swiftpos_shop_logo') || ''; } catch { return ''; }
 }
 
+/** A refused PIN in the POS's language: the POS's own reasons from its words, the cloud's by its code (sayError), else as it came. */
+const REASON_WORD = { offline: 'noConnection', disabled: 'disabled', tooMany: 'pinTooMany', wrong: 'pinWrong', shared: 'pinShared' } as const;
+
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'] as const;
 
-export default function PinScreen({ till, version, online }: { till: PosSession; version: string; online: boolean }) {
+export default function PinScreen(props: { till: PosSession; version: string; online: boolean }) {
+  return <ShopPage><PinPad {...props} /></ShopPage>;
+}
+
+function PinPad({ till, version, online }: { till: PosSession; version: string; online: boolean }) {
   const navigate = useNavigate();
+  const w = useWords(TABLET_WORDS);   // multilingual: the POS's language (ShopLanguages, around every Shop POS screen)
+  const refusalWords = (e: unknown): string => {
+    const reason = e instanceof PinRefused || e instanceof OfflinePinRefused ? e.reason : null;
+    if (reason) return w(REASON_WORD[reason]);
+    const message = e instanceof Error ? e.message : String(e);
+    return sayError(message, e instanceof PinRefused ? e.code : null);
+  };
   // Hidden technician door to This device (printer setup, Reset app, Join again): long-press the header, as the desktop
   // hides its tech page behind a long-press on the logo. No visible link — a cashier never sees it.
   const techDoor = useLongPress(() => navigate('/pos/device'));
@@ -82,7 +100,7 @@ export default function PinScreen({ till, version, online }: { till: PosSession;
         session = viaServer.session;
         if (online) void refreshRoster();   // keep this POS's own cached verifiers fresh for the deepest (both-down) fallback
       } else if (viaServer.outcome === 'refused') {
-        throw new PinRefused(viaServer.words);   // the LAN authority said no — final, never re-asked of the cloud
+        throw new PinRefused(viaServer.words, viaServer.own ? 'wrong' : null);   // the LAN authority said no — final, never re-asked of the cloud
       } else if (online) {
         session = await signInWithPin(pin, version);   // the cloud resolves the PIN to the person (Till stage 1)
         void refreshRoster();   // we are online with a working session — cache the branch roster so the NEXT sign-in works offline
@@ -91,8 +109,8 @@ export default function PinScreen({ till, version, online }: { till: PosSession;
         // grant a provisional session; the PIN is HELD and re-verified with the cloud when the connection returns. A wrong
         // PIN is refused here and now; a PIN shared by two people is refused the way the cloud refuses it (PIN_NOT_UNIQUE).
         const who = resolveOfflinePin(roster, pin, bcryptVerify);
-        if (who === 'ambiguous') throw new OfflinePinRefused('This PIN is used by more than one person. Ask a manager to reset the PINs before signing in.');
-        if (who === 'none') throw new OfflinePinRefused('That PIN is not right.');
+        if (who === 'ambiguous') throw new OfflinePinRefused('This PIN is used by more than one person. Ask a manager to reset the PINs before signing in.', 'shared');
+        if (who === 'none') throw new OfflinePinRefused('That PIN is not right.', 'wrong');
         const { session: s, held } = beginOfflineSignIn(roster, till, who.id, pin, bcryptVerify);
         await holdPin(held);
         session = s;
@@ -102,7 +120,7 @@ export default function PinScreen({ till, version, online }: { till: PosSession;
       navigate('/pos/cashier');
     } catch (e) {
       setPin('');
-      setProblem(e instanceof Error ? e.message : String(e));   // PinRefused / OfflinePinRefused / no connection: already in words
+      setProblem(refusalWords(e));
     } finally { setBusy(false); }
   };
 
@@ -117,28 +135,29 @@ export default function PinScreen({ till, version, online }: { till: PosSession;
           : <span className="mark" aria-hidden="true">Z</span>}
         <span>{till.businessName}{till.branchName ? ` · ${till.branchName}` : ''}</span>
       </header>
+      <LanguageToggle className="ghost" />
       {!online && roster.length === 0 && !hasLink ? (
         <>
-          <h1>Offline</h1>
-          <p className="note">No staff are saved on this POS yet. Connect it to the internet once and sign in while online — after that, staff can sign in here with no connection.</p>
+          <h1>{w('offline')}</h1>
+          <p className="note">{w('noStaffSaved')}</p>
         </>
       ) : (
         <>
           {/* PIN-first, online and offline alike: the person keys their PIN and the cloud (online) or the cached verifier
               (offline) resolves it to them — no name is shown. The top banner / sync bar already says when it is offline. */}
-          <h1>Enter your PIN</h1>
-          <div className="pin-dots" aria-label={`${pin.length} digits entered`}>
+          <h1>{w('enterPin')}</h1>
+          <div className="pin-dots" aria-label={w('digitsEntered', { count: pin.length })}>
             {Array.from({ length: Math.max(PIN_MIN, pin.length) }, (_, i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}
           </div>
           <div className="pin-pad">
             {KEYS.map((k) => (
               <button key={k} className="pin-key" disabled={busy} onClick={() => press(k)}>
-                {k === 'clear' ? 'Clear' : k === 'back' ? '⌫' : k}
+                {k === 'clear' ? w('clear') : k === 'back' ? '⌫' : k}
               </button>
             ))}
           </div>
           {problem && <p className="problem" role="alert">{problem}</p>}
-          <button className="primary" disabled={busy || pin.length < PIN_MIN} onClick={() => void signIn()}>{busy ? 'Signing in…' : online ? 'Sign in' : 'Sign in offline'}</button>
+          <button className="primary" disabled={busy || pin.length < PIN_MIN} onClick={() => void signIn()}>{busy ? w('signingIn') : online ? w('signIn') : w('signInOffline')}</button>
         </>
       )}
       {/* The build, so a tester can tell one install from the next at a glance (owner, 2026-11-11). */}

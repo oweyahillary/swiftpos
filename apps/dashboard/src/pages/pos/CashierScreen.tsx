@@ -57,7 +57,7 @@ import { useToast } from '../../hooks/useToast';
 import { useBackDismiss } from '../../hooks/useBackDismiss';   // Android hardware back closes the topmost overlay
 import { businessTerms, foodAreas } from '@zaptill/core/businessTerms';   // A573
 import { COURSES } from '@zaptill/core/courses';   // owner 2026-11-04: the courses, one list with the desktop POS
-import { hiddenByHours, hoursRefusal, itemAsleep, laterPeek, type MenuHoursView } from '@zaptill/core/menuHours';   // A578: menus by time of day; A580: Later
+import { hiddenByHours, hoursRefusal, itemAsleep, laterPeek, type MenuHoursView, type PosHoursWords } from '@zaptill/core/menuHours';   // A578: menus by time of day; A580: Later
 import { useMenuHours } from '../../lib/useMenuHours';   // A578
 import { getWebDayCutoff } from '../../lib/webDayCutoff';   // A578: hours past midnight belong to the night before
 import Toast from '../../components/Toast';
@@ -333,7 +333,7 @@ export default function CashierScreen() {
   // A580: "Later" — any staff member sees the closed menus greyed (view only, nothing sold); this session only, never stored.
   const [laterMenus, setLaterMenus] = useState(false);
   const hours = useMenuHours(menus, categories, { cutoff: getWebDayCutoff(), showAll: showAllMenus && canShowAllMenus, later: laterMenus });
-  const hoursRef = useRef<Pick<MenuHoursView<unknown, unknown>, 'asleep'>>(hours);
+  const hoursRef = useRef<Pick<MenuHoursView<unknown, unknown>, 'asleep'> & { words?: PosHoursWords }>(hours);
   hoursRef.current = hours;   // the scanner's listener reads the latest, not the render it was made in
   const menusNow = hours.menus, categoriesNow = hours.categories;
 
@@ -344,10 +344,10 @@ export default function CashierScreen() {
   // "Sold out" (or hidden) and refused here; the cloud refuses the sale too (409 SOLD_OUT). Unknown stock sells.
   const { view: stockView, refresh: refreshStockView } = useStockView(posApi.get, session?.branchId);
   const isFrozen = useCallback((product: Product): boolean => {
-    const outOfHours = hoursRefusal(product as any, hoursRef.current);   // A578: its menu is outside its hours
+    const outOfHours = hoursRefusal(product as any, hoursRef.current, hoursRef.current.words, nameOf(product));   // A578: its menu is outside its hours
     if (outOfHours) { showFreezeToast(outOfHours, 'warning'); return true; }
     if (countFreeze.frozen.has(product.id)) {
-      showFreezeToast(frozenMessage(countFreeze.ref, product.name), 'warning');
+      showFreezeToast(frozenMessage(countFreeze.ref, nameOf(product), w), 'warning');
       return true;
     }
     if (stockView.mode !== 'sell' && !(product as any).is_fuel) {
@@ -357,7 +357,7 @@ export default function CashierScreen() {
       if (mine) { showFreezeToast(mine.message, 'warning'); return true; }
     }
     return false;
-  }, [countFreeze, showFreezeToast, stockView, cart]);
+  }, [countFreeze, showFreezeToast, stockView, cart, nameOf, w]);
 
   // A577: the item sold by weight whose weight is being typed (WeightModal). Every mode — the shop's grid, a
   // restaurant's nyama choma by the kilo, a petrol station's shop.
@@ -1797,7 +1797,7 @@ export default function CashierScreen() {
             menuLater={hours.later}
             categoryLayout={categoryLayout}   // 8n
             peekLater={(p: Product, scope: { menu: string; category: string; search: string }) => laterPeek(p as any, hours, scope)}
-            outOfHours={(p: Product) => hoursRefusal(p as any, hours)}
+            outOfHours={(p: Product) => hoursRefusal(p as any, hours, hours.words, nameOf(p))}
             cart={cart}
             currency={currency}
             onAddToCart={minimartAddToCartChecked}

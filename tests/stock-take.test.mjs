@@ -18,6 +18,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from './lib-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -25,7 +26,7 @@ let pass = 0, fail = 0;
 const ok = async (n, f) => { try { await f(); pass++; console.log(`PASS  ${n}`); } catch (e) { fail++; console.log(`FAIL  ${n}\n      ${e.message}`); } };
 
 const R = await import(pathToFileURL(path.join(ROOT, 'apps/server/src/lib/stockTakeRules.ts')).href);
-const F = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/stockCountFreeze.ts')).href);
+const F = await loadCore('stockCountFreeze.ts');   // it imports its word list (multilingual)
 
 console.log('\nThe rules\n');
 await ok('steps: count and hand in while counting; recount and post under review; cancel while open', () => {

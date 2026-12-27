@@ -36,7 +36,6 @@ export const SCREENS = {
   'apps/dashboard/src/components/ChangePassword.tsx': { sets: ['OFFICE_COMMON_WORDS', 'SETTINGS_ACCOUNT_WORDS'] },
   'apps/dashboard/src/components/PermissionPicker.tsx': { sets: ['SETTINGS_PERMISSIONS_WORDS', 'SETTINGS_PICKER_WORDS'] },
   'apps/desktop/src/renderer/screens/PrintersScreen.tsx': { sets: ['SETTINGS_PRINTING_WORDS'], page: true },
-  'apps/desktop/src/renderer/pages/PrintersTab.tsx': { sets: ['SETTINGS_PRINTING_WORDS'], page: true },
   'apps/desktop/src/renderer/pages/BrandingEditor.tsx': { sets: ['SETTINGS_TECH_BRANDING_WORDS'] },
 };
 

@@ -24,6 +24,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadCore } from './lib-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const coreRequire = createRequire(path.join(ROOT, 'apps/server/package.json'));   // @zaptill/core, as the cloud loads it
@@ -124,7 +125,7 @@ const float = (token, body) => req('POST', `/api/shifts/${SH}/float`, token, bod
 
 try {
   console.log('\nThe catalogue (new businesses)\n');
-  const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+  const P = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
   await ok('three rights from A453\'s switch — Record cash in (shifts.cash_movements), cash out, expenses — none a cashier default', () => {
     const lab = (k) => P.PERMISSIONS.find((p) => p.key === k)?.label;
     assert.equal(lab('shifts.cash_movements'), 'Record cash in');

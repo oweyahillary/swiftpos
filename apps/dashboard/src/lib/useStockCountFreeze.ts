@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import { inEnglish, type Say } from '@zaptill/core/words/define';
+import { SALE_WORDS } from '@zaptill/core/words/sale';
+
+/** The sale screen's words (useWords(SALE_WORDS)); English by default (a test). */
+export type SaleSay = Say<(typeof SALE_WORDS)['en']>;
+const ENGLISH_SALE = inEnglish(SALE_WORDS);
 
 /**
  * useStockCountFreeze — A394: the items a running stock count freezes at this branch (the owner's choice). The web POS
@@ -31,6 +37,6 @@ export function useStockCountFreeze(get: <T>(path: string) => Promise<T>, branch
   return state;
 }
 
-export function frozenMessage(ref: string | null, name: string): string {
-  return `${name} is being counted${ref ? ` (${ref})` : ''} — it can be sold again once it has been counted.`;
+export function frozenMessage(ref: string | null, name: string, say: SaleSay = ENGLISH_SALE): string {
+  return ref ? say('frozenCountingWebRef', { name, ref }) : say('frozenCountingWeb', { name });
 }

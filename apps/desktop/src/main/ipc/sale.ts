@@ -56,8 +56,7 @@ export function registerSaleHandlers(ctx: IpcShared) {
    * `terms` is the EFFECTIVE list (override if set, else the synced cloud
    * baseline); `source` says which; `cloudTerms` carries the baseline so the
    * setup screen can show "the dashboard says X" while a local override is in
-   * force. `terms` is kept as the first field so the older PrintersTab caller,
-   * which destructured `{ terms }`, keeps working unchanged.
+   * force.
    *
    * "Local is final" lives one layer down, in escposBridge: the printer path
    * calls kitchenExclusions() directly, which already resolves the override.

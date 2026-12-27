@@ -39,6 +39,7 @@ import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installMemDb } from './lib-memdb.mjs';
+import { loadCore } from './lib-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'apps/server/dist');
@@ -60,7 +61,7 @@ const R = require(path.join(DIST, 'lib/attendanceRules.js'));
 const CLOUD = require(path.join(DIST, 'lib/cloudPlan.js'));   // A624: clear the cloud-facts cache between resets
 const bcrypt = require('bcrypt');
 console.warn = () => {}; console.error = () => {};
-const CAT = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const CAT = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 
 // The dashboard's helpers, bundled.
 const esbuild = createRequire(path.join(ROOT, 'apps/dashboard/package.json'))('esbuild');

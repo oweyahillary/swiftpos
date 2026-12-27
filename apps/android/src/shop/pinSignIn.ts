@@ -5,7 +5,7 @@
  * Owners and managers use their PIN here too, as at a desktop POS (§2).
  */
 import { CloudError, cloudPost } from '../cloud/client';
-import { cashierSessionFrom, pinRefusal } from './rules';
+import { cashierSessionFrom, pinRefusal, pinRefusalReason, type PinReason } from './rules';
 import { tillToken, type PosSession } from './tillSession';
 
 interface VerifyPinAnswer {
@@ -14,7 +14,10 @@ interface VerifyPinAnswer {
   permissions?: Record<string, boolean>;
 }
 
-export class PinRefused extends Error {}
+/** A refused PIN: the English (message), why when the POS says it in its own words, and the cloud's code. */
+export class PinRefused extends Error {
+  constructor(message: string, readonly reason: PinReason | null = null, readonly code: string | null = null) { super(message); }
+}
 
 /** The web POS screens' session for the person whose PIN this is. Throws PinRefused with words for the screen. */
 export async function signInWithPin(pin: string, appVersion: string) {
@@ -25,7 +28,7 @@ export async function signInWithPin(pin: string, appVersion: string) {
     }, token, { 'x-device-id': till.deviceId });
     return cashierSessionFrom(r, till);
   } catch (e) {
-    if (e instanceof CloudError) throw new PinRefused(pinRefusal(e.status, e.code, e.message));
+    if (e instanceof CloudError) throw new PinRefused(pinRefusal(e.status, e.code, e.message), pinRefusalReason(e.status, e.code), e.code);
     throw e;
   }
 }

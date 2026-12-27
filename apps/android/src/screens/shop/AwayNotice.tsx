@@ -9,9 +9,11 @@
  */
 import { useEffect, useState } from 'react';
 import { presence, PRESENCE_EVENT, type PresenceSnapshot } from '../../shop/serverPresence';
-import { awayWords, DEVICE_DISABLED_WORDS } from '../../shop/rules';
+import { TABLET_WORDS } from '@zaptill/core/words/tablet';
+import { useWords } from '@zaptill/ui/i18n';
 
 export default function AwayNotice({ branchName }: { branchName: string | null }) {
+  const w = useWords(TABLET_WORDS);   // multilingual: the POS's language
   const [snap, setSnap] = useState<PresenceSnapshot>(presence());
   useEffect(() => {
     const on = (e: Event) => setSnap((e as CustomEvent<PresenceSnapshot>).detail ?? presence());
@@ -24,7 +26,7 @@ export default function AwayNotice({ branchName }: { branchName: string | null }
     return (
       <div className="away-bar away-disabled" role="alert" data-testid="tablet-disabled">
         <span className="away-dot" aria-hidden="true" />
-        <span className="away-text">{DEVICE_DISABLED_WORDS}</span>
+        <span className="away-text">{w('disabled')}</span>
       </div>
     );
   }
@@ -32,7 +34,9 @@ export default function AwayNotice({ branchName }: { branchName: string | null }
     return (
       <div className="away-bar away-adrift" role="status" aria-live="polite" data-testid="away-notice">
         <span className="away-dot" aria-hidden="true" />
-        <span className="away-text">{awayWords(snap.state, branchName)}</span>
+        <span className="away-text">{snap.state === 'away_foreign'
+          ? (branchName ? w('awayForeign', { branch: branchName }) : w('awayForeignOther'))
+          : (branchName ? w('awayNoServer', { branch: branchName }) : w('awayNoServerOther'))}</span>
       </div>
     );
   }

@@ -21,8 +21,9 @@ import { SIGNIN_WORDS } from './signin';
 import { ORDER_WORDS } from './orders';
 import { MPESA_WORDS } from './mpesa';
 import { SHOP_WORDS } from './shop';
+import { TABLET_WORDS } from './tablet';
 
-export const ALL_WORD_SETS: readonly WordSet[] = [PAY_PARTS_WORDS, CUSTOMER_WORDS, FUEL_WORDS, CATEGORY_WORDS, PAGER_WORDS, PAY_WORDS, TERMS_WORDS, WEB_SALE_WORDS, SALE_WORDS, SHIFT_WORDS, DIALOG_WORDS, SIGNIN_WORDS, ORDER_WORDS, MPESA_WORDS, SHOP_WORDS];
+export const ALL_WORD_SETS: readonly WordSet[] = [PAY_PARTS_WORDS, CUSTOMER_WORDS, FUEL_WORDS, CATEGORY_WORDS, PAGER_WORDS, PAY_WORDS, TERMS_WORDS, WEB_SALE_WORDS, SALE_WORDS, SHIFT_WORDS, DIALOG_WORDS, SIGNIN_WORDS, ORDER_WORDS, MPESA_WORDS, SHOP_WORDS, TABLET_WORDS];
 
 /** Every screen key, as the other languages' catalogues write them. */
 export type ScreenKey =
@@ -40,6 +41,7 @@ export type ScreenKey =
   | KeysOf<typeof SIGNIN_WORDS>
   | KeysOf<typeof ORDER_WORDS>
   | KeysOf<typeof MPESA_WORDS>
-  | KeysOf<typeof SHOP_WORDS>;
+  | KeysOf<typeof SHOP_WORDS>
+  | KeysOf<typeof TABLET_WORDS>;
 
 export type { KeysOf };

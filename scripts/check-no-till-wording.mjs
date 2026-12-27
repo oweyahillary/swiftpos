@@ -69,6 +69,8 @@ export const ALLOW_LINES = [
   ['mpesaReceive.ts', '', "M-Pesa's own Buy Goods \"Till number\" — Safaricom's name (every copy of shared/mpesaReceive.ts)"],
   ['permissions.ts', '', 'FROZEN: the catalogue and the built-in roles are registered word for word by migrations 134 and 142 '
     + '(scripts/test-migration-134.mjs, test-migration-159.mjs) — shown through posWording() (shared/businessTerms.ts)'],
+  ['permissionText.ts', '', 'FROZEN: the same catalogue\'s words (split out of permissions.ts 2026-12-27 to keep them out of '
+    + 'the POS start-up), registered word for word by migration 134 — shown through permissionWords() (businessTerms.ts)'],
 ];
 
 const SQL = /\b(LIKE\s+'|COALESCE\(|NOT\s+NULL|DEFAULT\s+'|SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+(TABLE|INDEX|TRIGGER)|ALTER\s+TABLE|JOIN|WHERE)\b/;

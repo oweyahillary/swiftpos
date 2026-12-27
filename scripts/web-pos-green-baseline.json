@@ -16,7 +16,6 @@
   "pages/pos/POSLoginScreen.tsx": 4,
   "pages/pos/POSOrderHistoryTab.tsx": 2,
   "pages/pos/POSReportsTab.tsx": 4,
-  "pages/pos/ParkingPOS.tsx": 7,
   "pages/pos/PaymentModal.tsx": 4,
   "pages/pos/ShiftModal.tsx": 3,
   "pages/pos/SplitPaymentPanel.tsx": 6,

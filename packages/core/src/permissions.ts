@@ -6,9 +6,11 @@
  * 2026-10-15: "dont just focus on reports break even other views and how to limit what users see".
  *
  * WHAT IS HERE
- *   - PERMISSIONS: every FINE key — one per screen, report, action or sensitive figure — with the words the owner reads
- *     on Settings › Roles and permissions, the group it is listed under, where it applies (web / till) and whether a new
- *     business's Cashier and Manager roles get it.
+ *   - PERMISSIONS: every FINE key — one per screen, report, action or sensitive figure — with the group it is listed
+ *     under, where it applies (web / till) and whether a new business's Cashier and Manager roles get it. The words the
+ *     owner reads on Settings › Roles and permissions (each key's label and description) are in permissionText.ts: the
+ *     POS checks keys from its first screen, and the words would only weigh down its start-up (2026-12-27). A new key
+ *     goes in BOTH files; test-permission-catalogue fails CI on a key without words or words without a key.
  *   - LEGACY: the BROAD keys the product used before (reports.view, settings.manage, products.manage, …) and the fine
  *     keys each one stands for. A broad key is never checked any more: it is EXPANDED into its fine keys wherever
  *     permissions are read (expandKeys) — so a role saved before migration 134, an old token, an override row or a till
@@ -32,9 +34,6 @@ export type PermissionGroup =
 
 export interface PermissionDef {
   key: string;
-  label: string;
-  /** What it lets the person see or do, in the owner's words. */
-  description: string;
   group: PermissionGroup;
   surface: PermissionSurface;
   /** Granted to a NEW business's roles of this kind (existing roles keep what migration 134 gives them). */
@@ -80,37 +79,26 @@ export const PARKING_BUSINESS_TYPES: readonly string[] = ['parking'];
 
 export const PERMISSIONS: PermissionDef[] = [
   // ── Selling ────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'orders.create',        group: 'selling', surface: 'both', cashier: true, manager: true,
-    label: 'Sell', description: 'Ring up sales, hold and recall bills, send orders to the kitchen and take payment' },
-  { key: 'sales.discount',       group: 'selling', surface: 'both', manager: true,   // A595 D6 (owner, 2026-10-27): typed discounts off cashiers (set-up ones stay)
-    label: 'Give discounts', description: 'Give a discount on a sale, up to the business\'s discount limit' },
+  { key: 'orders.create',        group: 'selling', surface: 'both', cashier: true, manager: true },
+  { key: 'sales.discount',       group: 'selling', surface: 'both', manager: true },   // A595 D6 (owner, 2026-10-27): typed discounts off cashiers (set-up ones stay)
   // A595 (owner, 2026-10-26: "break down any right that you feel is too big and exposes data - some can be broken down to
   // view and edit etc."): each key marked as a PART below is one part of a key that exists (SPLITS). The parent keeps its
   // name - a 1.0.21 desktop POS checks it by that name - and migration 176 gives every holder of a parent all its parts.
-  { key: 'sales.discount_preset', group: 'selling', surface: 'both', cashier: true, manager: true,
-    label: 'Apply set-up discounts and promo codes', description: 'Apply a discount or a promo code the business has set up (typing an amount needs Give discounts)' },
-  { key: 'sales.void',           group: 'selling', surface: 'both', manager: true,
-    label: 'Void sales', description: 'Void a sale within the void window (with a reason)' },
-  { key: 'sales.refund',         group: 'selling', surface: 'both', manager: true,
-    label: 'Refund sales', description: 'Refund a completed sale (with a reason)' },
-  { key: 'sales.reprint',        group: 'selling', surface: 'both', manager: true,
-    label: 'Reprint receipts', description: 'Reprint a receipt from the sales history' },
-  { key: 'sales.history_all',    group: 'selling', surface: 'both', view: true, manager: true,
-    label: 'See every cashier\'s sales', description: 'The sales history shows every cashier\'s sales, not only their own' },
+  { key: 'sales.discount_preset', group: 'selling', surface: 'both', cashier: true, manager: true },
+  { key: 'sales.void',           group: 'selling', surface: 'both', manager: true },
+  { key: 'sales.refund',         group: 'selling', surface: 'both', manager: true },
+  { key: 'sales.reprint',        group: 'selling', surface: 'both', manager: true },
+  { key: 'sales.history_all',    group: 'selling', surface: 'both', view: true, manager: true },
   // A627 (owner, 2026-11-26: "remove all sales toggle and add them as user rights"): a running total in History is a RIGHT
   // now, grantable per person — not the business-wide 'cashier_history_totals' switch (retired). Seniors hold it; a cashier
   // does not. Description apostrophe-free + registered one-line in migration 199 (test-migration-134 registeredLater).
-  { key: 'sales.history_total',  group: 'selling', surface: 'both', view: true, manager: true,
-    label: 'See a running total in History', description: 'In History, see the number of orders and the sales of whatever the filters show (not only the page on screen).' },
+  { key: 'sales.history_total',  group: 'selling', surface: 'both', view: true, manager: true },
   // A627 (owner, 2026-11-26): which payment methods a cashier sees in History is a RIGHT now, not the business-wide
   // 'cashier_history_methods' picker (retired). With it, History shows sales paid by every method; without it, only cash.
   // Seniors hold it; a cashier does not. Description apostrophe-free + registered one-line in migration 201.
-  { key: 'sales.history_all_payments', group: 'selling', surface: 'both', view: true, manager: true,
-    label: 'See all payments in History', description: 'In History, see sales paid by every method. Without this, a cashier sees only cash sales (a split sale shows only its cash part).' },
-  { key: 'sales.approve_kitchen_void', group: 'selling', surface: 'both', manager: true,
-    label: 'Approve removing items sent to the kitchen', description: 'Approve with their PIN taking an item off an order after it was sent to the kitchen or bar' },
-  { key: 'invoice.create',       group: 'selling', surface: 'web', cashier: true, manager: true,
-    label: 'Raise invoices', description: 'Raise an invoice for an order or a customer' },
+  { key: 'sales.history_all_payments', group: 'selling', surface: 'both', view: true, manager: true },
+  { key: 'sales.approve_kitchen_void', group: 'selling', surface: 'both', manager: true },
+  { key: 'invoice.create',       group: 'selling', surface: 'web', cashier: true, manager: true },
 
   // ── Drawers and the day ──────────────────────────────────────────────────────────────────────────────────────────
   // A594 (owner, 2026-10-26: "turn off that option for cashiers by default unless allowed" — then "we need to break those
@@ -118,246 +106,144 @@ export const PERMISSIONS: PermissionDef[] = [
   // named shifts.cash_movements (a 1.0.21 desktop POS checks it by that name) and now means Record cash in; migration 175
   // relabels it and carries every role over (scripts/test-migration-175.mjs). Without a key the POS asks a manager's PIN
   // on the spot for that cash in, cash out or expense — the approver is kept on the entry.
-  { key: 'shifts.cash_movements', group: 'drawer', surface: 'both', manager: true,
-    label: 'Record cash in', description: 'Put cash into their drawer, with a reason, with nobody approving it (without this, a manager approves each cash in with their PIN)' },
-  { key: 'shifts.cash_out',      group: 'drawer', surface: 'both', manager: true,
-    label: 'Record cash out / pay-outs', description: 'Take cash out of their drawer, with a reason - a manager approves every one with their PIN' },
-  { key: 'expenses.record',      group: 'drawer', surface: 'both', manager: true,
-    label: 'Record expenses', description: 'Record an expense paid from their drawer - a manager approves every one with their PIN' },
-  { key: 'shifts.confirm',       group: 'drawer', surface: 'both', manager: true,
-    label: 'Approve with their PIN', description: 'Approve cash out, expenses and removing items sent to the kitchen, confirm cashiers\' drawers and see the expected cash' },
-  { key: 'shifts.approve_payout', group: 'drawer', surface: 'both', manager: true,
-    label: 'Approve cash out and drawer expenses with their PIN', description: 'Approve with their PIN a cash out, a pay-out or an expense paid from a drawer, and a cash in by someone without Record cash in' },
-  { key: 'shifts.force_close',   group: 'drawer', surface: 'both', manager: true,
-    label: 'Force-close a drawer', description: 'Close another person\'s drawer without a cash count (it shows as unreconciled)' },
+  { key: 'shifts.cash_movements', group: 'drawer', surface: 'both', manager: true },
+  { key: 'shifts.cash_out',      group: 'drawer', surface: 'both', manager: true },
+  { key: 'expenses.record',      group: 'drawer', surface: 'both', manager: true },
+  { key: 'shifts.confirm',       group: 'drawer', surface: 'both', manager: true },
+  { key: 'shifts.approve_payout', group: 'drawer', surface: 'both', manager: true },
+  { key: 'shifts.force_close',   group: 'drawer', surface: 'both', manager: true },
   // A520 (owner, 2026-10-17: "break close day and close branch as two, supervisor can have close day but not branch, a
   // manager can both"): Close Day is one till's own day (and the day lock's way out); Close Branch closes every till's.
-  { key: 'shifts.close_day',     group: 'drawer', surface: 'both', manager: true,
-    label: 'Close the day', description: 'Close the trading day on a till (Close Day) - the way out of the day lock' },
-  { key: 'shifts.close_branch',  group: 'drawer', surface: 'till', manager: true,
-    label: 'Close the branch', description: 'Close Branch on the branch server: confirm the day totals of every till and close every till day' },
+  { key: 'shifts.close_day',     group: 'drawer', surface: 'both', manager: true },
+  { key: 'shifts.close_branch',  group: 'drawer', surface: 'till', manager: true },
   // A627 (owner, 2026-11-26: "can we make it a user right that the owner or the partner can give their team?"): seeing a
   // shift's sales at close is a RIGHT now, grantable per person — not only the business-wide 'cashier_sees_shift_sales'
   // switch. The count stays BLIND either way: never the expected cash or the difference (that needs shifts.confirm). The
   // switch still works as the business-wide default for cashiers; this right gives the view to a specific person, so a
   // locked cashier (switch off, no right) only keys in the cash they counted. Senior roles hold it; a cashier does not.
-  { key: 'shifts.see_shift_sales', group: 'drawer', surface: 'both', view: true, manager: true,
-    label: 'See own shift sales at close', description: 'When closing a shift, see the sales total and number of orders for the shift. The count stays blind — never the expected cash or the difference (a drawer confirmation shows those).' },
+  { key: 'shifts.see_shift_sales', group: 'drawer', surface: 'both', view: true, manager: true },
 
   // ── Reports — one key per report ─────────────────────────────────────────────────────────────────────────────────
-  { key: 'reports.overview',     group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Overview', description: 'The Overview page: today\'s sales, orders and open drawers' },
-  { key: 'reports.sales',        group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Sales reports', description: 'Master / DSR, daily and hourly sales, payment methods and order channels' },
-  { key: 'reports.analytics',    group: 'reports', surface: 'web', view: true, manager: true,
-    label: 'Analytics', description: 'The Analytics pages: trends, menu engineering, branch comparisons and recommendations (money leaks also need Voids, refunds and exceptions)' },
-  { key: 'reports.items',        group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Item mix and menu matrix', description: 'What sold, by product and category' },
-  { key: 'reports.staff',        group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Staff performance', description: 'Sales, voids and refunds by cashier' },
-  { key: 'reports.shifts',       group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Shift reports and Z-reports', description: 'Each drawer\'s report: expected cash, counted cash and the difference' },
-  { key: 'reports.voids',        group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Voids, refunds and exceptions', description: 'Voids and refunds, price differences on offline sales and other exceptions' },
-  { key: 'reports.audit',        group: 'reports', surface: 'web', view: true, manager: true,
-    label: 'Audit trail', description: 'Download the audit trail of voids, refunds, discounts and other changes, with who made them' },
-  { key: 'reports.inventory',    group: 'reports', surface: 'both', view: true, manager: true,
-    label: 'Inventory report', description: 'Stock movement and value over a period' },
-  { key: 'reports.fuel',         group: 'reports', surface: 'both', view: true, manager: true, types: FUEL_BUSINESS_TYPES,   // A627
-    label: 'Fuel reports', description: 'Fuel sales, wet stock and the pump monitor' },
-  { key: 'reports.tax',          group: 'reports', surface: 'web', view: true,
-    label: 'Tax report', description: 'VAT and levy by branch and category, and eTIMS invoices' },
-  { key: 'reports.costs',        group: 'reports', surface: 'both', view: true,
-    label: 'Costs, margins and profit', description: 'Food cost, cost prices, margins, net profit and profit and loss' },
-  { key: 'reports.labour',       group: 'reports', surface: 'web', view: true,
-    label: 'Labour cost', description: 'Sales per labour hour and labour cost' },
-  { key: 'reports.monthly_pack', group: 'reports', surface: 'both', view: true,
-    label: 'Monthly pack', description: 'The monthly books: daily sales, expenses, cash and M-Pesa books' },
-  { key: 'reports.payments',     group: 'reports', surface: 'web', view: true,
-    label: 'Payment exceptions', description: 'M-Pesa payments that did not match a sale' },
-  { key: 'reports.export',       group: 'reports', surface: 'both', view: true,
-    label: 'Download reports', description: 'Download Excel and the exports (sales, items, shifts, profit and loss, expenses, audit)' },
+  { key: 'reports.overview',     group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.sales',        group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.analytics',    group: 'reports', surface: 'web', view: true, manager: true },
+  { key: 'reports.items',        group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.staff',        group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.shifts',       group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.voids',        group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.audit',        group: 'reports', surface: 'web', view: true, manager: true },
+  { key: 'reports.inventory',    group: 'reports', surface: 'both', view: true, manager: true },
+  { key: 'reports.fuel',         group: 'reports', surface: 'both', view: true, manager: true, types: FUEL_BUSINESS_TYPES },   // A627
+  { key: 'reports.tax',          group: 'reports', surface: 'web', view: true },
+  { key: 'reports.costs',        group: 'reports', surface: 'both', view: true },
+  { key: 'reports.labour',       group: 'reports', surface: 'web', view: true },
+  { key: 'reports.monthly_pack', group: 'reports', surface: 'both', view: true },
+  { key: 'reports.payments',     group: 'reports', surface: 'web', view: true },
+  { key: 'reports.export',       group: 'reports', surface: 'both', view: true },
 
   // ── Orders (back office) ─────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'orders.view_all',      group: 'orders', surface: 'both', view: true, manager: true,
-    label: 'Orders, shifts and turnover pages', description: 'See every order of the branch, its shifts and table turnover' },
+  { key: 'orders.view_all',      group: 'orders', surface: 'both', view: true, manager: true },
 
   // ── Menu ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'products.view',        group: 'menu', surface: 'both', view: true, cashier: true, manager: true,
-    label: 'See the menu', description: 'Read the menu and its prices' },
-  { key: 'menu.edit',            group: 'menu', surface: 'both',
-    label: 'Edit the menu', description: 'Add and change products, categories, variants, choices, extras and combos' },
-  { key: 'menu.delete',          group: 'menu', surface: 'both',
-    label: 'Delete products, categories and menus', description: 'Delete products, categories, menus, variants, choices, extras and combos' },
-  { key: 'menu.bulk',            group: 'menu', surface: 'both',
-    label: 'Bulk changes to the menu', description: 'Import products from a spreadsheet, change the tax or stock tracking of many items at once and generate barcodes' },
-  { key: 'menu.prices',          group: 'menu', surface: 'both',
-    label: 'Change prices', description: 'Change selling prices, branch prices and bulk prices' },
-  { key: 'menu.offers',          group: 'menu', surface: 'both', manager: true,
-    label: 'Discounts and offers', description: 'Set up discounts, promotions and offers' },
+  { key: 'products.view',        group: 'menu', surface: 'both', view: true, cashier: true, manager: true },
+  { key: 'menu.edit',            group: 'menu', surface: 'both' },
+  { key: 'menu.delete',          group: 'menu', surface: 'both' },
+  { key: 'menu.bulk',            group: 'menu', surface: 'both' },
+  { key: 'menu.prices',          group: 'menu', surface: 'both' },
+  { key: 'menu.offers',          group: 'menu', surface: 'both', manager: true },
   // A502: owner's by default (no role starts with it) — a promotion runs at every branch; the owner may give it to someone.
-  { key: 'menu.promotions',      group: 'menu', surface: 'web',
-    label: 'Promotions', description: 'Create, change and delete promotions, which run at every branch' },
-  { key: 'menu.recipes',         group: 'menu', surface: 'web',
-    label: 'Recipes and packaging', description: 'What each product uses from stock' },
-  { key: 'menu.costs',           group: 'menu', surface: 'both', view: true,
-    label: 'See cost prices', description: 'Cost prices and margins wherever they appear (menu, deliveries, stock)' },
-  { key: 'menu.costs_edit',      group: 'menu', surface: 'both',
-    label: 'Change cost prices', description: 'Change the cost price of products, one at a time or many at once' },
+  { key: 'menu.promotions',      group: 'menu', surface: 'web' },
+  { key: 'menu.recipes',         group: 'menu', surface: 'web' },
+  { key: 'menu.costs',           group: 'menu', surface: 'both', view: true },
+  { key: 'menu.costs_edit',      group: 'menu', surface: 'both' },
 
   // ── Stock ────────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'inventory.view',       group: 'stock', surface: 'both', view: true, cashier: true, manager: true,
-    label: 'See stock levels', description: 'Stock levels of the branch' },
-  { key: 'inventory.receive',    group: 'stock', surface: 'both', manager: true,
-    label: 'Receive deliveries', description: 'Suppliers, purchase orders and receiving deliveries' },
-  { key: 'suppliers.manage',     group: 'stock', surface: 'both', manager: true,
-    label: 'Add, change and remove suppliers', description: 'Supplier records: names, contacts and payment details (seeing the suppliers comes with Receive deliveries)' },
-  { key: 'inventory.order',      group: 'stock', surface: 'both', manager: true,
-    label: 'Purchase orders', description: 'Raise, change and cancel purchase orders to suppliers' },
-  { key: 'inventory.reorder',    group: 'stock', surface: 'both', manager: true,
-    label: 'Reorder levels', description: 'Set the low-stock level of products and ingredients' },
-  { key: 'inventory.transfer',   group: 'stock', surface: 'both', manager: true,
-    label: 'Transfer stock', description: 'Send stock to another branch and receive transfers' },
-  { key: 'inventory.count',      group: 'stock', surface: 'both', manager: true,
-    label: 'Count stock', description: 'Take part in a stock count (they never see the expected figure)' },
-  { key: 'inventory.waste',      group: 'stock', surface: 'both', manager: true,
-    label: 'Record wastage', description: 'Write off spoiled, expired or damaged stock, with a reason' },
+  { key: 'inventory.view',       group: 'stock', surface: 'both', view: true, cashier: true, manager: true },
+  { key: 'inventory.receive',    group: 'stock', surface: 'both', manager: true },
+  { key: 'suppliers.manage',     group: 'stock', surface: 'both', manager: true },
+  { key: 'inventory.order',      group: 'stock', surface: 'both', manager: true },
+  { key: 'inventory.reorder',    group: 'stock', surface: 'both', manager: true },
+  { key: 'inventory.transfer',   group: 'stock', surface: 'both', manager: true },
+  { key: 'inventory.count',      group: 'stock', surface: 'both', manager: true },
+  { key: 'inventory.waste',      group: 'stock', surface: 'both', manager: true },
   // A502: owner's by default — whether a count stops sales of what is being counted.
-  { key: 'inventory.count_freeze', group: 'stock', surface: 'web',
-    label: 'Stock count freeze', description: 'Choose whether a stock count stops sales of the items being counted' },
-  { key: 'inventory.adjust',     group: 'stock', surface: 'web',
-    label: 'Adjust stock', description: 'Change a stock figure by hand, review counts and close batches' },
-  { key: 'inventory.count_review', group: 'stock', surface: 'web',
-    label: 'Review and post stock counts', description: 'See the expected figures of a stock count, ask for a recount and post the count to stock' },
-  { key: 'ingredients.manage',   group: 'stock', surface: 'web',
-    label: 'Ingredient list', description: 'Add and change ingredients' },
-  { key: 'payables.manage',      group: 'stock', surface: 'web',
-    label: 'Supplier bills and payments', description: 'What is owed to suppliers, their bills and paying them' },
-  { key: 'payables.pay',         group: 'stock', surface: 'web',
-    label: 'Pay suppliers', description: 'Record a payment to a supplier and void one' },
+  { key: 'inventory.count_freeze', group: 'stock', surface: 'web' },
+  { key: 'inventory.adjust',     group: 'stock', surface: 'web' },
+  { key: 'inventory.count_review', group: 'stock', surface: 'web' },
+  { key: 'ingredients.manage',   group: 'stock', surface: 'web' },
+  { key: 'payables.manage',      group: 'stock', surface: 'web' },
+  { key: 'payables.pay',         group: 'stock', surface: 'web' },
   // A518: read-only supplier accounts (the Accountant's). Whoever holds payables.manage sees them already.
-  { key: 'payables.view',        group: 'stock', surface: 'web', view: true,
-    label: 'See supplier bills', description: 'See supplier bills, payments and returns, without recording or paying them' },
+  { key: 'payables.view',        group: 'stock', surface: 'web', view: true },
 
   // ── Customers ────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'customers.view',       group: 'customers', surface: 'both', view: true, cashier: true, manager: true,
-    label: 'See customers', description: 'Customer records, points and credit balances' },
-  { key: 'customers.contacts',   group: 'customers', surface: 'both', view: true, personal: true, cashier: true, manager: true,   // A595 D1: cashiers keep them
-    label: 'See customer phone numbers and e-mails', description: 'Full phone numbers and e-mail addresses wherever customers appear: lists, credit, orders, M-Pesa payers and Analytics (without it they are masked - finding a customer by typing their number still works)' },
-  { key: 'customers.history',    group: 'customers', surface: 'both', view: true, personal: true, cashier: true, manager: true,   // A595 D1
-    label: 'See what a customer bought', description: 'A customer purchases, visits and insights' },
-  { key: 'customers.edit',       group: 'customers', surface: 'both', cashier: true, manager: true,
-    label: 'Add and edit customers', description: 'Add customers and change their details' },
-  { key: 'customers.delete',     group: 'customers', surface: 'web', manager: true,
-    label: 'Remove customers', description: 'Remove a customer record (also how a request to erase the data of a customer is honoured)' },
-  { key: 'customers.credit',     group: 'customers', surface: 'both', manager: true,
-    label: 'Customer credit', description: 'Approve sales on account with their PIN, set credit limits, record repayments and adjust balances' },   // A511
-  { key: 'customers.credit_payment', group: 'customers', surface: 'both', manager: true,
-    label: 'Record credit repayments', description: 'Record a payment a customer makes towards what they owe on account' },
-  { key: 'customers.credit_adjust', group: 'customers', surface: 'both', /* A595 D9: not a new Manager's */
-    label: 'Adjust or write off credit balances', description: 'Correct the balance of a customer on account or write it off, with a reason' },
+  { key: 'customers.view',       group: 'customers', surface: 'both', view: true, cashier: true, manager: true },
+  { key: 'customers.contacts',   group: 'customers', surface: 'both', view: true, personal: true, cashier: true, manager: true },   // A595 D1: cashiers keep them
+  { key: 'customers.history',    group: 'customers', surface: 'both', view: true, personal: true, cashier: true, manager: true },   // A595 D1
+  { key: 'customers.edit',       group: 'customers', surface: 'both', cashier: true, manager: true },
+  { key: 'customers.delete',     group: 'customers', surface: 'web', manager: true },
+  { key: 'customers.credit',     group: 'customers', surface: 'both', manager: true },   // A511
+  { key: 'customers.credit_payment', group: 'customers', surface: 'both', manager: true },
+  { key: 'customers.credit_adjust', group: 'customers', surface: 'both' }, /* A595 D9: not a new Manager's */
   // A595: was a rule by role NAME (lib/creditApprovers.ts, A585 / A587); migration 176 gives it to exactly who set limits.
-  { key: 'customers.credit_limit', group: 'customers', surface: 'both', manager: true,
-    label: 'Set credit limits', description: 'Give, change or remove the credit limit of a customer on account' },
+  { key: 'customers.credit_limit', group: 'customers', surface: 'both', manager: true },
 
   // ── Expenses ─────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'expenses.view',        group: 'expenses', surface: 'both', view: true, manager: true,
-    label: 'See expenses', description: 'The expenses list and its totals' },
-  { key: 'expenses.manage',      group: 'expenses', surface: 'both', manager: true,
-    label: 'Record expenses', description: 'Record, change and remove expenses and expense types, and record entries in the monthly pack' },
-  { key: 'expenses.edit',        group: 'expenses', surface: 'both', /* A595 D9: not a new Manager's */
-    label: 'Change or remove recorded expenses', description: 'Change or remove an expense that was already recorded' },
-  { key: 'expenses.types',       group: 'expenses', surface: 'both', manager: true,
-    label: 'Expense types', description: 'Add, rename and remove expense types' },
-  { key: 'expenses.monthly',     group: 'expenses', surface: 'both', /* A595 D9: not a new Manager's */
-    label: 'Monthly pack entries', description: 'Record and remove entries in the cash and M-Pesa books of the monthly pack' },
+  { key: 'expenses.view',        group: 'expenses', surface: 'both', view: true, manager: true },
+  { key: 'expenses.manage',      group: 'expenses', surface: 'both', manager: true },
+  { key: 'expenses.edit',        group: 'expenses', surface: 'both' }, /* A595 D9: not a new Manager's */
+  { key: 'expenses.types',       group: 'expenses', surface: 'both', manager: true },
+  { key: 'expenses.monthly',     group: 'expenses', surface: 'both' }, /* A595 D9: not a new Manager's */
 
   // ── Staff ────────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'staff.view',           group: 'staff', surface: 'both', view: true, manager: true,
-    label: 'See staff', description: 'The staff list of their branch' },
-  { key: 'staff.contacts',       group: 'staff', surface: 'both', view: true, personal: true, manager: true,
-    label: 'See staff phone numbers and e-mails', description: 'Phone numbers and e-mail addresses on the staff list (without it they are hidden)' },
-  { key: 'staff.edit',           group: 'staff', surface: 'both', manager: true,
-    label: 'Add and edit staff', description: 'Add staff, set PINs and branches, and deactivate staff — never with more rights than they hold themselves' },
-  { key: 'staff.pins',           group: 'staff', surface: 'both', personal: true, manager: true,
-    label: 'Set and reset PINs and sign-in codes', description: 'Set the PIN and the approval PIN of staff and reset their sign-in codes' },
-  { key: 'staff.access',         group: 'staff', surface: 'both', /* A595 D9: not a new Manager's */
-    label: 'Give a person their own rights', description: 'Give or take away rights for one person beyond their role - never more than they hold themselves' },
-  { key: 'staff.pay',            group: 'staff', surface: 'web', personal: true, /* A595 D9: not a new Manager's */
-    label: 'Set staff pay rates', description: 'The hourly pay rate of each person' },
-  { key: 'staff.roles',          group: 'staff', surface: 'web',
-    label: 'Roles and permissions', description: 'Change what each role may see and do — never beyond what they hold themselves' },
+  { key: 'staff.view',           group: 'staff', surface: 'both', view: true, manager: true },
+  { key: 'staff.contacts',       group: 'staff', surface: 'both', view: true, personal: true, manager: true },
+  { key: 'staff.edit',           group: 'staff', surface: 'both', manager: true },
+  { key: 'staff.pins',           group: 'staff', surface: 'both', personal: true, manager: true },
+  { key: 'staff.access',         group: 'staff', surface: 'both' }, /* A595 D9: not a new Manager's */
+  { key: 'staff.pay',            group: 'staff', surface: 'web', personal: true }, /* A595 D9: not a new Manager's */
+  { key: 'staff.roles',          group: 'staff', surface: 'web' },
   // A599 (owner, 2026-10-28): Attendance (premium — the 'attendance' flag; off, none of these opens anything). Owner and
   // partners all three (partners by the cloud's rule, whatever their role); the built-in Manager and General Manager see
   // and correct (migration 180); cashiers and waiters none. Pay figures on the report also need staff.pay.
-  { key: 'attendance.view',      group: 'staff', surface: 'web', view: true, personal: true, manager: true,
-    label: 'See attendance', description: 'The Attendance report: who came in and when, hours worked, missed punch-outs and corrections (pay figures also need Set staff pay rates)' },
-  { key: 'attendance.edit',      group: 'staff', surface: 'web', manager: true,
-    label: 'Correct attendance', description: 'Add or fix a punch with a reason (the original is kept) and link punches nobody was matched to' },
-  { key: 'attendance.devices',   group: 'staff', surface: 'web',
-    label: 'Attendance devices', description: 'Add and remove attendance devices, give people their device numbers and match the users found on a device' },
+  { key: 'attendance.view',      group: 'staff', surface: 'web', view: true, personal: true, manager: true },
+  { key: 'attendance.edit',      group: 'staff', surface: 'web', manager: true },
+  { key: 'attendance.devices',   group: 'staff', surface: 'web' },
 
   // ── Front of house ───────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'reservations.manage',  group: 'front', surface: 'web', cashier: true, manager: true, types: FOOD_BUSINESS_TYPES,   // A627
-    label: 'Reservations and waitlist', description: 'Take and change reservations and the waitlist' },
-  { key: 'parking.manage',       group: 'front', surface: 'both', cashier: true, manager: true, types: PARKING_BUSINESS_TYPES,   // A627
-    label: 'Parking', description: 'Open, close and void parking tickets' },
-  { key: 'parking.void',         group: 'front', surface: 'both', manager: true, types: PARKING_BUSINESS_TYPES,   // A627
-    label: 'Void parking tickets', description: 'Void a parking ticket, with a reason' },
-  { key: 'fuel.manage',          group: 'front', surface: 'both', cashier: true, manager: true, types: FUEL_BUSINESS_TYPES,   // A627
-    label: 'Fuel pumps and tanks', description: 'Set pumps active or idle, record tank deliveries and set up pumps and tanks' },
-  { key: 'fuel.deliveries',      group: 'front', surface: 'both', manager: true, types: FUEL_BUSINESS_TYPES,   // A627
-    label: 'Record fuel deliveries', description: 'Record a delivery of fuel into a tank' },
-  { key: 'fuel.setup',           group: 'front', surface: 'both', manager: true, types: FUEL_BUSINESS_TYPES,   // A627
-    label: 'Set up pumps and tanks', description: 'Add, change and remove pumps and tanks' },
+  { key: 'reservations.manage',  group: 'front', surface: 'web', cashier: true, manager: true, types: FOOD_BUSINESS_TYPES },   // A627
+  { key: 'parking.manage',       group: 'front', surface: 'both', cashier: true, manager: true, types: PARKING_BUSINESS_TYPES },   // A627
+  { key: 'parking.void',         group: 'front', surface: 'both', manager: true, types: PARKING_BUSINESS_TYPES },   // A627
+  { key: 'fuel.manage',          group: 'front', surface: 'both', cashier: true, manager: true, types: FUEL_BUSINESS_TYPES },   // A627
+  { key: 'fuel.deliveries',      group: 'front', surface: 'both', manager: true, types: FUEL_BUSINESS_TYPES },   // A627
+  { key: 'fuel.setup',           group: 'front', surface: 'both', manager: true, types: FUEL_BUSINESS_TYPES },   // A627
 
   // ── Settings ─────────────────────────────────────────────────────────────────────────────────────────────────────
-  { key: 'settings.business',    group: 'settings', surface: 'both',
-    label: 'Business settings', description: 'Business profile, receipt and history rules, opening hours and tax rates' },
-  { key: 'settings.tax',         group: 'settings', surface: 'both',
-    label: 'Tax rates', description: 'The VAT and levy rates' },
-  { key: 'settings.sales_rules',  group: 'settings', surface: 'both',
-    label: 'Discount limit and selling rules', description: 'The discount limit, continuous operation and how the sales history is shown to cashiers' },
-  { key: 'settings.branches',    group: 'settings', surface: 'web',
-    label: 'Branches', description: 'Branch details and each branch\'s own settings' },
+  { key: 'settings.business',    group: 'settings', surface: 'both' },
+  { key: 'settings.tax',         group: 'settings', surface: 'both' },
+  { key: 'settings.sales_rules',  group: 'settings', surface: 'both' },
+  { key: 'settings.branches',    group: 'settings', surface: 'web' },
   // 8n (owner, 2026-11-05: "lets go with your recommendations since in future we might get more items under POS layout"):
   // how a branch's POS screen is laid out — its own key, a Manager's by default (settings.branches still allows it, so the
   // owner, a General Manager and the holders of settings.manage keep it). Registered and granted by migration 190.
-  { key: 'settings.pos_layout',  group: 'settings', surface: 'both', manager: true,
-    label: 'POS layout', description: 'How the POS screen is laid out at a branch (the categories in a side panel or across the top, for now)' },
-  { key: 'settings.payments',    group: 'settings', surface: 'both',
-    label: 'Payment methods', description: 'Which payment methods each branch takes, and the business\'s own methods' },
-  { key: 'settings.mpesa',       group: 'settings', surface: 'till', /* A595 D9: not a new Manager's */
-    label: 'M-Pesa number', description: 'Set the branch M-Pesa number customers pay to (Buy Goods till number, or Paybill and account number), set on the till, and the owner is told of every change' },
+  { key: 'settings.pos_layout',  group: 'settings', surface: 'both', manager: true },
+  { key: 'settings.payments',    group: 'settings', surface: 'both' },
+  { key: 'settings.mpesa',       group: 'settings', surface: 'till' }, /* A595 D9: not a new Manager's */
   // A502: owner's by default — who may void and refund, the void window and the offline rules.
-  { key: 'settings.reversals',   group: 'settings', surface: 'web',
-    label: 'Void and refund rules', description: 'Who may void and refund, for how long after a sale, and what a till may do offline' },
-  { key: 'settings.integrations', group: 'settings', surface: 'web',
-    label: 'Integrations', description: 'Webhooks, QR ordering and scheduled report emails' },
-  { key: 'settings.webhooks',    group: 'settings', surface: 'web',
-    label: 'Webhooks (send sales to another system)', description: 'Send every sale, with customer details, to another system at an address they choose' },
-  { key: 'settings.report_emails', group: 'settings', surface: 'web',
-    label: 'Scheduled report e-mails', description: 'E-mail reports on a schedule to any address' },
-  { key: 'settings.pos',         group: 'settings', surface: 'web',
-    label: 'POS options', description: 'How the tills work: delivery fee and rider, pay later, pay before kitchen, sign-in codes and loyalty' },
-  { key: 'receipt.manage',       group: 'settings', surface: 'both', manager: true,
-    label: 'Receipt text', description: 'The receipt\'s header and footer lines' },
-  { key: 'stations.manage',      group: 'settings', surface: 'both', manager: true,
-    label: 'Printers and print stations', description: 'Printers, kitchen and bar stations and what prints where' },
-  { key: 'tables.manage',        group: 'settings', surface: 'web', manager: true, types: FOOD_BUSINESS_TYPES,   // A627
-    label: 'Tables and zones', description: 'The dining tables and floor zones' },
-  { key: 'devices.approve',      group: 'settings', surface: 'web', manager: true,
-    label: 'Tills and devices', description: 'Approve, rename, retire and remove tills' },
-  { key: 'devices.view',         group: 'settings', surface: 'web', view: true, manager: true,
-    label: 'See the POS devices', description: 'The list of POS devices, their state and the fleet' },
-  { key: 'devices.retire',       group: 'settings', surface: 'web', /* A595 D9: not a new Manager's */
-    label: 'Retire, remove or hand over POS devices', description: 'Retire a POS device, bring one back, remove one or authorise a hand-over to new hardware' },
-  { key: 'etims.manage',         group: 'settings', surface: 'web',
-    label: 'eTIMS / KRA', description: 'eTIMS set-up and KRA device registration' },
-  { key: 'changes.approve',      group: 'settings', surface: 'web',
-    label: 'Approve till changes', description: 'Approve or refuse menu and staff changes made on a till' },
-  { key: 'changes.approve_staff', group: 'settings', surface: 'web',
-    label: 'Approve staff changes made on a POS', description: 'Approve or refuse new staff and PIN changes made on a POS' },
+  { key: 'settings.reversals',   group: 'settings', surface: 'web' },
+  { key: 'settings.integrations', group: 'settings', surface: 'web' },
+  { key: 'settings.webhooks',    group: 'settings', surface: 'web' },
+  { key: 'settings.report_emails', group: 'settings', surface: 'web' },
+  { key: 'settings.pos',         group: 'settings', surface: 'web' },
+  { key: 'receipt.manage',       group: 'settings', surface: 'both', manager: true },
+  { key: 'stations.manage',      group: 'settings', surface: 'both', manager: true },
+  { key: 'tables.manage',        group: 'settings', surface: 'web', manager: true, types: FOOD_BUSINESS_TYPES },   // A627
+  { key: 'devices.approve',      group: 'settings', surface: 'web', manager: true },
+  { key: 'devices.view',         group: 'settings', surface: 'web', view: true, manager: true },
+  { key: 'devices.retire',       group: 'settings', surface: 'web' }, /* A595 D9: not a new Manager's */
+  { key: 'etims.manage',         group: 'settings', surface: 'web' },
+  { key: 'changes.approve',      group: 'settings', surface: 'web' },
+  { key: 'changes.approve_staff', group: 'settings', surface: 'web' },
 ];
 
 /** Every fine key. */

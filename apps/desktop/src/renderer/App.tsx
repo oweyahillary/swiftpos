@@ -6,7 +6,7 @@ import POSPage from './pages/POSPage';
 import { can, backOffice, maySell, SELL_REFUSAL } from './lib/access';   // A490: the one rule — permissions, never a role's name
 // A519: React.lazy that can import a failed chunk again (Retry), and the boundary that says a screen could not load.
 import { retryLazy as lazy } from './lib/retryLazy';
-import ScreenBoundary from './components/ScreenBoundary';
+import ScreenBoundary, { type ScreenBack } from './components/ScreenBoundary';
 import UpdateBanner from './pages/UpdateBanner';
 import JoinPrompt from './components/JoinPrompt';   // A427
 import OnScreenKeyboard from './components/OnScreenKeyboard';   // A417
@@ -37,10 +37,10 @@ function ScreenLoading({ overlay = false }: { overlay?: boolean }) {
 }
 // A519: a chunk that cannot load (missing, damaged) shows "This screen could not load — Retry / Back" instead of a blank
 // window (components/ScreenBoundary.tsx), logged through log:renderer.
-const Lazy = ({ children, overlay, name = 'screen', onBack, backLabel }: {
-  children: ReactNode; overlay?: boolean; name?: string; onBack?: () => void; backLabel?: string;
+const Lazy = ({ children, overlay, name = 'screen', onBack, back }: {
+  children: ReactNode; overlay?: boolean; name?: string; onBack?: () => void; back?: ScreenBack;
 }) =>
-  <ScreenBoundary name={name} onBack={onBack} backLabel={backLabel} overlay={overlay}>
+  <ScreenBoundary name={name} onBack={onBack} back={back} overlay={overlay}>
     <Suspense fallback={<ScreenLoading overlay={overlay} />}>{children}</Suspense>
   </ScreenBoundary>;
 
@@ -248,7 +248,7 @@ function AppScreens() {
 
   // A517: over the screen in use — while its chunk loads, a dimmed spinner over it (the screen behind stays as it is).
   const help = helpOpen
-    ? <Lazy overlay name="help" onBack={() => setHelpOpen(false)} backLabel="Close"><HelpScreen businessName={session?.business?.name ?? 'ZapTill'} onClose={() => setHelpOpen(false)} /></Lazy>
+    ? <Lazy overlay name="help" onBack={() => setHelpOpen(false)} back="close"><HelpScreen businessName={session?.business?.name ?? 'ZapTill'} onClose={() => setHelpOpen(false)} /></Lazy>
     : null;
 
   if (state === 'pin') {
@@ -267,7 +267,7 @@ function AppScreens() {
   }
 
   if (state === 'tech') {
-    return <Lazy name="Tech" onBack={() => setState('pin')} backLabel="Back to the PIN screen"><TechPage onExit={() => setState('pin')} /></Lazy>;
+    return <Lazy name="Tech" onBack={() => setState('pin')} back="pin"><TechPage onExit={() => setState('pin')} /></Lazy>;
   }
 
   // The curtain renders ALONGSIDE the screen, not instead of it — see
@@ -297,7 +297,7 @@ function AppScreens() {
     return (
       <>
       <Lazy name="manager" onBack={() => { if (maySell(staff)) setState('pos'); else void handleEndShift(); }}
-        backLabel={maySell(staff) ? 'Back to the POS' : 'Sign out'}>
+        back={maySell(staff) ? 'pos' : 'signOut'}>
       <OfficeLanguages person={staff.staff?.id ?? null}>
       <ManagerPage
         business={session!.business}

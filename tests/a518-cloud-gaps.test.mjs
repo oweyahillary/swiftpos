@@ -19,6 +19,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installMemDb } from './lib-memdb.mjs';
+import { loadCore } from './lib-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'apps/server/dist');
@@ -27,7 +28,7 @@ process.env.SUPABASE_URL ??= 'http://127.0.0.1:9';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test-only';
 process.env.JWT_SECRET ??= 'test-only-secret-test-only-secret';
 const require = createRequire(path.join(ROOT, 'apps/server/package.json'));
-const P = await import(pathToFileURL(path.join(ROOT, 'packages/core/src/permissions.ts')).href);
+const P = await loadCore('permissionText.ts')   /* the keys with the owner's words */;
 const { supabase } = require(path.join(DIST, 'lib/supabase.js'));
 const mem = installMemDb(supabase);
 const rbac = require(path.join(DIST, 'middleware/rbac.js'));

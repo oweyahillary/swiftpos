@@ -9,8 +9,11 @@
  */
 import { useEffect, useState } from 'react';
 import { PRINT_PROBLEM_EVENT, canRetryLastPrint, retryLastPrint } from '../../shop/printing';
+import { TABLET_WORDS } from '@zaptill/core/words/tablet';
+import { useWords } from '@zaptill/ui/i18n';
 
 export default function PrintNotice() {
+  const w = useWords(TABLET_WORDS);   // multilingual: the buttons in the POS's language (the printer's own error stays as it came)
   const [words, setWords] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -40,10 +43,10 @@ export default function PrintNotice() {
       <span>🖨 {words}</span>
       {canRetry && (
         <button className="ghost" onClick={onRetry} disabled={retrying} data-testid="print-retry">
-          {retrying ? 'Printing…' : 'Retry'}
+          {retrying ? w('printing') : w('retry')}
         </button>
       )}
-      <button className="ghost" onClick={() => setWords(null)}>OK</button>
+      <button className="ghost" onClick={() => setWords(null)}>{w('ok')}</button>
     </div>
   );
 }

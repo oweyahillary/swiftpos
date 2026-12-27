@@ -35,17 +35,6 @@ export interface TicketLine {
   qualifier: string;
   /** Empty for a plain product; populated for a combo. */
   components: TicketComponent[];
-  /**
-   * Prep detail for the KITCHEN ticket, ITEMIZED: the product's description
-   * split into one line per item, rendered in the same indented style as
-   * combo components. Exists for flat products whose composition lives in prose
-   * (e.g. "20pc chicken + 4 sauces + 2 large fries + 1L soft drink"). These
-   * lines ARE filtered for the kitchen by kitchenPrepLines (built-in drinks/
-   * sauces rule + the owner's term list), so a drink named in the prose is
-   * dropped from the kitchen ticket while the dispatcher still prints it in
-   * full. Structured combos remain the richer path (per-component routing).
-   */
-  noteLines?: string[];
   /** Whether the line itself (not its components) is cooked. */
   isKitchen: boolean;
   /** Stations this line prints at. Empty when routing is unconfigured. */
@@ -136,9 +125,6 @@ export function buildTicketLines(
       quantity: item.quantity,
       qualifier: qualifierOf(item),
       components,
-      // Only when the product has no structured components — a combo's ticket
-      // already lists exactly what to make, and prose under it would compete.
-      noteLines: components.length === 0 ? parseDescriptionLines(item.product.description) : undefined,
       isKitchen: routesToKitchen(item.product),
       stationIds: stationsForCategory(item.product.category_id),
     };
@@ -195,27 +181,6 @@ export function kitchenOnly(lines: TicketLine[]): TicketLine[] {
 }
 
 /**
- * Split a flat product's prose description into itemized prep lines.
- * Separators, in order of trust: newlines, then commas/semicolons/bullets.
- * "3pc chicken, 2 fries, 1 soda 500ml" → three lines, exactly as a combo's
- * components print. Capped so a paragraph-length marketing description cannot
- * eat half a ticket; empty result = undefined = nothing rendered.
- */
-export function parseDescriptionLines(description?: string | null): string[] | undefined {
-  const raw = String(description ?? '').trim();
-  if (!raw) return undefined;
-  // '+' is a first-class separator: real menus write components as
-  // "5pc chicken + cole slaw + medium fries" — exactly the list a kitchen
-  // ticket itemizes.
-  const parts = (raw.includes('\n') ? raw.split(/\r?\n/) : raw.split(/[,;•·+]+/))
-    .map(p => p.trim().replace(/^[-–—*+]\s*/, ''))
-    .filter(Boolean)
-    .slice(0, 8)
-    .map(p => p.slice(0, 60));
-  return parts.length ? parts : undefined;
-}
-
-/**
  * ⚠ OWNER RULE — FIELD-APPROVED 04 Aug 2026. DO NOT MODIFY without explicit
  * owner sign-off: sauces and soft drinks NEVER appear on the KITCHEN ticket;
  * they always appear on the dispatcher/packing ticket. This list is that rule.
@@ -233,33 +198,6 @@ export const KITCHEN_NOTE_EXCLUDE_LABELS = [
   'sauces', 'dips', 'soft drinks', 'sodas', 'drinks', 'juices',
   'water', 'coke', 'fanta', 'sprite', 'krest', 'stoney', 'minute maid',
 ];
-
-/** Escape a user-typed term so it is matched literally inside a RegExp. */
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * The prep lines the KITCHEN sees: everything except the owner-excluded terms.
- * `extraTerms` is the owner's own list (Printers → Exclusions, one term per
- * line), ON TOP of the built-in rule, never instead of it. This is how "some
- * more items" get excluded next month without a code change.
- *
- * Matched on WORD BOUNDARIES (A84), like the built-in rule — not raw substrings.
- * The old substring check over-matched: an owner term of "water" clipped
- * "watermelon juice", "ice" clipped a line only because it appeared mid-word.
- * `\bwater\b` matches the drink and leaves the fruit. Multi-word terms ("soft
- * drink") work unchanged. Building a few short regexes per ticket is negligible
- * and never touches the bytes-to-printer path.
- */
-export function kitchenPrepLines(noteLines?: string[], extraTerms?: string): string[] {
-  const extras = String(extraTerms ?? '')
-    .split(/\r?\n/).map(t => t.trim()).filter(Boolean)
-    .map(t => new RegExp(`\\b${escapeRegex(t)}\\b`, 'i'));
-  return (noteLines ?? []).filter(l =>
-    !KITCHEN_NOTE_EXCLUDE.test(l)
-    && !extras.some(re => re.test(l)));
-}
 
 /** Sum of top-level quantities — the "Total Qty" footer. */
 export function totalQty(lines: TicketLine[]): number {

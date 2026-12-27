@@ -75,7 +75,7 @@ import { useOnlineLicence } from '../lib/onlineLicence';   // A566 (A460)
 const loadDisplayFeed = () => import('../lib/customerDisplayFeed');
 import type { PayDraft } from '../lib/customerDisplayFeed';
 import { businessTerms } from '@zaptill/core/businessTerms';   // A573: Menus / Departments / Groups
-import { hiddenByHours, hoursRefusal, itemAsleep, laterPeek, type MenuHoursView } from '@zaptill/core/menuHours';   // A578: menus by time of day; A580: Later
+import { hiddenByHours, hoursRefusal, itemAsleep, laterPeek, type MenuHoursView, type PosHoursWords } from '@zaptill/core/menuHours';   // A578: menus by time of day; A580: Later
 import { useMenuHours } from '../lib/useMenuHours';   // A578
 // A577: items sold by weight — the keypad loads on its first use (the main chunk's budget, lazy-load-a517).
 const WeightModal = lazy(() => import('../components/WeightModal'));
@@ -364,7 +364,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
   }, [frozenNote, frozenFor]);
   const refuseFrozen = (product: any): boolean => {
     if (!isFrozen(countFreeze, product?.id) || frozenReleased.current.has(product?.id)) return false;
-    setFrozenNote(frozenMessage(countFreeze.ref, product?.name ?? w('thisItem')));
+    setFrozenNote(frozenMessage(countFreeze.ref, product?.name ? nameOf(product) : w('thisItem'), w));
     setFrozenFor(product); setFrozenPin(''); setFrozenErr('');
     return true;
   };
@@ -591,10 +591,10 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
   const [showAllMenus, setShowAllMenus] = useState(false);
   // A580: "Later" — any staff member sees the closed menus greyed (view only, nothing sold); this session only, never stored.
   const [laterMenus, setLaterMenus] = useState(false);
-  const hoursRef = useRef<Pick<MenuHoursView<unknown, unknown>, 'asleep'>>({ asleep: new Map() });
+  const hoursRef = useRef<Pick<MenuHoursView<unknown, unknown>, 'asleep'> & { words?: PosHoursWords }>({ asleep: new Map() });
   /** A578: an item whose menu is outside its hours — scanned, searched for by its code, or tapped — is not sold; say why. */
   const refuseOutOfHours = (product: any): boolean => {
-    const why = hoursRefusal(product, hoursRef.current);
+    const why = hoursRefusal(product, hoursRef.current, hoursRef.current.words, product?.name ? nameOf(product) : undefined);
     if (!why) return false;
     setFrozenFor(null);
     setFrozenNote(why);
@@ -1646,7 +1646,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
     categoryName: chosenCategoryName ?? (chosenMenuName && menuBar.length === 0 ? `${chosenMenuName} ${words.menu.toLowerCase()}` : null),
     search, count: filtered.length,
   };
-  const gridFilterSummary = filterSummary(gridFilter);
+  const gridFilterSummary = filterSummary(gridFilter, w);
   const clearGridFilter = () => { setActiveCategory('all'); setSearch(''); catPanel.setMenu(ALL_MENUS); };
   const clearCatChip = () => { setActiveCategory('all'); if (!chosenCategoryName) catPanel.setMenu(ALL_MENUS); };
 
@@ -2081,7 +2081,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
           {/* A566: the search found an item that is out HERE — look at the other branches (inventory.view + online licence). */}
           {outHere.length > 0 && (
             <div data-testid="branch-check-offer" className="flex items-center gap-3 px-4 py-2 border-b border-gray-800 bg-amber-500/10 text-sm text-amber-100">
-              <span className="flex-1 min-w-0 truncate">{outHereNote(outHere)}</span>
+              <span className="flex-1 min-w-0 truncate">{outHereNote(outHere.map((p) => ({ name: nameOf(p) })), w)}</span>
               <button type="button" data-testid="branch-check-open"
                 onClick={() => setBranchCheck(outHere.length === 1 ? String(outHere[0].name ?? '') : search.trim())}
                 className="flex-shrink-0 min-h-[40px] px-3 rounded-lg border border-amber-400/60 text-amber-100 font-semibold hover:bg-amber-500/20 transition-colors">
@@ -2109,7 +2109,7 @@ export default function POSPage({ business, onLogout, onShiftClosed, onOpenManag
           <div ref={grid.rootRef} className="flex-1 overflow-y-auto p-4">
             {filtered.length === 0 ? (
               <div className="text-center py-20 text-gray-400 text-sm">
-                {emptyGridMessage(gridFilter)}
+                {emptyGridMessage(gridFilter, w)}
                 {gridFilterSummary && (
                   <div className="mt-3">
                     <button onClick={clearGridFilter}

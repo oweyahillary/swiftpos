@@ -1,7 +1,7 @@
 /**
  * PrinterSetupScreen — one screen for the whole print setup.
  *
- * Supersedes PrintersTab (the old manager Printers tab, now unrouted). It does
+ * Replaced the old manager Printers tab (deleted 2026-12-27). It does
  * NOT replace PrinterSettingsModal or PaperWidthControl: both are still live on
  * the POS screen (POSPage.tsx imports PrinterSettingsModal, which renders
  * PaperWidthControl). An earlier docstring claimed to replace all four, which is

@@ -8,14 +8,20 @@
  * back to, "Back to the till" (the POS, or the PIN screen). Logged through the renderer error forwarding (log:renderer).
  */
 import { Component, type ReactNode } from 'react';
+import { DIALOG_WORDS } from '@zaptill/core/words/dialogs';
+import { useWords } from '@zaptill/ui/i18n';
 import { resetFailedScreens } from '../lib/retryLazy';
+
+/** Where Back goes, said in the POS's language: the POS, the PIN screen, closing an overlay (help), or signing out. */
+export type ScreenBack = 'pos' | 'pin' | 'close' | 'signOut';
+const BACK_WORD = { pos: 'backToPos', pin: 'backToPin', close: 'close', signOut: 'signOut' } as const;
 
 export interface ScreenBoundaryProps {
   /** Which screen (for the log line). */
   name: string;
-  /** "Back to the till" — absent where there is nowhere to go back to (setup, enrolment). */
+  /** "Back to the POS" — absent where there is nowhere to go back to (setup, enrolment). */
   onBack?: () => void;
-  backLabel?: string;
+  back?: ScreenBack;
   overlay?: boolean;
   children?: ReactNode;
   /** Tests: the window reload stand-in. */
@@ -36,24 +42,22 @@ export function logScreenFailure(name: string, error: unknown): void {
 }
 
 /** The fallback itself (exported so the tests render it). */
-export function ScreenLoadFailed({ onRetry, onBack, backLabel = 'Back to the POS', overlay = false, again = false }: {
-  onRetry: () => void; onBack?: () => void; backLabel?: string; overlay?: boolean; again?: boolean;
+export function ScreenLoadFailed({ onRetry, onBack, back = 'pos', overlay = false, again = false }: {
+  onRetry: () => void; onBack?: () => void; back?: ScreenBack; overlay?: boolean; again?: boolean;
 }) {
+  const w = useWords(DIALOG_WORDS);   // multilingual: the POS's language (TillLanguages is around every screen)
   return (
     <div role="alert" data-testid="screen-load-failed"
       className={`${overlay ? 'fixed inset-0 z-50 bg-gray-950/90' : 'min-h-screen bg-gray-950'} flex items-center justify-center p-6`}>
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 max-w-sm w-full text-center space-y-4">
-        <p className="text-white text-lg font-semibold">This screen could not load</p>
-        <p className="text-gray-400 text-sm">
-          {again ? 'It failed again — Retry reloads ZapTill’s screens (you will sign in again; nothing is lost).'
-            : 'Your sales and the POS are fine. Try again, or go back.'}
-        </p>
+        <p className="text-white text-lg font-semibold">{w('screenFailed')}</p>
+        <p className="text-gray-400 text-sm">{again ? w('screenFailedAgain') : w('screenFailedHint')}</p>
         <div className="flex gap-2 justify-center">
           <button onClick={onRetry} data-testid="screen-retry"
-            className="px-4 py-2 rounded-xl bg-action-500 text-gray-950 font-semibold text-sm">Retry</button>
+            className="px-4 py-2 rounded-xl bg-action-500 text-gray-950 font-semibold text-sm">{w('retry')}</button>
           {onBack && (
             <button onClick={onBack} data-testid="screen-back"
-              className="px-4 py-2 rounded-xl bg-gray-800 text-gray-200 text-sm">{backLabel}</button>
+              className="px-4 py-2 rounded-xl bg-gray-800 text-gray-200 text-sm">{w(BACK_WORD[back])}</button>
           )}
         </div>
       </div>
@@ -89,6 +93,6 @@ export default class ScreenBoundary extends Component<ScreenBoundaryProps, State
   render(): ReactNode {
     if (this.state.error === null) return this.props.children ?? null;
     return <ScreenLoadFailed onRetry={this.retry} onBack={this.props.onBack ? this.back : undefined}
-      backLabel={this.props.backLabel} overlay={this.props.overlay} again={this.state.tries >= 1} />;
+      back={this.props.back} overlay={this.props.overlay} again={this.state.tries >= 1} />;
   }
 }
