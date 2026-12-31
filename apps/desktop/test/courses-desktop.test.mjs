@@ -129,8 +129,21 @@ console.log('\nK. the tickets\n');
 }
 {
   const pay = { total: 3000, payments: [{ method: 'cash', amount: 3000 }] };
-  const a = tickets(coursed, ['receipt'], pay);
-  const b = tickets(coursed.map(({ course, ...rest }) => rest), ['receipt'], pay);
+  // Both receipts are built on one pinned clock: each is stamped with the time it was built, so two builds either side
+  // of a minute changing differ by their printed time alone (seen once in CI, 2026-12-31).
+  const RealDate = Date;
+  const pinned = RealDate.now();
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [pinned])); }
+    static now() { return pinned; }
+  };
+  let a, b;
+  try {
+    a = tickets(coursed, ['receipt'], pay);
+    b = tickets(coursed.map(({ course, ...rest }) => rest), ['receipt'], pay);
+  } finally {
+    globalThis.Date = RealDate;
+  }
   ok('the receipt never shows a course', !text(a.at('receipt')).some((x) => /STARTERS|MAINS/.test(x)));
   ok('the receipt\'s bytes are the same with or without courses', Buffer.compare(bytes(a.at('receipt')), bytes(b.at('receipt'))) === 0);
 }
