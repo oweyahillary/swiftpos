@@ -19,7 +19,7 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.10",
-    "esbuild": "0.25.12"
+    "@electric-sql/pglite": "^0.6.4",
+    "esbuild": "0.28.2"
   }
 }
